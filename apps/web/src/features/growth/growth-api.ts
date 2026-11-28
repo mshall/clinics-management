@@ -31,6 +31,30 @@ export type GrowthLink = {
   revokedAt: string | null;
   last30: LinkTotals;
 };
+export type ProfileDoctor = {
+  clinicianId: string;
+  listingId: string;
+  slug: string | null;
+  nameEn: string;
+  nameAr: string;
+  titleEn: string | null;
+  titleAr: string | null;
+  specialty: string | null;
+  languages: string[];
+  yearsExperience: number | null;
+  hasPhoto: boolean;
+  /** 0 = Sunday ... 6 = Saturday: days with at least one weekly slot. */
+  weekdays: number[];
+  completenessPercent: number;
+  missing: string[];
+};
+/** The page patients open is `page` (the very payload of `GET /public/booking-pages/:slug`); the rest comes from the same listing, profile and clinic rows. */
+export type PublicPagePayload = {
+  slug: string;
+  clinic: { id: string; nameEn: string; nameAr: string; logoUrl: string | null; brandColor: string | null; city: string | null; addressEn: string | null; addressAr: string | null; locationUrl: string | null; phone: string | null; currency: string };
+  doctors: Array<{ clinicianId: string; slug: string | null; nameEn: string; nameAr: string; titleEn: string | null; titleAr: string | null; specialty: string | null; widgetUrl: string | null }>;
+  appointmentTypes: Array<{ id: string; nameEn: string; nameAr: string; durationMinutes: number; feeAmount: string | null }>;
+};
 export type ProfilePreview = {
   clinicId: string;
   nameEn: string;
@@ -39,7 +63,12 @@ export type ProfilePreview = {
   pageUrl: string | null;
   bookableVisitTypes: number;
   ready: boolean;
-  doctors: Array<{ clinicianId: string; slug: string | null; nameEn: string; nameAr: string; titleEn: string | null; titleAr: string | null }>;
+  doctors: ProfileDoctor[];
+  page: PublicPagePayload | null;
+  completeness: { percent: number | null; minPercent: number; clinicMissing: string[] };
+  rating: { average: number; count: number } | null;
+  verification: { badge: "VERIFIED" | "UPDATE_UNDER_REVIEW" | "NONE"; pendingRequests: number };
+  hours: { opening: string; closing: string; timezone: string | null } | null;
 };
 export type WidgetSettingsDto = {
   clinicId: string;

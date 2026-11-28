@@ -1,7 +1,7 @@
 /** GRW-P2-C wording (Arabic and English), key prefix `growth.pm`. Merged by provider-marketing-i18n.ts. Marketing wording here is as strict as the server's content guard: no guarantee, cure, price comparison or testimonial language. */
 export const pmEn = {
   tabs: { share: "Share", slots: "Free times", verification: "Verified profile" },
-  common: { clinic: "Branch", doctor: "Doctor", locale: "Language", ar: "Arabic", en: "English", loading: "Loading", error: "Could not load this section. Check your connection and try again.", retry: "Try again", disabled: "This feature is switched off for your organisation.", forbidden: "Your role cannot do this.", copied: "Copied", needsConnection: "Needs a connection" },
+  common: { clinic: "Branch", doctor: "Doctor", locale: "Language", ar: "Arabic", en: "English", loading: "Loading", error: "Could not load this section. Check your connection and try again.", retry: "Try again", disabled: "This feature is switched off for your organisation.", offTitle: "Not switched on for your organisation yet", offBody: "Kiorly has not enabled this part of Growth & Marketing for your organisation. Nothing is wrong with your account or your data, and nothing you have is lost. It appears here as soon as it is switched on.", forbidden: "Your role cannot do this.", copied: "Copied", needsConnection: "Needs a connection" },
   share: {
     title: "Share on social media and messages",
     hint: "Approved wording only. The card and the link are made for you; the link is your own, so bookings through it never carry a Kiorex fee.",
@@ -91,10 +91,6 @@ export const pmEn = {
     disputeStatus: { OPEN: "Open", AUTO_APPROVED: "Approved", APPROVED: "Approved", REJECTED: "Rejected" },
   },
   rec: {
-    dismiss: "Dismiss",
-    snooze: "Remind me in 7 days",
-    done: "Mark done",
-    hidden: "{{count}} hidden",
     window: "Looked at: {{window}}",
     windows: { now: "your current setup", "30d": "the last 30 days", "next 7 days": "the next 7 days", "3d": "the next 3 days" },
   },
@@ -102,7 +98,7 @@ export const pmEn = {
 
 export const pmAr: typeof pmEn = {
   tabs: { share: "مشاركة", slots: "المواعيد المتاحة", verification: "الملف الموثّق" },
-  common: { clinic: "الفرع", doctor: "الطبيب", locale: "اللغة", ar: "العربية", en: "الإنجليزية", loading: "جار التحميل", error: "تعذر تحميل هذا القسم. تحقق من الاتصال وحاول مرة أخرى.", retry: "حاول مرة أخرى", disabled: "هذه الميزة متوقفة لمؤسستك.", forbidden: "دورك لا يسمح بهذا الإجراء.", copied: "تم النسخ", needsConnection: "يحتاج إلى اتصال" },
+  common: { clinic: "الفرع", doctor: "الطبيب", locale: "اللغة", ar: "العربية", en: "الإنجليزية", loading: "جار التحميل", error: "تعذر تحميل هذا القسم. تحقق من الاتصال وحاول مرة أخرى.", retry: "حاول مرة أخرى", disabled: "هذه الميزة متوقفة لمؤسستك.", offTitle: "لم تُفعَّل لمؤسستك بعد", offBody: "لم تفعّل كيورلي هذا الجزء من النمو والتسويق لمؤسستك بعد. لا توجد مشكلة في حسابك أو بياناتك ولن يضيع شيء. سيظهر هنا فور تفعيله.", forbidden: "دورك لا يسمح بهذا الإجراء.", copied: "تم النسخ", needsConnection: "يحتاج إلى اتصال" },
   share: {
     title: "المشاركة على وسائل التواصل والرسائل",
     hint: "نصوص معتمدة فقط. نُعدّ لك البطاقة والرابط، والرابط خاص بك فلا تتحمل الحجوزات عبره أي رسوم من كيوريكس.",
@@ -192,10 +188,6 @@ export const pmAr: typeof pmEn = {
     disputeStatus: { OPEN: "مفتوح", AUTO_APPROVED: "تمت الموافقة", APPROVED: "تمت الموافقة", REJECTED: "مرفوض" },
   },
   rec: {
-    dismiss: "تجاهل",
-    snooze: "ذكّرني بعد 7 أيام",
-    done: "تم",
-    hidden: "{{count}} مخفي",
     window: "ما تم فحصه: {{window}}",
     windows: { now: "إعدادك الحالي", "30d": "آخر 30 يوما", "next 7 days": "الأيام السبعة القادمة", "3d": "الأيام الثلاثة القادمة" },
   },

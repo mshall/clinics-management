@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Building2 } from "lucide-react";
-import { EmptyState } from "@/brand/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,6 +10,7 @@ import type { GrowthAccess } from "./growth-api";
 import { useB2bReferrals, useCreateB2b } from "./b2b-api";
 import { b2bErrorCode, b2bProblem, SIZE_BUCKETS } from "./b2b-logic";
 import "./b2b-i18n";
+import { LoadFailure } from "./load-failure";
 
 /** "Refer a company" (GRW-P4-C): company name, a size bucket and the provider's OWN opaque contact reference. Tracking only: no reward, credit or fee share. */
 export function B2bReferral({ clinicId, access }: { clinicId: string; access: GrowthAccess }) {
@@ -45,7 +45,7 @@ export function B2bReferral({ clinicId, access }: { clinicId: string; access: Gr
         <section aria-labelledby={`${id}-l`} className="space-y-2">
           <h3 id={`${id}-l`} className="text-sm font-semibold">{t("growth.b2b.listTitle")}</h3>
           {list.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("growth.b2b.loading")}</p> : null}
-          {list.isError ? <EmptyState tone="error" compact title={t("growth.b2b.loadError")} action={<Button size="sm" variant="outline" onClick={() => void list.refetch()}>{t("growth.b2b.retry")}</Button>} /> : null}
+          {list.isError ? <LoadFailure error={list.error} onRetry={() => void list.refetch()} /> : null}
           {list.data && !list.data.items.length ? <p className="text-sm text-muted-foreground" data-testid="b2b-empty">{t("growth.b2b.empty")}</p> : null}
           {list.data?.items.length ? (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="b2b-table"><caption className="sr-only">{t("growth.b2b.listTitle")}</caption>

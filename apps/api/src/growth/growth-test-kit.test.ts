@@ -59,7 +59,7 @@ export async function createWorld(tag: string, opts: { plan?: PlanKey | null } =
     core,
   );
   const pages = new ClinicBookingPageService(prismaSvc, { assertClinicManage() {} } as unknown as MarketplaceListingService, audit, core);
-  const links = new ProviderLinksService(prismaSvc, audit, core, entitlements, profiles);
+  const links = new ProviderLinksService(prismaSvc, audit, core, entitlements, profiles, pages);
   const insights = new GrowthInsightsService(prismaSvc, links, entitlements, profiles);
   const charges = new CommissionChargeService(prismaSvc, new KiorexCommissionService(prismaSvc), outbox, new CreditWalletService(prismaSvc));
   const disputes = new CommissionDisputeService(prismaSvc, charges, new NewPatientService(prismaSvc), evidence);

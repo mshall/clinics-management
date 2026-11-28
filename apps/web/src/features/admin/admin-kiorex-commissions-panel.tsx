@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiDownload, apiGet } from "@/lib/http";
-import { CounselBadge, DisclosureBlocks, RateParamsList, ScrollTable, SettlementStatement, type CounselChip, type Disclosure, type RateParams } from "./kiorex-commission-parts";
+import { useClinicsQuery } from "@/lib/api-hooks";
+import { RateSection, ScrollTable, SettlementStatement, type RateView } from "./kiorex-commission-parts";
 
 type Summary = { collection: { claims: string; collected: string; deductedFromPayouts: string; invoiced: string; invoicePaid: string; invoiceOpen: string }; openDisputes: number };
 type LedgerRow = { id: string; attendedAt: string; clinician: string; amount: string; currency: string; status: string; decision: { kind: string; policyVersion: string; feeBasis: string | null; sponsoredDiscount: string | null; basisPolicyVersion: string | null } | null; collection: { id: string; periodKey: string; claimStatus?: string } | null; tender?: "CASH" | "ONLINE" | null; tenderMethod?: "CASH" | "CASH_TRANSFER" | null; tenderDetail?: string | null; disputeStatus?: string | null; disputeDeadline?: string | null; rateSource?: string | null; rateSnapshot?: { version?: number; source?: string } | null };
@@ -18,24 +19,8 @@ type RunDetail = Run & { balanced: boolean; timeline: Array<{ at: string; event:
 type Ded = { payoutRef: string; paidAt: string; gross: string; cash: string; commissionDeducted: string; currency: string };
 type Disp = { id: string; appointmentId: string; reason: string; status: string; resolution: string | null; amount: string; currency: string; createdAt: string };
 const TABS = ["summary", "ledger", "collections", "deductions", "disputes", "rate", "settlement"] as const;
-type RateSpec = { feeType: "PERCENT" | "FLAT"; percentBps: number | null; flatMinor: number | null; minMinor: number | null; maxMinor: number | null; mode: string | null; tenders?: Partial<Record<"ONLINE" | "CASH" | "CASH_TRANSFER", { feeType?: "PERCENT" | "FLAT"; percentBps?: number | null; flatMinor?: number | null; minMinor?: number | null; maxMinor?: number | null; graceDays?: number | null }>> };
-type RateEff = { state: "SET" | "NOT_SET"; source: "OVERRIDE" | "DEFAULT" | null; version: number | null; effectiveFrom: string | null; reason: string | null; spec: RateSpec | null };
-type RateHist = { version: number; scope: "DEFAULT" | "ORG"; kind: "RATE" | "INHERIT"; effectiveFrom: string; reason: string | null; spec: RateSpec | null };
-type RateView = { known: boolean; state: "SET" | "NOT_SET"; effective: RateEff; default: RateEff; override: RateEff | null; inheriting: boolean; upcoming: RateHist | null; history: RateHist[]; receivedAt: string | null; disclosure?: Disclosure; counsel?: CounselChip; params?: RateParams };
 const B = "/api/v1/billing/kiorex-commissions";
 const month = () => new Date().toISOString().slice(0, 7);
-
-/** COM-2: one rate in words. Kiorex sets it; this clinic only reads it. Amounts are minor units, percent is in basis points. */
-function RateText({ spec }: { spec: RateSpec | null }) {
-  const { t, i18n } = useTranslation();
-  if (!spec) return <Badge variant="secondary" data-testid="kxc-rate-not-set">{t("kiorexCom.rate.notSet")}</Badge>;
-  const money = (n: number) => new Intl.NumberFormat(i18n.language, { style: "currency", currency: "EGP" }).format(n / 100);
-  const base = spec.feeType === "PERCENT" ? t("kiorexCom.rate.percentOf", { pct: new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 2 }).format((spec.percentBps ?? 0) / 10_000) }) : t("kiorexCom.rate.flatPer", { amount: money(spec.flatMinor ?? 0) });
-  const bounds = [spec.minMinor != null ? `${t("kiorexCom.rate.min")} ${money(spec.minMinor)}` : null, spec.maxMinor != null ? `${t("kiorexCom.rate.max")} ${money(spec.maxMinor)}` : null].filter(Boolean).join(", ");
-  const pctOf = (bps: number) => t("kiorexCom.rate.percentOf", { pct: new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 2 }).format(bps / 10_000) });
-  const kinds = (["ONLINE", "CASH", "CASH_TRANSFER"] as const).filter((k) => spec.tenders?.[k]);
-  return <span>{base}{bounds ? ` (${bounds})` : ""}{kinds.length > 0 && <span className="mt-1 block text-xs text-muted-foreground" data-testid="kxc-rate-tenders">{kinds.map((k) => { const x = spec.tenders![k]!; return <span key={k} className="block" data-testid={`kxc-rate-tender-${k}`}>{t(`kiorexCom.tender.${k}`)}: {[x.feeType ? (x.feeType === "PERCENT" ? pctOf(x.percentBps ?? 0) : t("kiorexCom.rate.flatPer", { amount: money(x.flatMinor ?? 0) })) : t("kiorexCom.rate.sameAsBase"), x.minMinor != null ? `${t("kiorexCom.rate.min")} ${money(x.minMinor)}` : null, x.maxMinor != null ? `${t("kiorexCom.rate.max")} ${money(x.maxMinor)}` : null].filter(Boolean).join(" · ")}</span>; })}</span>}</span>;
-}
 
 /** COM-1: Admin > Billing > Kiorex commissions. Finance (and owner / group admin, and administrators when the organization enables it); renders nothing for anyone else. */
 export function AdminKiorexCommissionsPanel({ standalone = false }: { standalone?: boolean } = {}) {
@@ -44,6 +29,7 @@ export function AdminKiorexCommissionsPanel({ standalone = false }: { standalone
   const [period, setPeriod] = useState(month());
   const [run, setRun] = useState<string | null>(null);
   const [chargeId, setChargeId] = useState<string | null>(null);
+  const ownCurrency = useClinicsQuery().data?.[0]?.defaultCurrency;
   const access = useQuery({ queryKey: ["billing", "kiorex-com", "access"], queryFn: () => apiGet<{ canView: boolean }>(`${B}/access`) });
   const enabled = access.data?.canView === true;
   const useCom = <T,>(key: string, path: string) => useQuery({ queryKey: ["billing", "kiorex-com", key, period], queryFn: () => apiGet<T>(path), enabled: enabled && tab === (key as string) });
@@ -106,29 +92,7 @@ export function AdminKiorexCommissionsPanel({ standalone = false }: { standalone
           )}
         </>)}
         {tab === "deductions" && (deds.data?.items.length ? <Table><TableHeader><TableRow><TableHead>{t("kiorexCom.col.payout")}</TableHead><TableHead>{t("kiorexCom.col.gross")}</TableHead><TableHead>{t("kiorexCom.col.deducted")}</TableHead><TableHead>{t("kiorexCom.col.cash")}</TableHead></TableRow></TableHeader><TableBody>{deds.data.items.map((r) => <TableRow key={r.payoutRef}><TableCell dir="ltr">{r.payoutRef}</TableCell><TableCell dir="ltr">{r.gross} {r.currency}</TableCell><TableCell dir="ltr">{r.commissionDeducted}</TableCell><TableCell dir="ltr">{r.cash}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">{t("kiorexCom.empty")}</p>)}
-        {tab === "rate" && rate.data && (
-          <section className="space-y-4" data-testid="kxc-rate" aria-label={t("kiorexCom.rate.title")}>
-            <p className="text-sm text-muted-foreground">{t("kiorexCom.rate.hint")}</p>
-            <CounselBadge counsel={rate.data.counsel ?? null} />
-            <DisclosureBlocks disclosure={rate.data.disclosure ?? null} />
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="min-w-0 rounded-lg border p-3" data-testid="kxc-rate-effective"><div className="text-xs text-muted-foreground">{t("kiorexCom.rate.effective")}</div>
-                <div className="mt-1 text-lg font-semibold"><RateText spec={rate.data.effective.spec} /></div>
-                {rate.data.effective.state === "SET" ? <div className="mt-1 text-xs text-muted-foreground">{t(`kiorexCom.rate.source.${rate.data.effective.source}`)} · v{rate.data.effective.version}{rate.data.effective.reason ? ` · ${rate.data.effective.reason}` : ""}{rate.data.effective.spec?.mode ? ` · ${t(`kiorexCom.modes.${rate.data.effective.spec.mode}`, { defaultValue: rate.data.effective.spec.mode })}` : ""}</div> : <div className="mt-1 text-xs text-muted-foreground">{t("kiorexCom.rate.notSetHint")}</div>}</div>
-              <div className="min-w-0 rounded-lg border p-3" data-testid="kxc-rate-default"><div className="text-xs text-muted-foreground">{t("kiorexCom.rate.default")}</div><div className="mt-1 text-sm font-semibold"><RateText spec={rate.data.default.spec} /></div></div>
-              <div className="min-w-0 rounded-lg border p-3" data-testid="kxc-rate-override"><div className="text-xs text-muted-foreground">{t("kiorexCom.rate.override")}</div><div className="mt-1 text-sm font-semibold">{rate.data.override ? <RateText spec={rate.data.override.spec} /> : t("kiorexCom.rate.inheriting")}</div></div>
-            </div>
-            {rate.data.upcoming && <p className="text-sm" data-testid="kxc-rate-upcoming">{t("kiorexCom.rate.upcoming")}: {rate.data.upcoming.kind === "INHERIT" ? t("kiorexCom.rate.backToDefault") : <RateText spec={rate.data.upcoming.spec} />} · <span dir="ltr">{rate.data.upcoming.effectiveFrom.slice(0, 10)}</span></p>}
-            <RateParamsList params={rate.data.params} />
-            <h3 className="text-sm font-semibold">{t("kiorexCom.rate.history")}</h3>
-            {rate.data.history.length ? (
-              <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label={t("kiorexCom.rate.history")}>
-                <table className="w-full min-w-[28rem] text-sm"><thead className="bg-muted/40"><tr className="border-b text-start"><th scope="col" className="h-10 px-3 text-start font-medium">{t("kiorexCom.rate.colFrom")}</th><th scope="col" className="h-10 px-3 text-start font-medium">{t("kiorexCom.rate.colScope")}</th><th scope="col" className="h-10 px-3 text-start font-medium">{t("kiorexCom.rate.colRate")}</th><th scope="col" className="h-10 px-3 text-start font-medium">{t("kiorexCom.rate.colReason")}</th></tr></thead>
-                  <tbody>{rate.data.history.map((h) => <tr key={`${h.scope}${h.version}`} className="border-b"><td className="p-3" dir="ltr">{h.effectiveFrom.slice(0, 10)}</td><td className="p-3">{t(`kiorexCom.rate.scope${h.scope}`)}</td><td className="p-3">{h.kind === "INHERIT" ? t("kiorexCom.rate.backToDefault") : <RateText spec={h.spec} />}</td><td className="p-3">{h.reason ?? "-"}</td></tr>)}</tbody></table>
-              </div>
-            ) : <p className="text-sm text-muted-foreground">{t("kiorexCom.empty")}</p>}
-          </section>
-        )}
+        {tab === "rate" && rate.data && <RateSection rate={rate.data} currency={ownCurrency} />}
         {tab === "settlement" && <SettlementStatement base={B} period={period} />}
         {tab === "disputes" && (disp.data?.items.length ? <Table><TableHeader><TableRow><TableHead>{t("kiorexCom.col.date")}</TableHead><TableHead>{t("kiorexCom.col.reason")}</TableHead><TableHead>{t("kiorexCom.col.status")}</TableHead><TableHead>{t("kiorexCom.col.amount")}</TableHead><TableHead>{t("kiorexCom.col.resolution")}</TableHead></TableRow></TableHeader><TableBody>{disp.data.items.map((r) => <TableRow key={r.id}><TableCell>{r.createdAt.slice(0, 10)}</TableCell><TableCell>{r.reason}</TableCell><TableCell>{st(r.status)}</TableCell><TableCell dir="ltr">{r.amount} {r.currency}</TableCell><TableCell>{r.resolution ?? "-"}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">{t("kiorexCom.empty")}</p>)}
       </CardContent>

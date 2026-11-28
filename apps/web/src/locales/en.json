@@ -5948,7 +5948,11 @@
       "ONLINE": "Online (Kiorex Pay)",
       "NONE": "Not reported",
       "CASH_TRANSFER": "Cash transfer",
-      "detail": { "BANK_TRANSFER": "Bank transfer", "INSTAPAY": "InstaPay", "CARD_TERMINAL": "Card terminal" }
+      "detail": {
+        "BANK_TRANSFER": "Bank transfer",
+        "INSTAPAY": "InstaPay",
+        "CARD_TERMINAL": "Card terminal"
+      }
     },
     "dispute": {
       "until": "Dispute until {{date}}"
@@ -6015,7 +6019,8 @@
       "cashNote_other": "{{count}} cash-paid visits in this month.",
       "payouts": "Payouts",
       "noPayouts": "No payout in this month.",
-      "bankRef": "Bank reference"
+      "bankRef": "Bank reference",
+      "print": "Print or save as PDF"
     }
   }
 }

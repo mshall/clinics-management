@@ -35,6 +35,14 @@ const STATEMENT = (reconciled: boolean) => ({
   noChargeReasons: { PROVIDER_LED: 12, RETURNING_PATIENT: 2 },
   mismatches: reconciled ? [] : [{ appointmentId: "a1", kind: "AMOUNT_MISMATCH", expected: "40.00", actual: "0.00" }], reconciled,
 });
+
+const PROFILE = (over: Record<string, unknown> = {}) => ({
+  clinicId: "c1", nameEn: "Nile Clinic", nameAr: "عيادة النيل", slug: "nile", pageUrl: "https://kiorly.link/b/nile", bookableVisitTypes: 2, ready: true,
+  doctors: [{ clinicianId: "d1", listingId: "l1", slug: "dr-a", nameEn: "Dr A", nameAr: "د. أ", titleEn: "Consultant", titleAr: "استشاري", specialty: "PEDIATRICS", languages: ["ar"], yearsExperience: 9, hasPhoto: false, weekdays: [0, 1, 2], completenessPercent: 70, missing: ["photo", "bioEn"] }],
+  page: { slug: "nile", clinic: { id: "c1", nameEn: "Nile Clinic", nameAr: "عيادة النيل", logoUrl: null, brandColor: "white", city: "Cairo", addressEn: "12 Nile St", addressAr: "١٢ شارع النيل", locationUrl: "https://maps.example/nile", phone: "+20100000000", currency: "EGP" }, doctors: [], appointmentTypes: [{ id: "t1", nameEn: "Consultation", nameAr: "كشف", durationMinutes: 30, feeAmount: "450.00" }, { id: "t2", nameEn: "Follow-up", nameAr: "متابعة", durationMinutes: 15, feeAmount: "270.00" }] },
+  completeness: { percent: 70, minPercent: 80, clinicMissing: ["mapLink"] }, rating: { average: 4.6, count: 12 }, verification: { badge: "VERIFIED", pendingRequests: 0 }, hours: { opening: "09:00", closing: "21:00", timezone: "Africa/Cairo" },
+  ...over,
+});
 async function mockInsights(page: Page, reconciled = true) {
   await page.route(/\/api\/v1\/growth\/performance\?/, (r) => r.fulfill({ json: PERF }));
   await page.route(/\/api\/v1\/kiorex\/commission-statement\?/, (r) => r.fulfill({ json: STATEMENT(reconciled) }));
@@ -328,7 +336,7 @@ test.describe("GRW-P2-C provider marketing portal v2", () => {
       if (cardCalls === 1) return r.fulfill({ status: 409, json: { code: "SLOT_NO_LONGER_AVAILABLE", message: "x", gone: [], remaining: [] } });
       return r.fulfill({ json: { clinicId: "c1", clinicianId: "d1", locale: "en", link: "https://kiorly.link/b/nile?s=ABCD2345&slot=2030-01-10T08%3A00%3A00.000Z", linkCode: "ABCD2345", slots: [], caption: "Next available times at Nile Clinic\n- Thu 10 Jan, 10:00", svg: SVG_CARD, pngBase64: PNG_1PX } });
     });
-    await page.route(/\/api\/v1\/growth\/profile-preview/, (r) => r.fulfill({ json: { clinicId: "c1", nameEn: "Nile", nameAr: "نيل", slug: "nile", pageUrl: "https://kiorly.link/b/nile", bookableVisitTypes: 2, ready: true, doctors: [{ clinicianId: "d1", slug: "dr-a", nameEn: "Dr A", nameAr: "د. أ", titleEn: null, titleAr: null }] } }));
+    await page.route(/\/api\/v1\/growth\/profile-preview/, (r) => r.fulfill({ json: PROFILE() }));
     await open(page, "slots");
     const options = page.getByTestId("slot-option");
     await expect(options).toHaveCount(3);
@@ -379,20 +387,84 @@ test.describe("GRW-P2-C provider marketing portal v2", () => {
     await axe(page, "[data-testid=statements-v2]");
   });
 
-  test("recommendations: the new rules show their data window and can be dismissed or snoozed (persisted through the API)", async ({ page }) => {
-    const states: Array<Record<string, unknown>> = [];
-    await page.route(/\/api\/v1\/growth\/recommendations\/[A-Z_]+\/state/, (r) => { states.push({ id: r.request().url().split("/").slice(-2)[0], ...(r.request().postDataJSON() as object) }); return r.fulfill({ json: { id: "x", status: "DISMISSED" } }); });
-    await page.route(/\/api\/v1\/growth\/recommendations\?/, (r) => r.fulfill({ json: { items: [{ id: "STATEMENT_DISPUTE_CLOSING", severity: "high", params: { count: 2, days: 3 }, action: "statements", window: "3d" }, { id: "RESPOND_TO_REVIEW", severity: "medium", params: { count: 1 }, action: "reviews", window: "30d" }], hidden: 0, catalogue: 21, guardrail: "x" } }));
+  test("recommendations: every step shows its data window and an Open action; there is no dismiss or snooze, and a step stays until the work is done", async ({ page }) => {
+    let stateCalls = 0;
+    await page.route(/\/api\/v1\/growth\/recommendations\/[A-Z_]+\/state/, (r) => { stateCalls += 1; return r.fulfill({ status: 404, json: {} }); });
+    await page.route(/\/api\/v1\/growth\/profile-preview/, (r) => r.fulfill({ json: PROFILE() }));
+    await page.route(/\/api\/v1\/growth\/recommendations\?/, (r) => r.fulfill({ json: { items: [{ id: "STATEMENT_DISPUTE_CLOSING", severity: "high", params: { count: 2, days: 3 }, action: "statements", window: "3d" }, { id: "PROFILE_PHOTO_MISSING", severity: "medium", params: { doctors: 1 }, action: "profile", window: "now" }], catalogue: 21, guardrail: "x" } }));
     await open(page);
     const box = page.getByTestId("recommendations");
     await expect(box.getByTestId("rec-STATEMENT_DISPUTE_CLOSING")).toContainText("2 charge(s) can be disputed for only 3 more days");
     await expect(box.getByTestId("rec-window-STATEMENT_DISPUTE_CLOSING")).toContainText("the next 3 days");
-    await expect(box.getByTestId("rec-RESPOND_TO_REVIEW")).toContainText("never mention medical details");
-    await box.getByTestId("rec-snooze-RESPOND_TO_REVIEW").click();
-    await box.getByTestId("rec-dismiss-STATEMENT_DISPUTE_CLOSING").click();
-    await expect.poll(() => states.length).toBe(2);
-    expect(states[0]).toMatchObject({ id: "RESPOND_TO_REVIEW", status: "SNOOZED", snoozeDays: 7 });
-    expect(states[1]).toMatchObject({ id: "STATEMENT_DISPUTE_CLOSING", status: "DISMISSED" });
+    await expect(box.getByTestId("rec-count")).toContainText("2 next step");
+    await expect(box.getByTestId("rec-open-STATEMENT_DISPUTE_CLOSING")).toHaveAttribute("href", "/kiorex/growth?tab=statement");
+    await expect(box.getByTestId("rec-open-PROFILE_PHOTO_MISSING")).toHaveAttribute("href", /^\/clinics\/[^/]+\/kiorex-listings\/l1\/profile$/);
+    await expect(box.getByRole("button", { name: /dismiss|snooze|remind me|mark done/i })).toHaveCount(0);
+    await expect(box.locator("[data-testid^=rec-dismiss], [data-testid^=rec-snooze]")).toHaveCount(0);
+    await page.reload();
+    await expect(box.getByTestId("rec-STATEMENT_DISPUTE_CLOSING")).toBeVisible();
+    expect(stateCalls).toBe(0);
+  });
+
+  test("public profile: the page is shown inline (name, badge, rating, address, directions, hours, languages, doctors, fees, completeness with a fix action) and there is no Open public page button", async ({ page }) => {
+    await page.route(/\/api\/v1\/growth\/profile-preview/, (r) => r.fulfill({ json: PROFILE() }));
+    await open(page);
+    const card = page.getByTestId("profile-preview");
+    await expect(card.getByTestId("profile-name")).toHaveText("Nile Clinic");
+    await expect(card.getByTestId("profile-badge")).toHaveAttribute("data-badge", "VERIFIED");
+    await expect(card.getByTestId("profile-rating")).toContainText("4.6");
+    await expect(card.getByTestId("profile-address")).toContainText("12 Nile St");
+    await expect(card.getByTestId("profile-directions")).toHaveAttribute("href", "https://maps.example/nile");
+    await expect(card.getByTestId("profile-hours")).toContainText("09:00 to 21:00");
+    await expect(card.getByTestId("profile-doctor-d1")).toContainText("Dr A");
+    await expect(card.getByTestId("profile-price-range")).toContainText("270.00");
+    await expect(card.getByTestId("profile-price-range")).toContainText("450.00");
+    await expect(card.getByTestId("profile-meter")).toHaveAttribute("aria-valuenow", "70");
+    await expect(card.getByTestId("profile-missing-d1-photo").getByRole("link")).toHaveAttribute("href", /^\/clinics\/[^/]+\/kiorex-listings\/l1\/profile$/);
+    await expect(card.getByTestId("profile-missing-mapLink").getByRole("link")).toHaveAttribute("href", /^\/clinics\/[^/]+\?tab=settings$/);
+    await expect(card.getByTestId("profile-link")).toHaveText("https://kiorly.link/b/nile");
+    await expect(page.getByTestId("profile-open")).toHaveCount(0);
+    await expect(card.getByRole("link", { name: /open public page/i })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /open public page/i })).toHaveCount(0);
+    await card.getByTestId("profile-copy").click();
+    await axe(page, "[data-testid=profile-preview]");
+  });
+
+  test("public profile: skeleton while loading, honest empty state, honest error with retry", async ({ page }) => {
+    let calls = 0;
+    await page.route(/\/api\/v1\/growth\/profile-preview/, async (r) => {
+      calls += 1;
+      if (calls === 1) { await new Promise((x) => setTimeout(x, 900)); return r.fulfill({ status: 500, json: { message: "boom" } }); }
+      return r.fulfill({ json: PROFILE({ slug: null, pageUrl: null, page: null, ready: false, bookableVisitTypes: 0, doctors: [], rating: null, verification: { badge: "NONE", pendingRequests: 0 }, completeness: { percent: null, minPercent: 80, clinicMissing: [] } }) });
+    });
+    await open(page);
+    await expect(page.getByTestId("profile-skeleton")).toBeVisible();
+    await expect(page.getByTestId("profile-preview").getByRole("button", { name: "Try again" })).toBeVisible();
+    await page.getByTestId("profile-preview").getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("profile-not-ready")).toContainText("page address");
+    await expect(page.getByTestId("profile-not-ready")).toContainText("No doctor");
+    await expect(page.getByTestId("profile-rating")).toContainText("No reviews yet");
+  });
+
+  test("phone: 360 wide has no sideways scroll on any tab and the top bar is one clean row (menu, organisation, search, overflow menu)", async ({ page }) => {
+    await page.route(/\/api\/v1\/growth\/profile-preview/, (r) => r.fulfill({ json: PROFILE() }));
+    await mockInsights(page, true);
+    await mockV2(page, "en");
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const tab of ["links", "share", "slots", "widget", "performance", "statement", "verification", "companies"]) {
+      await open(page, tab);
+      await noOverflow(page);
+    }
+    const bar = page.locator("header").first();
+    const box = await bar.boundingBox();
+    expect(box!.height).toBeLessThan(80);
+    for (const id of ["mobile-menu", "mobile-overflow"]) { const b = await page.getByTestId(id).boundingBox(); expect(b!.width).toBeGreaterThanOrEqual(40); expect(b!.x + b!.width).toBeLessThanOrEqual(360); }
+    await expect(page.getByTestId("header-org-identity")).toBeVisible();
+    const org = await page.getByTestId("header-org-identity").boundingBox();
+    const menu = await page.getByTestId("mobile-menu").boundingBox();
+    expect(org!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width - 1); // no overlap
+    await page.getByTestId("mobile-overflow").click();
+    await expect(page.getByTestId("help-open-mobile")).toBeVisible();
   });
 
   test("public page: a shared slot link passes `slot` to the API (the Book links come back with it)", async ({ page }) => {

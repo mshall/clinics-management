@@ -17,7 +17,9 @@ import {
   parseProviderProfileJson,
   profileTriggersVerificationRereview,
   PROVIDER_PROFILE_UPDATED_TOPIC,
+  providerProfileChecks,
   providerProfileCompletenessPercent,
+  type ProviderProfileCheckKey,
   type ProviderProfileJson,
 } from "./provider-profile-schema";
 import type { PutProviderProfileDto } from "./dto/put-provider-profile.dto";
@@ -260,11 +262,12 @@ export class MarketplaceProviderProfileService {
     return { items, page, pageSize, total };
   }
 
-  async completenessForListing(row: {
-    profileJson: unknown;
-    clinicId: string;
-    tenantId: string;
-  }): Promise<number> {
+  async completenessForListing(row: { profileJson: unknown; clinicId: string; tenantId: string }): Promise<number> {
+    return (await this.completenessDetailForListing(row)).percent;
+  }
+
+  /** Percentage and the checks that still fail (same list as the percentage), for the Growth public-profile card. */
+  async completenessDetailForListing(row: { profileJson: unknown; clinicId: string; tenantId: string }): Promise<{ percent: number; missing: ProviderProfileCheckKey[] }> {
     const profile = parseProviderProfileJson(row.profileJson);
     const clinic = await this.prisma.clinic.findUnique({
       where: { id: row.clinicId },
@@ -278,12 +281,13 @@ export class MarketplaceProviderProfileService {
         OR: [{ clinicId: row.clinicId }, { clinicId: null }],
       },
     });
-    return providerProfileCompletenessPercent({
+    const input = {
       profile,
       hasMarketplaceFees: feeCount > 0,
       clinicHasGeo: clinic?.latitude != null && clinic?.longitude != null,
       clinicHasAddress: Boolean(clinic?.addressEn?.trim() && clinic?.addressAr?.trim()),
-    });
+    };
+    return { percent: providerProfileCompletenessPercent(input), missing: providerProfileChecks(input).filter((c) => !c.ok).map((c) => c.key) };
   }
 
   /** GRW-P1-D1: allowed widget origins of the clinic, empty while the widget is disabled. */

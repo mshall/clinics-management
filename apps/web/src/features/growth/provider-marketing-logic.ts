@@ -46,3 +46,10 @@ export const errorCodeOf = (e: unknown): string | null => {
   const b = (e as { body?: { code?: string } } | null)?.body;
   return b?.code ?? null;
 };
+
+/** Which localized sentence an API failure maps to: the feature is switched off (403 FEATURE_DISABLED), the role cannot do it (other 403), or a generic failure. Never the raw English server message. */
+export function marketingErrorKind(e: unknown): "disabled" | "forbidden" | "error" {
+  const x = e as { status?: number; body?: { code?: string; error?: string } } | null;
+  if (x?.status === 403) return x.body?.code === "FEATURE_DISABLED" || x.body?.error === "FEATURE_DISABLED" ? "disabled" : "forbidden";
+  return "error";
+}

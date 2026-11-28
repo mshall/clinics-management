@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/http";
 import type { GrowthAccess, ProfilePreview } from "./growth-api";
 import { useCountShare, useRenderCard, useSocialTemplates, type RenderedCard, type SocialTemplate } from "./provider-marketing-api";
-import { errorCodeOf, pngBlobUrl, refusedCategories, smsUrl, whatsappUrl } from "./provider-marketing-logic";
+import { errorCodeOf, marketingErrorKind, pngBlobUrl, refusedCategories, smsUrl, whatsappUrl } from "./provider-marketing-logic";
+import { LoadFailure } from "./load-failure";
 
 /** GRW-P2-C social content templates: approved wording only; the server renders the card, appends the protected footer and refuses claims. */
 export function SocialTemplates({ clinicId, access, profile }: { clinicId: string; access: GrowthAccess; profile?: ProfilePreview }) {
@@ -43,8 +44,7 @@ export function SocialTemplates({ clinicId, access, profile }: { clinicId: strin
         const what = refusedCategories((e as ApiError).body).map((c) => t(`growth.pm.share.refusedWhat.${c}`, { defaultValue: c }));
         setError(`${t("growth.pm.share.refused")}${what.length ? ` (${what.join(", ")})` : ""}`);
       } else if (code === "SHARE_LINK_REQUIRED") setError(t("growth.pm.share.noLink"));
-      else if (e instanceof ApiError && e.status === 403) setError(code === "FEATURE_DISABLED" || (e.body as { error?: string } | undefined)?.error === "FEATURE_DISABLED" ? t("growth.pm.common.disabled") : t("growth.pm.common.forbidden"));
-      else setError(e instanceof Error ? e.message : t("growth.pm.common.error"));
+      else setError(t(`growth.pm.common.${marketingErrorKind(e)}`));
     }
   };
   const counted = (channel: string) => { if (picked) count.mutate({ templateId: picked.id, clinicId, channel }); };
@@ -70,7 +70,7 @@ export function SocialTemplates({ clinicId, access, profile }: { clinicId: strin
       </CardHeader>
       <CardContent className="space-y-4">
         {templates.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("growth.pm.common.loading")}</p> : null}
-        {templates.isError ? <EmptyState tone="error" compact title={t("growth.pm.common.error")} action={<Button size="sm" variant="outline" onClick={() => void templates.refetch()}>{t("growth.pm.common.retry")}</Button>} /> : null}
+        {templates.isError ? <LoadFailure error={templates.error} onRetry={() => void templates.refetch()} /> : null}
         {templates.isSuccess && templates.data.items.length === 0 ? <EmptyState compact title={t("growth.pm.share.empty")} /> : null}
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {(templates.data?.items ?? []).map((tpl) => (

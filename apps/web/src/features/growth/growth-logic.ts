@@ -1,3 +1,4 @@
+import type { ProfileDoctor, RecommendationDto } from "./growth-api";
 /** Pure helpers of the Growth workspace (no React), unit-tested in growth.node.test.ts. */
 
 export type OriginProblem = "NOT_HTTPS" | "WILDCARD" | "HAS_PATH" | "MALFORMED" | "DUPLICATE" | "TOO_MANY";
@@ -56,3 +57,33 @@ export function lastMonths(n: number, now = new Date()): string[] {
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
   });
 }
+
+type RecAction = RecommendationDto["action"];
+const ACTION_TARGET: Record<RecAction, (clinicId: string) => string> = {
+  availability: (c) => `/clinics/${c}?tab=settings`,
+  profile: (c) => `/clinics/${c}?tab=settings`,
+  bookings: () => "/appointments",
+  links: () => "/kiorex/growth?tab=links",
+  widget: () => "/kiorex/growth?tab=widget",
+  page: () => "/kiorex",
+  visit_types: (c) => `/clinics/${c}?tab=settings`,
+  reviews: () => "/kiorex",
+  verification: () => "/kiorex/growth?tab=verification",
+  share: () => "/kiorex/growth?tab=share",
+  statements: () => "/kiorex/growth?tab=statement",
+};
+
+/** Profile-type steps open the first doctor who still lacks the thing (their Kiorex profile), everything else the screen named by the rule. */
+export function recommendationTarget(r: { id: string; action: RecAction }, clinicId: string, doctors: Array<Pick<ProfileDoctor, "listingId" | "hasPhoto" | "missing" | "languages">> = []): string {
+  const keysFor: Record<string, (d: Pick<ProfileDoctor, "listingId" | "hasPhoto" | "missing" | "languages">) => boolean> = {
+    PROFILE_PHOTO_MISSING: (d) => !d.hasPhoto,
+    PROFILE_BIO_INCOMPLETE: (d) => d.missing.includes("bioEn") || d.missing.includes("bioAr"),
+    ADD_LANGUAGE: (d) => d.languages.length < 2,
+    PROFILE_INCOMPLETE: (d) => d.missing.length > 0,
+  };
+  const need = keysFor[r.id];
+  const doctor = need ? doctors.find(need) : undefined;
+  if (doctor) return `/clinics/${encodeURIComponent(clinicId)}/kiorex-listings/${encodeURIComponent(doctor.listingId)}/profile`;
+  return (ACTION_TARGET[r.action] ?? ACTION_TARGET.profile)(clinicId);
+}
+

@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { effectiveState } from "./growth-insights.service";
 import { buildRecommendations, RECOMMENDATION_IDS, THRESHOLDS_V2, type RecommendationInput } from "./growth-recommendations";
 
 const calm: RecommendationInput = { activeLinks: 2, hasDeskLink: true, widgetEnabled: true, widgetEntitled: true, pageReady: true, liveDoctors: 2, doctorsWithoutAvailability: 0, bookableTypes: 3, avgProfileCompleteness: 95, kiorexBookings30d: 40, cancelled30d: 2, noShow30d: 1, overdueConfirmations: 0 };
@@ -53,14 +54,11 @@ describe("GRW-P2-C recommendations v2: deterministic triggers", () => {
   });
 });
 
-describe("GRW-P2-C recommendation state (dismiss, snooze)", () => {
-  const now = new Date("2026-11-24T00:00:00Z");
-  it("open by default; dismissed and done stay hidden; snooze hides until its date, then the card returns", () => {
-    assert.equal(effectiveState(undefined, now).status, "OPEN");
-    assert.equal(effectiveState({ status: "DISMISSED", until: null }, now).status, "DISMISSED");
-    assert.equal(effectiveState({ status: "DONE", until: null }, now).status, "DONE");
-    assert.equal(effectiveState({ status: "SNOOZED", until: new Date("2026-11-30T00:00:00Z") }, now).status, "SNOOZED");
-    assert.equal(effectiveState({ status: "SNOOZED", until: new Date("2026-11-20T00:00:00Z") }, now).status, "OPEN");
-    assert.equal(effectiveState({ status: "SNOOZED", until: null }, now).status, "OPEN");
+describe("next-step items cannot be hidden (28 Nov 2026)", () => {
+  it("the service has no dismiss, snooze or done path and the list is the rule output untouched", () => {
+    const src = readFileSync(join(__dirname, "growth-insights.service.ts"), "utf8");
+    assert.ok(!/DISMISSED|SNOOZED|setRecommendationState|effectiveState|providerRecommendationState/.test(src.replace(/\/\/.*$/gm, "")));
+    const ctrl = readFileSync(join(__dirname, "../provider-marketing/provider-marketing.controller.ts"), "utf8");
+    assert.ok(!/recommendations\/:id\/state/.test(ctrl));
   });
 });

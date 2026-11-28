@@ -13,7 +13,11 @@ import type { JwtUser } from "../../auth/jwt-user";
 import { AuditService } from "../../audit/audit.service";
 import { EntitlementsService } from "../../entitlements/entitlements.service";
 import { PlanUpgradeRequiredException } from "../../entitlements/plan-upgrade-required.exception";
+import { ClinicBookingPageService } from "../../marketplace/clinic-booking-page.service";
 import { MarketplaceProviderProfileService } from "../../marketplace/marketplace-provider-profile.service";
+import { parseProviderProfileJson, PROVIDER_PROFILE_COMPLETENESS_MIN, type ProviderProfileCheckKey } from "../../marketplace/provider-profile-schema";
+import { normalizeWeekJson } from "../../scheduling/availability-week-schema";
+import { badgeFor } from "../provider-marketing/verification-requests.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { canGrowth, growthLevel, type GrowthAction } from "./growth-access";
 import { growthLimitsFor } from "./growth-plan-limits";
@@ -96,6 +100,7 @@ export class ProviderLinksService {
     private readonly core: ProviderLinkCoreService,
     private readonly entitlements: EntitlementsService,
     @Optional() private readonly profiles?: MarketplaceProviderProfileService,
+    @Optional() private readonly pages?: ClinicBookingPageService,
   ) {}
 
   assert(user: JwtUser, action: GrowthAction): string {
@@ -379,7 +384,7 @@ export class ProviderLinksService {
     const link = await this.loadLink(user, id, "view");
     if (link.ownerScope !== "DOCTOR") throw bad(GROWTH_ERROR.LINK_INVALID, "A digital business card needs a doctor link");
     const n = await this.names(link);
-    const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/;/g, "\;").replace(/,/g, "\\,");
+    const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
     const url = n.slug ? trackedPageUrl(n.slug, link.code) : shortUrl(link.code);
     const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${esc(n.doctorEn ?? n.clinicEn)}`, `N:${esc(n.doctorEn ?? n.clinicEn)};;;;`, `ORG:${esc(n.clinicEn)}`];
     if (n.titleEn) lines.push(`TITLE:${esc(n.titleEn)}`);
@@ -498,16 +503,67 @@ export class ProviderLinksService {
     return this.getWidget(user, clinic.id);
   }
 
-  /** Public profile preview: the booking page exactly as a patient sees it (slug, doctors, visit types). */
-  async profilePreview(user: JwtUser, clinicId: string) {
+  /** Gives the clinic its public page address on first use (the Kiorex tab does the same), so "page not ready" can never wait for a visit to another screen. Best effort: a role that cannot manage the clinic leaves it unset. */
+  async ensureClinicSlug(user: JwtUser, clinicId: string): Promise<string | null> {
     const tenantId = this.assert(user, "view");
     const clinic = await this.clinicFor(tenantId, clinicId);
-    const listings = await this.prisma.marketplaceListing.findMany({
-      where: { tenantId, clinicId: clinic.id, status: ListingStatus.LIVE },
-      select: { clinicianId: true, bookingSlug: true, profileJson: true, clinician: { select: { displayName: true } } },
-      orderBy: { createdAt: "asc" },
+    if (clinic.bookingSlug || !this.pages) return clinic.bookingSlug;
+    try { return (await this.pages.getForClinic(user, clinic.id)).slug; } catch (e) { if (e instanceof ForbiddenException || e instanceof NotFoundException) return null; throw e; }
+  }
+
+  /**
+   * Public profile preview for the Growth workspace: the booking page exactly as a patient sees it. `page` IS the payload of `GET /public/booking-pages/:slug`
+   * (same service call, no `?s=` so no visit is counted), so the card cannot drift from the public page; the extras (completeness and what is missing, rating,
+   * verification badge, hours, languages) come from the same listing, profile and clinic rows.
+   */
+  async profilePreview(user: JwtUser, clinicId: string) {
+    const tenantId = this.assert(user, "view");
+    await this.ensureClinicSlug(user, clinicId);
+    const clinic = await this.clinicFor(tenantId, clinicId);
+    const [listings, types, clinicRow, rating, pending, templates] = await Promise.all([
+      this.prisma.marketplaceListing.findMany({
+        where: { tenantId, clinicId: clinic.id, status: ListingStatus.LIVE },
+        select: { id: true, tenantId: true, clinicId: true, clinicianId: true, bookingSlug: true, profileJson: true, clinician: { select: { displayName: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+      this.prisma.appointmentType.count({ where: { clinicId: clinic.id, isActive: true, marketplaceBookable: true } }),
+      this.prisma.clinic.findFirst({ where: { id: clinic.id, tenantId }, select: { openingTime: true, closingTime: true, locationUrl: true, timezone: true } }),
+      this.prisma.kiorexReview.aggregate({ where: { tenantId, clinicId: clinic.id, moderationStatus: "VISIBLE" }, _avg: { rating: true }, _count: { _all: true } }),
+      this.prisma.providerVerificationUpdateRequest.findMany({ where: { tenantId, clinicId: clinic.id, status: { in: ["SUBMITTED", "NEEDS_INFO"] } }, select: { field: true, status: true } }),
+      this.prisma.clinicianAvailabilityTemplate.findMany({ where: { tenantId, clinicId: clinic.id }, select: { clinicianId: true, weekJson: true } }),
+    ]);
+    let page: Awaited<ReturnType<ClinicBookingPageService["publicPage"]>> | null = null;
+    if (clinic.bookingSlug && this.pages) {
+      try { page = await this.pages.publicPage(clinic.bookingSlug); } catch (e) { if (!(e instanceof NotFoundException)) throw e; }
+    }
+    const weekdaysOf = (clinicianId: string) => {
+      const t = templates.find((x) => x.clinicianId === clinicianId);
+      return t ? normalizeWeekJson(t.weekJson).days.filter((d) => d.slots.length > 0).map((d) => d.weekday) : [];
+    };
+    const detail = this.profiles ? await Promise.all(listings.map((l) => this.profiles!.completenessDetailForListing(l))) : listings.map(() => ({ percent: 0, missing: [] as ProviderProfileCheckKey[] }));
+    const CLINIC_LEVEL = new Set<string>(["fees", "geo", "address"]);
+    const doctors = listings.map((l, i) => {
+      const p = parseProviderProfileJson(l.profileJson);
+      return {
+        clinicianId: l.clinicianId,
+        listingId: l.id,
+        slug: l.bookingSlug,
+        nameEn: p.displayNameEn?.trim() || l.clinician.displayName,
+        nameAr: p.displayNameAr?.trim() || p.displayNameEn?.trim() || l.clinician.displayName,
+        titleEn: p.titleEn ?? null,
+        titleAr: p.titleAr ?? null,
+        specialty: p.specialty ? String(p.specialty) : null,
+        languages: Array.isArray(p.languages) ? p.languages.filter((x): x is string => typeof x === "string") : [],
+        yearsExperience: typeof p.yearsExperience === "number" ? p.yearsExperience : null,
+        hasPhoto: Boolean(p.photoRelativePath?.trim()),
+        weekdays: weekdaysOf(l.clinicianId),
+        completenessPercent: detail[i]!.percent,
+        missing: detail[i]!.missing.filter((k) => !CLINIC_LEVEL.has(k)),
+      };
     });
-    const types = await this.prisma.appointmentType.count({ where: { clinicId: clinic.id, isActive: true, marketplaceBookable: true } });
+    const clinicMissing: string[] = [...new Set(detail.flatMap((d) => d.missing.filter((k) => CLINIC_LEVEL.has(k))))];
+    if (!(clinicRow?.locationUrl ?? "").trim()) clinicMissing.push("mapLink");
+    const percent = doctors.length ? Math.round(doctors.reduce((s, d) => s + d.completenessPercent, 0) / doctors.length) : null;
     return {
       clinicId: clinic.id,
       nameEn: clinic.nameEn,
@@ -515,11 +571,14 @@ export class ProviderLinksService {
       slug: clinic.bookingSlug,
       pageUrl: clinic.bookingSlug ? trackedPageUrl(clinic.bookingSlug, "").replace(/\?s=$/, "") : null,
       bookableVisitTypes: types,
-      doctors: listings.map((l) => {
-        const p = (l.profileJson ?? {}) as { displayNameEn?: string; displayNameAr?: string; titleEn?: string; titleAr?: string };
-        return { clinicianId: l.clinicianId, slug: l.bookingSlug, nameEn: p.displayNameEn?.trim() || l.clinician.displayName, nameAr: p.displayNameAr?.trim() || p.displayNameEn?.trim() || l.clinician.displayName, titleEn: p.titleEn ?? null, titleAr: p.titleAr ?? null };
-      }),
+      doctors,
       ready: Boolean(clinic.bookingSlug) && listings.length > 0 && types > 0,
+      /** The public page payload itself (null while the clinic has no page address yet). */
+      page,
+      completeness: { percent, minPercent: PROVIDER_PROFILE_COMPLETENESS_MIN, clinicMissing },
+      rating: rating._count._all > 0 ? { average: Math.round((rating._avg.rating ?? 0) * 10) / 10, count: rating._count._all } : null,
+      verification: { badge: listings.length ? badgeFor(pending) : "NONE", pendingRequests: pending.length },
+      hours: clinicRow ? { opening: clinicRow.openingTime, closing: clinicRow.closingTime, timezone: clinicRow.timezone } : null,
     };
   }
 }
