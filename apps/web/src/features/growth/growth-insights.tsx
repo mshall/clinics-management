@@ -2,16 +2,15 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowUpRight, CheckCircle2, ExternalLink, TriangleAlert } from "lucide-react";
-import { EmptyState } from "@/brand/ui-kit";
+import { ArrowUpRight, CheckCircle2, TriangleAlert } from "lucide-react";
+import { EmptyState, Skeleton } from "@/brand/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { formatMoneyAmount } from "@/lib/money-display";
 import { localeForLanguage } from "@/lib/locale-display";
-import { useRecommendationState } from "./provider-marketing-api";
-import { usePerformance, useProfilePreview, useRecommendations, useStatement, type GrowthAccess, type OriginStats, type RecommendationDto } from "./growth-api";
-import { isKnownRecommendation, lastMonths, pct } from "./growth-logic";
+import { usePerformance, useProfilePreview, useRecommendations, useStatement, type GrowthAccess, type OriginStats } from "./growth-api";
+import { isKnownRecommendation, lastMonths, pct, recommendationTarget } from "./growth-logic";
 
 function Tile({ label, value, hint, testId }: { label: string; value: string; hint?: string; testId?: string }) {
   return (
@@ -23,33 +22,20 @@ function Tile({ label, value, hint, testId }: { label: string; value: string; hi
   );
 }
 
-const ACTION_TARGET: Record<RecommendationDto["action"], (clinicId: string) => string> = {
-  availability: (c) => `/clinics/${c}?tab=settings`,
-  profile: (c) => `/clinics/${c}?tab=settings`,
-  bookings: () => "/appointments",
-  links: () => "/kiorex/growth",
-  widget: () => "/kiorex/growth?tab=widget",
-  page: (c) => `/clinics/${c}?tab=settings`,
-  visit_types: (c) => `/clinics/${c}?tab=settings`,
-  reviews: () => "/kiorex",
-  verification: () => "/kiorex/growth?tab=verification",
-  share: () => "/kiorex/growth?tab=share",
-  statements: () => "/kiorex/growth?tab=statement",
-};
-
+/** "What to do next": every item stays until the work is done (the rule stops firing). There is deliberately no dismiss, snooze or mark-done: a pending step cannot be hidden. */
 export function Recommendations({ clinicId }: { clinicId: string }) {
   const { t } = useTranslation();
   const q = useRecommendations(clinicId);
+  const profile = useProfilePreview(clinicId);
   const items = (q.data?.items ?? []).filter((r) => isKnownRecommendation(r.id));
-  const state = useRecommendationState();
   return (
-    <Card data-testid="recommendations">
+    <Card data-testid="recommendations" className="min-w-0">
       <CardHeader>
-        <CardTitle className="text-base">{t("growth.rec.title")}</CardTitle>
-        <CardDescription>{t("growth.rec.guardrail")}</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-base">{t("growth.rec.title")}{items.length ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary" data-testid="rec-count">{t("growth.rec.progress", { count: items.length })}</span> : null}</CardTitle>
+        <CardDescription>{t("growth.rec.guardrail")} {items.length ? t("growth.rec.pendingHint") : null}</CardDescription>
       </CardHeader>
       <CardContent>
-        {q.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("growth.loading")}</p> : null}
+        {q.isPending ? <div className="space-y-2" aria-hidden data-testid="rec-skeleton"><Skeleton className="h-14" /><Skeleton className="h-14" /></div> : null}
         {q.isError ? <EmptyState tone="error" compact title={t("growth.loadError")} action={<Button size="sm" variant="outline" onClick={() => void q.refetch()}>{t("growth.retry")}</Button>} /> : null}
         {q.isSuccess && items.length === 0 ? <p className="flex items-center gap-2 text-sm" data-testid="rec-empty"><CheckCircle2 className="size-4 text-emerald-600" aria-hidden />{t("growth.rec.allGood")}</p> : null}
         {items.length ? (
@@ -64,11 +50,7 @@ export function Recommendations({ clinicId }: { clinicId: string }) {
                     {r.window ? <p className="text-xs text-muted-foreground" data-testid={`rec-window-${r.id}`}>{t("growth.pm.rec.window", { window: t(`growth.pm.rec.windows.${r.window}`, { defaultValue: r.window }) })}</p> : null}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  <Button asChild size="sm" variant="outline"><Link to={ACTION_TARGET[r.action](clinicId)}>{t("growth.rec.open")}<ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden /></Link></Button>
-                  <Button size="sm" variant="ghost" onClick={() => state.mutate({ id: r.id, clinicId, status: "SNOOZED", snoozeDays: 7 })} data-testid={`rec-snooze-${r.id}`}>{t("growth.pm.rec.snooze")}</Button>
-                  <Button size="sm" variant="ghost" onClick={() => state.mutate({ id: r.id, clinicId, status: "DISMISSED" })} data-testid={`rec-dismiss-${r.id}`}>{t("growth.pm.rec.dismiss")}</Button>
-                </div>
+                <Button asChild size="sm" variant="outline" className="min-h-9"><Link to={recommendationTarget(r, clinicId, profile.data?.doctors)} data-testid={`rec-open-${r.id}`}>{t("growth.rec.open")}<ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden /></Link></Button>
               </li>
             ))}
           </ul>
@@ -228,40 +210,6 @@ export function StatementSection({ clinicId }: { clinicId: string }) {
               </section>
             ) : null}
             <p className="text-xs text-muted-foreground">{t("growth.statement.dispute")}</p>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function ProfilePreviewCard({ clinicId }: { clinicId: string }) {
-  const { t, i18n } = useTranslation();
-  const isAr = i18n.language.startsWith("ar");
-  const q = useProfilePreview(clinicId);
-  const p = q.data;
-  return (
-    <Card data-testid="profile-preview">
-      <CardHeader>
-        <CardTitle className="text-base">{t("growth.profile.title")}</CardTitle>
-        <CardDescription>{t("growth.profile.hint")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {q.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("growth.loading")}</p> : null}
-        {q.isError ? <EmptyState tone="error" compact title={t("growth.loadError")} action={<Button size="sm" variant="outline" onClick={() => void q.refetch()}>{t("growth.retry")}</Button>} /> : null}
-        {p ? (
-          <>
-            <p className="text-sm font-medium" data-testid="profile-ready" data-ready={String(p.ready)}>{p.ready ? t("growth.profile.ready") : t("growth.profile.notReady")}</p>
-            <div>
-              <h3 className="text-xs font-medium text-muted-foreground">{t("growth.profile.doctors")}</h3>
-              {p.doctors.length ? (
-                <ul className="mt-1 space-y-0.5 text-sm">
-                  {p.doctors.map((d) => <li key={d.clinicianId}>{isAr ? d.nameAr : d.nameEn}{(isAr ? d.titleAr : d.titleEn) ? <span className="text-muted-foreground"> · {isAr ? d.titleAr : d.titleEn}</span> : null}</li>)}
-                </ul>
-              ) : <p className="text-sm text-muted-foreground">{t("growth.profile.noDoctors")}</p>}
-              <p className="mt-1 text-xs text-muted-foreground">{t("growth.profile.types", { count: p.bookableVisitTypes })}</p>
-            </div>
-            {p.pageUrl ? <Button asChild variant="outline" size="sm"><a href={p.pageUrl} target="_blank" rel="noreferrer" data-testid="profile-open">{t("growth.profile.open")}<ExternalLink className="size-4" aria-hidden /></a></Button> : null}
           </>
         ) : null}
       </CardContent>

@@ -80,7 +80,8 @@ export class StatementsService {
       })
       .sort((a, b) => (a.date === b.date ? (a.appointmentId < b.appointmentId ? -1 : 1) : a.date < b.date ? -1 : 1));
     const totals = totalsOf(lines);
-    const currency = charges[0]?.currency ?? "EGP";
+    const own = charges[0]?.currency ? null : await this.prisma.clinic.findFirst({ where: { tenantId, ...(clinicId ? { id: clinicId } : {}) }, orderBy: { createdAt: "asc" }, select: { defaultCurrency: true } });
+    const currency = charges[0]?.currency ?? own?.defaultCurrency ?? "EGP";
     return {
       month,
       zone,

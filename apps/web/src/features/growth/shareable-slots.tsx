@@ -6,10 +6,10 @@ import { EmptyState } from "@/brand/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { ApiError } from "@/lib/http";
 import type { GrowthAccess, ProfilePreview } from "./growth-api";
 import { useShareableSlots, useSlotCard, type SlotCard } from "./provider-marketing-api";
-import { errorCodeOf, pngBlobUrl, slotLabelFor, whatsappUrl } from "./provider-marketing-logic";
+import { errorCodeOf, marketingErrorKind, pngBlobUrl, slotLabelFor, whatsappUrl } from "./provider-marketing-logic";
+import { LoadFailure } from "./load-failure";
 
 /** GRW-P2-C shareable slots: the next free times of one doctor as a card. Nothing is held; a taken time is refused again when the card is made. */
 export function ShareableSlots({ clinicId, access, profile }: { clinicId: string; access: GrowthAccess; profile?: ProfilePreview }) {
@@ -41,7 +41,7 @@ export function ShareableSlots({ clinicId, access, profile }: { clinicId: string
       setCard(null);
       if (errorCodeOf(e) === "SLOT_NO_LONGER_AVAILABLE") { setGone(true); setChosen([]); void slots.refetch(); }
       else if (errorCodeOf(e) === "SHARE_LINK_REQUIRED") setError(t("growth.pm.share.noLink"));
-      else setError(e instanceof ApiError || e instanceof Error ? e.message : t("growth.pm.common.error"));
+      else setError(t(`growth.pm.common.${marketingErrorKind(e)}`));
     }
   };
   const copy = async () => { if (card) { try { await navigator.clipboard.writeText(card.caption); toast.success(t("growth.pm.common.copied")); } catch { toast.error(t("growth.pm.common.error")); } } };
@@ -70,7 +70,7 @@ export function ShareableSlots({ clinicId, access, profile }: { clinicId: string
         </div>
         {!doctors.length ? <EmptyState compact title={t("growth.profile.noDoctors")} /> : null}
         {slots.isPending && clinicianId ? <p role="status" className="text-sm text-muted-foreground">{t("growth.pm.common.loading")}</p> : null}
-        {slots.isError ? <EmptyState tone="error" compact title={t("growth.pm.common.error")} action={<Button size="sm" variant="outline" onClick={() => void slots.refetch()}>{t("growth.pm.common.retry")}</Button>} /> : null}
+        {slots.isError ? <LoadFailure error={slots.error} onRetry={() => void slots.refetch()} /> : null}
         {gone ? <p role="alert" className="rounded-lg border border-destructive p-3 text-sm" data-testid="slots-gone">{t("growth.pm.slots.gone")}</p> : null}
         {slots.data ? (
           <>

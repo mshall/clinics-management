@@ -1,6 +1,5 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from "class-validator";
-import { IsNumberLike } from "../../common/bounded-json";
 import { Lenient } from "../../common/lenient-dto";
 
 /**
@@ -40,14 +39,6 @@ export class SlotCardBodyDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) linkId?: string;
   @ApiPropertyOptional({ enum: ["ar", "en"] }) @IsOptional() @IsString() @MaxLength(10) locale?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() png?: boolean;
-}
-
-/** `POST growth/recommendations/:id/state`. */
-@Lenient()
-export class RecommendationStateBodyDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) clinicId?: string;
-  @ApiPropertyOptional({ enum: ["DISMISSED", "SNOOZED", "DONE", "OPEN"] }) @IsOptional() @IsString() @MaxLength(20) status?: string;
-  @ApiPropertyOptional({ description: "1 to 90 (the service enforces the range)", type: Number }) @IsOptional() @IsNumberLike() snoozeDays?: number;
 }
 
 /** `POST growth/verification-requests` and `POST mobile/growth/verification`. */

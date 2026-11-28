@@ -5958,7 +5958,11 @@
       "ONLINE": "أونلاين (كيوريكس باي)",
       "NONE": "غير مُبلَّغ",
       "CASH_TRANSFER": "تحويل نقدي",
-      "detail": { "BANK_TRANSFER": "تحويل بنكي", "INSTAPAY": "إنستاباي", "CARD_TERMINAL": "ماكينة بطاقات" }
+      "detail": {
+        "BANK_TRANSFER": "تحويل بنكي",
+        "INSTAPAY": "إنستاباي",
+        "CARD_TERMINAL": "ماكينة بطاقات"
+      }
     },
     "dispute": {
       "until": "الاعتراض حتى {{date}}"
@@ -6033,7 +6037,8 @@
       "cashNote_other": "{{count}} زيارة مدفوعة نقدًا في هذا الشهر.",
       "payouts": "المدفوعات",
       "noPayouts": "لا توجد مدفوعات في هذا الشهر.",
-      "bankRef": "مرجع البنك"
+      "bankRef": "مرجع البنك",
+      "print": "طباعة أو حفظ PDF"
     }
   }
 }

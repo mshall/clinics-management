@@ -46,23 +46,31 @@ type CompletenessInput = {
   clinicHasAddress: boolean;
 };
 
-export function providerProfileCompletenessPercent(input: CompletenessInput): number {
+export type ProviderProfileCheckKey =
+  | "displayNameEn" | "displayNameAr" | "specialty" | "bioEn" | "bioAr" | "photo" | "languages" | "yearsExperience" | "education" | "fees" | "geo" | "address" | "amenities";
+
+/** One list of checks feeds both the percentage and the "what is missing" list of the Growth public-profile card, so the two can never disagree. */
+export function providerProfileChecks(input: CompletenessInput): { key: ProviderProfileCheckKey; ok: boolean; weight: number }[] {
   const p = input.profile;
-  const checks: { ok: boolean; weight: number }[] = [
-    { ok: Boolean(p.displayNameEn?.trim()), weight: 8 },
-    { ok: Boolean(p.displayNameAr?.trim()), weight: 8 },
-    { ok: Boolean(p.specialty), weight: 10 },
-    { ok: Boolean(p.bioEn?.trim() && p.bioEn.trim().length >= 40), weight: 9 },
-    { ok: Boolean(p.bioAr?.trim() && p.bioAr.trim().length >= 40), weight: 9 },
-    { ok: Boolean(p.photoRelativePath?.trim()), weight: 12 },
-    { ok: Array.isArray(p.languages) && p.languages.length > 0, weight: 6 },
-    { ok: typeof p.yearsExperience === "number" && p.yearsExperience >= 0, weight: 5 },
-    { ok: Array.isArray(p.education) && p.education.length > 0, weight: 5 },
-    { ok: input.hasMarketplaceFees, weight: 10 },
-    { ok: input.clinicHasGeo, weight: 10 },
-    { ok: input.clinicHasAddress, weight: 5 },
-    { ok: Array.isArray(p.amenities) && p.amenities.length > 0, weight: 3 },
+  return [
+    { key: "displayNameEn", ok: Boolean(p.displayNameEn?.trim()), weight: 8 },
+    { key: "displayNameAr", ok: Boolean(p.displayNameAr?.trim()), weight: 8 },
+    { key: "specialty", ok: Boolean(p.specialty), weight: 10 },
+    { key: "bioEn", ok: Boolean(p.bioEn?.trim() && p.bioEn.trim().length >= 40), weight: 9 },
+    { key: "bioAr", ok: Boolean(p.bioAr?.trim() && p.bioAr.trim().length >= 40), weight: 9 },
+    { key: "photo", ok: Boolean(p.photoRelativePath?.trim()), weight: 12 },
+    { key: "languages", ok: Array.isArray(p.languages) && p.languages.length > 0, weight: 6 },
+    { key: "yearsExperience", ok: typeof p.yearsExperience === "number" && p.yearsExperience >= 0, weight: 5 },
+    { key: "education", ok: Array.isArray(p.education) && p.education.length > 0, weight: 5 },
+    { key: "fees", ok: input.hasMarketplaceFees, weight: 10 },
+    { key: "geo", ok: input.clinicHasGeo, weight: 10 },
+    { key: "address", ok: input.clinicHasAddress, weight: 5 },
+    { key: "amenities", ok: Array.isArray(p.amenities) && p.amenities.length > 0, weight: 3 },
   ];
+}
+
+export function providerProfileCompletenessPercent(input: CompletenessInput): number {
+  const checks = providerProfileChecks(input);
   const total = checks.reduce((s, c) => s + c.weight, 0);
   const earned = checks.filter((c) => c.ok).reduce((s, c) => s + c.weight, 0);
   return Math.round((earned / total) * 100);

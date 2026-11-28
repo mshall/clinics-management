@@ -277,4 +277,32 @@ describe("GRW-P1-D1 provider links (real Postgres)", () => {
     assert.ok(recs.items.some((r) => r.id === "AVAILABILITY_MISSING"), "doctors without availability are flagged");
     assert.ok(recs.items.every((r) => !r.id.match(/UPSELL|TESTIMONIAL|PROMO/)));
   });
+
+  it("the public-profile preview carries the public page payload itself, creates the page address on first use and reports what is missing", async () => {
+    const { links } = w.svc;
+    const pages = w.svc.pages;
+    const prev = await links.profilePreview(w.A.admin, w.A.clinicId);
+    assert.ok(prev.slug, "the address is created on first use, so the card never waits for another screen");
+    assert.ok(prev.page, "page is the public payload");
+    assert.deepEqual(prev.page, await pages.publicPage(prev.slug!), "identical to GET /public/booking-pages/:slug");
+    assert.equal(prev.ready, true);
+    assert.equal(prev.doctors.length, 2);
+    for (const d of prev.doctors) {
+      assert.equal(typeof d.completenessPercent, "number");
+      assert.ok(Array.isArray(d.missing) && !d.missing.includes("fees"), "clinic-level checks are reported once, not per doctor");
+      assert.ok(Array.isArray(d.weekdays));
+    }
+    assert.equal(prev.completeness.minPercent, 80);
+    assert.equal(prev.rating, null, "no verified reviews yet");
+    assert.equal(prev.verification.badge, "VERIFIED");
+    assert.equal(JSON.stringify(prev).includes("patient"), false);
+    // another organisation's clinic is not reachable
+    await assert.rejects(links.profilePreview(w.B.admin, w.A.clinicId));
+  });
+
+  it("performance and the statement use the clinic's own currency when there are no charges (never a hard-coded one)", async () => {
+    const { insights } = w.svc;
+    await prisma.clinic.update({ where: { id: w.B.clinicId }, data: { defaultCurrency: "AED" } });
+    assert.equal((await insights.performance(w.B.admin, { clinicId: w.B.clinicId })).commission.currency, "AED");
+  });
 });

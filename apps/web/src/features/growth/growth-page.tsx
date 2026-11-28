@@ -9,8 +9,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 import { useGrowthAccess, useProfilePreview } from "./growth-api";
-import { PerformanceSection, ProfilePreviewCard, Recommendations, StatementSection } from "./growth-insights";
+import { PerformanceSection, Recommendations, StatementSection } from "./growth-insights";
+import { PublicProfileCard } from "./public-profile-card";
 import { CommissionStatements } from "./commission-statements";
+import { CommissionSettlement } from "./commission-settlement";
+import { GrowthSummary } from "./growth-summary";
 import { LinksSection } from "./links-table";
 import { ShareableSlots } from "./shareable-slots";
 import { SocialTemplates } from "./social-templates";
@@ -68,13 +71,18 @@ export function GrowthPage() {
       {access.isError ? (
         <EmptyState tone="error" title={t("growth.loadError")} action={<Button variant="outline" size="sm" onClick={() => void access.refetch()}>{t("growth.retry")}</Button>} />
       ) : null}
+      {a?.can.view && clinics.isError ? (
+        <EmptyState tone="error" title={t("growth.loadError")} action={<Button variant="outline" size="sm" onClick={() => void clinics.refetch()} data-testid="growth-clinics-retry">{t("growth.retry")}</Button>} />
+      ) : null}
+      {a?.can.view && clinics.isSuccess && clinics.data.length === 0 ? <EmptyState title={t("growth.noClinic")} /> : null}
       {a && !a.can.view ? <EmptyState title={t("growth.forbidden")} description={t(`growth.roles.${a.level}`)} /> : null}
 
       {a?.can.view && clinicId ? (
         <>
-          <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+          <GrowthSummary clinicId={clinicId} />
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <Recommendations clinicId={clinicId} />
-            <ProfilePreviewCard clinicId={clinicId} />
+            <PublicProfileCard clinicId={clinicId} />
           </div>
           <Tabs value={tab} onValueChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", v); return n; }, { replace: true })}>
             <TabsList aria-label={t("growth.title")}>
@@ -85,7 +93,7 @@ export function GrowthPage() {
             <TabsContent value="slots" className="mt-4"><ShareableSlots clinicId={clinicId} access={a} profile={profile.data} /></TabsContent>
             <TabsContent value="widget" className="mt-4"><WidgetSettings clinicId={clinicId} access={a} profile={profile.data} /></TabsContent>
             <TabsContent value="performance" className="mt-4"><PerformanceSection clinicId={clinicId} access={a} /></TabsContent>
-            <TabsContent value="statement" className="mt-4 space-y-4"><StatementSection clinicId={clinicId} /><CommissionStatements clinicId={clinicId} access={a} /></TabsContent>
+            <TabsContent value="statement" className="mt-4 space-y-4"><StatementSection clinicId={clinicId} /><CommissionStatements clinicId={clinicId} access={a} /><CommissionSettlement clinicId={clinicId} /></TabsContent>
             <TabsContent value="verification" className="mt-4"><VerificationRequests clinicId={clinicId} access={a} /></TabsContent>
             <TabsContent value="companies" className="mt-4"><B2bReferral clinicId={clinicId} access={a} /></TabsContent>
           </Tabs>

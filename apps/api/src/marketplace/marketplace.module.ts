@@ -122,6 +122,6 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     KiorexConnectService,
     KiorexFrontDoorService,
   ],
-  exports: [MarketplaceListingService, PlatformIntegrationClientService, MarketplaceProviderProfileService],
+  exports: [MarketplaceListingService, PlatformIntegrationClientService, MarketplaceProviderProfileService, ClinicBookingPageService],
 })
 export class MarketplaceModule {}

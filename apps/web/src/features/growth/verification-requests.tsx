@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { BadgeCheck, Hourglass } from "lucide-react";
-import { EmptyState } from "@/brand/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { GrowthAccess } from "./growth-api";
 import { useAddVerificationEvidence, useCreateVerification, useVerificationRequests, useWithdrawVerification, type VerificationField } from "./provider-marketing-api";
-import { errorCodeOf, needsEvidence, parseEvidence } from "./provider-marketing-logic";
+import { errorCodeOf, marketingErrorKind, needsEvidence, parseEvidence } from "./provider-marketing-logic";
+import { LoadFailure } from "./load-failure";
 
 const FIELDS: VerificationField[] = ["LICENSE_NUMBER", "SPECIALTY", "ADDRESS", "DISPLAY_NAME", "PHOTO", "DOCUMENT"];
 
@@ -39,7 +39,8 @@ export function VerificationRequests({ clinicId, access }: { clinicId: string; a
       setValue("");
       setEvidence("");
     } catch (e) {
-      setError(errorCodeOf(e) === "VERIFICATION_REQUEST_STATE" ? t("growth.pm.verification.open") : t("growth.pm.verification.invalid"));
+      const kind = marketingErrorKind(e);
+      setError(errorCodeOf(e) === "VERIFICATION_REQUEST_STATE" ? t("growth.pm.verification.open") : kind !== "error" ? t(`growth.pm.common.${kind}`) : t("growth.pm.verification.invalid"));
     }
   };
   const badge = list.data?.badge ?? "VERIFIED";
@@ -52,7 +53,7 @@ export function VerificationRequests({ clinicId, access }: { clinicId: string; a
       </CardHeader>
       <CardContent className="space-y-4">
         {list.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("growth.pm.common.loading")}</p> : null}
-        {list.isError ? <EmptyState tone="error" compact title={t("growth.pm.common.error")} action={<Button size="sm" variant="outline" onClick={() => void list.refetch()}>{t("growth.pm.common.retry")}</Button>} /> : null}
+        {list.isError ? <LoadFailure error={list.error} onRetry={() => void list.refetch()} /> : null}
         {list.data ? (
           <p className="flex items-start gap-2 rounded-lg border p-3 text-sm" data-testid="verification-badge" data-badge={badge}>
             {badge === "VERIFIED" ? <BadgeCheck className="mt-0.5 size-4 text-emerald-600" aria-hidden /> : <Hourglass className="mt-0.5 size-4 text-amber-600" aria-hidden />}

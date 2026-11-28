@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable, Optional } from "@nestjs/common";
-import { AppointmentStatus, ListingStatus, ProviderRecommendationStatus, ReferralLinkOwnerScope, ReferralLinkStatus } from "@prisma/client";
+import { Injectable, Optional } from "@nestjs/common";
+import { AppointmentStatus, ListingStatus, ReferralLinkOwnerScope, ReferralLinkStatus } from "@prisma/client";
 import type { JwtUser } from "../../auth/jwt-user";
 import { EntitlementsService } from "../../entitlements/entitlements.service";
 import { MarketplaceProviderProfileService } from "../../marketplace/marketplace-provider-profile.service";
@@ -45,7 +45,9 @@ export class GrowthInsightsService {
     const facts: AppointmentFacts[] = appts.map((a) => ({ ...a, feeAmount: Number(a.feeAmount) }));
     const perf = buildPerformance(facts, { visits: daily._sum.visits ?? 0, bookings: daily._sum.bookings ?? 0, attended: daily._sum.attended ?? 0 });
     const byMonth = new Map<string, { month: string; amount: number; charges: number }>();
-    let currency = "EGP";
+    // Currency of the clinic (its own default) until a charge says otherwise; never a hard-coded one.
+    const own = await this.prisma.clinic.findFirst({ where: { tenantId, ...(q.clinicId ? { id: q.clinicId } : {}) }, orderBy: { createdAt: "asc" }, select: { defaultCurrency: true } });
+    let currency = own?.defaultCurrency ?? charges[0]?.currency ?? "EGP";
     for (const c of charges) {
       currency = c.currency || currency;
       const month = c.attendedAt.toISOString().slice(0, 7);
@@ -72,6 +74,7 @@ export class GrowthInsightsService {
   async recommendations(user: JwtUser, q: { clinicId?: string } = {}) {
     const tenantId = this.links.assert(user, "view");
     const access = await this.links.access(user);
+    if (q.clinicId) await this.links.ensureClinicSlug(user, q.clinicId);
     const clinicWhere = q.clinicId ? { clinicId: q.clinicId } : {};
     const now = new Date();
     const since = new Date(now.getTime() - 30 * 86_400_000);
@@ -118,35 +121,9 @@ export class GrowthInsightsService {
       doctorsSingleLanguage: profiles.filter((p) => (p.languages?.length ?? 0) < 2).length,
       ...extra,
     });
-    const states = await this.prisma.providerRecommendationState.findMany({ where: { tenantId, clinicId: q.clinicId ?? "" } });
-    const stateBy = new Map(states.map((s) => [s.key, s]));
-    const items = all
-      .map((r) => ({ ...r, state: effectiveState(stateBy.get(r.id), now) }))
-      .filter((r) => r.state.status === "OPEN");
-    const hidden = all.length - items.length;
-    return { items, hidden, catalogue: RECOMMENDATION_IDS.length, guardrail: "Recommendations never suggest extra procedures, patient-facing price pressure or testimonial tactics. Only verified Kiorex reviews are shown. Each card shows the data window it looked at and never promises a result." };
-  }
-
-  /** Dismiss, snooze (1 to 90 days), mark done or reopen one recommendation of one clinic. Persisted per clinic; the rule can still reappear after a snooze ends. */
-  async setRecommendationState(user: JwtUser, id: string, body: { clinicId?: string; status?: string; snoozeDays?: number }) {
-    const tenantId = this.links.assert(user, "update");
-    if (!(RECOMMENDATION_IDS as readonly string[]).includes(id)) throw new BadRequestException({ code: "RECOMMENDATION_UNKNOWN", message: "Unknown recommendation" });
-    const status = String(body.status ?? "").toUpperCase();
-    if (!(["DISMISSED", "SNOOZED", "DONE", "OPEN"] as const).includes(status as never)) throw new BadRequestException({ code: "RECOMMENDATION_STATE_INVALID", message: "status must be DISMISSED, SNOOZED, DONE or OPEN" });
-    const clinic = await this.prisma.clinic.findFirst({ where: { id: body.clinicId ?? "", tenantId }, select: { id: true } });
-    if (!clinic) throw new BadRequestException({ code: "RECOMMENDATION_STATE_INVALID", message: "clinicId is required" });
-    let until: Date | null = null;
-    if (status === "SNOOZED") {
-      const days = Math.round(Number(body.snoozeDays ?? 7));
-      if (!Number.isFinite(days) || days < 1 || days > 90) throw new BadRequestException({ code: "RECOMMENDATION_STATE_INVALID", message: "snoozeDays must be 1 to 90" });
-      until = new Date(Date.now() + days * 86_400_000);
-    }
-    const row = await this.prisma.providerRecommendationState.upsert({
-      where: { clinicId_key: { clinicId: clinic.id, key: id } },
-      update: { status: status as ProviderRecommendationStatus, until, updatedBy: user.userId },
-      create: { tenantId, clinicId: clinic.id, key: id, status: status as ProviderRecommendationStatus, until, updatedBy: user.userId },
-    });
-    return { id: row.key, status: row.status, until: row.until?.toISOString() ?? null };
+    // Founder rule (28 Nov 2026): a next-step item leaves the list only when the work is done (the rule stops firing). No dismiss, no snooze, no "done" button:
+    // stored states of older versions are ignored, so nothing stays hidden while the facts still say it is pending.
+    return { items: all, catalogue: RECOMMENDATION_IDS.length, guardrail: "Recommendations never suggest extra procedures, patient-facing price pressure or testimonial tactics. Only verified Kiorex reviews are shown. Each card shows the data window it looked at and never promises a result." };
   }
 
   /** Facts for the GRW-P2-C rules. Counts only. */
@@ -174,14 +151,6 @@ export class GrowthInsightsService {
       maxActiveLinks: plan.maxActiveLinks,
     };
   }
-}
-
-type RecState = { status: ProviderRecommendationStatus; until: Date | null } | undefined;
-/** DISMISSED and DONE hide the card; SNOOZED hides it until `until`. Pure (tested). */
-export function effectiveState(row: RecState, now: Date): { status: "OPEN" | "DISMISSED" | "SNOOZED" | "DONE"; until: string | null } {
-  if (!row || row.status === "OPEN") return { status: "OPEN", until: null };
-  if (row.status === "SNOOZED") return row.until && row.until.getTime() > now.getTime() ? { status: "SNOOZED", until: row.until.toISOString() } : { status: "OPEN", until: null };
-  return { status: row.status, until: null };
 }
 
 /** A weekly template counts when any day lists at least one slot. */

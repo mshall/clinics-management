@@ -5,7 +5,7 @@ import { JwtAuthGuard } from "../../auth/jwt-auth.guard";
 import type { JwtUser } from "../../auth/jwt-user";
 import { FeatureGuard, RequiresFeature } from "../../feature-flags/feature-flags-public";
 import { GrowthInsightsService } from "../provider-links/growth-insights.service";
-import { RecommendationStateBodyDto, SlotCardBodyDto, SocialRenderBodyDto, SocialShareBodyDto, VerificationCreateBodyDto, VerificationEvidenceBodyDto } from "./provider-marketing.dto";
+import { SlotCardBodyDto, SocialRenderBodyDto, SocialShareBodyDto, VerificationCreateBodyDto, VerificationEvidenceBodyDto } from "./provider-marketing.dto";
 import { PosterPdfService } from "./poster-pdf.service";
 import { ShareableSlotsService } from "./shareable-slots.service";
 import { SocialTemplatesService } from "./social-templates.service";
@@ -62,14 +62,6 @@ export class ProviderMarketingController {
   slotCard(@CurrentUser() u: JwtUser, @Body() body: SlotCardBodyDto) {
     return this.slots.card(u, body ?? {});
   }
-
-  @RequiresFeature("growth.provider_marketing_v2")
-  @Post("growth/recommendations/:id/state")
-  @ApiOperation({ summary: "Dismiss, snooze (1 to 90 days), mark done or reopen one recommendation of a clinic" })
-  recommendationState(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() body: RecommendationStateBodyDto) {
-    return this.insights.setRecommendationState(u, id, body ?? {});
-  }
-
   @Get("growth/verification-requests")
   @ApiOperation({ summary: "Verification update requests of the organisation, with the badge state (VERIFIED or UPDATE_UNDER_REVIEW)" })
   verificationList(@CurrentUser() u: JwtUser, @Query("clinicId") clinicId?: string) {

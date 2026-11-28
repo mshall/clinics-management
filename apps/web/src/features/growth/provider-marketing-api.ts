@@ -48,11 +48,3 @@ export const useStatementExports = (month: string) => useQuery({ queryKey: key("
 export function downloadStatement(month: string, kind: "csv" | "pdf", clinicId?: string) {
   return apiDownload(`/api/v1/billing/kiorex/statements/${month}.${kind}${clinicId ? `?clinicId=${encodeURIComponent(clinicId)}` : ""}`, `kiorex-statement-${month}.${kind}`);
 }
-
-export function useRecommendationState() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { id: string; clinicId: string; status: "DISMISSED" | "SNOOZED" | "DONE" | "OPEN"; snoozeDays?: number }) => apiPost<{ id: string; status: string }>(`/api/v1/growth/recommendations/${encodeURIComponent(v.id)}/state`, { clinicId: v.clinicId, status: v.status, snoozeDays: v.snoozeDays }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["growth", "recs"] }),
-  });
-}

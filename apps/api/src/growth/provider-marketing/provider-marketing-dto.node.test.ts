@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import { BadRequestException } from "@nestjs/common";
 import { isLenient, AppValidationPipe } from "../../common/lenient-dto";
 import {
-  RecommendationStateBodyDto,
   SlotCardBodyDto,
   SocialRenderBodyDto,
   SocialShareBodyDto,
@@ -19,7 +18,7 @@ const rejects = (fn: () => Promise<unknown>) => assert.rejects(fn, BadRequestExc
 
 describe("provider marketing DTOs (GRW-P2-C)", () => {
   it("are lenient and drop service-only fields a client must never set", async () => {
-    for (const d of [SocialRenderBodyDto, SocialShareBodyDto, SlotCardBodyDto, RecommendationStateBodyDto, VerificationCreateBodyDto, VerificationEvidenceBodyDto, VerificationDecisionBodyDto]) assert.equal(isLenient(d), true);
+    for (const d of [SocialRenderBodyDto, SocialShareBodyDto, SlotCardBodyDto, VerificationCreateBodyDto, VerificationEvidenceBodyDto, VerificationDecisionBodyDto]) assert.equal(isLenient(d), true);
     const out = await run(SocialRenderBodyDto, { templateId: "t", noLinkCreate: false, selfOnly: false, now: "2030-01-01", extra: 1 });
     assert.deepEqual(plain(out), { templateId: "t" });
     const card = await run(SlotCardBodyDto, { startsAt: ["2030-01-01T10:00:00Z"], selfOnly: false, now: "x" });
@@ -27,7 +26,7 @@ describe("provider marketing DTOs (GRW-P2-C)", () => {
   });
 
   it("an empty body is accepted (the service raises its stable required-field code)", async () => {
-    for (const d of [SocialRenderBodyDto, SocialShareBodyDto, SlotCardBodyDto, VerificationCreateBodyDto, VerificationEvidenceBodyDto, VerificationDecisionBodyDto, RecommendationStateBodyDto]) await run(d, {});
+    for (const d of [SocialRenderBodyDto, SocialShareBodyDto, SlotCardBodyDto, VerificationCreateBodyDto, VerificationEvidenceBodyDto, VerificationDecisionBodyDto]) await run(d, {});
   });
 
   it("render and share reject mistyped and oversized fields", async () => {
@@ -45,13 +44,6 @@ describe("provider marketing DTOs (GRW-P2-C)", () => {
     await rejects(() => run(SlotCardBodyDto, { startsAt: Array.from({ length: 21 }, () => "2030-01-01T10:00:00Z") }));
     await rejects(() => run(SlotCardBodyDto, { startsAt: ["x".repeat(41)] }));
     await run(SlotCardBodyDto, { startsAt: ["2030-01-01T10:00:00Z", "2030-01-01T11:00:00Z"] });
-  });
-
-  it("recommendation state: snoozeDays must be numeric", async () => {
-    await rejects(() => run(RecommendationStateBodyDto, { snoozeDays: "soon" }));
-    await rejects(() => run(RecommendationStateBodyDto, { status: 3 }));
-    await run(RecommendationStateBodyDto, { clinicId: "c", status: "SNOOZED", snoozeDays: 7 });
-    await run(RecommendationStateBodyDto, { clinicId: "c", status: "SNOOZED", snoozeDays: "7" });
   });
 
   it("verification: evidence is a bounded list of strings, values are bounded", async () => {
