@@ -74,7 +74,7 @@ export async function ensureKxE2eOrg(prisma: PrismaClient, ownerPassword: string
   const ownerHash = await bcrypt.hash(ownerPassword, 10);
   const owner = await prisma.user.findFirst({ where: { tenantId: tenant.id, email: KX_E2E_OWNER_EMAIL } });
   if (owner) {
-    await prisma.user.update({ where: { id: owner.id }, data: { passwordHash: ownerHash, isTenantOwner: true } });
+    await prisma.user.update({ where: { id: owner.id }, data: { passwordHash: ownerHash, isTenantOwner: true, deactivatedAt: null } });
   } else {
     await prisma.user.create({
       data: { tenantId: tenant.id, email: KX_E2E_OWNER_EMAIL, passwordHash: ownerHash, displayName: "[TEST] KX E2E Owner", role: UserRole.GROUP_ADMIN, isTenantOwner: true },
@@ -87,6 +87,8 @@ export async function ensureKxE2eOrg(prisma: PrismaClient, ownerPassword: string
     (await prisma.user.create({
       data: { tenantId: tenant.id, email: KX_E2E_DOCTOR_EMAIL, passwordHash: await bcrypt.hash(randomBytes(32).toString("hex"), 10), displayName: "Dr KX E2E Test", role: UserRole.PHYSICIAN },
     }));
+  // a retired throwaway organisation comes back on ensure: only THIS tenant's users are reactivated
+  await prisma.user.updateMany({ where: { tenantId: tenant.id, deactivatedAt: { not: null } }, data: { deactivatedAt: null } });
   await prisma.clinicianVerification.upsert({
     where: { userId: doctor.id },
     create: { userId: doctor.id, tenantId: tenant.id, status: VerificationStatus.VERIFIED, specialty: ClinicalSpecialty.GENERAL_MEDICINE, verifiedSpecialty: ClinicalSpecialty.GENERAL_MEDICINE, syndicateNumber: "KXE2E-TEST-001", titleEn: "Test general practitioner", titleAr: "ممارس عام تجريبي", documentKeys: [], reviewedAt: new Date() },
