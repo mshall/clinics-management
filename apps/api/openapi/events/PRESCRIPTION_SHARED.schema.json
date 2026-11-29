@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/PRESCRIPTION_SHARED.schema.json",
+  "title": "PRESCRIPTION_SHARED",
+  "description": "Prescription of a signed encounter shared with the patient app after consent. Not in KX-09 §04.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "kiorly-extra",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "PRESCRIPTION_SHARED"
+    },
+    "aggregateType": {
+      "enum": [
+        "Encounter",
+        "Record"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "patientId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "const": "PRESCRIPTIONS"
+        },
+        "encounterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "appointmentId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional (1.13.0): the Clinic appointment of the visit the prescription was written in. Kiorex uses it to link a downstream pharmacy order to the visit; absent = Kiorex infers the visit (same patient and clinic, attended, within 7 days). An id only, never clinical content."
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Optional structured Rx lines (additive, 1.12.0); the signed PDF stays the legal document. 1.15.0 adds the optional strength, form, route, quantity, quantityUnit, refills and quantitySource: when `quantity` is absent the issuer did not state one and consumers must not invent it.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "dose": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "frequency": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "durationDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "activeIngredient": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "strength": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "form": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "route": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "quantity": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Units to dispense as written by the prescriber or derived from dose, frequency and duration (see quantitySource)."
+              },
+              "quantityUnit": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "refills": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "quantitySource": {
+                "enum": [
+                  "PRESCRIBER",
+                  "DERIVED",
+                  "UNSPECIFIED"
+                ]
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional (1.15.0): last instant the prescription may be dispensed, set by the issuer or its market policy."
+        },
+        "validityDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650,
+          "description": "Optional (1.15.0): validity length counted from signedAt, when the issuer states days instead of a date."
+        },
+        "prescriber": {
+          "type": "object",
+          "description": "Prescriber identity as the issuing Clinic holds it (additive, 1.15.0).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "nameAr": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "licenceNo": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Professional licence or syndicate number as entered and verified in the Clinic."
+            },
+            "licenceVerified": {
+              "type": "boolean",
+              "description": "True only when the Clinic verified the licence (VERIFIED status)."
+            },
+            "profession": {
+              "type": "string"
+            },
+            "specialty": {
+              "type": "string"
+            },
+            "facility": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "nameAr": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        },
+        "pdf": {
+          "type": "object",
+          "description": "Signed expiring public link to the Rx PDF (additive, 1.1.0); fetch it into the patient vault before expiresAt.",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "url",
+            "expiresAt"
+          ]
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "patientId",
+        "scope",
+        "encounterId",
+        "clinicId",
+        "signedAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

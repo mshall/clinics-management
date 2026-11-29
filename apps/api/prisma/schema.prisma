@@ -2412,6 +2412,10 @@ model EncounterMedication {
   frequency            String?
   duration             String?
   instructions         String?
+  /// ERX P0-5 — only what the doctor entered; never derived or defaulted. Absent quantity travels as quantitySource UNSPECIFIED.
+  quantity             Int?
+  quantityUnit         String?
+  refills              Int?
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 

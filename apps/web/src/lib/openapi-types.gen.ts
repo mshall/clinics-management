@@ -13728,6 +13728,9 @@ export interface components {
             frequency?: Record<string, never> | null;
             duration?: Record<string, never> | null;
             instructions?: Record<string, never> | null;
+            quantity?: number | null;
+            quantityUnit?: string | null;
+            refills?: number | null;
         };
         EncounterDocumentDto: {
             id: string;
@@ -13843,6 +13846,12 @@ export interface components {
             instructions?: string;
             /** @description Required when CL-02 alerts are major or contraindicated */
             safetyOverrideReason?: string;
+            /** @description Units to dispense, as written by the doctor. Leave empty when not stated: it is never derived. */
+            quantity?: number;
+            /** @example tablet */
+            quantityUnit?: string;
+            /** @description Number of refills allowed (0 to 24) */
+            refills?: number;
         };
         AddDiagnosisDto: {
             /** @example I10 */

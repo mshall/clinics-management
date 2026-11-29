@@ -47,6 +47,15 @@ export class EncounterMedicationDto {
 
   @ApiPropertyOptional({ nullable: true })
   instructions!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  quantity?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  quantityUnit?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  refills?: number | null;
 }
 
 export class EncounterDocumentDto {

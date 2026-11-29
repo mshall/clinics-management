@@ -12,7 +12,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtlDays, rxWebBase } from "./rx-verification-token";
 import { prescriptionPdfSections, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
 import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
-import { loadSnapshotSource, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
+import { loadSnapshotSource, prescriptionIssuedData, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
 
 export const RX_READY_TEMPLATE_KEY = "prescription_ready";
 
@@ -201,12 +201,15 @@ export class RxShareService {
     if (enc.patient.isSample) {
       throw new ConflictException({ message: "Sample patients cannot be handed off", errorCode: "RX_HANDOFF_SAMPLE" });
     }
+    const { snap } = await this.prepareIssue(enc, viewer, "HANDOFF");
+    // One hand-off per snapshot VERSION: an amend + re-sign is a new version and re-issues the event (v1 keeps prescriptionId = encounterId for backward compatibility).
+    const prescriptionId = snap.version === 1 ? enc.id : `${enc.id}:v${snap.version}`;
     const existing = await this.prisma.outboxEvent.findFirst({
-      where: { tenantId, type: OUTBOX_EVENT.PRESCRIPTION_ISSUED, aggregateType: "Prescription", aggregateId: enc.id },
+      where: { tenantId, type: OUTBOX_EVENT.PRESCRIPTION_ISSUED, aggregateType: "Prescription", aggregateId: prescriptionId },
       select: { id: true, status: true, createdAt: true },
     });
     if (existing) {
-      return { handedOff: true, alreadyHandedOff: true, eventId: existing.id, status: existing.status };
+      return { handedOff: true, alreadyHandedOff: true, eventId: existing.id, status: existing.status, version: snap.version };
     }
     const consentToken = await this.recordShare.consentTokenFor(tenantId, enc.patientId, RecordShareScope.PRESCRIPTIONS);
     if (!consentToken) {
@@ -215,31 +218,20 @@ export class RxShareService {
         errorCode: "RX_HANDOFF_NO_CONSENT",
       });
     }
-    const { snap } = await this.prepareIssue(enc, viewer, "HANDOFF");
-    const issuedAt = snap.issuedAt;
+    // Everything in the event (identity, validity, quantities) is read from the immutable snapshot, never from the live visit; contracts 1.15.0.
     const eventId = await this.outbox.enqueueEvent({
       tenantId,
       type: OUTBOX_EVENT.PRESCRIPTION_ISSUED,
       aggregateType: "Prescription",
-      aggregateId: enc.id,
-      payload: {
-        prescriptionId: enc.id,
+      aggregateId: prescriptionId,
+      payload: prescriptionIssuedData(snap, {
+        prescriptionId,
         encounterId: enc.id,
         clinicId: enc.clinicId,
         patientRef: enc.patientId,
         prescriberId: enc.clinicianId,
         consentToken,
-        issuedAt: issuedAt.toISOString(),
-        // Items come from the immutable snapshot (what was issued), not the live visit.
-        items: this.printedFrom(snap, null).items.map((m) => ({
-          activeIngredient: m.ingredients[0] ?? m.brand,
-          drugName: m.brand,
-          ...(m.strength ? { strength: m.strength } : {}),
-          ...(m.dosage ? { dose: m.dosage } : {}),
-          // The clinic Rx has no pack count; Pharmacy confirms quantity at dispensing (KPRX).
-          quantity: 1,
-        })),
-      },
+      }),
     });
     await this.audit.recordEvent({
       tenantId,
@@ -250,7 +242,7 @@ export class RxShareService {
       resourceId: enc.id,
       metadata: { patientId: enc.patientId, outboxEventId: eventId, items: enc.medications.length, snapshotId: snap.id, version: snap.version },
     });
-    return { handedOff: true, alreadyHandedOff: false, eventId, status: "PENDING" };
+    return { handedOff: true, alreadyHandedOff: false, eventId, status: "PENDING", version: snap.version };
   }
 
   /** One answer for "no such token", whatever the reason (malformed, unknown, not usable): nothing to enumerate. */
