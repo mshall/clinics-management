@@ -103,6 +103,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "clinic-ai/clinic-ai.controller.ts": { kind: "mixed", entitlement: "ai_scribe", minDecorators: 4 },
   "clinical/clinical.controller.ts": { kind: "gated", entitlement: "mod_clinical" },
   "clinical/rx-share.controller.ts": { kind: "open" },
+  "clinical/lab-orders.controller.ts": { kind: "mixed", entitlement: "mod_clinical", minDecorators: 1 }, // L-P1-1: staff routes gated by mod_clinical; the public verify route in the same file is open (token + throttle)
   "cohorts/public-cohorts.controller.ts": { kind: "open" },
   "clinician-verification/clinician-verification.controller.ts": { kind: "open" },
   "clinician-verification/profession.controller.ts": { kind: "open" },
@@ -150,6 +151,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "kiorex/kiorex-billing-charges.controller.ts": { kind: "open" },
   "kiorex/commission-decisions.controller.ts": { kind: "open" },
   "marketplace/marketplace.controller.ts": { kind: "webhook" },
+  "marketplace/marketplace-lab-events.controller.ts": { kind: "webhook" }, // L-P1-1: signed Kiorex lab events (HMAC marketplace client)
   "promotions/promotions.controller.ts": { kind: "open" }, // GRW-P2-S: gated by the flag clinic.provider_credit_v2 and the owner and admin roles in the controller
   "promotions/promotions-marketplace.controller.ts": { kind: "webhook" }, // GRW-P2-S: signed Kiorex commands (HMAC marketplace client)
   "marketplace/marketplace-referral-links.controller.ts": { kind: "webhook" }, // HMAC marketplace client (link registry lookup for Kiorex), same guard as marketplace.controller.ts

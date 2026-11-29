@@ -19899,6 +19899,626 @@
         ]
       }
     },
+    "/clinical/lab-orders/catalogue": {
+      "get": {
+        "operationId": "LabOrdersController_catalogue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search the Clinic's service catalogue with its LOINC / lab-code mapping (mapped first)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/catalogue/{catalogItemId}/mapping": {
+      "put": {
+        "operationId": "LabOrdersController_mapping",
+        "parameters": [
+          {
+            "name": "catalogItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabMappingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the LOINC number / lab test code of a catalogue item (provenance MANUAL, audited)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/eligible-labs": {
+      "get": {
+        "operationId": "LabOrdersController_eligibleLabs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Laboratories the doctor may choose (verified by Kiorex). Empty = leave the choice to the patient",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/duplicate-check": {
+      "post": {
+        "operationId": "LabOrdersController_duplicateCheck",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open orders of the same patient that already cover any of these tests",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/critical": {
+      "get": {
+        "operationId": "LabOrdersController_critical",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Critical lab alerts that passed the acknowledgement deadline (ids and level only, never values)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/critical/{id}/acknowledge": {
+      "post": {
+        "operationId": "LabOrdersController_ackCritical",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckCriticalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The doctor acknowledges a critical result (audited, idempotent)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/patients/{patientId}/results": {
+      "get": {
+        "operationId": "LabOrdersController_patientResults",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Received lab reports of a patient (withdrawn ones are kept and marked)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/patients/{patientId}/analytes": {
+      "get": {
+        "operationId": "LabOrdersController_analytes",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Analytes with numeric history",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/patients/{patientId}/trend": {
+      "get": {
+        "operationId": "LabOrdersController_trend",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "analyteKey",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trend of one analyte; only values with the same unit and method share a series",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/results/{importId}/follow-up": {
+      "post": {
+        "operationId": "LabOrdersController_followUp",
+        "parameters": [
+          {
+            "name": "importId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Link a follow-up appointment (booked through the appointment API) to a received report",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders": {
+      "get": {
+        "operationId": "LabOrdersController_list",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "encounterId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lab orders (with lab-side status and result counts)",
+        "tags": [
+          "lab-orders"
+        ]
+      },
+      "post": {
+        "operationId": "LabOrdersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLabOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a DRAFT electronic lab order (tests from the catalogue; free text is allowed and flagged unmapped)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/{id}": {
+      "get": {
+        "operationId": "LabOrdersController_one",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Order with its snapshot versions, received results and critical alerts",
+        "tags": [
+          "lab-orders"
+        ]
+      },
+      "patch": {
+        "operationId": "LabOrdersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLabOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit a draft (not yet issued)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/{id}/issue": {
+      "post": {
+        "operationId": "LabOrdersController_issue",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueLabOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue the order: verified prescriber, consent, policy and duplicate checks, immutable snapshot, LabOrderIssued on the outbox. Idempotent",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/{id}/amend": {
+      "post": {
+        "operationId": "LabOrdersController_amend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendLabOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Amend an issued order: version N+1, version N superseded, its token revoked, LabOrderSuperseded + LabOrderIssued",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/{id}/cancel": {
+      "post": {
+        "operationId": "LabOrdersController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelLabOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel an issued order: token revoked for real, LabOrderCancelled emitted. Idempotent",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/{id}/repeat": {
+      "post": {
+        "operationId": "LabOrdersController_repeat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Repeat order: a new draft with the same tests (must be issued and pass every check)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/public/lab-orders/verify/{token}": {
+      "get": {
+        "operationId": "PublicLabOrderVerifyController_verify",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public verification of an issued lab order version (no auth; throttled; uniform 404; no more PHI than initials and test names)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/dev/inbox/status": {
       "get": {
         "operationId": "DevInboxController_status",
@@ -26782,6 +27402,138 @@
           }
         },
         "summary": "Upsert record-share consents from the Kiorex patient app",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/v1/lab-order-documents/events": {
+      "post": {
+        "operationId": "MarketplaceLabEventsController_event",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabInboundEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kiorex relays a lab event about an electronic lab order (envelope: {type, eventId?, data})",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/v1/lab-order-documents/directory": {
+      "post": {
+        "operationId": "MarketplaceLabEventsController_directory",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabDirectoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kiorex feed of laboratories a doctor may choose; `verifiedByKiorex` is set only here",
         "tags": [
           "marketplace"
         ]
@@ -38793,6 +39545,282 @@
             "minLength": 3,
             "maxLength": 500,
             "description": "Why the prescription is cancelled (audited)"
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "ISSUED_IN_ERROR",
+              "CLINICAL_CHANGE",
+              "PATIENT_REQUEST",
+              "SAFETY",
+              "OTHER"
+            ],
+            "description": "Closed reason code sent to the pharmacy and the patient vault (the free-text reason never leaves the Clinic). Default OTHER."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LabMappingDto": {
+        "type": "object",
+        "properties": {
+          "loincNum": {
+            "type": "object",
+            "nullable": true,
+            "example": "2345-7"
+          },
+          "labTestCode": {
+            "type": "object",
+            "nullable": true
+          },
+          "specimenType": {
+            "type": "object",
+            "nullable": true
+          },
+          "fasting": {
+            "type": "object",
+            "nullable": true
+          },
+          "source": {
+            "type": "object",
+            "nullable": true,
+            "description": "Where the code came from (e.g. the LOINC release under the organisation's licence)"
+          }
+        }
+      },
+      "LabTestDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "description": "Id of a service-catalogue item (preferred: brings the LOINC / lab-code mapping)"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string",
+            "description": "Required for a free-text test; it is then flagged unmapped"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "loincNum": {
+            "type": "string",
+            "example": "2345-7"
+          },
+          "labTestCode": {
+            "type": "string"
+          },
+          "specimenType": {
+            "type": "string"
+          },
+          "fasting": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DuplicateCheckDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "excludeOrderId": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabTestDto"
+            }
+          }
+        },
+        "required": [
+          "patientId",
+          "tests"
+        ]
+      },
+      "AckCriticalDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "LinkFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointmentId"
+        ]
+      },
+      "CreateLabOrderDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "encounterId": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "ROUTINE",
+              "URGENT",
+              "STAT"
+            ]
+          },
+          "collectionType": {
+            "type": "string",
+            "enum": [
+              "LAB_VISIT",
+              "HOME",
+              "EITHER"
+            ]
+          },
+          "clinicalInfo": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "preferredLabId": {
+            "type": "object",
+            "nullable": true,
+            "description": "Eligible laboratory id, or null/omitted to leave the choice to the patient"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabTestDto"
+            }
+          }
+        },
+        "required": [
+          "clinicId",
+          "patientId",
+          "tests"
+        ]
+      },
+      "UpdateLabOrderDto": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "ROUTINE",
+              "URGENT",
+              "STAT"
+            ]
+          },
+          "collectionType": {
+            "type": "string",
+            "enum": [
+              "LAB_VISIT",
+              "HOME",
+              "EITHER"
+            ]
+          },
+          "clinicalInfo": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "preferredLabId": {
+            "type": "object",
+            "nullable": true
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabTestDto"
+            }
+          }
+        }
+      },
+      "IssueLabOrderDto": {
+        "type": "object",
+        "properties": {
+          "acknowledgeDuplicates": {
+            "type": "boolean",
+            "description": "Set true to issue although the patient has an open order for some of the same tests (audited)"
+          }
+        }
+      },
+      "AmendLabOrderDto": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "ROUTINE",
+              "URGENT",
+              "STAT"
+            ]
+          },
+          "collectionType": {
+            "type": "string",
+            "enum": [
+              "LAB_VISIT",
+              "HOME",
+              "EITHER"
+            ]
+          },
+          "clinicalInfo": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "preferredLabId": {
+            "type": "object",
+            "nullable": true
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabTestDto"
+            }
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "AMENDED",
+              "TESTS_ADDED",
+              "TESTS_REMOVED",
+              "CORRECTED",
+              "OTHER"
+            ]
+          },
+          "acknowledgeDuplicates": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CancelLabOrderDto": {
+        "type": "object",
+        "properties": {
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "ISSUED_IN_ERROR",
+              "CLINICAL_CHANGE",
+              "PATIENT_REQUEST",
+              "DUPLICATE",
+              "OTHER"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
           }
         },
         "required": [
@@ -39861,6 +40889,76 @@
         },
         "required": [
           "consents"
+        ]
+      },
+      "LabInboundEventDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LabOrderStatusChanged",
+              "LabResultReleased",
+              "LabStructuredResultsShared",
+              "LabCriticalEscalated",
+              "LabReportRevoked"
+            ]
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "description": "The event data exactly as in kiorex-contracts 1.17.0"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ]
+      },
+      "LabDirectoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "labId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "verifiedByKiorex": {
+            "type": "boolean"
+          },
+          "acceptsHome": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "labId",
+          "name"
+        ]
+      },
+      "LabDirectoryDto": {
+        "type": "object",
+        "properties": {
+          "labs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabDirectoryEntryDto"
+            }
+          }
+        },
+        "required": [
+          "labs"
         ]
       },
       "VerificationDecisionBodyDto": {

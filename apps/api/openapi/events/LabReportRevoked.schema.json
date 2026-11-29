@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/LabReportRevoked.schema.json",
+  "title": "LabReportRevoked",
+  "description": "The laboratory revoked a signed report version (1.17.0, additive; ADR-064). Consumers (Kiorex vault, Kiorly Clinic imports, the shared verification portal) must stop presenting that version as valid and show it as withdrawn. Ids and a closed reason code only: the free-text reason stays in the laboratory. The version is not deleted; a corrected report arrives through LabReportCorrected / LabResultReleased.",
+  "x-producer": "kiorly-lab",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "LabReportRevoked"
+    },
+    "aggregateType": {
+      "const": "LabReport"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "labId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Same opaque reference as in LabResultReleased."
+        },
+        "reportVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reasonCode": {
+          "enum": [
+            "WRONG_PATIENT",
+            "WRONG_DOCUMENT",
+            "CLERICAL_ERROR",
+            "OTHER"
+          ],
+          "description": "Closed list; the wording shown to people is the consumer's, translated EN and AR."
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "values": false,
+        "results": false
+      },
+      "required": [
+        "reportId",
+        "orderId",
+        "labId",
+        "patientRef",
+        "reportVersion",
+        "revokedAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}
