@@ -61,6 +61,7 @@ export function DrugSearchAutocomplete({
         }}
         onFocus={() => setOpen(true)}
         onBlur={onBlur}
+        data-testid="drug-name-input"
         placeholder={t("drugs.searchPlaceholder", "Brand name (AR/EN)")}
         autoComplete="off"
       />

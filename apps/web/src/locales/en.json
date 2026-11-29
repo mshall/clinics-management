@@ -1239,7 +1239,21 @@
     "deleteDocBody": "Delete \"{{name}}\"? This cannot be undone.",
     "deleteDocAction": "Delete document",
     "uploadProgress": "Uploading documents…",
-    "docDeleted": "Document deleted."
+    "docDeleted": "Document deleted.",
+    "rxQuantity": "Quantity",
+    "rxQuantityPh": "e.g. 21",
+    "rxQuantityUnit": "Unit",
+    "rxQuantityUnitPh": "e.g. capsule",
+    "rxRefills": "Refills allowed",
+    "rxRefillsPh": "0 to 24",
+    "rxRefillsChip": "{{count}} refills",
+    "rxRefillsChip_one": "{{count}} refill",
+    "rxQuantityHint": "Leave quantity empty if you are not stating it: the pharmacist will confirm it with the patient. It is never guessed.",
+    "rxQtyErrQuantity": "Quantity must be a whole number from 1 to 100000.",
+    "rxQtyErrUnit": "Enter a quantity or clear the unit.",
+    "rxQtyErrUnitLong": "The unit is limited to 40 characters.",
+    "rxQtyErrRefills": "Refills must be a whole number from 0 to 24.",
+    "rxQtyFixErrors": "Fix the quantity or refills before adding the medication."
   },
   "appointments": {
     "title": "Appointments",

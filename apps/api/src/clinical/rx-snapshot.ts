@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { canonicalJson, digestOfContent as coreDigestOfContent, sha256Hex, snapshotIntegrityOk } from "@kiorex/erx-core";
 import { Prisma, RxSnapshotProvenance, RxSnapshotStatus, type PrismaClient } from "@prisma/client";
 import { assessPrescriber } from "./erx-prescriber-gate";
 import { printedRxItem, type PrintedRx, type PrintedRxItem } from "./rx-print";
@@ -8,23 +8,8 @@ import { parseDurationDays } from "./rx-duration";
 
 export const RX_SNAPSHOT_SCHEMA = "kiorly.rx.snapshot/2"; // /1 snapshots (before 29 Nov 2026 evening) lack prescriber identity, validity and quantities; readers accept both
 
-/** Deterministic JSON: object keys sorted, no whitespace, undefined dropped. Same input always gives the same bytes. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    if (value === undefined) return "null";
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj)
-    .filter((k) => obj[k] !== undefined)
-    .sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
-}
-
-export function sha256Hex(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex");
-}
+/** Canonical JSON, SHA-256 and the integrity check live in `@kiorex/erx-core` (shared with Pharmacy and Kiorex); re-exported here so callers and stored digests are unchanged. */
+export { canonicalJson, sha256Hex, snapshotIntegrityOk };
 
 export type RxSnapshotContent = {
   schema: typeof RX_SNAPSHOT_SCHEMA;
@@ -79,13 +64,7 @@ export function buildSnapshotContent(src: SnapshotSource, version: number, previ
 }
 
 export function digestOfContent(content: RxSnapshotContent): { canonical: string; digest: string } {
-  const canonical = canonicalJson(content);
-  return { canonical, digest: sha256Hex(canonical) };
-}
-
-/** Recompute the digest of a stored snapshot (integrity check; also used by tests). */
-export function snapshotIntegrityOk(row: { canonicalJson: string; digestSha256: string }): boolean {
-  return sha256Hex(row.canonicalJson) === row.digestSha256;
+  return coreDigestOfContent(content);
 }
 
 export function printedFromSnapshot(
