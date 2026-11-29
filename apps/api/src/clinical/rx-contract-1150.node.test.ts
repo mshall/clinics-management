@@ -41,6 +41,14 @@ describe("ERX P0-5 Clinic events validate against kiorex-contracts v1.15.0 (vend
     assert.equal(d.validUntil, undefined);
     assert.equal(d.validityDays, undefined);
   });
+  it("PrescriptionIssued: a free-text drug (no catalogue ingredient) is never guessed: activeIngredient is empty, the text is drugName, and it still validates", () => {
+    const d = prescriptionIssuedData(snap([item({ brand: "Dr's own mix 5%", ingredients: [] }), item({ brand: "Panadol", ingredients: ["  "] }), item()], null), extra);
+    assert.ok(issued(env("PrescriptionIssued", "Prescription", d)), JSON.stringify(issued.errors));
+    const items = d.items as { activeIngredient: string; drugName: string }[];
+    assert.deepEqual([items[0]!.activeIngredient, items[0]!.drugName], ["", "Dr's own mix 5%"]);
+    assert.equal(items[1]!.activeIngredient, "");
+    assert.equal(items[2]!.activeIngredient, "Amoxicillin", "a catalogue line is unchanged");
+  });
   it("PrescriptionIssued carries prescriber identity and pack validity from the snapshot", () => {
     const d = prescriptionIssuedData(snap([item()], 30), extra) as { validUntil: string; validityDays: number; prescriber: Record<string, unknown> };
     assert.ok(issued(env("PrescriptionIssued", "Prescription", d)), JSON.stringify(issued.errors));
