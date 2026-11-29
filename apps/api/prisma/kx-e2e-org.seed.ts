@@ -35,8 +35,11 @@ export async function ensureKxE2eOrg(prisma: PrismaClient, ownerPassword: string
   let tenant = await prisma.tenant.findFirst({ where: { name: KX_E2E_TENANT_NAME } });
   if (!tenant) {
     tenant = await prisma.tenant.create({
-      data: { name: KX_E2E_TENANT_NAME, nameAr: "[تجريبي] عيادة الاختبار الآلي (قابلة للحذف)", marketId: market.id, baseCurrency: "EGP", defaultLocale: "en", deploymentCell: market.hostCell },
+      data: { name: KX_E2E_TENANT_NAME, nameAr: "[تجريبي] عيادة الاختبار الآلي (قابلة للحذف)", marketId: market.id, baseCurrency: "EGP", defaultLocale: "en", deploymentCell: market.hostCell, erxRequireVerifiedPrescriber: "ENFORCE" },
     });
+  } else if (tenant.erxRequireVerifiedPrescriber !== "ENFORCE") {
+    // The e2e org always runs the strict prescriber gate (spec 27 asserts the 403).
+    tenant = await prisma.tenant.update({ where: { id: tenant.id }, data: { erxRequireVerifiedPrescriber: "ENFORCE" } });
   }
   const plan = await prisma.plan.findFirst({ where: { key: "PRO" } });
   if (plan && !(await prisma.subscription.findUnique({ where: { tenantId: tenant.id } }))) {
