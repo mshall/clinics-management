@@ -12,6 +12,13 @@
     "patientRef": "sub_01JF3Z0001",
     "consentToken": "ct_01JF3ZC111",
     "verifyRef": "AbCdEfGhIjKlMnOpQrStUvWx",
+    "consentEvidence": {
+      "capturedAt": "2027-03-04T08:05:00.000Z",
+      "channel": "PATIENT_LINK_OTP",
+      "scope": [
+        "KIOREX_VAULT"
+      ]
+    },
     "performingLab": {
       "labId": "lab_01",
       "name": "Synthetic Cairo Lab"

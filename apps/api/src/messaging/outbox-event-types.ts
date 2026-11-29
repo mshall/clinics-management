@@ -31,6 +31,8 @@ export const OUTBOX_EVENT = {
   LAB_ORDER_ISSUED: "LabOrderIssued",
   LAB_ORDER_CANCELLED: "LabOrderCancelled",
   LAB_ORDER_SUPERSEDED: "LabOrderSuperseded",
+  /** Contracts 1.18.0: the ordering doctor acknowledged a critical lab result in the Clinic; ids, who, when and channel only, never values. Kiorex relays it to the lab. */
+  LAB_CRITICAL_ACKNOWLEDGED: "LabCriticalAcknowledged",
   /** Contracts 1.13.0: the clinician of a signed visit suggested follow-up care at home (ids and a time only). */
   CARE_PLAN_SUGGESTED: "CARE_PLAN_SUGGESTED",
   /** KX waitlist — a slot opened for a Kiorex-sourced waitlist entry; Kiorex offers it to the patient. */

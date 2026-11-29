@@ -21,7 +21,7 @@ const prisma = createPrismaClient();
 const p = prisma as unknown as PrismaService;
 const audit = new AuditService(p);
 const orders = new LabOrdersService(p, audit, new RecordShareService(p), new OutboxEventService(p));
-const results = new LabResultsService(p, audit, new RecordShareService(p), new MobilePushService(p));
+const results = new LabResultsService(p, audit, new RecordShareService(p), new OutboxEventService(p), new MobilePushService(p));
 
 const dir = join(process.cwd(), "openapi", "events");
 const schema = (n: string) => JSON.parse(readFileSync(join(dir, `${n}.schema.json`), "utf8"));
@@ -575,10 +575,29 @@ describe("L-P1-1 results, status, critical acknowledgement, withdrawal (inbound 
     assert.equal(row.status, "ACKNOWLEDGED");
     assert.ok([A.docId, A.otherId].includes(row.acknowledgedByUserId!));
     assert.equal(await prisma.auditLog.count({ where: { tenantId: A.id, action: "LAB_CRITICAL_ACKNOWLEDGED", resourceId: row.id } }), 1);
+    // contracts 1.18.0: exactly one LabCriticalAcknowledged, ids and who/when/channel only; the note and any value stay in the Clinic
+    const acks = await events(A, "LabCriticalAcknowledged");
+    assert.equal(acks.length, 1, "one acknowledgement, one event (the losing concurrent call sends nothing)");
+    validate("LabCriticalAcknowledged", { aggregateType: "CriticalAlert", aggregateId: "calert-1", payload: acks[0]!.payload });
+    const ad = acks[0]!.payload as Record<string, any>;
+    assert.deepEqual([ad.alertId, ad.orderId, ad.labOrderId, ad.channel, ad.acknowledgedBy.role], ["calert-1", labOrderRef, orderId, "CLINIC_UI", "DOCTOR"]);
+    assert.equal(ad.acknowledgedBy.id, row.acknowledgedByUserId);
+    assert.ok(!JSON.stringify(acks[0]!.payload).match(/Called the patient|me too/), "the read-back note never leaves the Clinic");
     list = await results.listCritical(A.id, A.doc, "OPEN");
     assert.equal(list.length, 0);
     await assert.rejects(() => results.acknowledgeCritical(A.id, A.doc, row.id, "x".repeat(501)).then((r) => { if (!r.alreadyAcknowledged) throw new Error("should not ack"); throw new BadRequestException(); }), BadRequestException);
     await assert.rejects(() => results.handleInbound({ type: "LabCriticalEscalated", data: { alertId: "calert-9", orderId: "unknown-order", level: 1 } }), NotFoundException);
+  });
+
+  it("contracts 1.18.0: a status event that names the Clinic order by labOrderId (sourceRef being a Kiorex booking id) is placed on the right order; a foreign clinic or unknown id is not", async () => {
+    const o2 = await orders.createDraft(A.id, A.doc, { clinicId: A.clinicId, patientId: A.patientId, tests: [{ catalogItemId: A.catCbc }] } as never);
+    await orders.issue(A.id, A.doc, o2.id, { acknowledgeDuplicates: true });
+    const ref = `lab_ord_ll_${stamp}`;
+    const r = await results.handleInbound({ type: "LabOrderStatusChanged", data: { orderId: ref, orderNumber: "LAB-2027-000777", source: "KIOREX_BOOKING", sourceRef: "kx_lb_not_ours", labOrderId: o2.id, clinicId: A.clinicId, previousStatus: "DRAFT", nextStatus: "AWAITING_COLLECTION" } });
+    assert.equal(r.applied, true);
+    assert.equal((await prisma.clinicalOrder.findUniqueOrThrow({ where: { id: o2.id } })).labOrderRef, ref);
+    await assert.rejects(() => results.handleInbound({ type: "LabOrderStatusChanged", data: { orderId: `${ref}_x`, orderNumber: "N", source: "KIOREX_BOOKING", sourceRef: "kx_lb_2", labOrderId: o2.id, clinicId: "another_clinic", previousStatus: "DRAFT", nextStatus: "COLLECTED" } }), NotFoundException);
+    await assert.rejects(() => results.handleInbound({ type: "LabOrderStatusChanged", data: { orderId: `${ref}_y`, orderNumber: "N", source: "KIOREX_BOOKING", sourceRef: "kx_lb_3", labOrderId: "no_such_order", previousStatus: "DRAFT", nextStatus: "COLLECTED" } }), NotFoundException);
   });
 
   it("follow-up: a consultation booked through the appointment API is linked to the report; another patient's appointment is refused", async () => {

@@ -4,6 +4,7 @@ import { RecordShareModule } from "../marketplace/record-share.module";
 import { MessagingModule } from "../messaging/messaging.module";
 import { LabOrdersController, PublicLabOrderVerifyController } from "./lab-orders.controller";
 import { LabOrdersService } from "./lab-orders.service";
+import { KiorexLabOrderSync } from "./kiorex-lab-order-sync";
 import { LabResultsService } from "./lab-results.service";
 import { RxVerifyRateLimitGuard, RxVerifyThrottle } from "./rx-verify-throttle";
 
@@ -11,7 +12,7 @@ import { RxVerifyRateLimitGuard, RxVerifyThrottle } from "./rx-verify-throttle";
 @Module({
   imports: [AuditModule, MessagingModule, RecordShareModule],
   controllers: [LabOrdersController, PublicLabOrderVerifyController],
-  providers: [LabOrdersService, LabResultsService, RxVerifyThrottle, RxVerifyRateLimitGuard],
+  providers: [LabOrdersService, KiorexLabOrderSync, LabResultsService, RxVerifyThrottle, RxVerifyRateLimitGuard],
   exports: [LabOrdersService, LabResultsService],
 })
 export class LabOrdersModule {}
