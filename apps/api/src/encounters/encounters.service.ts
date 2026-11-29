@@ -53,6 +53,7 @@ import { FrontDeskFlowService } from "../front-desk/front-desk-flow.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { applyPrescriberGate, type ErxWarning } from "../clinical/erx-prescriber-gate";
 import { loadSnapshotSource, supersedeOnAmend, writeSnapshot } from "../clinical/rx-snapshot";
+import { enqueueRxLifecycleEvent, prescriptionSupersededData, rxPrescriptionId } from "../clinical/rx-lifecycle-events";
 import { PatientsService } from "../patients/patients.service";
 import { assertPatientProfileComplete } from "../patients/patient-profile.guard";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
@@ -663,7 +664,23 @@ export class EncountersService {
     let revokedRxTokens = 0;
     const row = await this.prisma.$transaction(async (tx) => {
       // ERX P0-1: the issued Rx is being replaced; every QR/PDF token for it stops verifying (public view: "superseded").
-      revokedRxTokens = await supersedeOnAmend(tx, tenantId, encounterId, "AMENDED");
+      const sup = await supersedeOnAmend(tx, tenantId, encounterId, "AMENDED");
+      revokedRxTokens = sup.revokedTokens;
+      // ERX P2-6: tell Kiorex and Pharmacy the old version is replaced, in this same transaction (once per version; nothing is sent for a Rx that never left the Clinic).
+      // The new version is the next snapshot number; the re-sign writes exactly that one.
+      if (sup.superseded.length) {
+        const pat = await tx.patient.findFirst({ where: { id: enc.patientId, tenantId }, select: { isSample: true } });
+        for (const old of sup.superseded) {
+          await enqueueRxLifecycleEvent(tx, {
+            tenantId,
+            encounterId,
+            patientIsSample: !pat || pat.isSample,
+            kind: "SUPERSEDED",
+            prescriptionId: rxPrescriptionId(encounterId, old.version),
+            data: prescriptionSupersededData({ encounterId, version: old.version, clinicId: enc.clinicId, patientRef: enc.patientId, digestSha256: old.digestSha256, reasonCode: "AMENDED", supersededAt: amendedAt }),
+          });
+        }
+      }
       await tx.encounterAmendment.create({
         data: {
           tenantId,

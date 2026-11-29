@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Header, NotFoundException, Param, Post, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import { clientIpOf } from "../common/http-hardening";
 import { logRxAccess, RxVerifyRateLimitGuard, RxVerifyThrottle } from "./rx-verify-throttle";
-import { IsString, MaxLength, MinLength } from "class-validator";
+import { IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { RX_CANCEL_REASON_CODES } from "./rx-lifecycle-events";
 import { ApiBearerAuth, ApiProperty, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -19,6 +20,11 @@ export class CancelRxDto {
   @MinLength(3)
   @MaxLength(500)
   reason!: string;
+
+  @ApiProperty({ required: false, enum: RX_CANCEL_REASON_CODES, description: "Closed reason code sent to the pharmacy and the patient vault (the free-text reason never leaves the Clinic). Default OTHER." })
+  @IsOptional()
+  @IsIn([...RX_CANCEL_REASON_CODES])
+  reasonCode?: string;
 }
 
 @ApiTags("encounters")
@@ -65,7 +71,7 @@ export class RxShareController {
       ENCOUNTERS_MUTATE_ROLES,
       "You do not have permission to change encounters",
     );
-    return this.rx.cancel(requireTenantId(user), id, user, body.reason);
+    return this.rx.cancel(requireTenantId(user), id, user, body.reason, body.reasonCode);
   }
 
   @RequiresScope("rx.prescribe")

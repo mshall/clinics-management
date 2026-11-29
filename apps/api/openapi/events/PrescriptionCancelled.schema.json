@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/PrescriptionCancelled.schema.json",
+  "title": "PrescriptionCancelled",
+  "description": "The issuing Clinic cancelled an issued prescription (1.16.0, additive; eRx P1-3). Consumers (Kiorex vault, Kiorly Pharmacy, any registry) must stop honouring every version of the prescription: Pharmacy refuses to validate or dispense it and shows the cancellation to the pharmacist, Kiorex shows it as cancelled and revokes its tokens. Idempotent on eventId and on prescriptionId (a second cancel changes nothing). Identifiers, a closed reason code and times only: no free text (the doctor's note stays in the Clinic, it can contain clinical content), no patient name, no drug names. A dispense that already happened is not undone by this event.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "PrescriptionCancelled"
+    },
+    "aggregateType": {
+      "const": "Prescription"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "prescriptionId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Same id the PrescriptionIssued event used for the cancelled version (encounterId for v1, `<encounterId>:v<N>` for later versions)."
+        },
+        "encounterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Same opaque reference as in PrescriptionIssued; never a national ID."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Snapshot version that was cancelled. Cancelling cancels the whole prescription: all older versions are already superseded."
+        },
+        "digestSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Optional: SHA-256 (hex) of the canonical snapshot that was cancelled, so a consumer can match the exact content it holds."
+        },
+        "reasonCode": {
+          "enum": [
+            "ISSUED_IN_ERROR",
+            "CLINICAL_CHANGE",
+            "PATIENT_REQUEST",
+            "SAFETY",
+            "OTHER"
+          ],
+          "description": "Closed list; wording shown to people is the consumer's, translated EN and AR by the human reviewers."
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cancelledBy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "description": "Prescriber or supervisor user id at the issuing Clinic (no name)."
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "prescriptionId",
+        "clinicId",
+        "patientRef",
+        "version",
+        "cancelledAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}
