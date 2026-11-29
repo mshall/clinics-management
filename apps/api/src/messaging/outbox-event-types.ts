@@ -21,6 +21,10 @@ export const OUTBOX_EVENT = {
   RECORD_SHARE_REVOKED: "RECORD_SHARE_REVOKED",
   /** KCV203 — e-prescription handed off to Kiorly Pharmacy via Kiorex (patient consent token required, KX-09 §04). */
   PRESCRIPTION_ISSUED: "PrescriptionIssued",
+  /** ERX P2-6 (contracts 1.16.0): the doctor cancelled an issued prescription; aggregateType Prescription, ids and a closed reason code only. */
+  PRESCRIPTION_CANCELLED: "PrescriptionCancelled",
+  /** ERX P2-6 (contracts 1.16.0): an amend replaced a prescription version; names the new version. Ids and times only. */
+  PRESCRIPTION_SUPERSEDED: "PrescriptionSuperseded",
   /** KCV204 — lab order handed off to Kiorly Lab via Kiorex (patient consent token required). */
   LAB_ORDER_PLACED: "LabOrderPlaced",
   /** Contracts 1.13.0: the clinician of a signed visit suggested follow-up care at home (ids and a time only). */

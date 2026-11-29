@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/PrescriptionSuperseded.schema.json",
+  "title": "PrescriptionSuperseded",
+  "description": "The issuing Clinic amended and re-signed a prescription; the earlier version is replaced (1.16.0, additive; eRx P1-3). Until 1.16.0 the new version arrived only as a fresh PrescriptionIssued with prescriptionId `<encounterId>:v<N>` and the consumer had to guess it replaced the earlier one. Now the Clinic sends this event for the OLD version, naming the new one. Consumers mark the old version SUPERSEDED, refuse to dispense from it and point to supersededBy; a dispense of the old version that already completed stays on record. Idempotent on eventId and on (prescriptionId, supersededBy). Identifiers and times only.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "PrescriptionSuperseded"
+    },
+    "aggregateType": {
+      "const": "Prescription"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "prescriptionId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the version that is no longer valid (as sent in its PrescriptionIssued)."
+        },
+        "supersededBy": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the new version (`<encounterId>:v<N>`), the one PrescriptionIssued carries."
+        },
+        "encounterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Version number of the superseded snapshot."
+        },
+        "supersededByVersion": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "digestSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Optional: digest of the superseded canonical snapshot."
+        },
+        "supersededByDigestSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Optional: digest of the new canonical snapshot."
+        },
+        "reasonCode": {
+          "enum": [
+            "AMENDED",
+            "CORRECTED",
+            "OTHER"
+          ]
+        },
+        "supersededAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "prescriptionId",
+        "supersededBy",
+        "clinicId",
+        "patientRef",
+        "version",
+        "supersededByVersion",
+        "supersededAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

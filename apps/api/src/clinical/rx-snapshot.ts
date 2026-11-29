@@ -188,18 +188,29 @@ export async function writeSnapshot(
   return row;
 }
 
-/** Amend: the issued content is being replaced. Mark ISSUED snapshots SUPERSEDED and revoke every live QR/PDF token. Returns the number of revoked tokens. */
-export async function supersedeOnAmend(db: Db, tenantId: string, encounterId: string, reason: "AMENDED" | "SUPERSEDED" = "AMENDED"): Promise<number> {
+/**
+ * Amend: the issued content is being replaced. Mark ISSUED snapshots SUPERSEDED and revoke every live QR/PDF token.
+ * Returns the number of revoked tokens and the snapshots THIS call moved (id, version, digest): each snapshot is moved by a conditional update
+ * (status still ISSUED), so under two concurrent amends only one caller sees it and only that caller announces it (ERX P2-6).
+ */
+export async function supersedeOnAmend(
+  db: Db,
+  tenantId: string,
+  encounterId: string,
+  reason: "AMENDED" | "SUPERSEDED" = "AMENDED",
+): Promise<{ revokedTokens: number; superseded: { id: string; version: number; digestSha256: string }[] }> {
   const now = new Date();
-  await db.prescriptionSnapshot.updateMany({
-    where: { tenantId, encounterId, status: RxSnapshotStatus.ISSUED },
-    data: { status: RxSnapshotStatus.SUPERSEDED, supersededAt: now },
-  });
+  const issued = await db.prescriptionSnapshot.findMany({ where: { tenantId, encounterId, status: RxSnapshotStatus.ISSUED }, select: { id: true, version: true, digestSha256: true }, orderBy: { version: "asc" } });
+  const superseded: { id: string; version: number; digestSha256: string }[] = [];
+  for (const s of issued) {
+    const moved = await db.prescriptionSnapshot.updateMany({ where: { id: s.id, status: RxSnapshotStatus.ISSUED }, data: { status: RxSnapshotStatus.SUPERSEDED, supersededAt: now } });
+    if (moved.count === 1) superseded.push(s);
+  }
   const res = await db.prescriptionVerificationToken.updateMany({
     where: { tenantId, encounterId, revokedAt: null },
     data: { revokedAt: now, revokeReason: reason },
   });
-  return res.count;
+  return { revokedTokens: res.count, superseded };
 }
 
 /** Pack `clinicalConfig.rxValidityDays` (1 to 3650). Null when the market states none: the Clinic never invents a validity window. */

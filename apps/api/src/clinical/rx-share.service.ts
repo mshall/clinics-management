@@ -13,6 +13,7 @@ import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtl
 import { prescriptionPdfSections, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
 import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
 import { loadSnapshotSource, prescriptionIssuedData, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
+import { enqueueRxLifecycleEvent, isRxCancelReasonCode, prescriptionCancelledData, rxPrescriptionId, type RxCancelReasonCode } from "./rx-lifecycle-events";
 
 export const RX_READY_TEMPLATE_KEY = "prescription_ready";
 
@@ -315,10 +316,16 @@ export class RxShareService {
   /**
    * ERX P0-1: the prescribing doctor (or a supervisor) cancels an issued Rx with a reason. The ISSUED snapshot becomes CANCELLED,
    * every QR/PDF token is revoked (the public page says "cancelled"), and the cancellation is audited. Idempotent per visit.
+   * ERX P2-6: when the Rx had left the Clinic (hand-off or vault copy) a `PrescriptionCancelled` event (closed `reasonCode`, ids, digest, time; the
+   * free-text reason stays here) is written to the outbox in the SAME transaction, once per version, even under concurrent cancels.
    */
-  async cancel(tenantId: string, encounterId: string, viewer: JwtUser, reason: string) {
+  async cancel(tenantId: string, encounterId: string, viewer: JwtUser, reason: string, reasonCode?: string) {
     const trimmed = (reason ?? "").trim();
     if (trimmed.length < 3) throw new BadRequestException({ message: "A cancellation reason is required", errorCode: "RX_CANCEL_REASON_REQUIRED" });
+    if (reasonCode !== undefined && reasonCode !== null && !isRxCancelReasonCode(reasonCode)) {
+      throw new BadRequestException({ message: "Unknown cancellation reason code", errorCode: "RX_CANCEL_REASON_CODE_INVALID" });
+    }
+    const code: RxCancelReasonCode = isRxCancelReasonCode(reasonCode) ? reasonCode : "OTHER";
     const enc = await this.loadSignedEncounter(tenantId, encounterId, viewer);
     if (!isSupervisor(viewer) && enc.clinicianId !== viewer.userId && enc.signedByUserId !== viewer.userId) {
       throw new ForbiddenException("Only the prescribing doctor or a supervisor can cancel a prescription");
@@ -337,17 +344,32 @@ export class RxShareService {
       return { cancelled: true, alreadyCancelled: true, version: target.version, revokedTokens: 0 };
     }
     const now = new Date();
-    const revoked = await this.prisma.$transaction(async (tx) => {
-      await tx.prescriptionSnapshot.update({
-        where: { id: target.id },
+    const out = await this.prisma.$transaction(async (tx) => {
+      // The status guard makes two concurrent cancels a single state change: only the winner sees count 1, writes the event and revokes.
+      const moved = await tx.prescriptionSnapshot.updateMany({
+        where: { id: target.id, status: { not: RxSnapshotStatus.CANCELLED } },
         data: { status: RxSnapshotStatus.CANCELLED, cancelledAt: now, cancelledByUserId: viewer.userId, cancelReason: trimmed },
       });
+      if (moved.count === 0) return { won: false as const, revoked: 0, eventId: null as string | null };
       const res = await tx.prescriptionVerificationToken.updateMany({
         where: { tenantId, encounterId, revokedAt: null },
         data: { revokedAt: now, revokeReason: "CANCELLED" },
       });
-      return res.count;
+      // A version that was already SUPERSEDED (amended, not yet re-signed) was told to the consumers by the supersede event; cancelling it adds nothing for them.
+      const eventId =
+        target.status === RxSnapshotStatus.ISSUED
+          ? await enqueueRxLifecycleEvent(tx, {
+              tenantId,
+              encounterId,
+              patientIsSample: enc.patient.isSample,
+              kind: "CANCELLED",
+              prescriptionId: rxPrescriptionId(encounterId, target.version),
+              data: prescriptionCancelledData({ encounterId, version: target.version, clinicId: enc.clinicId, patientRef: enc.patientId, digestSha256: target.digestSha256, reasonCode: code, cancelledAt: now, cancelledById: viewer.userId }),
+            })
+          : null;
+      return { won: true as const, revoked: res.count, eventId };
     });
+    if (!out.won) return { cancelled: true, alreadyCancelled: true, version: target.version, revokedTokens: 0 };
     await this.audit.recordEvent({
       tenantId,
       actorId: viewer.userId,
@@ -355,9 +377,9 @@ export class RxShareService {
       action: "RX_CANCELLED",
       resource: "Encounter",
       resourceId: enc.id,
-      metadata: { patientId: enc.patientId, snapshotId: target.id, version: target.version, reason: trimmed, revokedTokens: revoked },
+      metadata: { patientId: enc.patientId, snapshotId: target.id, version: target.version, reason: trimmed, reasonCode: code, revokedTokens: out.revoked, ...(out.eventId ? { outboxEventId: out.eventId } : {}) },
     });
-    return { cancelled: true, alreadyCancelled: false, version: target.version, revokedTokens: revoked };
+    return { cancelled: true, alreadyCancelled: false, version: target.version, revokedTokens: out.revoked, notified: !!out.eventId };
   }
 }
 
