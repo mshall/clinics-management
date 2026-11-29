@@ -3,6 +3,8 @@ import { createHmac } from "node:crypto";
 import { Prisma, RecordShareScope } from "@prisma/client";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { mintRxVerificationToken, rxPdfUrl } from "../clinical/rx-verification-token";
+import { sharedPrescriberAndValidity, sharedRxItems } from "../clinical/rx-snapshot";
+import { parseDurationDays } from "../clinical/rx-duration";
 import { PrismaService } from "../prisma/prisma.service";
 import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event-types";
 import {
@@ -225,6 +227,9 @@ export class RecordShareService {
       // Rx PDF: a signed, expiring public link to the same PDF the clinic prints/WhatsApps (CL-03). Kiorex fetches it
       // into the patient's vault; the link carries no more PHI than the printed Rx and is never logged.
       const { raw, expiresAt } = await mintRxVerificationToken(this.prisma, tenantId, enc.id, null);
+      // contracts 1.15.0: structured lines, prescriber identity and validity come from the immutable snapshot that was just issued (what the PDF shows), not the live rows.
+      const snap = await this.prisma.prescriptionSnapshot.findFirst({ where: { tenantId, encounterId: enc.id, status: "ISSUED" }, orderBy: { version: "desc" }, select: { canonicalJson: true } });
+      const snapItems = snap ? sharedRxItems(snap.canonicalJson) : [];
       await this.enqueueKiorex(tenantId, OUTBOX_EVENT.PRESCRIPTION_SHARED, "Encounter", enc.id, {
         patientId: enc.patientId,
         scope: RecordShareScope.PRESCRIPTIONS,
@@ -233,7 +238,8 @@ export class RecordShareService {
         signedAt: enc.signedAt.toISOString(),
         // contracts 1.13.0 (optional): the visit the prescription came from, an id only; Kiorex falls back to its 7-day inference when absent
         ...(enc.appointmentId ? { appointmentId: enc.appointmentId } : {}),
-        ...(rxItems(enc.medications).length ? { items: rxItems(enc.medications) } : {}),
+        ...(snap ? sharedPrescriberAndValidity(snap.canonicalJson, enc.clinicId) : {}),
+        ...(snapItems.length ? { items: snapItems } : rxItems(enc.medications).length ? { items: rxItems(enc.medications) } : {}),
         pdf: { url: rxPdfUrl(raw), expiresAt: expiresAt.toISOString() },
       });
       shared.push(RecordShareScope.PRESCRIPTIONS);
@@ -328,12 +334,4 @@ export function rxItems(rows: RxRow[]): { name: string; dose?: string; frequency
     });
 }
 
-export function parseDurationDays(text: string | null | undefined): number | undefined {
-  const m = /^\s*(\d{1,4})\s*(day|days|d|week|weeks|w|month|months|يوم|ايام|أيام|اسبوع|أسبوع|اسابيع|أسابيع|شهر)?\s*$/i.exec(text ?? "");
-  if (!m) return undefined;
-  const n = Number(m[1]);
-  const u = (m[2] ?? "day").toLowerCase();
-  const mult = /^(week|weeks|w|اسبوع|أسبوع|اسابيع|أسابيع)$/.test(u) ? 7 : /^(month|months|شهر)$/.test(u) ? 30 : 1;
-  const days = n * mult;
-  return days >= 1 && days <= 3650 ? days : undefined;
-}
+export { parseDurationDays };

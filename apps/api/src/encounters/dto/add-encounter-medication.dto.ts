@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 
 export class AddEncounterMedicationDto {
   @ApiProperty({ example: "Augmentin 1g tablets" })
@@ -49,4 +49,24 @@ export class AddEncounterMedicationDto {
   @IsString()
   @MaxLength(500)
   safetyOverrideReason?: string;
+
+  @ApiPropertyOptional({ description: "Units to dispense, as written by the doctor. Leave empty when not stated: it is never derived." })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  quantity?: number;
+
+  @ApiPropertyOptional({ example: "tablet" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  quantityUnit?: string;
+
+  @ApiPropertyOptional({ description: "Number of refills allowed (0 to 24)" })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(24)
+  refills?: number;
 }

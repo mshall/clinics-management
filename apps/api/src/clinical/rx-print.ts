@@ -11,6 +11,14 @@ export type PrintedRxItem = {
   duration: string | null;
   instructions: string | null;
   instructionsAr: string | null;
+  /** ERX P0-5 (absent on snapshots written before 29 Nov 2026): what the doctor entered, never derived. */
+  form?: string | null;
+  route?: string | null;
+  quantity?: number | null;
+  quantityUnit?: string | null;
+  refills?: number | null;
+  /** PRESCRIBER when the doctor entered a quantity, UNSPECIFIED otherwise (the pharmacist confirms it). */
+  quantitySource?: "PRESCRIBER" | "UNSPECIFIED";
 };
 
 /** Everything that appears on the printed Rx — the upper bound for what verification may disclose. */
@@ -54,9 +62,14 @@ export type RxMedicationSource = {
   frequency: string | null;
   duration: string | null;
   instructions: string | null;
+  route?: string | null;
+  quantity?: number | null;
+  quantityUnit?: string | null;
+  refills?: number | null;
   drugProduct: {
     brandNameEn: string;
     strength: string | null;
+    form?: string | null;
     defaultSigAr: string | null;
     ingredients: { ingredient: { nameEn: string } }[];
   } | null;
@@ -75,6 +88,12 @@ export function printedRxItem(m: RxMedicationSource): PrintedRxItem {
     frequency: m.frequency?.trim() || null,
     duration: m.duration?.trim() || null,
     instructions: m.instructions?.trim() || null,
+    form: product?.form?.trim() || null,
+    route: m.route?.trim() || null,
+    quantity: m.quantity ?? null,
+    quantityUnit: m.quantityUnit?.trim() || null,
+    refills: m.refills ?? null,
+    quantitySource: m.quantity ? "PRESCRIBER" : "UNSPECIFIED",
     instructionsAr: arabicInstructionLine({
       frequency: m.frequency,
       duration: m.duration,

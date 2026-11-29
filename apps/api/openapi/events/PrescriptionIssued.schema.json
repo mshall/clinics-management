@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/PrescriptionIssued.schema.json",
+  "title": "PrescriptionIssued",
+  "description": "Kiorly Clinic issued an e-prescription for hand-off to Kiorly Pharmacy via Kiorex. A patient consent token is required (KPRX01). Emitted by Kiorly Clinic (KCV203, clinic.eprescription_handoff) when staff hand off a signed Rx; one event per encounter (prescriptionId = encounterId). Until 1.15.0 Kiorly had no pack count, so item quantity was the placeholder 1; from 1.15.0 the optional quantitySource says whether the quantity is the prescriber's, derived, or that legacy placeholder, and validUntil, validityDays and prescriber (name, licence, facility) are additive optional fields.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "emitted",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "PrescriptionIssued"
+    },
+    "aggregateType": {
+      "const": "Prescription"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "prescriptionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encounterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "description": "Kiorex subject or Kiorly patient reference; never a national ID."
+        },
+        "prescriberId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consentToken": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Opaque token derived from the patient's active PRESCRIPTIONS record-share grant (rsc_...)."
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional (1.15.0): last instant the prescription may be dispensed. Absent = the issuer stated no validity and the consumer must apply its market policy, not invent a window."
+        },
+        "validityDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "prescriber": {
+          "type": "object",
+          "description": "Prescriber identity as the issuing Clinic holds it (additive, 1.15.0).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "nameAr": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "licenceNo": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Professional licence or syndicate number as entered and verified in the Clinic."
+            },
+            "licenceVerified": {
+              "type": "boolean",
+              "description": "True only when the Clinic verified the licence (VERIFIED status)."
+            },
+            "profession": {
+              "type": "string"
+            },
+            "specialty": {
+              "type": "string"
+            },
+            "facility": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "nameAr": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "activeIngredient": {
+                "type": "string"
+              },
+              "drugName": {
+                "type": "string"
+              },
+              "strength": {
+                "type": "string"
+              },
+              "dose": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "controlled": {
+                "type": "boolean"
+              },
+              "form": {
+                "type": "string"
+              },
+              "route": {
+                "type": "string"
+              },
+              "frequency": {
+                "type": "string"
+              },
+              "durationDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "refills": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "quantitySource": {
+                "enum": [
+                  "PRESCRIBER",
+                  "DERIVED",
+                  "UNSPECIFIED"
+                ],
+                "description": "Optional (1.15.0): where `quantity` comes from. UNSPECIFIED = the legacy placeholder 1; the pharmacist must confirm it."
+              }
+            },
+            "required": [
+              "activeIngredient",
+              "quantity"
+            ]
+          }
+        }
+      },
+      "required": [
+        "prescriptionId",
+        "clinicId",
+        "patientRef",
+        "prescriberId",
+        "consentToken",
+        "issuedAt",
+        "items"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

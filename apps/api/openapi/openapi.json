@@ -33475,6 +33475,18 @@
           "instructions": {
             "type": "object",
             "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "nullable": true
+          },
+          "quantityUnit": {
+            "type": "string",
+            "nullable": true
+          },
+          "refills": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -33862,6 +33874,18 @@
           "safetyOverrideReason": {
             "type": "string",
             "description": "Required when CL-02 alerts are major or contraindicated"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units to dispense, as written by the doctor. Leave empty when not stated: it is never derived."
+          },
+          "quantityUnit": {
+            "type": "string",
+            "example": "tablet"
+          },
+          "refills": {
+            "type": "number",
+            "description": "Number of refills allowed (0 to 24)"
           }
         },
         "required": [

@@ -31,10 +31,23 @@ Scope: ERX backlog P0-1, P0-2, and the Clinic side of P0-4, plus the minimal fir
 - Access log (structured, `rx_verify_access`): route, outcome, 10-hex hash of the token, 10-hex hash of the IP, timestamp. No token, IP, prescription or patient data. `viewCount` / `lastViewedAt` still update on VALID.
 - Public output: clinic name, doctor name, patient initials, items, signed date (date only, no time), expiry date, version and short digest, `legacy` flag. No encounter id, MRN, phone, national id, DOB, diagnosis, notes. Headers: `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`.
 
+## Events to Pharmacy and Kiorex (P0-5 Clinic half, contracts 1.15.0)
+Vendored schemas: `apps/api/openapi/events/{PrescriptionIssued,PRESCRIPTION_SHARED,envelope}.schema.json` copied from `kiorex-contracts` tag `v1.15.0`; `rx-contract-1150.node.test.ts` validates the real builders against them.
+- Source: the immutable snapshot (schema `kiorly.rx.snapshot/2`; `/1` snapshots still read). Builders: `prescriptionIssuedData`, `sharedRxItems`, `sharedPrescriberAndValidity` in `rx-snapshot.ts`.
+- `prescriber {id, name, licenceNo, licenceVerified, profession, specialty, facility{id,name,nameAr}}`: licence = `ClinicianVerification.syndicateNumber` (else the first `ProfessionalRegistration`), `licenceVerified` = eligible at sign time (VERIFIED, not expired, same profession). No Arabic personal name is held for users yet, so `prescriber.nameAr` is not sent.
+- Quantity, unit and refills are now stored on `EncounterMedication` (optional, API only: `POST /encounters/:id/medications {quantity, quantityUnit, refills}`; no web form field yet, that is backlog P1-7). A doctor-entered quantity travels as `quantitySource: PRESCRIBER`. Where none was entered: `PRESCRIPTION_SHARED` omits `quantity` (quantitySource UNSPECIFIED); `PrescriptionIssued` must carry a number by contract, so it carries the legacy placeholder 1 explicitly labelled `quantitySource: UNSPECIFIED` (the pharmacist confirms). Nothing is derived (DERIVED is never emitted).
+- Validity: `validUntil` / `validityDays` only when the market pack sets `clinicalConfig.rxValidityDays` (1 to 3650); otherwise absent and Pharmacy applies its own market policy. The QR token TTL (`rxVerification.tokenTtlDays`) is not the Rx validity. The Clinic never had a hardcoded 30-day validity; that default lives in Pharmacy (`DEFAULT_RX_VALIDITY_DAYS`, backlog E-34).
+- Hand-off is idempotent per snapshot version: v1 keeps `prescriptionId = encounterId`; after amend + re-sign the new version is emitted as `prescriptionId = <encounterId>:v<N>` (aggregateId the same), so Pharmacy sees a new event. Pharmacy must treat the `:vN` id as a replacement of the earlier version of the same encounter; a contract field for "supersedes" is part of P1-3. Hand-off of a cancelled or amended-not-re-signed Rx is refused.
+- `PRESCRIPTION_SHARED` items and prescriber/validity are also built from the snapshot.
+
+## Playwright on a private stack
+`scripts/e2e-private-stack.sh` starts a private database (`kiorly_e2e_erx`), API :3041, web :5241 and :5285 and the flag fixture :4141, so the shared dev DB and ports 3010/5174 are never used. Specs run with `PLAYWRIGHT_NO_SERVER=1`. The earlier "web server timed out" was the default `webServer` (`npm run dev` with a 180 s wait) racing a cold build; the private stack avoids it. Specs that use Prisma fixtures need the same `DATABASE_URL` in the Playwright shell.
+
 ## Tests
 - Unit: `src/clinical/rx-snapshot.node.test.ts`, `cl03-rx-print.node.test.ts`.
 - Integration: `src/clinical/erx-p0.integration.test.ts` (gate OFF/WARN/ENFORCE, expiry, snapshot immutability, amend/re-sign versions, live-row drift, cancel, legacy, uniform 404, throttling and log hygiene), `cl03-rx-share.integration.test.ts`.
-- E2E: `apps/web/e2e/cl03-rx-verify.spec.ts` (cancel, then the old QR page is invalid).
+- Unit: `rx-contract-1150.node.test.ts` (contract 1.15.0 validation). Integration also covers hand-off versioning.
+- E2E: `apps/web/e2e/cl03-rx-verify.spec.ts` (cancel, then the old QR page is invalid), `apps/web/e2e/erx-prescriber-gate.spec.ts` (new org is ENFORCE, unverified doctor gets 403, verified doctor signs and prints v1).
 
 ## Remaining (see ERX_BACKLOG.md)
 Cryptographic signature and KMS (P1-5), `ErxDocument`/lifecycle states (P1-1..P1-4), cancel/supersede events to Pharmacy and Kiorex (P1-3), SUSPENDED/REVOKED verification states (P4-1), Kiorex-side verify hardening (P0-4 Kiorex part), a Clinic UI for the gate setting (platform API only for now). Turning the gate on for the live organisation is the lead's decision.

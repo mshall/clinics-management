@@ -83,6 +83,7 @@ describe("ERX P0 (clinic): snapshot, revocation, prescriber gate, public verify 
     await prisma.tenant.update({ where: { id: tenantId }, data: { erxRequireVerifiedPrescriber: originalGate } }).catch(() => undefined);
     await prisma.encounter.deleteMany({ where: { id: { in: encIds } } }).catch(() => undefined);
     await prisma.patient.delete({ where: { id: patientId } }).catch(() => undefined);
+    await prisma.patientRecordShareConsent.deleteMany({ where: { patientId } }).catch(() => undefined);
     await prisma.clinicianVerification.deleteMany({ where: { userId: docId } }).catch(() => undefined);
     await prisma.auditLog.deleteMany({ where: { actorId: docId } }).catch(() => undefined);
     await prisma.user.delete({ where: { id: docId } }).catch(() => undefined);
@@ -213,6 +214,47 @@ describe("ERX P0 (clinic): snapshot, revocation, prescriber gate, public verify 
     assert.equal(snap.prescriberVerification, "LEGACY_NOT_CHECKED");
     const v = await rx().verify(t);
     assert.ok(v.status === "VALID" && v.legacy === true);
+  });
+
+  it("P0-5: hand-off reads the snapshot (doctor quantity, refills, prescriber identity); re-sign after amend re-issues it as a new version", async () => {
+    await setGate("ENFORCE");
+    await prisma.clinicianVerification.deleteMany({ where: { userId: docId } });
+    await prisma.clinicianVerification.create({ data: { userId: docId, tenantId, status: "VERIFIED", syndicateNumber: `SYN-${stamp}`, nextReverifyAt: new Date(Date.now() + 86_400_000), verifiedAt: new Date() } });
+    await prisma.patientRecordShareConsent.upsert({
+      where: { patientId_scope: { patientId, scope: "PRESCRIPTIONS" } },
+      create: { tenantId, patientId, scope: "PRESCRIPTIONS", granted: true, source: "test" },
+      update: { granted: true, revokedAt: null },
+    });
+    const id = await newVisit();
+    await prisma.encounterMedication.updateMany({ where: { encounterId: id }, data: { quantity: 21, quantityUnit: "tablet", refills: 2 } });
+    await prisma.encounterMedication.create({ data: { tenantId, encounterId: id, drugName: "Brufen 400" } });
+    await encounters().finalize(tenantId, doc, id);
+    const h1 = await rx().handoffToPharmacy(tenantId, id, doc);
+    assert.equal(h1.alreadyHandedOff, false);
+    const e1 = (await prisma.outboxEvent.findUniqueOrThrow({ where: { id: h1.eventId } })).payload as Record<string, any>;
+    assert.equal(e1.prescriptionId, id);
+    assert.equal(e1.prescriber.licenceNo, `SYN-${stamp}`);
+    assert.equal(e1.prescriber.licenceVerified, true);
+    assert.equal(e1.prescriber.name, "Dr Erx Test");
+    assert.equal(e1.prescriber.facility.id, clinicId);
+    assert.equal(e1.validUntil, undefined, "no validity invented");
+    const byName = Object.fromEntries(e1.items.map((i: any) => [i.drugName, i]));
+    assert.deepEqual([byName["Panadol 500mg"].quantity, byName["Panadol 500mg"].quantitySource, byName["Panadol 500mg"].refills], [21, "PRESCRIBER", 2]);
+    assert.equal(byName["Brufen 400"].quantitySource, "UNSPECIFIED");
+    assert.equal((await rx().handoffToPharmacy(tenantId, id, doc)).alreadyHandedOff, true);
+
+    await encounters().amend(tenantId, doc, id, "Change dose");
+    await assert.rejects(() => rx().handoffToPharmacy(tenantId, id, doc), (e: unknown) => JSON.stringify((e as HttpException).getResponse()).includes("RX_AMENDED_RESIGN_REQUIRED"));
+    await prisma.encounterMedication.updateMany({ where: { encounterId: id, drugName: "Panadol 500mg" }, data: { quantity: 30 } });
+    await encounters().finalize(tenantId, doc, id);
+    const h2 = await rx().handoffToPharmacy(tenantId, id, doc);
+    assert.equal(h2.alreadyHandedOff, false);
+    assert.notEqual(h2.eventId, h1.eventId);
+    const e2 = (await prisma.outboxEvent.findUniqueOrThrow({ where: { id: h2.eventId } })).payload as Record<string, any>;
+    assert.equal(e2.prescriptionId, `${id}:v2`);
+    assert.equal(e2.items.find((i: any) => i.drugName === "Panadol 500mg").quantity, 30);
+    assert.equal(await prisma.outboxEvent.count({ where: { tenantId, type: "PrescriptionIssued", aggregateId: { in: [id, `${id}:v2`] } } }), 2);
+    await prisma.outboxEvent.deleteMany({ where: { tenantId, aggregateId: { in: [id, `${id}:v2`] } } });
   });
 
   it("verify: unknown, malformed and oversized tokens are the same 404; access log carries no PHI", async () => {

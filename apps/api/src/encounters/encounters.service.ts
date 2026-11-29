@@ -160,6 +160,9 @@ export class EncountersService {
     frequency: string | null;
     duration: string | null;
     instructions: string | null;
+    quantity?: number | null;
+    quantityUnit?: string | null;
+    refills?: number | null;
   }): EncounterMedicationDto {
     return {
       id: m.id,
@@ -172,6 +175,9 @@ export class EncountersService {
       frequency: m.frequency,
       duration: m.duration,
       instructions: m.instructions,
+      quantity: m.quantity ?? null,
+      quantityUnit: m.quantityUnit ?? null,
+      refills: m.refills ?? null,
     };
   }
 
@@ -1011,6 +1017,9 @@ export class EncountersService {
         frequency: dto.frequency?.trim() || null,
         duration: dto.duration?.trim() || null,
         instructions: dto.instructions?.trim() || null,
+        quantity: dto.quantity ?? null,
+        quantityUnit: dto.quantityUnit?.trim() || null,
+        refills: dto.refills ?? null,
       },
     });
     if (drugProductId && enc.clinicianId) {
