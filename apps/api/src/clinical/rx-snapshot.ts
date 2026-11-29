@@ -241,7 +241,10 @@ export function prescriptionIssuedData(
       facility: { id: c.clinic.id ?? extra.clinicId, name: c.clinic.nameEn, ...(c.clinic.nameAr ? { nameAr: c.clinic.nameAr } : {}) },
     },
     items: c.items.map((m) => ({
-      activeIngredient: m.ingredients[0] ?? m.brand,
+      // Fail-safe (30 Nov 2026): never guess an ingredient. A line with no catalogue ingredient (free-text drug) is sent with an EMPTY
+      // activeIngredient and the free text only under drugName, so the Pharmacy cannot match it by ingredient and a pharmacist must identify it.
+      // The contract requires the key; an empty string is valid and means "not identified" (no contracts bump needed).
+      activeIngredient: m.ingredients[0]?.trim() ? m.ingredients[0].trim() : "",
       drugName: m.brand,
       ...(m.strength ? { strength: m.strength } : {}),
       ...(m.dosage ? { dose: m.dosage } : {}),
