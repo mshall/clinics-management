@@ -41,6 +41,46 @@
           "type": "string",
           "minLength": 1
         },
+        "consentEvidence": {
+          "type": "object",
+          "description": "1.18.0 (additive). Evidence the patient's release consent was captured by the lab before this event was sent. The Lab sends LabStructuredResultsShared only with it; a consumer may refuse an event without it. No free text, no identity data.",
+          "properties": {
+            "capturedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "channel": {
+              "enum": [
+                "PRINTED",
+                "PATIENT_LINK_OTP",
+                "KIORLY_CLINIC_IMPORT",
+                "KIORLY_NURSE_IMPORT",
+                "KIOREX_VAULT"
+              ]
+            },
+            "scope": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "KIOREX_VAULT"
+                ]
+              },
+              "minItems": 1
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revoked": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "capturedAt",
+            "channel",
+            "scope"
+          ]
+        },
         "verifyRef": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{24}$",

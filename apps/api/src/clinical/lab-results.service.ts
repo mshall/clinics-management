@@ -3,6 +3,8 @@ import { ClinicalOrderKind, ClinicalOrderStatus, LabCriticalAckStatus, LabResult
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { MobilePushService } from "../mobile/mobile-push.service";
+import { OutboxEventService } from "../messaging/outbox-event.service";
+import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { analyteKeyOf, buildTrend, normMethod, normUnit, unitFamily } from "./lab-trend";
@@ -29,6 +31,7 @@ export class LabResultsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly recordShare: RecordShareService,
+    private readonly outbox: OutboxEventService,
     @Optional() private readonly push?: MobilePushService,
   ) {}
 
@@ -81,7 +84,7 @@ export class LabResultsService {
     const labOrderId = str(d.orderId);
     const next = str(d.nextStatus);
     if (!labOrderId || !next || !STATUS_RANK.concat(["CANCELLED"]).includes(next)) throw new BadRequestException({ message: "orderId and a known nextStatus are required", errorCode: "LAB_EVENT_INVALID" });
-    const order = await this.resolveOrder([str(d.sourceRef), labOrderId], clinicId);
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.sourceRef), labOrderId], clinicId);
     if (!order) this.notFound();
     if (order.labOrderRef && order.labOrderRef !== labOrderId) throw new ConflictException({ message: "This order is already linked to a different laboratory order", errorCode: "LAB_ORDER_REF_CONFLICT" });
     const taken = await this.prisma.clinicalOrder.findFirst({ where: { labOrderRef: labOrderId, id: { not: order.id } }, select: { id: true } });
@@ -286,7 +289,14 @@ export class LabResultsService {
     const text = note?.trim();
     if (text && text.length > 500) throw new BadRequestException({ message: "The note is limited to 500 characters", errorCode: "LAB_ACK_NOTE_LENGTH" });
     const now = new Date();
-    const res = await this.prisma.labCriticalAlert.updateMany({ where: { id, tenantId, status: LabCriticalAckStatus.OPEN }, data: { status: LabCriticalAckStatus.ACKNOWLEDGED, acknowledgedAt: now, acknowledgedByUserId: user.userId, acknowledgementNote: text || null } });
+    // contracts 1.18.0: the acknowledgement and the LabCriticalAcknowledged event are one transaction, so the lab is told exactly once per acknowledgement (ids, who, when, channel; never values or the note)
+    const res = await this.prisma.$transaction(async (tx) => {
+      const r = await tx.labCriticalAlert.updateMany({ where: { id, tenantId, status: LabCriticalAckStatus.OPEN }, data: { status: LabCriticalAckStatus.ACKNOWLEDGED, acknowledgedAt: now, acknowledgedByUserId: user.userId, acknowledgementNote: text || null } });
+      if (r.count === 1 && alert.clinicId) {
+        await this.outbox.enqueueEvent({ tenantId, type: OUTBOX_EVENT.LAB_CRITICAL_ACKNOWLEDGED, aggregateType: "CriticalAlert", aggregateId: alert.alertId, payload: { alertId: alert.alertId, orderId: alert.orderId ?? null, labOrderId: alert.clinicalOrderId ?? null, clinicId: alert.clinicId, acknowledgedBy: { id: user.userId, role: "DOCTOR" }, acknowledgedAt: now.toISOString(), channel: "CLINIC_UI" } }, tx);
+      }
+      return r;
+    });
     if (res.count === 0) return { acknowledged: true, alreadyAcknowledged: true, acknowledgedAt: alert.acknowledgedAt };
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: alert.clinicId, action: "LAB_CRITICAL_ACKNOWLEDGED", resource: "LabCriticalAlert", resourceId: alert.id, metadata: { alertId: alert.alertId, orderId: alert.clinicalOrderId, level: alert.level } });
     return { acknowledged: true, alreadyAcknowledged: false, acknowledgedAt: now };

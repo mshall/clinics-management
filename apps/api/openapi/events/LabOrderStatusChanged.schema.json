@@ -47,6 +47,11 @@
             "null"
           ]
         },
+        "labOrderId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "1.18.0 (additive, optional). The id of the electronic laboratory order (LabOrderIssued.labOrderId) this lab order belongs to; present only for orders created from one. A consumer that issued the order (the Clinic) matches on it, whatever `sourceRef` is."
+        },
         "previousStatus": {
           "enum": [
             "DRAFT",

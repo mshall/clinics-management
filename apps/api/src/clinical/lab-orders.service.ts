@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, UnprocessableEntityException } from "@nestjs/common";
 import {
   ClinicalOrderKind,
   ClinicalOrderStatus,
@@ -17,6 +17,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { effectiveRoles, isTenantOwnerPrincipal } from "../common/effective-roles";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
+import { KiorexLabOrderSync } from "./kiorex-lab-order-sync";
 import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { PrismaService } from "../prisma/prisma.service";
 import { assessPrescriber, PRACTITIONER_NOT_VERIFIED, prescriberEligibility, type PrescriberIneligibleReason } from "./erx-prescriber-gate";
@@ -82,6 +83,7 @@ export class LabOrdersService {
     private readonly audit: AuditService,
     private readonly recordShare: RecordShareService,
     private readonly outbox: OutboxEventService,
+    @Optional() private readonly kiorexSync?: KiorexLabOrderSync,
   ) {}
 
   // ── catalogue and mapping ───────────────────────────────────────────────────────
@@ -445,6 +447,7 @@ export class LabOrdersService {
       return { idempotent: false as const, orderId, version, digest, issuedAt: now, validUntil, verifyToken: raw };
     });
     if (result.idempotent) return this.issuedView(tenantId, orderId, true);
+    if (this.kiorexSync) await this.kiorexSync.pushTelemedicine(tenantId, orderId).catch(() => undefined); // never blocks issuing; audited inside
     return { alreadyIssued: false, orderId, version: result.version, digestSha256: result.digest, issuedAt: result.issuedAt, validUntil: result.validUntil, trustLevel: "PLATFORM_ATTESTED" as const, verifyUrl: this.verifyUrl(result.verifyToken), warnings: gate.warnings };
   }
 
