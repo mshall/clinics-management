@@ -4331,7 +4331,15 @@
     "alreadyHandedOff": "Already sent to a pharmacy",
     "handedOff": "Prescription sent to the pharmacy",
     "handoffNoConsent": "The patient has not consented to share prescriptions with a pharmacy.",
-    "sendToPharmacy": "Send to pharmacy"
+    "sendToPharmacy": "Send to pharmacy",
+    "cancel": "Cancel prescription",
+    "cancelTitle": "Cancel this prescription",
+    "cancelHint": "The QR code and PDF link stop verifying immediately. Give a reason; it is recorded in the audit trail.",
+    "cancelReason": "Reason for cancelling",
+    "cancelConfirm": "Cancel prescription",
+    "cancelled": "Prescription cancelled. Its QR and PDF links no longer verify.",
+    "errorCancelled": "This prescription was cancelled by the doctor.",
+    "errorAmended": "This visit was amended. Sign it again to issue a new version."
   },
   "rxVerify": {
     "valid": "Valid prescription",
@@ -4343,7 +4351,11 @@
     "patient": "Patient",
     "date": "Date",
     "items": "Prescribed items",
-    "expiresAt": "Verification link valid until {{date}}."
+    "expiresAt": "Verification link valid until {{date}}.",
+    "superseded": "This prescription was replaced by a newer version. Ask the clinic for the current copy.",
+    "tooMany": "Too many attempts. Please wait a few minutes and try again.",
+    "version": "Version {{version}} · digest {{digest}}",
+    "legacy": "Unsigned legacy record · version {{version}} · digest {{digest}}"
   },
   "signoff": {
     "signedBy": "Signed by {{name}} · {{at}}",
@@ -6022,5 +6034,9 @@
       "bankRef": "Bank reference",
       "print": "Print or save as PDF"
     }
+  },
+  "erx": {
+    "prescriberNotVerified": "You cannot sign or issue a prescription until your professional verification is approved. Complete verification in your profile.",
+    "prescriberNotVerifiedWarn": "Your professional verification is not complete. Prescriptions will soon require it; please finish verification."
   }
 }

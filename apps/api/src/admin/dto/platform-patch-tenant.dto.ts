@@ -11,6 +11,11 @@ function trimOptionalString(value: unknown): string | undefined {
 }
 
 export class PlatformPatchTenantDto {
+  @ApiPropertyOptional({ enum: ["OFF", "WARN", "ENFORCE"], description: "erx.require_verified_prescriber: OFF (existing orgs), WARN (audit + warning), ENFORCE (403 PRACTITIONER_NOT_VERIFIED)" })
+  @IsOptional()
+  @IsIn(["OFF", "WARN", "ENFORCE"])
+  erxRequireVerifiedPrescriber?: "OFF" | "WARN" | "ENFORCE";
+
   @ApiPropertyOptional({ description: "Organization name (English)" })
   @Transform(({ value }) => trimOptionalString(value))
   @IsOptional()

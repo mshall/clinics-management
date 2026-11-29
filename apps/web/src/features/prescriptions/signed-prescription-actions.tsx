@@ -1,8 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { MessageCircle, Printer, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Ban, MessageCircle, Printer, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { Feature } from "@/features/flags/feature";
 import { ApiError, apiPost } from "@/lib/http";
 import { generatePrescriptionPng } from "@/lib/prescription-image";
@@ -34,11 +37,19 @@ type Props = { encounterId: string; clinicId: string };
 /** CL-03: print a signed Rx with a pharmacy verification QR, or send it to the patient on WhatsApp. */
 export function SignedPrescriptionActions({ encounterId, clinicId }: Props) {
   const { t, i18n } = useTranslation();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const warnIfNeeded = (r: { warnings?: { code: string }[] }) => {
+    if (r.warnings?.some((w) => w.code === "PRACTITIONER_NOT_VERIFIED")) toast.warning(t("erx.prescriberNotVerifiedWarn"));
+  };
 
   const describe = (e: unknown): string => {
     const code = errorCode(e);
     if (code === "RX_NOT_SIGNED") return t("rxShare.errorNotSigned");
     if (code === "RX_EMPTY") return t("rxShare.errorEmpty");
+    if (code === "RX_CANCELLED") return t("rxShare.errorCancelled");
+    if (code === "RX_AMENDED_RESIGN_REQUIRED") return t("rxShare.errorAmended");
+    if (code === "PRACTITIONER_NOT_VERIFIED") return t("erx.prescriberNotVerified");
     if (code === "RX_NO_PHONE") return t("rxShare.errorNoPhone");
     if (code === "MESSAGING_CONSENT_REQUIRED" || code === "SAMPLE_PATIENT_NO_MESSAGES") return t("rxShare.errorConsent");
     return e instanceof Error ? e.message : String(e);
@@ -75,6 +86,7 @@ export function SignedPrescriptionActions({ encounterId, clinicId }: Props) {
           signature: t("encounters.prescriptionSignature", "Physician"),
         },
       });
+      warnIfNeeded(rx);
       return URL.createObjectURL(blob);
     },
     onSuccess: (url) => {
@@ -85,8 +97,11 @@ export function SignedPrescriptionActions({ encounterId, clinicId }: Props) {
 
   const sendMutation = useMutation({
     mutationFn: () =>
-      apiPost<{ outboundMessageId: string; status: string }>(`/api/v1/encounters/${encounterId}/prescription/send`, {}),
-    onSuccess: () => toast.success(t("rxShare.sent")),
+      apiPost<{ outboundMessageId: string; status: string; warnings?: { code: string }[] }>(`/api/v1/encounters/${encounterId}/prescription/send`, {}),
+    onSuccess: (r) => {
+      toast.success(t("rxShare.sent"));
+      warnIfNeeded(r);
+    },
     onError: (e) => toast.error(describe(e)),
   });
 
@@ -100,6 +115,16 @@ export function SignedPrescriptionActions({ encounterId, clinicId }: Props) {
           ? t("rxShare.handoffNoConsent", "The patient has not consented to share prescriptions with a pharmacy.")
           : describe(e),
       ),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: () => apiPost<{ cancelled: boolean }>(`/api/v1/encounters/${encounterId}/prescription/cancel`, { reason: cancelReason.trim() }),
+    onSuccess: () => {
+      toast.success(t("rxShare.cancelled"));
+      setCancelOpen(false);
+      setCancelReason("");
+    },
+    onError: (e) => toast.error(describe(e)),
   });
 
   return (
@@ -138,7 +163,28 @@ export function SignedPrescriptionActions({ encounterId, clinicId }: Props) {
             {t("rxShare.sendToPharmacy", "Send to pharmacy")}
           </Button>
         </Feature>
+        <Button type="button" size="sm" variant="outline" className="gap-1.5 text-destructive" data-testid="rx-cancel-open" onClick={() => setCancelOpen(true)}>
+          <Ban className="h-3.5 w-3.5" aria-hidden />
+          {t("rxShare.cancel")}
+        </Button>
       </div>
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent data-testid="rx-cancel-dialog">
+          <DialogHeader>
+            <DialogTitle>{t("rxShare.cancelTitle")}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{t("rxShare.cancelHint")}</p>
+          <Textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder={t("rxShare.cancelReason")} aria-label={t("rxShare.cancelReason")} data-testid="rx-cancel-reason" />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
+              {t("common.cancel", "Cancel")}
+            </Button>
+            <Button type="button" variant="destructive" disabled={cancelMutation.isPending || cancelReason.trim().length < 3} onClick={() => cancelMutation.mutate()} data-testid="rx-cancel-confirm">
+              {t("rxShare.cancelConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

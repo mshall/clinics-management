@@ -17,12 +17,18 @@ type RxVerification =
       signedAt: string;
       items: PrintedRxItem[];
       expiresAt: string;
+      version: number;
+      digestShort: string;
+      legacy: boolean;
     }
-  | { status: "EXPIRED" | "REVOKED" };
+  | { status: "EXPIRED" | "REVOKED" | "SUPERSEDED" };
+
+class RateLimited extends Error {}
 
 async function fetchVerification(token: string): Promise<RxVerification | null> {
   const res = await fetch(apiUrl(`/api/v1/public/rx/verify/${encodeURIComponent(token)}`));
   if (res.status === 404) return null;
+  if (res.status === 429) throw new RateLimited();
   if (!res.ok) throw new Error(`Failed (${res.status})`);
   return (await res.json()) as RxVerification;
 }
@@ -33,7 +39,7 @@ export function PublicRxVerifyPage() {
   const { t, i18n } = useTranslation();
   const lang = localeForLanguage(i18n.language);
   const rtl = i18n.language === "ar";
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, error } = useQuery({
     queryKey: ["public-rx-verify", token],
     enabled: Boolean(token),
     queryFn: () => fetchVerification(token!),
@@ -47,13 +53,18 @@ export function PublicRxVerifyPage() {
   );
 
   if (isPending && token) return shell(<p className="text-sm text-muted-foreground">{t("common.loading")}</p>);
+  const res429 = error instanceof RateLimited;
   if (!token || isError || !data || data.status !== "VALID") {
     const msg =
       data?.status === "EXPIRED"
         ? t("rxVerify.expired")
         : data?.status === "REVOKED"
           ? t("rxVerify.revoked")
-          : t("rxVerify.notFound");
+          : data?.status === "SUPERSEDED"
+            ? t("rxVerify.superseded")
+            : res429
+              ? t("rxVerify.tooMany")
+              : t("rxVerify.notFound");
     return shell(
       <Card data-testid="rx-verify-invalid">
         <CardContent className="flex items-start gap-3 p-6">
@@ -82,7 +93,7 @@ export function PublicRxVerifyPage() {
           <dt className="text-muted-foreground">{t("rxVerify.patient")}</dt>
           <dd className="font-medium">{data.patientInitials}</dd>
           <dt className="text-muted-foreground">{t("rxVerify.date")}</dt>
-          <dd className="font-medium">{new Date(data.signedAt).toLocaleDateString(lang)}</dd>
+          <dd className="font-medium">{new Date(`${data.signedAt.slice(0, 10)}T00:00:00Z`).toLocaleDateString(lang, { timeZone: "UTC" })}</dd>
         </dl>
         <div>
           <p className="mb-2 font-medium">{t("rxVerify.items")}</p>
@@ -102,7 +113,12 @@ export function PublicRxVerifyPage() {
           </ol>
         </div>
         <p className="text-xs text-muted-foreground">
-          {t("rxVerify.expiresAt", { date: new Date(data.expiresAt).toLocaleDateString(lang) })}
+          {t("rxVerify.expiresAt", { date: new Date(`${data.expiresAt.slice(0, 10)}T00:00:00Z`).toLocaleDateString(lang, { timeZone: "UTC" }) })}
+        </p>
+        <p className="text-xs text-muted-foreground" data-testid="rx-verify-version" dir="ltr">
+          {data.legacy
+            ? t("rxVerify.legacy", { version: data.version, digest: data.digestShort })
+            : t("rxVerify.version", { version: data.version, digest: data.digestShort })}
         </p>
       </CardContent>
     </Card>,

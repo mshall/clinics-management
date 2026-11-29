@@ -1,5 +1,5 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { MessageChannel, RecordShareScope, UserRole } from "@prisma/client";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { MessageChannel, RecordShareScope, RxSnapshotProvenance, RxSnapshotStatus, UserRole } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { effectiveRoles, isTenantOwnerPrincipal } from "../common/effective-roles";
@@ -10,26 +10,21 @@ import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtlDays, rxWebBase } from "./rx-verification-token";
-import { prescriptionPdfSections, printedRxItem, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
+import { prescriptionPdfSections, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
+import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
+import { loadSnapshotSource, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
 
 export const RX_READY_TEMPLATE_KEY = "prescription_ready";
+
+function isSupervisor(viewer: JwtUser): boolean {
+  return isTenantOwnerPrincipal(viewer) || effectiveRoles(viewer).some((r) => r === UserRole.GROUP_ADMIN || r === UserRole.GROUP_SUPERVISOR);
+}
 
 /** Physicians without another role only reach their own visits (same rule as the encounter screens). */
 function isPhysicianOnly(viewer: JwtUser): boolean {
   if (isTenantOwnerPrincipal(viewer)) return false;
   return effectiveRoles(viewer).every((r) => r === UserRole.PHYSICIAN);
 }
-
-const medicationInclude = {
-  drugProduct: {
-    select: {
-      brandNameEn: true,
-      strength: true,
-      defaultSigAr: true,
-      ingredients: { select: { ingredient: { select: { nameEn: true } } } },
-    },
-  },
-} as const;
 
 @Injectable()
 export class RxShareService {
@@ -45,10 +40,9 @@ export class RxShareService {
     const enc = await this.prisma.encounter.findFirst({
       where: { id: encounterId, tenantId },
       include: {
-        clinic: { select: { nameEn: true, nameAr: true } },
-        clinician: { select: { displayName: true } },
-        patient: { select: { id: true, firstNameEn: true, lastNameEn: true, phone: true, isSample: true } },
-        medications: { include: medicationInclude, orderBy: { createdAt: "asc" } },
+        patient: { select: { id: true, phone: true, isSample: true, firstNameEn: true } },
+        clinic: { select: { nameAr: true, nameEn: true } },
+        medications: { select: { id: true, drugName: true, dosage: true, drugProduct: { select: { brandNameEn: true, strength: true, ingredients: { select: { ingredient: { select: { nameEn: true } } } } } } }, orderBy: { createdAt: "asc" } },
       },
     });
     if (!enc) throw new NotFoundException("Encounter not found");
@@ -67,20 +61,68 @@ export class RxShareService {
     return enc;
   }
 
-  private printedFrom(
+  /**
+   * The immutable snapshot an issued Rx is rendered from. A visit signed before snapshots existed gets one lazily, marked
+   * UNSIGNED_LEGACY (a digest of what the visit says now, never a signature or a "verified" label).
+   */
+  private async currentSnapshot(enc: Awaited<ReturnType<RxShareService["loadSignedEncounter"]>>) {
+    if (enc.status === "AMENDED") {
+      throw new ConflictException({
+        message: "This visit was amended; sign it again to issue a new version of the prescription",
+        errorCode: "RX_AMENDED_RESIGN_REQUIRED",
+      });
+    }
+    const find = () => this.prisma.prescriptionSnapshot.findFirst({ where: { tenantId: enc.tenantId, encounterId: enc.id }, orderBy: { version: "desc" } });
+    let snap = await find();
+    if (!snap) {
+      const source = await loadSnapshotSource(this.prisma, enc.tenantId, enc.id);
+      if (!source) throw new ConflictException({ message: "This visit has no prescribed medications", errorCode: "RX_EMPTY" });
+      try {
+        snap = await writeSnapshot(this.prisma, {
+          tenantId: enc.tenantId,
+          encounterId: enc.id,
+          source,
+          issuedByUserId: enc.signedByUserId,
+          prescriberVerification: "LEGACY_NOT_CHECKED",
+          provenance: RxSnapshotProvenance.UNSIGNED_LEGACY,
+        });
+      } catch {
+        snap = await find(); // lost the (encounterId, version) race to a concurrent request
+      }
+      if (!snap) throw new ConflictException({ message: "Could not issue the prescription", errorCode: "RX_SNAPSHOT_FAILED" });
+    }
+    if (snap.status === RxSnapshotStatus.CANCELLED) {
+      throw new ConflictException({ message: "This prescription was cancelled by the doctor", errorCode: "RX_CANCELLED" });
+    }
+    if (snap.status !== RxSnapshotStatus.ISSUED) {
+      throw new ConflictException({ message: "This prescription version was superseded", errorCode: "RX_SUPERSEDED" });
+    }
+    return snap;
+  }
+
+  /** Gate + snapshot for print / send / hand-off. */
+  private async prepareIssue(
     enc: Awaited<ReturnType<RxShareService["loadSignedEncounter"]>>,
-    verifyUrl: string | null,
-  ): PrintedRx {
-    return {
-      encounterId: enc.id,
-      clinicNameEn: enc.clinic.nameEn,
-      clinicNameAr: enc.clinic.nameAr?.trim() || null,
-      doctorName: enc.clinician.displayName,
-      patientName: `${enc.patient.firstNameEn} ${enc.patient.lastNameEn}`.trim(),
-      signedAt: enc.signedAt!.toISOString(),
-      items: enc.medications.map(printedRxItem),
-      verifyUrl,
-    };
+    viewer: JwtUser,
+    action: "PRINT" | "SEND" | "HANDOFF",
+  ): Promise<{ snap: Awaited<ReturnType<RxShareService["currentSnapshot"]>>; warnings: ErxWarning[] }> {
+    const snap = await this.currentSnapshot(enc);
+    const gate = await applyPrescriberGate(
+      { prisma: this.prisma, audit: this.audit },
+      {
+        tenantId: enc.tenantId,
+        clinicId: enc.clinicId,
+        encounterId: enc.id,
+        prescriberUserId: enc.signedByUserId ?? enc.clinicianId,
+        actorId: viewer.userId,
+        action,
+      },
+    );
+    return { snap, warnings: gate.warnings };
+  }
+
+  private printedFrom(snap: Parameters<typeof printedFromSnapshot>[0], verifyUrl: string | null): PrintedRx {
+    return printedFromSnapshot(snap, verifyUrl);
   }
 
   private mintToken(tenantId: string, encounterId: string, userId: string | null) {
@@ -98,6 +140,7 @@ export class RxShareService {
   /** Print model for a signed visit with a fresh verification token (QR target). */
   async printable(tenantId: string, encounterId: string, viewer: JwtUser) {
     const enc = await this.loadSignedEncounter(tenantId, encounterId, viewer);
+    const { snap, warnings } = await this.prepareIssue(enc, viewer, "PRINT");
     const { raw, expiresAt } = await this.mintToken(tenantId, enc.id, viewer.userId);
     await this.audit.recordEvent({
       tenantId,
@@ -106,9 +149,9 @@ export class RxShareService {
       action: "RX_VERIFICATION_ISSUED",
       resource: "Encounter",
       resourceId: enc.id,
-      metadata: { patientId: enc.patientId, expiresAt: expiresAt.toISOString(), channel: "PRINT" },
+      metadata: { patientId: enc.patientId, expiresAt: expiresAt.toISOString(), channel: "PRINT", snapshotId: snap.id, version: snap.version },
     });
-    return { ...this.printedFrom(enc, this.verifyUrl(raw)), expiresAt: expiresAt.toISOString() };
+    return { ...this.printedFrom(snap, this.verifyUrl(raw)), expiresAt: expiresAt.toISOString(), warnings };
   }
 
   /** Queue the signed Rx PDF to the patient on WhatsApp (approved template, consent-checked). */
@@ -118,6 +161,7 @@ export class RxShareService {
     if (!phone) {
       throw new ConflictException({ message: "Patient has no phone number", errorCode: "RX_NO_PHONE" });
     }
+    const { snap, warnings } = await this.prepareIssue(enc, viewer, "SEND");
     const { raw, expiresAt } = await this.mintToken(tenantId, enc.id, viewer.userId);
     const verifyUrl = this.verifyUrl(raw);
     const clinic = enc.clinic.nameAr?.trim() || enc.clinic.nameEn;
@@ -132,7 +176,7 @@ export class RxShareService {
         kind: "PRESCRIPTION",
         encounterId: enc.id,
         documentLink: this.pdfUrl(raw),
-        documentFilename: `prescription-${enc.signedAt!.toISOString().slice(0, 10)}.pdf`,
+        documentFilename: `prescription-${snap.issuedAt.toISOString().slice(0, 10)}.pdf`,
       },
     });
     await this.audit.recordEvent({
@@ -142,9 +186,9 @@ export class RxShareService {
       action: "RX_SENT_TO_PATIENT",
       resource: "Encounter",
       resourceId: enc.id,
-      metadata: { patientId: enc.patientId, outboundMessageId: msg.id, channel: "WHATSAPP", expiresAt: expiresAt.toISOString() },
+      metadata: { patientId: enc.patientId, outboundMessageId: msg.id, channel: "WHATSAPP", expiresAt: expiresAt.toISOString(), snapshotId: snap.id, version: snap.version },
     });
-    return { outboundMessageId: msg.id, status: msg.status, verifyUrl, expiresAt: expiresAt.toISOString() };
+    return { outboundMessageId: msg.id, status: msg.status, verifyUrl, expiresAt: expiresAt.toISOString(), warnings };
   }
 
   /**
@@ -171,7 +215,8 @@ export class RxShareService {
         errorCode: "RX_HANDOFF_NO_CONSENT",
       });
     }
-    const issuedAt = enc.signedAt!;
+    const { snap } = await this.prepareIssue(enc, viewer, "HANDOFF");
+    const issuedAt = snap.issuedAt;
     const eventId = await this.outbox.enqueueEvent({
       tenantId,
       type: OUTBOX_EVENT.PRESCRIPTION_ISSUED,
@@ -185,10 +230,11 @@ export class RxShareService {
         prescriberId: enc.clinicianId,
         consentToken,
         issuedAt: issuedAt.toISOString(),
-        items: enc.medications.map((m) => ({
-          activeIngredient: m.drugProduct?.ingredients[0]?.ingredient.nameEn ?? m.drugName,
-          drugName: m.drugProduct?.brandNameEn ?? m.drugName,
-          ...(m.drugProduct?.strength ? { strength: m.drugProduct.strength } : {}),
+        // Items come from the immutable snapshot (what was issued), not the live visit.
+        items: this.printedFrom(snap, null).items.map((m) => ({
+          activeIngredient: m.ingredients[0] ?? m.brand,
+          drugName: m.brand,
+          ...(m.strength ? { strength: m.strength } : {}),
           ...(m.dosage ? { dose: m.dosage } : {}),
           // The clinic Rx has no pack count; Pharmacy confirms quantity at dispensing (KPRX).
           quantity: 1,
@@ -202,43 +248,124 @@ export class RxShareService {
       action: "RX_HANDOFF_PHARMACY",
       resource: "Encounter",
       resourceId: enc.id,
-      metadata: { patientId: enc.patientId, outboxEventId: eventId, items: enc.medications.length },
+      metadata: { patientId: enc.patientId, outboxEventId: eventId, items: enc.medications.length, snapshotId: snap.id, version: snap.version },
     });
     return { handedOff: true, alreadyHandedOff: false, eventId, status: "PENDING" };
   }
 
+  /** One answer for "no such token", whatever the reason (malformed, unknown, not usable): nothing to enumerate. */
+  private notFound(): NotFoundException {
+    return new NotFoundException({ message: "Prescription not found", errorCode: "RX_NOT_FOUND" });
+  }
+
   private async resolveToken(raw: string) {
-    const row = await this.prisma.prescriptionVerificationToken.findUnique({
-      where: { tokenHash: hashToken(raw.trim()) },
-    });
-    if (!row) throw new NotFoundException("Prescription not found");
+    const token = raw.trim();
+    if (!token || token.length > 128) throw this.notFound();
+    const row = await this.prisma.prescriptionVerificationToken.findUnique({ where: { tokenHash: hashToken(token) } });
+    if (!row) throw this.notFound();
     return row;
   }
 
-  /** Public pharmacy check — never discloses more than the printed Rx (patient reduced to initials). */
+  /** The snapshot a token shows. Tokens minted before snapshots existed are linked to the current one the first time they are used. */
+  private async snapshotForToken(row: { id: string; tenantId: string; encounterId: string; snapshotId: string | null }) {
+    if (row.snapshotId) return this.prisma.prescriptionSnapshot.findUnique({ where: { id: row.snapshotId } });
+    const enc = await this.prisma.encounter.findFirst({ where: { id: row.encounterId, tenantId: row.tenantId }, select: { status: true, signedAt: true } });
+    if (!enc || !enc.signedAt || enc.status === "AMENDED") return null;
+    const snap = await this.prisma.prescriptionSnapshot.findFirst({ where: { tenantId: row.tenantId, encounterId: row.encounterId }, orderBy: { version: "desc" } });
+    if (snap) {
+      await this.prisma.prescriptionVerificationToken.update({ where: { id: row.id }, data: { snapshotId: snap.id } });
+      return snap;
+    }
+    const source = await loadSnapshotSource(this.prisma, row.tenantId, row.encounterId);
+    if (!source) return null;
+    const created = await writeSnapshot(this.prisma, {
+      tenantId: row.tenantId,
+      encounterId: row.encounterId,
+      source,
+      issuedByUserId: null,
+      prescriberVerification: "LEGACY_NOT_CHECKED",
+      provenance: RxSnapshotProvenance.UNSIGNED_LEGACY,
+    }).catch(() => null);
+    if (created) await this.prisma.prescriptionVerificationToken.update({ where: { id: row.id }, data: { snapshotId: created.id } });
+    return created;
+  }
+
+  /** Public pharmacy check: the snapshot that was issued, never the live visit; no more than the printed Rx (patient reduced to initials, date only). */
   async verify(raw: string): Promise<RxVerificationView> {
     const row = await this.resolveToken(raw);
-    if (row.revokedAt) return { status: "REVOKED" };
+    if (row.revokedAt) return { status: row.revokeReason === "AMENDED" || row.revokeReason === "SUPERSEDED" ? "SUPERSEDED" : "REVOKED" };
     if (row.expiresAt < new Date()) return { status: "EXPIRED" };
-    const enc = await this.loadSignedEncounter(row.tenantId, row.encounterId).catch(() => null);
-    if (!enc) return { status: "REVOKED" };
+    const snap = await this.snapshotForToken(row);
+    if (!snap) return { status: "SUPERSEDED" };
+    if (snap.status === RxSnapshotStatus.CANCELLED) return { status: "REVOKED" };
+    if (snap.status === RxSnapshotStatus.SUPERSEDED) return { status: "SUPERSEDED" };
+    if (!snapshotIntegrityOk(snap)) return { status: "REVOKED" };
     await this.prisma.prescriptionVerificationToken.update({
       where: { id: row.id },
       data: { viewCount: { increment: 1 }, lastViewedAt: new Date() },
     });
-    return toVerificationView(this.printedFrom(enc, null), row.expiresAt);
+    return toVerificationView(this.printedFrom(snap, null), row.expiresAt);
   }
 
-  /** PDF behind the WhatsApp document link; same content as the printed Rx. */
+  /** PDF behind the WhatsApp document link; the issued snapshot, same as the printed Rx. Every unusable state is the same 404. */
   async pdf(raw: string): Promise<{ pdf: Buffer; filename: string }> {
     const row = await this.resolveToken(raw);
-    if (row.revokedAt || row.expiresAt < new Date()) throw new NotFoundException("Prescription link expired");
-    const enc = await this.loadSignedEncounter(row.tenantId, row.encounterId);
-    const printed = this.printedFrom(enc, this.verifyUrl(raw));
+    if (row.revokedAt || row.expiresAt < new Date()) throw this.notFound();
+    const snap = await this.snapshotForToken(row);
+    if (!snap || snap.status !== RxSnapshotStatus.ISSUED || !snapshotIntegrityOk(snap)) throw this.notFound();
+    const printed = this.printedFrom(snap, this.verifyUrl(raw));
     return {
       pdf: buildBilingualPdf(prescriptionPdfSections(printed)),
       filename: `prescription-${printed.signedAt.slice(0, 10)}.pdf`,
     };
+  }
+
+  /**
+   * ERX P0-1: the prescribing doctor (or a supervisor) cancels an issued Rx with a reason. The ISSUED snapshot becomes CANCELLED,
+   * every QR/PDF token is revoked (the public page says "cancelled"), and the cancellation is audited. Idempotent per visit.
+   */
+  async cancel(tenantId: string, encounterId: string, viewer: JwtUser, reason: string) {
+    const trimmed = (reason ?? "").trim();
+    if (trimmed.length < 3) throw new BadRequestException({ message: "A cancellation reason is required", errorCode: "RX_CANCEL_REASON_REQUIRED" });
+    const enc = await this.loadSignedEncounter(tenantId, encounterId, viewer);
+    if (!isSupervisor(viewer) && enc.clinicianId !== viewer.userId && enc.signedByUserId !== viewer.userId) {
+      throw new ForbiddenException("Only the prescribing doctor or a supervisor can cancel a prescription");
+    }
+    let latest = await this.prisma.prescriptionSnapshot.findFirst({ where: { tenantId, encounterId }, orderBy: { version: "desc" } });
+    if (!latest) {
+      // Signed before snapshots existed: freeze it as UNSIGNED_LEGACY first so the cancellation has a record to attach to.
+      const source = await loadSnapshotSource(this.prisma, tenantId, encounterId);
+      if (!source) throw new ConflictException({ message: "There is no issued prescription to cancel", errorCode: "RX_NOTHING_ISSUED" });
+      latest = await writeSnapshot(this.prisma, {
+        tenantId, encounterId, source, issuedByUserId: enc.signedByUserId, prescriberVerification: "LEGACY_NOT_CHECKED", provenance: RxSnapshotProvenance.UNSIGNED_LEGACY,
+      });
+    }
+    const target = latest;
+    if (target.status === RxSnapshotStatus.CANCELLED) {
+      return { cancelled: true, alreadyCancelled: true, version: target.version, revokedTokens: 0 };
+    }
+    const now = new Date();
+    const revoked = await this.prisma.$transaction(async (tx) => {
+      await tx.prescriptionSnapshot.update({
+        where: { id: target.id },
+        data: { status: RxSnapshotStatus.CANCELLED, cancelledAt: now, cancelledByUserId: viewer.userId, cancelReason: trimmed },
+      });
+      const res = await tx.prescriptionVerificationToken.updateMany({
+        where: { tenantId, encounterId, revokedAt: null },
+        data: { revokedAt: now, revokeReason: "CANCELLED" },
+      });
+      return res.count;
+    });
+    await this.audit.recordEvent({
+      tenantId,
+      actorId: viewer.userId,
+      clinicId: enc.clinicId,
+      action: "RX_CANCELLED",
+      resource: "Encounter",
+      resourceId: enc.id,
+      metadata: { patientId: enc.patientId, snapshotId: target.id, version: target.version, reason: trimmed, revokedTokens: revoked },
+    });
+    return { cancelled: true, alreadyCancelled: false, version: target.version, revokedTokens: revoked };
   }
 }
 

@@ -529,8 +529,16 @@ export function EncounterDetailPage() {
           status: encounterStatusLabel(t, data.status),
         })
       );
+      // ERX P0-2: WARN mode signs but tells the doctor their verification is incomplete (non-blocking).
+      if ((data as { warnings?: { code: string }[] }).warnings?.some((w) => w.code === "PRACTITIONER_NOT_VERIFIED")) {
+        toast.warning(t("erx.prescriberNotVerifiedWarn"));
+      }
     },
     onError: (e: unknown) => {
+      if (e instanceof ApiError && e.body && typeof e.body === "object" && (e.body as { errorCode?: string }).errorCode === "PRACTITIONER_NOT_VERIFIED") {
+        toast.error(t("erx.prescriberNotVerified"));
+        return;
+      }
       toast.error(apiErrorMessage(e));
     },
   });

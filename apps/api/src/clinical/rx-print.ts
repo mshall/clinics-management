@@ -23,6 +23,11 @@ export type PrintedRx = {
   signedAt: string;
   items: PrintedRxItem[];
   verifyUrl: string | null;
+  /** Snapshot version actually issued, and the first 12 hex of its SHA-256 (printed so a paper copy can be matched to the record). */
+  version?: number;
+  digestShort?: string;
+  /** True for a record signed before snapshots existed: shown as "unsigned legacy", never as verified. */
+  legacy?: boolean;
 };
 
 export type RxVerificationView =
@@ -32,11 +37,16 @@ export type RxVerificationView =
       clinicNameAr: string | null;
       doctorName: string;
       patientInitials: string;
+      /** Date only (YYYY-MM-DD): no time of day is published. */
       signedAt: string;
       items: PrintedRxItem[];
       expiresAt: string;
+      version: number;
+      digestShort: string;
+      /** UNSIGNED_LEGACY records carry no integrity claim. */
+      legacy: boolean;
     }
-  | { status: "EXPIRED" | "REVOKED" };
+  | { status: "EXPIRED" | "REVOKED" | "SUPERSEDED" };
 
 export type RxMedicationSource = {
   drugName: string;
@@ -94,9 +104,12 @@ export function toVerificationView(printed: PrintedRx, expiresAt: Date): RxVerif
     clinicNameAr: printed.clinicNameAr,
     doctorName: printed.doctorName,
     patientInitials: patientInitials(printed.patientName),
-    signedAt: printed.signedAt,
+    signedAt: printed.signedAt.slice(0, 10),
     items: printed.items.map((i) => ({ ...i, ingredients: [...i.ingredients] })),
-    expiresAt: expiresAt.toISOString(),
+    expiresAt: expiresAt.toISOString().slice(0, 10),
+    version: printed.version ?? 1,
+    digestShort: printed.digestShort ?? "",
+    legacy: Boolean(printed.legacy),
   };
 }
 
@@ -127,6 +140,15 @@ export function prescriptionPdfSections(printed: PrintedRx): PdfSection[] {
   });
   ar.push({ kind: "rule" });
   ar.push({ kind: "text", text: "امسح رمز QR للتحقق من صحة الروشتة.", size: 9 });
+  if (printed.digestShort) {
+    ar.push({
+      kind: "text",
+      text: printed.legacy
+        ? `سجل قديم غير موقّع · الإصدار ${printed.version ?? 1} · ${printed.digestShort}`
+        : `الإصدار ${printed.version ?? 1} · البصمة ${printed.digestShort}`,
+      size: 8,
+    });
+  }
   ar.push(...qr);
 
   const en: PdfRow[] = [
@@ -144,6 +166,15 @@ export function prescriptionPdfSections(printed: PrintedRx): PdfSection[] {
   });
   en.push({ kind: "rule" });
   en.push({ kind: "text", text: "Scan the QR code to verify this prescription.", size: 9 });
+  if (printed.digestShort) {
+    en.push({
+      kind: "text",
+      text: printed.legacy
+        ? `Unsigned legacy record · version ${printed.version ?? 1} · ${printed.digestShort}`
+        : `Version ${printed.version ?? 1} · digest ${printed.digestShort}`,
+      size: 8,
+    });
+  }
   en.push(...qr);
 
   return [

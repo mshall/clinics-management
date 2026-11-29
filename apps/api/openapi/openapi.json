@@ -19783,6 +19783,45 @@
         ]
       }
     },
+    "/encounters/{id}/prescription/cancel": {
+      "post": {
+        "operationId": "RxShareController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRxDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "ERX P0-1: the doctor cancels an issued prescription with a reason; its QR/PDF links stop verifying",
+        "tags": [
+          "encounters"
+        ]
+      }
+    },
     "/encounters/{id}/prescription/handoff": {
       "post": {
         "operationId": "RxShareController_handoff",
@@ -19830,7 +19869,7 @@
             "description": ""
           }
         },
-        "summary": "CL-03: pharmacy verification of a signed prescription (no auth; no more PHI than the printed Rx)",
+        "summary": "CL-03: pharmacy verification of the issued prescription snapshot (no auth; throttled; uniform 404; no more PHI than the printed Rx)",
         "tags": [
           "public"
         ]
@@ -33626,6 +33665,12 @@
             "type": "string",
             "nullable": true
           },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
           "amendReason": {
             "type": "string",
             "nullable": true
@@ -37905,6 +37950,15 @@
       "PlatformPatchTenantDto": {
         "type": "object",
         "properties": {
+          "erxRequireVerifiedPrescriber": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "WARN",
+              "ENFORCE"
+            ],
+            "description": "erx.require_verified_prescriber: OFF (existing orgs), WARN (audit + warning), ENFORCE (403 PRACTITIONER_NOT_VERIFIED)"
+          },
           "name": {
             "type": "string",
             "description": "Organization name (English)"
@@ -38705,6 +38759,20 @@
           "reply",
           "persona",
           "suggestedPrompts"
+        ]
+      },
+      "CancelRxDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Why the prescription is cancelled (audited)"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "DevInboxDeliveryBodyDto": {

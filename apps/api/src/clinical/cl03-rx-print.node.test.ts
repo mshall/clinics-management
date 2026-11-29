@@ -67,13 +67,17 @@ describe("CL-03 printed Rx", () => {
       "signedAt",
       "items",
       "expiresAt",
+      "version",
+      "digestShort",
+      "legacy",
     ]);
     for (const k of Object.keys(view)) assert.ok(allowed.has(k), `unexpected key ${k}`);
     assert.equal(view.patientInitials, "A. S. H.");
     const printedText = new Set(leafStrings(printed));
-    for (const s of leafStrings({ ...view, status: undefined, expiresAt: undefined, patientInitials: undefined })) {
+    for (const s of leafStrings({ ...view, status: undefined, expiresAt: undefined, patientInitials: undefined, signedAt: undefined, version: undefined, digestShort: undefined, legacy: undefined })) {
       assert.ok(printedText.has(s), `verification discloses "${s}" which is not on the printed Rx`);
     }
+    assert.equal(view.signedAt, printed.signedAt.slice(0, 10), "date only");
     assert.ok(!JSON.stringify(view).includes("Samir"), "full patient name must not be disclosed");
   });
 

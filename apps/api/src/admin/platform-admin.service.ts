@@ -564,6 +564,7 @@ export class PlatformAdminService {
             ? normalizeOrgTaxRegistrationNumber(dto.defaultTaxRegistrationNumber)
             : packDefaults.defaultTaxRegistrationNumber,
           ...(dto.defaultLicenseNumber?.trim() ? { defaultLicenseNumber: dto.defaultLicenseNumber.trim() } : {}),
+          erxRequireVerifiedPrescriber: "ENFORCE",
         },
       });
 
@@ -634,7 +635,9 @@ export class PlatformAdminService {
       baseCurrency?: string;
       defaultLocale?: string;
       defaultVisitFee?: number;
+      erxRequireVerifiedPrescriber?: "OFF" | "WARN" | "ENFORCE";
     } = {};
+    if (dto.erxRequireVerifiedPrescriber !== undefined) data.erxRequireVerifiedPrescriber = dto.erxRequireVerifiedPrescriber;
     if (dto.name !== undefined) {
       const n = dto.name.trim();
       if (!n) throw new BadRequestException("name cannot be empty");
@@ -659,6 +662,18 @@ export class PlatformAdminService {
       }
       return updated;
     });
+    if (data.erxRequireVerifiedPrescriber && data.erxRequireVerifiedPrescriber !== existing.erxRequireVerifiedPrescriber) {
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId: id,
+          actorId: user.userId,
+          action: "ERX_PRESCRIBER_GATE_CHANGED",
+          resource: "Tenant",
+          resourceId: id,
+          metadata: { setting: "erx.require_verified_prescriber", from: existing.erxRequireVerifiedPrescriber, to: data.erxRequireVerifiedPrescriber },
+        },
+      });
+    }
 
     return {
       id: row.id,
