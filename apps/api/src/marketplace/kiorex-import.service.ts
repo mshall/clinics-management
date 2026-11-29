@@ -79,6 +79,7 @@ export class KiorexImportService {
           defaultVisitFee: defaults.defaultVisitFee,
           defaultInvoiceVatPercent: defaults.defaultInvoiceVatPercent,
           defaultTaxRegistrationNumber: defaults.defaultTaxRegistrationNumber,
+          erxRequireVerifiedPrescriber: "ENFORCE",
         },
       });
       const clinic = await tx.clinic.create({

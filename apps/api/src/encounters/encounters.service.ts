@@ -12,6 +12,7 @@ import {
   EncounterFollowUpStatus,
   EncounterStatus,
   Prisma,
+  RxSnapshotProvenance,
   UserRole,
   VisitCollectionMode,
   type TransferVerificationStatus,
@@ -50,6 +51,8 @@ import { effectiveTenantVisitFee } from "../common/effective-tenant-visit-fee";
 import { PrismaService } from "../prisma/prisma.service";
 import { FrontDeskFlowService } from "../front-desk/front-desk-flow.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
+import { applyPrescriberGate, type ErxWarning } from "../clinical/erx-prescriber-gate";
+import { loadSnapshotSource, supersedeOnAmend, writeSnapshot } from "../clinical/rx-snapshot";
 import { PatientsService } from "../patients/patients.service";
 import { assertPatientProfileComplete } from "../patients/patient-profile.guard";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
@@ -651,7 +654,10 @@ export class EncountersService {
       select: { displayName: true },
     });
     const amendedAt = new Date();
+    let revokedRxTokens = 0;
     const row = await this.prisma.$transaction(async (tx) => {
+      // ERX P0-1: the issued Rx is being replaced; every QR/PDF token for it stops verifying (public view: "superseded").
+      revokedRxTokens = await supersedeOnAmend(tx, tenantId, encounterId, "AMENDED");
       await tx.encounterAmendment.create({
         data: {
           tenantId,
@@ -682,7 +688,7 @@ export class EncountersService {
       action: "ENCOUNTER_AMENDED",
       resource: "Encounter",
       resourceId: encounterId,
-      metadata: { reason: trimmed, wasLocked, previousSignedAt: enc.signedAt?.toISOString() ?? null },
+      metadata: { reason: trimmed, wasLocked, previousSignedAt: enc.signedAt?.toISOString() ?? null, revokedRxTokens },
     });
     const moneyVis = await this.moneyOverrides(tenantId, viewer);
     return this.mapEncounter(row, { viewer, overrides: moneyVis });
@@ -1165,6 +1171,14 @@ export class EncountersService {
       const { assertScheduledTransferFeeCollected } = await import("../appointments/appointment-transfer-fee.guard");
       await assertScheduledTransferFeeCollected(this.prisma, tenantId, aptId);
     }
+    // ERX P0-2: signing a visit that carries a prescription needs a verified prescriber (setting erx.require_verified_prescriber).
+    let gate: { verification: string; warnings: ErxWarning[] } = { verification: "NOT_CHECKED", warnings: [] };
+    if (hasManualMeds) {
+      gate = await applyPrescriberGate(
+        { prisma: this.prisma, audit: this.audit },
+        { tenantId, clinicId: enc.clinicId, encounterId, prescriberUserId: viewer.userId, actorId: viewer.userId, action: "SIGN" },
+      );
+    }
     const finalizedAt = new Date();
 
     const followPatch =
@@ -1203,6 +1217,20 @@ export class EncountersService {
         },
         include: encounterIncludeDef,
       });
+      // ERX P0-5: freeze the Rx exactly as signed (canonical JSON + SHA-256); an amend + re-sign writes the next version linked to the previous one.
+      if (hasManualMeds) {
+        const source = await loadSnapshotSource(tx, tenantId, encounterId);
+        if (source) {
+          await writeSnapshot(tx, {
+            tenantId,
+            encounterId,
+            source,
+            issuedByUserId: viewer.userId,
+            prescriberVerification: gate.verification,
+            provenance: RxSnapshotProvenance.SIGNED_AT_ISSUE,
+          });
+        }
+      }
       if (aptId) {
         await this.frontDeskFlow.onEncounterEnded(tx, aptId);
         const before = await tx.appointment.findFirst({
@@ -1239,11 +1267,12 @@ export class EncountersService {
       /* tests may inject a stub without shareAfterSignOff */
     }
     const moneyVis = await this.moneyOverrides(tenantId, viewer);
-    return this.enrichVisitBalanceDue(
+    const dto = await this.enrichVisitBalanceDue(
       tenantId,
       encounterId,
       this.mapEncounter(row, { viewer, overrides: moneyVis }),
     );
+    return gate.warnings.length ? { ...dto, warnings: gate.warnings } : dto;
   }
 
   private assertCanDeleteEncounter(viewer: JwtUser): void {

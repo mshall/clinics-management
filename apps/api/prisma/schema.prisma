@@ -108,6 +108,25 @@ enum EmploymentType {
   LOCUM
 }
 
+/// ERX P0-2 — per-organisation gate on signing/issuing a prescription by a practitioner who is not verified. OFF for organisations that existed before this setting; ENFORCE for newly created ones.
+enum ErxPrescriberGate {
+  OFF
+  WARN
+  ENFORCE
+}
+
+/// ERX P0-1/P0-5 — what an issued Rx snapshot is: SIGNED_AT_ISSUE (written at sign time, digest only, no cryptographic signature yet) or UNSIGNED_LEGACY (record signed before snapshots existed; hash taken lazily from the live visit, never labelled verified).
+enum RxSnapshotProvenance {
+  SIGNED_AT_ISSUE
+  UNSIGNED_LEGACY
+}
+
+enum RxSnapshotStatus {
+  ISSUED
+  SUPERSEDED
+  CANCELLED
+}
+
 enum VerificationStatus {
   UNVERIFIED
   PENDING
@@ -1296,6 +1315,9 @@ model Tenant {
   /// Running total of stored upload bytes (documents + thumbs + optional orig/). Adjusted on process/delete.
   storageBytesUsed                   BigInt                              @default(0)
   providerSettings                   Json                                @default("{}")
+  /// ERX P0-2 — 'erx.require_verified_prescriber': OFF (existing organisations), WARN (audit + non-blocking warning) or ENFORCE (403 PRACTITIONER_NOT_VERIFIED).
+  erxRequireVerifiedPrescriber       ErxPrescriberGate                   @default(OFF)
+  prescriptionSnapshots              PrescriptionSnapshot[]
   storageJobs                        StorageJob[]
   users                              User[]
   clinics                            Clinic[]
@@ -1441,8 +1463,8 @@ model Tenant {
   pushSubscriptions                  PushSubscription[]
   createdAt                          DateTime                            @default(now())
   updatedAt                          DateTime                            @updatedAt
-  kiorexCommissionCollections KiorexCommissionCollection[]
-  kiorexCommissionRateView KiorexCommissionRateView?
+  kiorexCommissionCollections        KiorexCommissionCollection[]
+  kiorexCommissionRateView           KiorexCommissionRateView?
 }
 
 model OnboardingProgress {
@@ -2288,6 +2310,7 @@ model Encounter {
   createdAt                      DateTime                        @default(now())
   updatedAt                      DateTime                        @updatedAt
   clinicalOrders                 ClinicalOrder[]
+  prescriptionSnapshots          PrescriptionSnapshot[]
 
   @@index([tenantId, clinicId, finalizedAt])
   @@index([patientId])
@@ -3892,17 +3915,17 @@ model PatientDeposit {
 
 /// KX-07 — money Kiorex paid out to the clinic for deposits it collected.
 model KiorexPayout {
-  id          String   @id @default(cuid())
-  tenantId    String
-  clinicId    String?
-  payoutRef   String
-  amount      Decimal  @db.Decimal(14, 2)
-  currency    String
-  paidAt      DateTime
-  depositRefs Json     @default("[]")
+  id                 String   @id @default(cuid())
+  tenantId           String
+  clinicId           String?
+  payoutRef          String
+  amount             Decimal  @db.Decimal(14, 2)
+  currency           String
+  paidAt             DateTime
+  depositRefs        Json     @default("[]")
   /// COM-1: commission Kiorex kept out of this payout (NET_FROM_PAYOUT); `amount` is the cash paid
-  commissionDeducted Decimal @default(0) @db.Decimal(14, 2)
-  createdAt   DateTime @default(now())
+  commissionDeducted Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt          DateTime @default(now())
 
   @@unique([tenantId, payoutRef])
   @@index([tenantId, paidAt])
@@ -4176,21 +4199,59 @@ model AppointmentRescheduleToken {
 
 /// CL-03: short-lived pharmacy verification link printed as a QR on signed prescriptions.
 model PrescriptionVerificationToken {
-  id              String    @id @default(cuid())
+  id              String                @id @default(cuid())
   tenantId        String
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant          Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   encounterId     String
-  encounter       Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
-  tokenHash       String    @unique
+  encounter       Encounter             @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  tokenHash       String                @unique
   expiresAt       DateTime
   createdByUserId String?
   revokedAt       DateTime?
+  /// ERX P0-1 — CANCELLED | AMENDED | SUPERSEDED (public view shows "cancelled" or "superseded").
+  revokeReason    String?
+  /// The immutable snapshot this QR/PDF shows (null only for tokens minted before snapshots existed).
+  snapshotId      String?
+  snapshot        PrescriptionSnapshot? @relation(fields: [snapshotId], references: [id], onDelete: SetNull)
   lastViewedAt    DateTime?
-  viewCount       Int       @default(0)
-  createdAt       DateTime  @default(now())
+  viewCount       Int                   @default(0)
+  createdAt       DateTime              @default(now())
 
   @@index([tenantId])
   @@index([encounterId])
+  @@index([snapshotId])
+}
+
+/// ERX P0-5 — immutable record of the prescription exactly as issued at sign time: canonical JSON + SHA-256 digest.
+/// An amend + re-sign writes version N+1 linked to N. The content columns cannot be updated (DB trigger); status/cancel columns can.
+model PrescriptionSnapshot {
+  id                     String                          @id @default(cuid())
+  tenantId               String
+  tenant                 Tenant                          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  encounterId            String
+  encounter              Encounter                       @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  version                Int
+  previousSnapshotId     String?
+  previous               PrescriptionSnapshot?           @relation("RxSnapshotChain", fields: [previousSnapshotId], references: [id], onDelete: SetNull)
+  next                   PrescriptionSnapshot[]          @relation("RxSnapshotChain")
+  provenance             RxSnapshotProvenance            @default(SIGNED_AT_ISSUE)
+  /// The exact UTF-8 text that was hashed (sorted keys, no whitespace).
+  canonicalJson          String
+  digestSha256           String
+  issuedAt               DateTime
+  issuedByUserId         String?
+  /// Prescriber verification state when it was issued (VERIFIED / UNVERIFIED / EXPIRED / NONE ...), for audit; never shown publicly as a badge.
+  prescriberVerification String?
+  status                 RxSnapshotStatus                @default(ISSUED)
+  supersededAt           DateTime?
+  cancelledAt            DateTime?
+  cancelledByUserId      String?
+  cancelReason           String?
+  createdAt              DateTime                        @default(now())
+  tokens                 PrescriptionVerificationToken[]
+
+  @@unique([encounterId, version])
+  @@index([tenantId])
 }
 
 /// CL-05 append-only amendment trail. One row per Amend; resignedAt is set when the amended note is signed again.
@@ -5690,7 +5751,7 @@ model KiorexCommissionDecision {
   reasonCodes            String[]
   rateId                 String?
   /// COM-2: KIOREX_DEFAULT | KIOREX_OVERRIDE when the price came from the Kiorex rate of the organisation (rateId is then null); null = a market rate row.
-  rateSource  String?
+  rateSource             String?
   amount                 Decimal?               @db.Decimal(14, 2)
   currency               String?
   inputsHash             String
@@ -6075,7 +6136,6 @@ model ProviderB2BReferral {
   @@index([tenantId, companyKey])
 }
 
-
 enum SubscriptionPolicyChangeStatus {
   PENDING
   APPROVED
@@ -6084,18 +6144,18 @@ enum SubscriptionPolicyChangeStatus {
 
 /// SUB-01 maker-checker: a change to the market's subscription policy (auto-renew default, grace, dunning end, proration) is proposed by one platform admin and applied only when a DIFFERENT platform admin approves.
 model SubscriptionPolicyChange {
-  id          String                         @id @default(cuid())
-  marketId    String
-  market      Market                         @relation(fields: [marketId], references: [id], onDelete: Cascade)
-  status      SubscriptionPolicyChangeStatus @default(PENDING)
-  payloadJson Json
-  beforeJson  Json?
-  reason      String
-  makerId     String
-  checkerId   String?
+  id           String                         @id @default(cuid())
+  marketId     String
+  market       Market                         @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  status       SubscriptionPolicyChangeStatus @default(PENDING)
+  payloadJson  Json
+  beforeJson   Json?
+  reason       String
+  makerId      String
+  checkerId    String?
   decisionNote String?
-  createdAt   DateTime                       @default(now())
-  decidedAt   DateTime?
+  createdAt    DateTime                       @default(now())
+  decidedAt    DateTime?
 
   @@index([marketId, status])
 }
@@ -6142,9 +6202,9 @@ model KiorexCommissionRateView {
 }
 
 model KiorexCommissionCollection {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   tenantId       String
-  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   runRef         String
   periodKey      String
   status         String
@@ -6155,20 +6215,20 @@ model KiorexCommissionCollection {
   currency       String
   claimsCount    Int
   claimsMinor    Int
-  collectedMinor Int      @default(0)
-  deductedMinor  Int      @default(0)
-  invoicedMinor  Int      @default(0)
-  paidMinor      Int      @default(0)
+  collectedMinor Int       @default(0)
+  deductedMinor  Int       @default(0)
+  invoicedMinor  Int       @default(0)
+  paidMinor      Int       @default(0)
   invoiceNo      String?
   invoiceDueAt   DateTime?
   cutoffAt       DateTime?
   collectAt      DateTime?
   version        BigInt
-  claims         Json     @default("[]")
-  attempts       Json     @default("[]")
-  timeline       Json     @default("[]")
-  receivedAt     DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  claims         Json      @default("[]")
+  attempts       Json      @default("[]")
+  timeline       Json      @default("[]")
+  receivedAt     DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([tenantId, runRef])
   @@index([tenantId, periodKey])
@@ -6226,7 +6286,6 @@ model ClinicPayLink {
   @@index([tenantId, clinicId, createdAt])
   @@index([tenantId, subjectId])
 }
-
 
 /// Append-only audit of every market lifecycle decision (Go live, Pause, Disable, Enable, create, legal/tax changes, second-approver setting).
 /// No foreign key on purpose: the trail outlives a deleted draft. A database trigger forbids UPDATE and DELETE.

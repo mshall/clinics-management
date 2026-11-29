@@ -204,6 +204,10 @@ export class EncounterDetailDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   signedAt!: string | null;
 
+  /** ERX P0-2: non-blocking warnings from finalize (e.g. PRACTITIONER_NOT_VERIFIED in WARN mode). Absent when there are none. */
+  @ApiPropertyOptional({ type: [Object] })
+  warnings?: { code: string; reason: string }[];
+
   @ApiPropertyOptional({ nullable: true, type: String })
   amendReason!: string | null;
 

@@ -37,8 +37,14 @@ export async function mintRxVerificationToken(
   const ttlDays = rxTokenTtlDays(tenant?.market?.clinicalConfig);
   const raw = randomBytes(24).toString("base64url");
   const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
+  // The token shows the version that is ISSUED right now (immutable snapshot); a later amend/cancel revokes it.
+  const snapshot = await prisma.prescriptionSnapshot.findFirst({
+    where: { tenantId, encounterId, status: "ISSUED" },
+    orderBy: { version: "desc" },
+    select: { id: true },
+  });
   await prisma.prescriptionVerificationToken.create({
-    data: { tenantId, encounterId, tokenHash: hashRxToken(raw), expiresAt, createdByUserId: userId },
+    data: { tenantId, encounterId, tokenHash: hashRxToken(raw), expiresAt, createdByUserId: userId, snapshotId: snapshot?.id ?? null },
   });
   return { raw, expiresAt };
 }

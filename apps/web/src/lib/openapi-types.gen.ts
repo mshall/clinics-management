@@ -8033,6 +8033,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/encounters/{id}/prescription/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ERX P0-1: the doctor cancels an issued prescription with a reason; its QR/PDF links stop verifying */
+        post: operations["RxShareController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/encounters/{id}/prescription/handoff": {
         parameters: {
             query?: never;
@@ -8057,7 +8074,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CL-03: pharmacy verification of a signed prescription (no auth; no more PHI than the printed Rx) */
+        /** CL-03: pharmacy verification of the issued prescription snapshot (no auth; throttled; uniform 404; no more PHI than the printed Rx) */
         get: operations["PublicRxVerifyController_verify"];
         put?: never;
         post?: never;
@@ -13767,6 +13784,7 @@ export interface components {
             specialtyFormResponses?: Record<string, never> | null;
             noteLockedAt?: string | null;
             signedAt?: string | null;
+            warnings?: Record<string, never>[];
             amendReason?: string | null;
             amendedAt?: string | null;
             signedByName?: string | null;
@@ -15023,6 +15041,11 @@ export interface components {
             initialClinic?: components["schemas"]["CreateClinicDto"];
         };
         PlatformPatchTenantDto: {
+            /**
+             * @description erx.require_verified_prescriber: OFF (existing orgs), WARN (audit + warning), ENFORCE (403 PRACTITIONER_NOT_VERIFIED)
+             * @enum {string}
+             */
+            erxRequireVerifiedPrescriber?: "OFF" | "WARN" | "ENFORCE";
             /** @description Organization name (English) */
             name?: string;
             /** @description Organization name (Arabic) */
@@ -15241,6 +15264,10 @@ export interface components {
             persona: "platform_super_admin" | "group_admin" | "group_supervisor" | "branch_manager" | "finance_officer" | "hr_officer" | "clinic_admin" | "clinic_assistant" | "physician" | "nurse" | "receptionist" | "call_center";
             suggestedPrompts: string[];
             actions?: components["schemas"]["AssistantChatActionDto"][];
+        };
+        CancelRxDto: {
+            /** @description Why the prescription is cancelled (audited) */
+            reason: string;
         };
         DevInboxDeliveryBodyDto: {
             /** @enum {string} */
@@ -27619,6 +27646,29 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RxShareController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelRxDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

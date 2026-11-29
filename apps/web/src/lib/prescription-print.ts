@@ -19,6 +19,10 @@ export type PrintedRxResponse = {
   items: PrintedRxItem[];
   verifyUrl: string | null;
   expiresAt: string;
+  version?: number;
+  digestShort?: string;
+  legacy?: boolean;
+  warnings?: { code: string; reason: string }[];
 };
 
 export function printedItemLabel(item: PrintedRxItem): string {
