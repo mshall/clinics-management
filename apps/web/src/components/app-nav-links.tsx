@@ -15,6 +15,7 @@ import {
   Shield,
   Sparkles,
   Stethoscope,
+  FlaskConical,
   BookOpen,
   Compass,
   Megaphone,
@@ -352,6 +353,12 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                 <NavLink to="/encounters" className={navClass} onClick={go}>
                   <Stethoscope className="size-4 shrink-0" />
                   {t("nav.encounters")}
+                </NavLink>
+              ) : null}
+              {showTab("encounters") ? (
+                <NavLink to="/lab-orders" className={navClass} onClick={go}>
+                  <FlaskConical className="size-4 shrink-0" />
+                  {t("labOrders.navLabel", "Lab orders")}
                 </NavLink>
               ) : null}
               {showTab("appointments") ? (

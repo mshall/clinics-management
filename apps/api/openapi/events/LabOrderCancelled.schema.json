@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/LabOrderCancelled.schema.json",
+  "title": "LabOrderCancelled",
+  "description": "The issuer cancelled an electronic laboratory order (1.17.0, additive). The laboratory must stop collection and processing of tests not yet started; results already released are unaffected and handled by the correction workflow. Ids and a closed reason code only.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "LabOrderCancelled"
+    },
+    "aggregateType": {
+      "const": "LabOrderDocument"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "labOrderId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reasonCode": {
+          "enum": [
+            "ISSUED_IN_ERROR",
+            "CLINICAL_CHANGE",
+            "PATIENT_REQUEST",
+            "DUPLICATE",
+            "OTHER"
+          ]
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "labOrderId",
+        "clinicId",
+        "patientRef",
+        "version",
+        "cancelledAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

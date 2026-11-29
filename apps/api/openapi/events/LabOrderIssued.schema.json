@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/LabOrderIssued.schema.json",
+  "title": "LabOrderIssued",
+  "description": "A verified practitioner issued an electronic laboratory order (1.17.0, additive; Laboratory programme L-P1-1). Mirrors PrescriptionIssued: an immutable, hashed snapshot per version. Producers: Kiorly Clinic, Kiorex telemedicine, an external doctor through the intake API. Patient self-booking is NOT an order: it never carries this event. Needs a patient consent token. Nothing here authorises an additional chargeable test; reflex testing needs its own authorisation.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "LabOrderIssued"
+    },
+    "aggregateType": {
+      "const": "LabOrderDocument"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "labOrderId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of this version of the order: the order id for version 1, `<orderId>:v<N>` later. Same convention as PrescriptionIssued."
+        },
+        "issuerKind": {
+          "enum": [
+            "KIORLY_CLINIC",
+            "KIOREX_TELEMEDICINE",
+            "EXTERNAL_DOCTOR"
+          ]
+        },
+        "encounterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Opaque patient reference, never a national ID."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "priority": {
+          "enum": [
+            "ROUTINE",
+            "URGENT",
+            "STAT"
+          ]
+        },
+        "collectionType": {
+          "enum": [
+            "LAB_VISIT",
+            "HOME",
+            "EITHER"
+          ]
+        },
+        "tests": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 80,
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "loincNum": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "nameEn": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "nameAr": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "specimenType": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "fasting": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "nameEn"
+            ]
+          }
+        },
+        "clinicalInfo": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional clinician-entered information the laboratory needs to process the order. Shared only under the consent token."
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "digestSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the canonical order snapshot."
+        },
+        "trustLevel": {
+          "enum": [
+            "PLATFORM_ATTESTED",
+            "PRACTITIONER_SIGNED",
+            "LEGALLY_SIGNED"
+          ],
+          "description": "How strongly the issuer's approval is protected. PLATFORM_ATTESTED is not a legally recognised signature."
+        },
+        "prescriber": {
+          "type": "object",
+          "description": "Prescriber identity as the issuing Clinic holds it (additive, 1.15.0).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "nameAr": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "licenceNo": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Professional licence or syndicate number as entered and verified in the Clinic."
+            },
+            "licenceVerified": {
+              "type": "boolean",
+              "description": "True only when the Clinic verified the licence (VERIFIED status)."
+            },
+            "profession": {
+              "type": "string"
+            },
+            "specialty": {
+              "type": "string"
+            },
+            "facility": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "nameAr": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        },
+        "consentToken": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "labOrderId",
+        "issuerKind",
+        "clinicId",
+        "patientRef",
+        "version",
+        "priority",
+        "tests",
+        "issuedAt",
+        "consentToken"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

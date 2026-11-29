@@ -87,16 +87,18 @@ export function ComposerEmpty({ icon, children }: { icon?: ReactNode; children: 
   return <div className="flex items-center gap-3 rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground"><span aria-hidden className="text-muted-foreground/70">{icon ?? <Pill className="h-5 w-5" />}</span>{children}</div>;
 }
 
-export function MedLine({ name, dosage, frequency, unverified, unverifiedLabel, onRemove, removing, removeLabel }: { name: string; dosage?: string | null; frequency?: string | null; unverified?: boolean; unverifiedLabel?: string; onRemove?: () => void; removing?: boolean; removeLabel: string }) {
+export function MedLine({ name, dosage, frequency, quantityChip, refillsChip, quantityLabel, unverified, unverifiedLabel, onRemove, removing, removeLabel }: { name: string; dosage?: string | null; frequency?: string | null; quantityChip?: string; refillsChip?: string; quantityLabel?: string; unverified?: boolean; unverifiedLabel?: string; onRemove?: () => void; removing?: boolean; removeLabel: string }) {
   return (
     <li className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 shadow-kx-1" data-testid="med-line">
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Pill className="h-4 w-4" /></span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold" dir="auto">{name}{unverified ? <StatusChip tone="warn" dot={false} className="ms-2 align-middle">{unverifiedLabel}</StatusChip> : null}</p>
-        {(dosage || frequency) ? (
+        {(dosage || frequency || quantityChip || refillsChip) ? (
           <p className="mt-1 flex flex-wrap gap-1.5">
             {dosage ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground" dir="auto">{dosage}</span> : null}
             {frequency ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground" dir="auto">{frequency}</span> : null}
+            {quantityChip ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground" dir="auto" data-testid="med-quantity">{quantityLabel ? `${quantityLabel}: ` : ""}{quantityChip}</span> : null}
+            {refillsChip ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground" dir="auto" data-testid="med-refills">{refillsChip}</span> : null}
           </p>
         ) : null}
       </div>

@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/LabStructuredResultsShared.schema.json",
+  "title": "LabStructuredResultsShared",
+  "description": "Structured results of a released report version for the patient's Kiorex Diagnostic Wallet (1.17.0, additive; L-P1-2). Unlike LabResultReleased this carries result values, so it is sent only to a consenting vault (consentToken, channel KIOREX_VAULT). Original value, original unit, original reference interval, performing laboratory and method are preserved; a consumer may add a normalised unit but must not replace the original. Comparability across reports is the consumer's decision and requires the same method and unit family.",
+  "x-producer": "kiorly-lab",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "LabStructuredResultsShared"
+    },
+    "aggregateType": {
+      "const": "LabReport"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reportVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consentToken": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verifyRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{24}$",
+          "description": "Opaque ADR-064 reference so the wallet can show the live verification status."
+        },
+        "performingLab": {
+          "type": "object",
+          "properties": {
+            "labId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "branch": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "labId",
+            "name"
+          ]
+        },
+        "collectedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "releasedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "properties": {
+              "testCode": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "loincNum": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "analyteName": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "valueType": {
+                "enum": [
+                  "NUMERIC",
+                  "TEXT",
+                  "QUALITATIVE"
+                ]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "Original unit exactly as reported."
+              },
+              "ucumUnit": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "refLow": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "refHigh": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "refText": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "flag": {
+                "enum": [
+                  "NORMAL",
+                  "LOW",
+                  "HIGH",
+                  "CRITICAL_LOW",
+                  "CRITICAL_HIGH",
+                  "ABNORMAL"
+                ]
+              },
+              "method": {
+                "type": "string",
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "analyteName",
+              "valueType",
+              "value"
+            ]
+          }
+        }
+      },
+      "required": [
+        "reportId",
+        "orderId",
+        "reportVersion",
+        "patientRef",
+        "consentToken",
+        "performingLab",
+        "items"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

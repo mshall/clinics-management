@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { canonicalJson, digestOfContent as coreDigestOfContent, sha256Hex, snapshotIntegrityOk } from "@kiorex/erx-core";
 import { Prisma, RxSnapshotProvenance, RxSnapshotStatus, type PrismaClient } from "@prisma/client";
 import { assessPrescriber } from "./erx-prescriber-gate";
 import { printedRxItem, type PrintedRx, type PrintedRxItem } from "./rx-print";
@@ -8,23 +8,8 @@ import { parseDurationDays } from "./rx-duration";
 
 export const RX_SNAPSHOT_SCHEMA = "kiorly.rx.snapshot/2"; // /1 snapshots (before 29 Nov 2026 evening) lack prescriber identity, validity and quantities; readers accept both
 
-/** Deterministic JSON: object keys sorted, no whitespace, undefined dropped. Same input always gives the same bytes. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    if (value === undefined) return "null";
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj)
-    .filter((k) => obj[k] !== undefined)
-    .sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
-}
-
-export function sha256Hex(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex");
-}
+/** Canonical JSON, SHA-256 and the integrity check live in `@kiorex/erx-core` (shared with Pharmacy and Kiorex); re-exported here so callers and stored digests are unchanged. */
+export { canonicalJson, sha256Hex, snapshotIntegrityOk };
 
 export type RxSnapshotContent = {
   schema: typeof RX_SNAPSHOT_SCHEMA;
@@ -79,13 +64,7 @@ export function buildSnapshotContent(src: SnapshotSource, version: number, previ
 }
 
 export function digestOfContent(content: RxSnapshotContent): { canonical: string; digest: string } {
-  const canonical = canonicalJson(content);
-  return { canonical, digest: sha256Hex(canonical) };
-}
-
-/** Recompute the digest of a stored snapshot (integrity check; also used by tests). */
-export function snapshotIntegrityOk(row: { canonicalJson: string; digestSha256: string }): boolean {
-  return sha256Hex(row.canonicalJson) === row.digestSha256;
+  return coreDigestOfContent(content);
 }
 
 export function printedFromSnapshot(
@@ -209,18 +188,29 @@ export async function writeSnapshot(
   return row;
 }
 
-/** Amend: the issued content is being replaced. Mark ISSUED snapshots SUPERSEDED and revoke every live QR/PDF token. Returns the number of revoked tokens. */
-export async function supersedeOnAmend(db: Db, tenantId: string, encounterId: string, reason: "AMENDED" | "SUPERSEDED" = "AMENDED"): Promise<number> {
+/**
+ * Amend: the issued content is being replaced. Mark ISSUED snapshots SUPERSEDED and revoke every live QR/PDF token.
+ * Returns the number of revoked tokens and the snapshots THIS call moved (id, version, digest): each snapshot is moved by a conditional update
+ * (status still ISSUED), so under two concurrent amends only one caller sees it and only that caller announces it (ERX P2-6).
+ */
+export async function supersedeOnAmend(
+  db: Db,
+  tenantId: string,
+  encounterId: string,
+  reason: "AMENDED" | "SUPERSEDED" = "AMENDED",
+): Promise<{ revokedTokens: number; superseded: { id: string; version: number; digestSha256: string }[] }> {
   const now = new Date();
-  await db.prescriptionSnapshot.updateMany({
-    where: { tenantId, encounterId, status: RxSnapshotStatus.ISSUED },
-    data: { status: RxSnapshotStatus.SUPERSEDED, supersededAt: now },
-  });
+  const issued = await db.prescriptionSnapshot.findMany({ where: { tenantId, encounterId, status: RxSnapshotStatus.ISSUED }, select: { id: true, version: true, digestSha256: true }, orderBy: { version: "asc" } });
+  const superseded: { id: string; version: number; digestSha256: string }[] = [];
+  for (const s of issued) {
+    const moved = await db.prescriptionSnapshot.updateMany({ where: { id: s.id, status: RxSnapshotStatus.ISSUED }, data: { status: RxSnapshotStatus.SUPERSEDED, supersededAt: now } });
+    if (moved.count === 1) superseded.push(s);
+  }
   const res = await db.prescriptionVerificationToken.updateMany({
     where: { tenantId, encounterId, revokedAt: null },
     data: { revokedAt: now, revokeReason: reason },
   });
-  return res.count;
+  return { revokedTokens: res.count, superseded };
 }
 
 /** Pack `clinicalConfig.rxValidityDays` (1 to 3650). Null when the market states none: the Clinic never invents a validity window. */

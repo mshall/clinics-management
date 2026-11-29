@@ -25,6 +25,7 @@ import { PayLinkPublicPage } from "@/features/pay/PayLinkPublicPage";
 import { PublicBookingPage } from "@/features/kiorex/public-booking-page";
 import { PublicShortLinkPage } from "@/features/growth/public-short-link";
 import { PublicRxVerifyPage } from "@/features/prescriptions/public-rx-verify-page";
+import { PublicLabOrderVerifyPage } from "@/features/lab-orders/public-lab-order-verify-page";
 import { DevInboxPage } from "@/features/dev/dev-inbox-page";
 import { ClinicalTemplatesRedirect } from "@/features/clinical/clinical-templates-redirect";
 import { EncounterDetailNavGate } from "@/components/encounter-detail-nav-gate";
@@ -46,6 +47,8 @@ import {
   EmployeeProfilePage,
   EncounterDetailPage,
   EncountersListPage,
+  LabOrdersPage,
+  LabOrderDetailPage,
   ExpensesPage,
   CashDrawerPage,
   AiReceptionistInboxPage,
@@ -128,6 +131,7 @@ export const router = createBrowserRouter([
   { path: "/b/:slug", element: <PublicBookingPage /> },
   { path: "/q/:code", element: <PublicShortLinkPage /> },
   { path: "/rx/:token", element: <PublicRxVerifyPage /> },
+  { path: "/lab-order/:token", element: <PublicLabOrderVerifyPage /> },
   // KNFAM01 — public family summary (token-gated, clinically minimal).
   { path: "/f/:token", element: defer(FamilySummaryPage) },
   // Mock-provider dev inbox (development tool; the API answers 404 in production unless DEV_INBOX_ENABLED=1).
@@ -171,6 +175,8 @@ export const router = createBrowserRouter([
       { path: "patients/duplicates", element: <NavGate tab="patients">{defer(DuplicatePatientsPage)}</NavGate> },
       { path: "patients/:id", element: <NavGate tab="patients">{defer(PatientDetailPage)}</NavGate> },
       { path: "encounters", element: <NavGate tab="encounters">{defer(EncountersListPage)}</NavGate> },
+      { path: "lab-orders", element: <NavGate tab="encounters">{defer(LabOrdersPage)}</NavGate> },
+      { path: "lab-orders/:id", element: <NavGate tab="encounters">{defer(LabOrderDetailPage)}</NavGate> },
       {
         path: "encounters/:id",
         element: (

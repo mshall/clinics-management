@@ -37,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { parseRxQuantity, quantityChips } from "@/features/encounters/rx-quantity-fields";
 import { EncounterDeleteConfirmDialog } from "@/features/encounters/encounter-delete-confirm-dialog";
 import { documentViewActionLabel } from "@/lib/document-view-label";
 import { GenerateInvoiceDialog } from "@/features/invoices/generate-invoice-dialog";
@@ -151,6 +152,9 @@ export function EncounterDetailPage() {
   const [drugProductId, setDrugProductId] = useState<string | null>(null);
   const [dosage, setDosage] = useState("");
   const [frequency, setFrequency] = useState("");
+  const [rxQuantity, setRxQuantity] = useState("");
+  const [rxQuantityUnit, setRxQuantityUnit] = useState("");
+  const [rxRefills, setRxRefills] = useState("");
   const [safetyOverrideReason, setSafetyOverrideReason] = useState("");
   const [noMedications, setNoMedications] = useState(false);
   const [medTab, setMedTab] = useState<MedTab>("manual");
@@ -211,7 +215,7 @@ export function EncounterDetailPage() {
   }, [encId, encStatus]);
 
   const medicationsKey = enc?.medications
-    ?.map((m) => `${m.id}|${m.drugName}|${m.dosage ?? ""}|${m.frequency ?? ""}`)
+    ?.map((m) => `${m.id}|${m.drugName}|${m.dosage ?? ""}|${m.frequency ?? ""}|${m.quantity ?? ""}|${m.quantityUnit ?? ""}|${m.refills ?? ""}`)
     .join(";");
   useSyncOnChange([medicationsKey], () => setGeneratedRxPreview(null), { skipMount: true });
   useEffect(() => {
@@ -311,20 +315,30 @@ export function EncounterDetailPage() {
     },
   });
 
+  const rxQuantityParsed = parseRxQuantity({ quantity: rxQuantity, quantityUnit: rxQuantityUnit, refills: rxRefills });
+  const rxQuantityErrors = rxQuantityParsed.ok ? [] : rxQuantityParsed.errors;
   const addMedMutation = useMutation({
-    mutationFn: () =>
-      apiPost(`/api/v1/encounters/${id}/medications`, {
+    mutationFn: () => {
+      // eRx P1-7: quantity, unit and refills exactly as the doctor entered them; empty stays absent (never derived).
+      const qty = parseRxQuantity({ quantity: rxQuantity, quantityUnit: rxQuantityUnit, refills: rxRefills });
+      if (!qty.ok) throw new Error(t("encounters.rxQtyFixErrors", "Fix the quantity or refills before adding the medication."));
+      return apiPost(`/api/v1/encounters/${id}/medications`, {
         drugName,
         drugProductId: drugProductId ?? undefined,
         dosage: dosage || undefined,
         frequency: frequency || undefined,
         safetyOverrideReason: safetyOverrideReason.trim() || undefined,
-      }),
+        ...qty.payload,
+      });
+    },
     onSuccess: () => {
       setDrugName("");
       setDrugProductId(null);
       setDosage("");
       setFrequency("");
+      setRxQuantity("");
+      setRxQuantityUnit("");
+      setRxRefills("");
       setSafetyOverrideReason("");
       setNoMedications(false);
       setMedTab("manual");
@@ -1175,6 +1189,9 @@ export function EncounterDetailPage() {
                             name={m.drugName}
                             dosage={m.dosage}
                             frequency={m.frequency}
+                            quantityChip={quantityChips(m).quantity}
+                            refillsChip={quantityChips(m).refills != null ? t("encounters.rxRefillsChip", "{{count}} refills", { count: quantityChips(m).refills }) : undefined}
+                            quantityLabel={t("encounters.rxQuantity", "Quantity")}
                             unverified={!!m.drugUnverified}
                             unverifiedLabel={t("drugs.unverifiedBadge", "Unverified")}
                             removeLabel={t("common.remove")}
@@ -1234,6 +1251,28 @@ export function EncounterDetailPage() {
                           <Label>{t("encounters.frequency")}</Label>
                           <Input value={frequency} onChange={(e) => setFrequency(e.target.value)} />
                         </div>
+                        <div className="space-y-1.5">
+                          <Label optional htmlFor="rx-quantity">{t("encounters.rxQuantity", "Quantity")}</Label>
+                          <Input id="rx-quantity" data-testid="rx-quantity" dir="ltr" inputMode="numeric" autoComplete="off" value={rxQuantity} onChange={(e) => setRxQuantity(e.target.value)}
+                            aria-invalid={rxQuantityErrors.includes("QUANTITY_INVALID") || rxQuantityErrors.includes("UNIT_WITHOUT_QUANTITY")} placeholder={t("encounters.rxQuantityPh", "e.g. 21")} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label optional htmlFor="rx-quantity-unit">{t("encounters.rxQuantityUnit", "Unit")}</Label>
+                          <Input id="rx-quantity-unit" data-testid="rx-quantity-unit" dir="auto" maxLength={40} value={rxQuantityUnit} onChange={(e) => setRxQuantityUnit(e.target.value)}
+                            aria-invalid={rxQuantityErrors.includes("UNIT_TOO_LONG") || rxQuantityErrors.includes("UNIT_WITHOUT_QUANTITY")} placeholder={t("encounters.rxQuantityUnitPh", "e.g. capsule")} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label optional htmlFor="rx-refills">{t("encounters.rxRefills", "Refills allowed")}</Label>
+                          <Input id="rx-refills" data-testid="rx-refills" dir="ltr" inputMode="numeric" autoComplete="off" value={rxRefills} onChange={(e) => setRxRefills(e.target.value)}
+                            aria-invalid={rxQuantityErrors.includes("REFILLS_INVALID")} placeholder={t("encounters.rxRefillsPh", "0 to 24")} />
+                        </div>
+                        <p className={`text-xs sm:col-span-2 lg:col-span-4 ${rxQuantityErrors.length ? "text-destructive" : "text-muted-foreground"}`} data-testid="rx-quantity-hint" role={rxQuantityErrors.length ? "alert" : undefined}>
+                          {rxQuantityErrors.includes("QUANTITY_INVALID") ? t("encounters.rxQtyErrQuantity", "Quantity must be a whole number from 1 to 100000.")
+                            : rxQuantityErrors.includes("UNIT_WITHOUT_QUANTITY") ? t("encounters.rxQtyErrUnit", "Enter a quantity or clear the unit.")
+                            : rxQuantityErrors.includes("UNIT_TOO_LONG") ? t("encounters.rxQtyErrUnitLong", "The unit is limited to 40 characters.")
+                            : rxQuantityErrors.includes("REFILLS_INVALID") ? t("encounters.rxQtyErrRefills", "Refills must be a whole number from 0 to 24.")
+                            : t("encounters.rxQuantityHint", "Leave quantity empty if you are not stating it: the pharmacist will confirm it with the patient. It is never guessed.")}
+                        </p>
                         <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
                           <Label optional>{t("clinical.rxOverrideReason", "Safety override reason")}</Label>
                           <Input
@@ -1243,7 +1282,7 @@ export function EncounterDetailPage() {
                           />
                         </div>
                         <div className="flex items-end sm:col-span-2 lg:col-span-4">
-                          <Button type="button" className="w-full sm:w-auto" onClick={() => addMedMutation.mutate()} disabled={!drugName.trim() || addMedMutation.isPending}>
+                          <Button type="button" className="w-full sm:w-auto" onClick={() => addMedMutation.mutate()} disabled={!drugName.trim() || addMedMutation.isPending || rxQuantityErrors.length > 0}>
                             {t("encounters.addMed")}
                           </Button>
                         </div>

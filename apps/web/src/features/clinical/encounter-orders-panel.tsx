@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Feature } from "@/features/flags/feature";
+import { Link } from "react-router-dom";
+import { LabOrderComposer } from "@/features/lab-orders/lab-order-composer";
 import { apiFetchBlob, apiGet, apiPatch, apiPost, apiPostFormData } from "@/lib/http";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
 
@@ -14,6 +16,8 @@ type Order = {
   id: string;
   kind: "LAB" | "IMAGING";
   status: string;
+  labDocStatus?: string | null;
+  labVersion?: number;
   resultsPdfRelativePath?: string | null;
   items: OrderItem[];
 };
@@ -29,6 +33,7 @@ export function EncounterOrdersPanel({ encounterId, clinicId, patientId }: Props
   const qc = useQueryClient();
   const [kind, setKind] = useState<"LAB" | "IMAGING">("LAB");
   const [itemName, setItemName] = useState("");
+  const [composerOpen, setComposerOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ["clinical", "orders", encounterId],
@@ -116,6 +121,25 @@ export function EncounterOrdersPanel({ encounterId, clinicId, patientId }: Props
             {t("clinicalOrders.add")}
           </Button>
         </div>
+        <Feature flag="clinic.lab_order_handoff">
+          <div className="space-y-3 rounded-md border border-border p-3" data-testid="lab-eorder-section">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">{t("labOrders.composer.title")}</span>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" variant="outline" data-testid="lab-eorder-toggle" onClick={() => setComposerOpen((v) => !v)}>
+                  {composerOpen ? t("common.close", "Close") : t("labOrders.newOrder")}
+                </Button>
+                <Button asChild size="sm" variant="ghost"><Link to="/lab-orders">{t("labOrders.navLabel", "Lab orders")}</Link></Button>
+              </div>
+            </div>
+            {composerOpen ? (
+              <LabOrderComposer
+                clinicId={clinicId} patientId={patientId} encounterId={encounterId}
+                onDone={() => { setComposerOpen(false); void qc.invalidateQueries({ queryKey: ["clinical", "orders", encounterId] }); }}
+              />
+            ) : null}
+          </div>
+        </Feature>
         {query.isPending ? (
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : (query.data?.length ?? 0) === 0 ? (
@@ -132,6 +156,11 @@ export function EncounterOrdersPanel({ encounterId, clinicId, patientId }: Props
                   <div className="text-muted-foreground">
                     {o.items.map((it) => it.nameEn).join(", ")}
                   </div>
+                  {o.kind === "LAB" && o.labDocStatus ? (
+                    <Link to={`/lab-orders/${o.id}`} className="text-xs underline" data-testid={`lab-eorder-open-${o.id}`}>
+                      {t("labOrders.detail.version", { v: o.labVersion ?? 1 })} · {t(`labOrders.status.${o.labDocStatus.toLowerCase()}`)}
+                    </Link>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="cursor-pointer text-xs underline">
@@ -152,7 +181,7 @@ export function EncounterOrdersPanel({ encounterId, clinicId, patientId }: Props
                       {t("clinicalOrders.viewPdf", "View PDF")}
                     </Button>
                   ) : null}
-                  {o.kind === "LAB" && o.status !== "CANCELLED" && o.status !== "DRAFT" ? (
+                  {o.kind === "LAB" && o.status !== "CANCELLED" && o.status !== "DRAFT" && !o.labDocStatus ? (
                     <Feature flag="clinic.lab_order_handoff">
                       <Button type="button" size="sm" variant="outline" disabled={handoff.isPending} onClick={() => handoff.mutate(o.id)}>
                         {t("clinicalOrders.handoff", "Send to lab")}

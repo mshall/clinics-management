@@ -1317,6 +1317,14 @@ model Tenant {
   providerSettings                   Json                                @default("{}")
   /// ERX P0-2 — 'erx.require_verified_prescriber': OFF (existing organisations), WARN (audit + non-blocking warning) or ENFORCE (403 PRACTITIONER_NOT_VERIFIED).
   erxRequireVerifiedPrescriber       ErxPrescriberGate                   @default(OFF)
+  /// L-P1-1 — 'lab_orders.require_verified_prescriber': fail-closed (ENFORCE) for every organisation, including existing ones; the electronic lab order is a new path so nothing existing is affected.
+  labOrderRequireVerifiedPrescriber  ErxPrescriberGate                   @default(ENFORCE)
+  labOrderSnapshots                  LabOrderSnapshot[]
+  labOrderTokens                     LabOrderVerificationToken[]
+  labTestMappings                    LabTestMapping[]
+  labTestPolicies                    LabTestPolicy[]
+  labResultImports                   LabResultImport[]
+  labCriticalAlerts                  LabCriticalAlert[]
   prescriptionSnapshots              PrescriptionSnapshot[]
   storageJobs                        StorageJob[]
   users                              User[]
@@ -2333,17 +2341,17 @@ enum ClinicalOrderStatus {
 }
 
 model ClinicalOrder {
-  id                     String               @id @default(cuid())
+  id                     String                      @id @default(cuid())
   tenantId               String
-  tenant                 Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant                 Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   clinicId               String
-  clinic                 Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clinic                 Clinic                      @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   patientId              String
-  patient                Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient                Patient                     @relation(fields: [patientId], references: [id], onDelete: Cascade)
   encounterId            String?
-  encounter              Encounter?           @relation(fields: [encounterId], references: [id], onDelete: SetNull)
+  encounter              Encounter?                  @relation(fields: [encounterId], references: [id], onDelete: SetNull)
   kind                   ClinicalOrderKind
-  status                 ClinicalOrderStatus  @default(DRAFT)
+  status                 ClinicalOrderStatus         @default(DRAFT)
   orderedAt              DateTime?
   resultsReadyAt         DateTime?
   resultsJson            Json?
@@ -2353,30 +2361,314 @@ model ClinicalOrder {
   createdByUserId        String?
   /// KNLAB01: the doctor whose lab request a nurse transcribed (a nurse never orders on her own authority).
   prescriberName         String?
-  prescribedOn           DateTime?            @db.Date
-  createdAt              DateTime             @default(now())
-  updatedAt              DateTime             @updatedAt
+  prescribedOn           DateTime?                   @db.Date
+  createdAt              DateTime                    @default(now())
+  updatedAt              DateTime                    @updatedAt
   items                  ClinicalOrderItem[]
   sampleCollection       LabSampleCollection?
+  /// L-P1-1 electronic lab order (all nullable or defaulted; legacy orders keep working untouched).
+  labPriority            LabOrderPriority?
+  collectionType         LabCollectionType?
+  clinicalInfo           String?
+  /// Doctor's chosen lab (Kiorex lab id from the directory feed) or null = left to the patient.
+  preferredLabId         String?
+  preferredLabName       String?
+  /// Latest issued snapshot version (0 = never issued) and its state.
+  labVersion             Int                         @default(0)
+  labDocStatus           LabOrderDocStatus?
+  repeatOfOrderId        String?
+  /// Lab-side progress copied from LabOrderStatusChanged (never set by the Clinic itself).
+  labStatus              String?
+  labStatusAt            DateTime?
+  labOrderNumber         String?
+  /// The lab's own id for this order (from LabOrderStatusChanged.orderId), used to correlate later events.
+  labOrderRef            String?
+  performingLabId        String?
+  performingLabName      String?
+  labSnapshots           LabOrderSnapshot[]
+  labTokens              LabOrderVerificationToken[]
+  labResults             LabResultImport[]
 
   @@index([tenantId, patientId, status])
   @@index([tenantId, encounterId])
+  @@index([tenantId, labOrderRef])
 }
 
 model ClinicalOrderItem {
-  id          String        @id @default(cuid())
-  orderId     String
-  order       ClinicalOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  code        String?
-  nameEn      String
-  nameAr      String        @default("")
-  resultValue String?
-  resultUnit  String?
-  resultFlag  String?
-  sortOrder   Int           @default(0)
-  createdAt   DateTime      @default(now())
+  id            String        @id @default(cuid())
+  orderId       String
+  order         ClinicalOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  code          String?
+  nameEn        String
+  nameAr        String        @default("")
+  resultValue   String?
+  resultUnit    String?
+  resultFlag    String?
+  sortOrder     Int           @default(0)
+  createdAt     DateTime      @default(now())
+  /// L-P1-1: where the test came from and how it maps. `unmapped` = free text with no catalogue or LOINC mapping (allowed, flagged).
+  catalogItemId String?
+  loincNum      String?
+  labTestCode   String?
+  specimenType  String?
+  fasting       Boolean?
+  unmapped      Boolean       @default(false)
 
   @@index([orderId])
+}
+
+enum LabOrderPriority {
+  ROUTINE
+  URGENT
+  STAT
+}
+
+enum LabCollectionType {
+  LAB_VISIT
+  HOME
+  EITHER
+}
+
+enum LabOrderDocStatus {
+  ISSUED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum LabMappingProvenance {
+  MANUAL
+  IMPORTED
+}
+
+enum LabPolicyMatch {
+  LOINC
+  CODE
+  NAME
+}
+
+enum LabPolicyClass {
+  RESTRICTED
+  CONTROLLED
+}
+
+enum LabPolicyEffect {
+  BLOCK
+  ALLOW
+}
+
+enum LabResultImportStatus {
+  ACTIVE
+  WITHDRAWN
+}
+
+enum LabCriticalAckStatus {
+  OPEN
+  ACKNOWLEDGED
+}
+
+/// L-P1-1: immutable record of the lab order exactly as issued (canonical JSON + SHA-256). Amend writes version N+1. Content cannot change (DB trigger).
+model LabOrderSnapshot {
+  id                     String                      @id @default(cuid())
+  tenantId               String
+  tenant                 Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderId                String
+  order                  ClinicalOrder               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  version                Int
+  previousSnapshotId     String?
+  previous               LabOrderSnapshot?           @relation("LabSnapshotChain", fields: [previousSnapshotId], references: [id], onDelete: SetNull)
+  next                   LabOrderSnapshot[]          @relation("LabSnapshotChain")
+  canonicalJson          String
+  digestSha256           String
+  issuedAt               DateTime
+  validUntil             DateTime
+  issuedByUserId         String?
+  /// PLATFORM_ATTESTED only: never a legal signature (D-L04 default).
+  trustLevel             String                      @default("PLATFORM_ATTESTED")
+  prescriberVerification String?
+  status                 LabOrderDocStatus           @default(ISSUED)
+  supersededAt           DateTime?
+  supersedeReasonCode    String?
+  cancelledAt            DateTime?
+  cancelledByUserId      String?
+  cancelReasonCode       String?
+  cancelReason           String?
+  createdAt              DateTime                    @default(now())
+  tokens                 LabOrderVerificationToken[]
+
+  @@unique([orderId, version])
+  @@index([tenantId, status])
+}
+
+/// Public verification token of an issued lab order version (hash only stored). Revoked for real on cancel / amend.
+model LabOrderVerificationToken {
+  id              String           @id @default(cuid())
+  tenantId        String
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderId         String
+  order           ClinicalOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  snapshotId      String
+  snapshot        LabOrderSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  tokenHash       String           @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  /// CANCELLED | SUPERSEDED
+  revokeReason    String?
+  createdByUserId String?
+  lastViewedAt    DateTime?
+  viewCount       Int              @default(0)
+  createdAt       DateTime         @default(now())
+
+  @@index([tenantId])
+  @@index([orderId])
+  @@index([snapshotId])
+}
+
+/// Maps a catalogue item (ServiceCatalogItem) to a LOINC number and a lab test code, with provenance. LOINC data is entered or imported under the organisation's own licence; none is bundled.
+model LabTestMapping {
+  id              String               @id @default(cuid())
+  tenantId        String
+  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  catalogItemId   String
+  loincNum        String?
+  labTestCode     String?
+  specimenType    String?
+  fasting         Boolean?
+  provenance      LabMappingProvenance @default(MANUAL)
+  source          String?
+  createdByUserId String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@unique([tenantId, catalogItemId])
+  @@index([tenantId, loincNum])
+}
+
+/// Which tests need extra authorisation. tenantId null = platform default (engineering fail-safe pending founder decision D-L02). A tenant ALLOW row authorises a matching test for that organisation.
+model LabTestPolicy {
+  id             String          @id @default(cuid())
+  tenantId       String?
+  tenant         Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  matchKind      LabPolicyMatch
+  matchValue     String
+  classification LabPolicyClass
+  effect         LabPolicyEffect @default(BLOCK)
+  reason         String
+  source         String          @default("ENGINEERING_DEFAULT_PENDING_D_L02")
+  active         Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+
+  @@index([tenantId, active])
+}
+
+/// Labs a doctor may pick (fed by Kiorex; empty until the feed runs). `verifiedByKiorex` is set only by that feed, never by the Clinic.
+model LabDirectoryEntry {
+  id               String   @id @default(cuid())
+  labId            String   @unique
+  name             String
+  nameAr           String?
+  city             String?
+  verifiedByKiorex Boolean  @default(false)
+  acceptsHome      Boolean  @default(false)
+  active           Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+  createdAt        DateTime @default(now())
+}
+
+/// An authorised report version received from the lab (LabResultReleased). Never deleted: WITHDRAWN when the lab revokes it.
+model LabResultImport {
+  id                    String                @id @default(cuid())
+  tenantId              String
+  tenant                Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderId               String
+  order                 ClinicalOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  patientId             String
+  reportId              String
+  reportVersion         Int
+  labId                 String?
+  labName               String?
+  secureLink            String?
+  verifyRef             String?
+  signedAt              DateTime?
+  status                LabResultImportStatus @default(ACTIVE)
+  withdrawnAt           DateTime?
+  withdrawReasonCode    String?
+  structuredReceivedAt  DateTime?
+  followUpAppointmentId String?
+  acknowledgedAt        DateTime?
+  acknowledgedByUserId  String?
+  receivedAt            DateTime              @default(now())
+  values                LabResultValue[]
+
+  @@unique([tenantId, reportId, reportVersion])
+  @@index([tenantId, orderId])
+  @@index([tenantId, patientId])
+}
+
+/// One analyte result from LabStructuredResultsShared with the original value, unit, interval and method preserved.
+model LabResultValue {
+  id              String          @id @default(cuid())
+  tenantId        String
+  importId        String
+  import          LabResultImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  patientId       String
+  orderId         String
+  /// LOINC when sent, else the lab test code, else the lower-cased analyte name.
+  analyteKey      String
+  testCode        String?
+  loincNum        String?
+  analyteName     String
+  valueType       String
+  valueNum        Decimal?        @db.Decimal(24, 8)
+  valueText       String?
+  unit            String?
+  normUnit        String?
+  unitFamily      String?
+  refLow          Decimal?        @db.Decimal(24, 8)
+  refHigh         Decimal?        @db.Decimal(24, 8)
+  refText         String?
+  flag            String?
+  method          String?
+  normMethod      String?
+  performingLabId String?
+  collectedAt     DateTime?
+  releasedAt      DateTime?
+  withdrawn       Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+
+  @@index([tenantId, patientId, analyteKey])
+  @@index([importId])
+}
+
+/// Critical-value alert that passed the lab's acknowledgement deadline (LabCriticalEscalated carries ids and a level, never values). The doctor's acknowledgement is recorded here.
+model LabCriticalAlert {
+  id                   String               @id @default(cuid())
+  tenantId             String
+  tenant               Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  alertId              String
+  orderId              String?
+  clinicalOrderId      String?
+  patientId            String?
+  clinicId             String?
+  level                Int
+  status               LabCriticalAckStatus @default(OPEN)
+  escalatedAt          DateTime             @default(now())
+  acknowledgedAt       DateTime?
+  acknowledgedByUserId String?
+  acknowledgementNote  String?
+
+  @@unique([tenantId, alertId])
+  @@index([tenantId, status])
+}
+
+/// De-duplication of inbound lab events (idempotent re-delivery).
+model LabInboundEvent {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventKey   String
+  type       String
+  receivedAt DateTime @default(now())
+
+  @@unique([tenantId, eventKey])
 }
 
 model Diagnosis {
