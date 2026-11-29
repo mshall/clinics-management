@@ -60,6 +60,14 @@ export class RxShareController {
     return this.rx.sendToPatient(requireTenantId(user), id, user);
   }
 
+  @Get(":id/prescription/state")
+  @ApiOperation({ summary: "ERX P2-6 UI: versions of the issued prescription (issued, superseded, cancelled), whether it left the Clinic, and whether a re-sign is pending" })
+  @ApiOkResponse()
+  async state(@CurrentUser() user: JwtUser, @Param("id") id: string) {
+    await this.navTabAccess.assertViewTab(user, "encounters", ENCOUNTERS_VIEW_ROLES, "You do not have permission to view encounters");
+    return this.rx.state(requireTenantId(user), id, user);
+  }
+
   @RequiresScope("rx.prescribe")
   @Post(":id/prescription/cancel")
   @ApiOperation({ summary: "ERX P0-1: the doctor cancels an issued prescription with a reason; its QR/PDF links stop verifying" })

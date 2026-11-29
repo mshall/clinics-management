@@ -8033,6 +8033,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/encounters/{id}/prescription/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ERX P2-6 UI: versions of the issued prescription (issued, superseded, cancelled), whether it left the Clinic, and whether a re-sign is pending */
+        get: operations["RxShareController_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/encounters/{id}/prescription/cancel": {
         parameters: {
             query?: never;
@@ -8093,6 +8110,297 @@ export interface paths {
         };
         /** CL-03: signed prescription PDF behind the WhatsApp document link */
         get: operations["PublicRxVerifyController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the Clinic's service catalogue with its LOINC / lab-code mapping (mapped first) */
+        get: operations["LabOrdersController_catalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/catalogue/{catalogItemId}/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the LOINC number / lab test code of a catalogue item (provenance MANUAL, audited) */
+        put: operations["LabOrdersController_mapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/eligible-labs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Laboratories the doctor may choose (verified by Kiorex). Empty = leave the choice to the patient */
+        get: operations["LabOrdersController_eligibleLabs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open orders of the same patient that already cover any of these tests */
+        post: operations["LabOrdersController_duplicateCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/critical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Critical lab alerts that passed the acknowledgement deadline (ids and level only, never values) */
+        get: operations["LabOrdersController_critical"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/critical/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The doctor acknowledges a critical result (audited, idempotent) */
+        post: operations["LabOrdersController_ackCritical"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/patients/{patientId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Received lab reports of a patient (withdrawn ones are kept and marked) */
+        get: operations["LabOrdersController_patientResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/patients/{patientId}/analytes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analytes with numeric history */
+        get: operations["LabOrdersController_analytes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/patients/{patientId}/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trend of one analyte; only values with the same unit and method share a series */
+        get: operations["LabOrdersController_trend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/results/{importId}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a follow-up appointment (booked through the appointment API) to a received report */
+        post: operations["LabOrdersController_followUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lab orders (with lab-side status and result counts) */
+        get: operations["LabOrdersController_list"];
+        put?: never;
+        /** Create a DRAFT electronic lab order (tests from the catalogue; free text is allowed and flagged unmapped) */
+        post: operations["LabOrdersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order with its snapshot versions, received results and critical alerts */
+        get: operations["LabOrdersController_one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a draft (not yet issued) */
+        patch: operations["LabOrdersController_update"];
+        trace?: never;
+    };
+    "/clinical/lab-orders/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue the order: verified prescriber, consent, policy and duplicate checks, immutable snapshot, LabOrderIssued on the outbox. Idempotent */
+        post: operations["LabOrdersController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/{id}/amend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Amend an issued order: version N+1, version N superseded, its token revoked, LabOrderSuperseded + LabOrderIssued */
+        post: operations["LabOrdersController_amend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an issued order: token revoked for real, LabOrderCancelled emitted. Idempotent */
+        post: operations["LabOrdersController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/{id}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repeat order: a new draft with the same tests (must be issued and pass every check) */
+        post: operations["LabOrdersController_repeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/lab-orders/verify/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public verification of an issued lab order version (no auth; throttled; uniform 404; no more PHI than initials and test names) */
+        get: operations["PublicLabOrderVerifyController_verify"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10974,6 +11282,40 @@ export interface paths {
         put?: never;
         /** Upsert record-share consents from the Kiorex patient app */
         post: operations["MarketplaceController_upsertRecordShareConsents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/marketplace/v1/lab-order-documents/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kiorex relays a lab event about an electronic lab order (envelope: {type, eventId?, data}) */
+        post: operations["MarketplaceLabEventsController_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/marketplace/v1/lab-order-documents/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kiorex feed of laboratories a doctor may choose; `verifiedByKiorex` is set only here */
+        post: operations["MarketplaceLabEventsController_directory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15277,6 +15619,87 @@ export interface components {
         CancelRxDto: {
             /** @description Why the prescription is cancelled (audited) */
             reason: string;
+            /**
+             * @description Closed reason code sent to the pharmacy and the patient vault (the free-text reason never leaves the Clinic). Default OTHER.
+             * @enum {string}
+             */
+            reasonCode?: "ISSUED_IN_ERROR" | "CLINICAL_CHANGE" | "PATIENT_REQUEST" | "SAFETY" | "OTHER";
+        };
+        LabMappingDto: {
+            /** @example 2345-7 */
+            loincNum?: Record<string, never> | null;
+            labTestCode?: Record<string, never> | null;
+            specimenType?: Record<string, never> | null;
+            fasting?: Record<string, never> | null;
+            /** @description Where the code came from (e.g. the LOINC release under the organisation's licence) */
+            source?: Record<string, never> | null;
+        };
+        LabTestDto: {
+            /** @description Id of a service-catalogue item (preferred: brings the LOINC / lab-code mapping) */
+            catalogItemId?: string;
+            code?: string;
+            /** @description Required for a free-text test; it is then flagged unmapped */
+            nameEn?: string;
+            nameAr?: string;
+            /** @example 2345-7 */
+            loincNum?: string;
+            labTestCode?: string;
+            specimenType?: string;
+            fasting?: boolean;
+        };
+        DuplicateCheckDto: {
+            patientId: string;
+            excludeOrderId?: string;
+            tests: components["schemas"]["LabTestDto"][];
+        };
+        AckCriticalDto: {
+            note?: string;
+        };
+        LinkFollowUpDto: {
+            appointmentId: string;
+        };
+        CreateLabOrderDto: {
+            clinicId: string;
+            patientId: string;
+            encounterId?: string;
+            /** @enum {string} */
+            priority?: "ROUTINE" | "URGENT" | "STAT";
+            /** @enum {string} */
+            collectionType?: "LAB_VISIT" | "HOME" | "EITHER";
+            clinicalInfo?: string;
+            /** @description Eligible laboratory id, or null/omitted to leave the choice to the patient */
+            preferredLabId?: Record<string, never> | null;
+            tests: components["schemas"]["LabTestDto"][];
+        };
+        UpdateLabOrderDto: {
+            /** @enum {string} */
+            priority?: "ROUTINE" | "URGENT" | "STAT";
+            /** @enum {string} */
+            collectionType?: "LAB_VISIT" | "HOME" | "EITHER";
+            clinicalInfo?: string;
+            preferredLabId?: Record<string, never> | null;
+            tests?: components["schemas"]["LabTestDto"][];
+        };
+        IssueLabOrderDto: {
+            /** @description Set true to issue although the patient has an open order for some of the same tests (audited) */
+            acknowledgeDuplicates?: boolean;
+        };
+        AmendLabOrderDto: {
+            /** @enum {string} */
+            priority?: "ROUTINE" | "URGENT" | "STAT";
+            /** @enum {string} */
+            collectionType?: "LAB_VISIT" | "HOME" | "EITHER";
+            clinicalInfo?: string;
+            preferredLabId?: Record<string, never> | null;
+            tests?: components["schemas"]["LabTestDto"][];
+            /** @enum {string} */
+            reasonCode?: "AMENDED" | "TESTS_ADDED" | "TESTS_REMOVED" | "CORRECTED" | "OTHER";
+            acknowledgeDuplicates?: boolean;
+        };
+        CancelLabOrderDto: {
+            /** @enum {string} */
+            reasonCode?: "ISSUED_IN_ERROR" | "CLINICAL_CHANGE" | "PATIENT_REQUEST" | "DUPLICATE" | "OTHER";
+            reason: string;
         };
         DevInboxDeliveryBodyDto: {
             /** @enum {string} */
@@ -15589,6 +16012,25 @@ export interface components {
         };
         MarketplaceUpsertRecordShareConsentsBodyDto: {
             consents: Record<string, never>[];
+        };
+        LabInboundEventDto: {
+            /** @enum {string} */
+            type: "LabOrderStatusChanged" | "LabResultReleased" | "LabStructuredResultsShared" | "LabCriticalEscalated" | "LabReportRevoked";
+            eventId?: string;
+            /** @description The event data exactly as in kiorex-contracts 1.17.0 */
+            data: Record<string, never>;
+        };
+        LabDirectoryEntryDto: {
+            labId: string;
+            name: string;
+            nameAr?: string;
+            city?: string;
+            verifiedByKiorex?: boolean;
+            acceptsHome?: boolean;
+            active?: boolean;
+        };
+        LabDirectoryDto: {
+            labs: components["schemas"]["LabDirectoryEntryDto"][];
         };
         VerificationDecisionBodyDto: {
             requestRef?: string;
@@ -27664,6 +28106,25 @@ export interface operations {
             };
         };
     };
+    RxShareController_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     RxShareController_cancel: {
         parameters: {
             query?: never;
@@ -27726,6 +28187,399 @@ export interface operations {
         };
     };
     PublicRxVerifyController_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_catalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalogItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabMappingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_eligibleLabs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_duplicateCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateCheckDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_critical: {
+        parameters: {
+            query: {
+                status: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_ackCritical: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AckCriticalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_patientResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_analytes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_trend: {
+        parameters: {
+            query: {
+                analyteKey: string;
+            };
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_followUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkFollowUpDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_list: {
+        parameters: {
+            query: {
+                patientId: string;
+                encounterId: string;
+                status: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLabOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLabOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueLabOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_amend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmendLabOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelLabOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_repeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicLabOrderVerifyController_verify: {
         parameters: {
             query?: never;
             header?: never;
@@ -31787,6 +32641,60 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarketplaceLabEventsController_event: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Kiorly-Signature": string;
+                "X-Kiorly-Nonce": string;
+                "X-Kiorly-Timestamp": string;
+                "X-Kiorly-Client-Secret": string;
+                "X-Kiorly-Client-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabInboundEventDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarketplaceLabEventsController_directory: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Kiorly-Signature": string;
+                "X-Kiorly-Nonce": string;
+                "X-Kiorly-Timestamp": string;
+                "X-Kiorly-Client-Secret": string;
+                "X-Kiorly-Client-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabDirectoryDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
