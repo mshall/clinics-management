@@ -19783,6 +19783,35 @@
         ]
       }
     },
+    "/encounters/{id}/prescription/state": {
+      "get": {
+        "operationId": "RxShareController_state",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "ERX P2-6 UI: versions of the issued prescription (issued, superseded, cancelled), whether it left the Clinic, and whether a re-sign is pending",
+        "tags": [
+          "encounters"
+        ]
+      }
+    },
     "/encounters/{id}/prescription/cancel": {
       "post": {
         "operationId": "RxShareController_cancel",

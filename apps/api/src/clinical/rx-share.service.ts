@@ -13,7 +13,7 @@ import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtl
 import { prescriptionPdfSections, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
 import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
 import { loadSnapshotSource, prescriptionIssuedData, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
-import { enqueueRxLifecycleEvent, isRxCancelReasonCode, prescriptionCancelledData, rxPrescriptionId, type RxCancelReasonCode } from "./rx-lifecycle-events";
+import { enqueueRxLifecycleEvent, isRxCancelReasonCode, prescriptionCancelledData, rxLeftTheClinic, rxPrescriptionId, type RxCancelReasonCode } from "./rx-lifecycle-events";
 
 export const RX_READY_TEMPLATE_KEY = "prescription_ready";
 
@@ -310,6 +310,36 @@ export class RxShareService {
     return {
       pdf: buildBilingualPdf(prescriptionPdfSections(printed)),
       filename: `prescription-${printed.signedAt.slice(0, 10)}.pdf`,
+    };
+  }
+
+  /**
+   * ERX P2-6 UI: read-only state of the prescription for the doctor's panel. Versions newest first with their status, whether the Rx left the Clinic
+   * (so the cancel dialog can say the pharmacy is told), and whether the visit is reopened for amendment and waiting for a re-sign.
+   * The free-text cancel reason is returned to the Clinic user only; it never travels to the pharmacy or the vault.
+   */
+  async state(tenantId: string, encounterId: string, viewer: JwtUser) {
+    const enc = await this.prisma.encounter.findFirst({ where: { id: encounterId, tenantId }, select: { id: true, status: true, signedAt: true, clinicianId: true } });
+    if (!enc) throw new NotFoundException("Encounter not found");
+    if (isPhysicianOnly(viewer) && enc.clinicianId !== viewer.userId) throw new ForbiddenException("You can only work on encounters assigned to you");
+    const rows = await this.prisma.prescriptionSnapshot.findMany({
+      where: { tenantId, encounterId },
+      orderBy: { version: "desc" },
+      select: { version: true, status: true, issuedAt: true, supersededAt: true, cancelledAt: true, cancelReason: true },
+    });
+    const latest = rows[0];
+    const leftTheClinic = latest ? await rxLeftTheClinic(this.prisma, tenantId, encounterId, rxPrescriptionId(encounterId, latest.version)) : false;
+    return {
+      awaitingResign: enc.status === "AMENDED",
+      sentToPharmacy: leftTheClinic,
+      versions: rows.map((r) => ({
+        version: r.version,
+        status: r.status,
+        issuedAt: r.issuedAt.toISOString(),
+        supersededAt: r.supersededAt ? r.supersededAt.toISOString() : null,
+        cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null,
+        cancelReason: r.cancelReason,
+      })),
     };
   }
 

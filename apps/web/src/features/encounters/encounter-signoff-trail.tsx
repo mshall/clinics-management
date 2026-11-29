@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Lock, PenLine, ShieldCheck } from "lucide-react";
@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { apiPost } from "@/lib/http";
+import { apiGet, apiPost } from "@/lib/http";
+import { rxPanelState, type RxStateDto } from "@/features/prescriptions/rx-state";
 import type { EncounterDetailDto } from "@/lib/api-types";
 
 type Props = {
@@ -22,12 +23,20 @@ export function EncounterSignoffTrail({ encounter, canAmend }: Props) {
   const [reason, setReason] = useState("");
   const fmt = (iso: string) => new Date(iso).toLocaleString(i18n.language);
 
+  const rxQuery = useQuery({
+    queryKey: ["rx-state", encounter.id, `${encounter.status}:${encounter.signedAt}`],
+    queryFn: () => apiGet<RxStateDto>(`/api/v1/encounters/${encounter.id}/prescription/state`),
+    enabled: Boolean(encounter.signedAt),
+  });
+  const rxIssued = rxPanelState(rxQuery.data) === "ISSUED" ? rxQuery.data!.versions[0]! : null;
+
   const amendMut = useMutation({
     mutationFn: (r: string) => apiPost<EncounterDetailDto>(`/api/v1/encounters/${encounter.id}/amend`, { reason: r }),
     onSuccess: () => {
       setOpen(false);
       setReason("");
       void qc.invalidateQueries({ queryKey: ["encounter", encounter.id] });
+      void qc.invalidateQueries({ queryKey: ["rx-state", encounter.id] });
       toast.success(t("encounters.amendedOpen", "Encounter reopened for amendment."));
     },
     onError: (e: Error) => toast.error(e.message),
@@ -99,6 +108,12 @@ export function EncounterSignoffTrail({ encounter, canAmend }: Props) {
               )}
             </DialogDescription>
           </DialogHeader>
+          {rxIssued ? (
+            <div className="kx-callout flex-col" data-tone="warn" data-testid="encounter-amend-rx-notice" role="note">
+              <p className="text-sm">{t("signoff.amendRxNotice", { n: rxIssued.version, next: rxIssued.version + 1 })}</p>
+              {rxQuery.data?.sentToPharmacy ? <p className="text-sm">{t("signoff.amendRxPharmacy", { n: rxIssued.version })}</p> : null}
+            </div>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="amend-reason">{t("encounters.amendReasonPrompt", "Reason for amendment")}</Label>
             <Textarea
