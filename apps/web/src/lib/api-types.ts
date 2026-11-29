@@ -22,6 +22,10 @@ export interface EncounterMedicationDto {
   frequency: string | null;
   duration: string | null;
   instructions: string | null;
+  /** eRx P1-7: as entered by the doctor; absent or null = not stated. */
+  quantity?: number | null;
+  quantityUnit?: string | null;
+  refills?: number | null;
 }
 
 export interface EncounterDocumentDto {
