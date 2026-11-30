@@ -133,6 +133,8 @@ export const useAuthStore = create<AuthState>()(
       signOut: () => {
         revokeServerSession(get().accessToken);
         set({ accessToken: null, refreshToken: null, user: null });
+        // Offline registration drafts are encrypted on this device for the signed-in user only: they go with the session.
+        void import("@/features/patients/onboarding/offline/offline-store").then((m) => m.purgeOfflineDraftsOnSignOut()).catch(() => undefined);
         // A session that started at Kiorex Passport also ends the Passport session (RP-initiated logout with id_token_hint),
         // otherwise "Sign in with Kiorex Passport" would sign the user straight back in and every other Passport app stays signed in.
         try {

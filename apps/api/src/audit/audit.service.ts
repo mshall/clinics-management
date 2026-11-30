@@ -4,8 +4,8 @@ import type { JwtUser } from "../auth/jwt-user";
 import { resolvePatientAuditContext } from "../common/audit-patient-context";
 import { PrismaService } from "../prisma/prisma.service";
 
-// patients/identity/, patients/onboarding/draft/ and registration/submissions carry search values, transcripts and form data: their handlers record field names and counts only.
-const SKIP_PATH_PREFIXES = ["health/", "patients/identity/", "patients/onboarding/draft/", "registration/submissions"];
+// patients/identity/, patients/onboarding/draft/ and registration/submissions carry search values, transcripts and form data: their handlers record field names and counts only. patients/passport/ (scan tokens and released fields), patients/offline-drafts/ and patients/emergency/ follow the same rule.
+const SKIP_PATH_PREFIXES = ["health/", "patients/identity/", "patients/onboarding/draft/", "registration/submissions", "patients/passport/", "patients/offline-drafts/", "patients/emergency/"];
 
 const RESOURCE_NAMES: Record<string, string> = {
   patients: "Patient",

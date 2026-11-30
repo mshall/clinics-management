@@ -4,6 +4,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   Param,
   Patch,
@@ -40,6 +41,7 @@ import { UpdatePatientDto } from "./dto/update-patient.dto";
 import { BulkDeletePatientsDto } from "./dto/bulk-delete-patients.dto";
 import { PatientPhoneConflictDto } from "./dto/patient-phone-conflict.dto";
 import { PatientsService } from "./patients.service";
+import { PatientCreateIdempotencyService, normalizeIdempotencyKey } from "./patient-create-idempotency.service";
 import { Patient360Service } from "./patient-360.service";
 import { MessagingConsentService } from "./messaging-consent.service";
 import { MessagingConsentItemDto, PutMessagingConsentDto } from "./dto/messaging-consent.dto";
@@ -59,6 +61,7 @@ export class PatientsController {
     private readonly patient360: Patient360Service,
     private readonly messagingConsent: MessagingConsentService,
     private readonly consentPolicy: ConsentPolicyService,
+    private readonly createIdempotency: PatientCreateIdempotencyService,
   ) {}
 
   @Get(":id/consents")
@@ -143,10 +146,14 @@ export class PatientsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Register a new patient" })
+  @ApiOperation({ summary: "Register a new patient. Optional Idempotency-Key header: a replay with the same key (same staff member) returns the first patient instead of creating another (offline drafts)." })
   @ApiCreatedResponse({ type: PatientDto })
-  create(@CurrentUser() user: JwtUser, @Body() body: CreatePatientDto) {
-    return this.patients.create(requireTenantId(user), body, user);
+  async create(@CurrentUser() user: JwtUser, @Body() body: CreatePatientDto, @Headers("idempotency-key") idem?: string) {
+    const tenantId = requireTenantId(user);
+    const key = normalizeIdempotencyKey(idem);
+    if (!key) return this.patients.create(tenantId, body, user);
+    const r = await this.createIdempotency.run(tenantId, user, key, () => this.patients.create(tenantId, body, user), (id) => this.patients.getById(tenantId, id, user));
+    return r.patient;
   }
 
   @Post("bulk-delete")

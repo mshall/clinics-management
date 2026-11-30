@@ -1273,6 +1273,10 @@ model FiscalPosChain {
 
 model Tenant {
   cashierShifts                      CashierShift[]
+  patientExternalRefs                PatientExternalRef[]
+  passportScans                      PassportScan[]
+  kioskSessions                      KioskSession[]
+  patientCreateIdempotency           PatientCreateIdempotency[]
   id                                 String                              @id @default(cuid())
   name                               String
   nameAr                             String                              @default("")
@@ -1846,6 +1850,8 @@ model UserClinicEmployeePrivilegeGrant {
 
 model Clinic {
   cashierShifts                      CashierShift[]
+  kioskSessions                      KioskSession[]
+  kioskQueueCounters                 KioskQueueCounter[]
   id                                 String                              @id @default(cuid())
   tenantId                           String
   tenant                             Tenant                              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -2016,6 +2022,11 @@ model Patient {
   isSample                   Boolean                        @default(false)
   /// False for quick-book first-visit placeholders: appointment allowed; check-in/encounter/complete blocked until staff finish registration.
   profileComplete            Boolean                        @default(true)
+  /// Patient onboarding phase 1: emergency / unidentified registration. Care is never blocked (profileComplete stays false); staff reconcile it with a full record later (never automatic).
+  isEmergency                Boolean                        @default(false)
+  /// Emergency registration only: an age estimate, NEVER turned into a date of birth.
+  approxAgeYears             Int?
+  externalRefs               PatientExternalRef[]
   dataProtectionConsents     PatientDataProtectionConsent[]
   consents                   PatientConsent[]
   messagingConsents          MessagingConsent[]
@@ -6774,8 +6785,14 @@ model RegistrationSubmission {
   tenant               Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   clinicId             String
   clinic               Clinic                       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  linkId               String
-  link                 RegistrationLink             @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  /// Null for a KIOSK submission (it comes from a KioskSession, not a registration link).
+  linkId               String?
+  link                 RegistrationLink?            @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  /// Patient onboarding phase 1: where the request came from: QR (link/QR code, default), KIOSK or WHATSAPP.
+  channel              String                       @default("QR")
+  kioskSessionId       String?
+  /// Kiosk only: the per-branch daily queue number shown to the patient.
+  queueNumber          Int?
   status               RegistrationSubmissionStatus @default(PENDING_REVIEW)
   /// Only the form fields (names, phone, dob, sex, national id, locality...). Never the token, never anything about other patients.
   payload              Json
@@ -6794,6 +6811,92 @@ model RegistrationSubmission {
   @@index([tenantId, clinicId, status])
   @@index([tenantId, queueRef])
   @@index([linkId])
+  @@index([tenantId, channel, status])
+}
+
+
+/// Patient onboarding phase 1: a patient's reference at an external system (system `kiorex-passport` holds the per-provider pseudonymous kiorexPatientRef). Linking only ever stores this reference; nothing on the patient changes.
+model PatientExternalRef {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patientId       String
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  system          String
+  value           String
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantId, system, value])
+  @@unique([patientId, system])
+  @@index([tenantId, patientId])
+}
+
+/// Patient onboarding phase 1: one provider-side Health Passport scan. Holds ONLY the fields the patient released, for at most PASSPORT_SCAN_TTL (30 min) and until staff confirm; the token is never stored; the payload is scrubbed on confirm and on expiry.
+model PassportScan {
+  id                String    @id @default(cuid())
+  tenantId          String
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId          String?
+  userId            String
+  workflow          String
+  /// PENDING_PATIENT_APPROVAL | RELEASED | DENIED | EXPIRED | REVOKED | CONFIRMED | FAILED
+  status            String
+  kiorexApprovalId  String?
+  kiorexPatientRef  String?
+  grantedFields     String[]
+  /// Released fields (name, dob, sex, phone, nationalIdLast4) while status = RELEASED; null otherwise.
+  payload           Json?
+  outcome           String?
+  confirmedPatientId String?
+  expiresAt         DateTime
+  createdAt         DateTime  @default(now())
+  confirmedAt       DateTime?
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, status, expiresAt])
+}
+
+/// Patient onboarding phase 1: a staff-enabled kiosk session on one branch. The secret is shown once; only its hash is stored. Revoking or expiry ends it.
+model KioskSession {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId        String
+  clinic          Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  tokenHash       String    @unique
+  label           String?
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+
+  @@index([tenantId, clinicId, createdAt])
+}
+
+/// Patient onboarding phase 1: per-branch daily queue counter for kiosk check-in (the appointment queue is tied to appointments, so the kiosk has its own).
+model KioskQueueCounter {
+  clinicId   String
+  clinic     Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  day        String
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@id([clinicId, day])
+}
+
+/// Patient onboarding phase 1: Idempotency-Key replay of POST /patients (offline drafts). Namespaced per tenant and staff user; stores the key hash and the patient it created, never the body.
+model PatientCreateIdempotency {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  keyHash   String
+  patientId String
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, keyHash])
+  @@index([createdAt])
 }
 
 // ── Radiology referrals (Radiology programme, Clinic half; mirrors the electronic lab order) ─────────────────────────────────────────

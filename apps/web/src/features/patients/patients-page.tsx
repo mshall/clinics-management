@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitMerge, Inbox, Trash2, Pencil } from "lucide-react";
+import { GitMerge, Inbox, Trash2, Pencil, QrCode, Siren, MonitorSmartphone } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -27,6 +27,12 @@ import { PatientRegisterWizard } from "@/features/patients/patient-register-wiza
 import { isFlagOn, useEffectiveFlags } from "@/features/flags/use-effective-flags";
 import { FLAG_SELF_REGISTRATION, listSubmissions } from "@/features/patients/identity/identity-api";
 import "@/features/patients/identity/identity-i18n";
+import { EmergencyDialog } from "@/features/patients/onboarding/emergency-dialog";
+import { KioskSessionsDialog } from "@/features/patients/onboarding/kiosk-sessions-dialog";
+import { OfflineChip } from "@/features/patients/onboarding/offline/offline-chip";
+import { FLAG_KIOSK, FLAG_OFFLINE_DRAFTS, listEmergency } from "@/features/patients/onboarding/onboarding-api";
+import { PassportScanDialog } from "@/features/patients/onboarding/passport-scan-dialog";
+import "@/features/patients/onboarding/onboarding-i18n";
 
 export function PatientsPage() {
   const { t, i18n } = useTranslation();
@@ -122,6 +128,16 @@ export function PatientsPage() {
     staleTime: 30_000,
   });
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [kioskOpen, setKioskOpen] = useState(false);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
+  const emergencyList = useQuery({
+    queryKey: ["patients", "emergency", "list"],
+    queryFn: listEmergency,
+    enabled: canManagePatients,
+    retry: false,
+    staleTime: 30_000,
+  });
 
   const deleteMut = useMutation({
     mutationFn: (patientId: string) => apiDelete(`/api/v1/patients/${patientId}`),
@@ -215,11 +231,42 @@ export function PatientsPage() {
               ) : null}
             </Link>
           ) : null}
+          {canManagePatients ? <OfflineChip enabled={isFlagOn(flagData, FLAG_OFFLINE_DRAFTS)} /> : null}
+          {(emergencyList.data?.total ?? 0) > 0 ? (
+            <Link
+              to="/patients/emergency-reconciliation"
+              className="inline-flex items-center gap-2 rounded-xl border border-border/80 px-3.5 py-2.5 text-sm font-medium shadow-sm transition hover:border-primary/40 hover:shadow-md"
+              data-testid="emergency-reconciliation-link"
+            >
+              <Siren className="size-4" aria-hidden />
+              <span>{t("ob.emergency.reconcile")}</span>
+              <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">{emergencyList.data?.total}</span>
+            </Link>
+          ) : null}
+          {canManagePatients && isFlagOn(flagData, FLAG_KIOSK) ? (
+            <Button type="button" variant="outline" onClick={() => setKioskOpen(true)} data-testid="kiosk-open">
+              <MonitorSmartphone className="size-4" aria-hidden />
+              {t("ob.kiosk.button")}
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" onClick={() => setEmergencyOpen(true)} data-testid="emergency-open">
+            <Siren className="size-4" aria-hidden />
+            {t("ob.emergency.button")}
+          </Button>
+          {canManagePatients ? (
+            <Button type="button" variant="outline" onClick={() => setPassportOpen(true)} data-testid="passport-scan-open">
+              <QrCode className="size-4" aria-hidden />
+              {t("ob.passport.button")}
+            </Button>
+          ) : null}
           <CreateActionButton type="button" onClick={() => setRegisterOpen(true)}>
             {t("patients.newPatient")}
           </CreateActionButton>
         </div>
       </div>
+      <PassportScanDialog open={passportOpen} onOpenChange={setPassportOpen} />
+      <KioskSessionsDialog open={kioskOpen} onOpenChange={setKioskOpen} />
+      <EmergencyDialog open={emergencyOpen} onOpenChange={setEmergencyOpen} />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
