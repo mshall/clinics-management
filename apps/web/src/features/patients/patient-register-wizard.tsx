@@ -59,6 +59,8 @@ import { newIdempotencyKey } from "./identity/identity-api";
 import { isNetworkFailure, saveOfflineDraft } from "./onboarding/offline/offline-store";
 import { PassportScanDialog } from "./onboarding/passport-scan-dialog";
 import "./onboarding/onboarding-i18n";
+import { SendRegistrationLinkButton } from "./onboarding/send-registration-link-dialog";
+import { useOnboardingTelemetry } from "./onboarding/use-onboarding-telemetry";
 
 type WizardStep = 1 | 2 | 3;
 
@@ -152,6 +154,7 @@ export function PatientRegisterWizard({
   /** One key per registration attempt: the online request and the offline draft share it, so a lost answer can never create the patient twice. */
   const submitKeyRef = useRef(newIdempotencyKey());
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  const telemetry = useOnboardingTelemetry(open, homeBranchId || defaultHomeBranchId || undefined);
 
   const resetForm = () => {
     submitKeyRef.current = newIdempotencyKey();
@@ -351,6 +354,7 @@ export function PatientRegisterWizard({
       createInFlightRef.current = false;
     },
     onSuccess: async (result) => {
+      telemetry.completed({ created: true });
       validation.clear();
       setDocInvalidRowIds(new Set());
       onOpenChange(false);
@@ -457,8 +461,10 @@ export function PatientRegisterWizard({
 
   /** The user edited a value that came from a draft: it is now their own entry. */
   const touch = (key: string) => {
+    telemetry.markTyped();
     setDraft((d) => {
       if (!d || !d.filled.has(key)) return d;
+      telemetry.markCorrected();
       const filled = new Set(d.filled); filled.delete(key);
       const uncertain = new Set(d.uncertain); uncertain.delete(key);
       return { ...d, filled, uncertain };
@@ -466,6 +472,7 @@ export function PatientRegisterWizard({
   };
 
   const applyDraft = (d: DraftFill) => {
+    telemetry.markDraft(d.source);
     if (d.firstNameEn !== undefined) setFirstNameEn(d.firstNameEn);
     if (d.lastNameEn !== undefined) setLastNameEn(d.lastNameEn);
     if (d.firstNameAr !== undefined) setFirstNameAr(d.firstNameAr);
@@ -494,7 +501,8 @@ export function PatientRegisterWizard({
       enabled={open && matchOn}
       dismissedIds={dismissedIds}
       sharedPhoneIds={new Set(phoneConflict ? [phoneConflict.id] : [])}
-      onUse={() => { onOpenChange(false); }}
+      onOutcome={telemetry.setOutcome}
+      onUse={() => { telemetry.completed({ created: false, duplicateConfirmed: true }); onOpenChange(false); }}
       onDifferent={(c: MatchCandidate) => {
         setDismissedIds((prev) => new Set(prev).add(c.patientId));
         if (phoneConflict && phoneConflict.id === c.patientId) setSharedPhoneConfirmed(true);
@@ -572,6 +580,9 @@ export function PatientRegisterWizard({
             {step === 1 ? (
               <div className="grid gap-4">
                 {fillRow}
+                <div className="flex flex-wrap gap-2">
+                  <SendRegistrationLinkButton clinicId={homeBranchId || defaultHomeBranchId || undefined} defaultPhone={phone} defaultEmail={email} testId="wizard-send-registration-link" />
+                </div>
                 {draftBanner}
                 {matchPanel}
                 <WizardSection

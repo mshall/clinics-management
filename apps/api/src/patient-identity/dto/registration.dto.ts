@@ -42,6 +42,8 @@ export class SubmitRegistrationDto {
   @ApiProperty({ description: "Must be true: the patient accepted the privacy notice shown on the page" }) @IsBoolean() @Equals(true) consentAccepted!: boolean;
   @ApiProperty({ description: "Client generated unique key; a replay with the same key returns the first answer", minLength: 8, maxLength: 80 })
   @IsString() @MinLength(8) @MaxLength(80) @Matches(/^[A-Za-z0-9_-]+$/) idempotencyKey!: string;
+  @ApiPropertyOptional({ description: "Milliseconds the patient spent on the form (client reported, used only for aggregate timing)" })
+  @IsOptional() @IsInt() @Min(0) @Max(3_600_000) fillMs?: number;
 }
 
 export class ListSubmissionsQueryDto {

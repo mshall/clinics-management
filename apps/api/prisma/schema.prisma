@@ -1338,6 +1338,9 @@ model Tenant {
   externalLabClaimCodes              ExternalLabClaimCode[]
   registrationLinks                  RegistrationLink[]
   registrationSubmissions            RegistrationSubmission[]
+  registrationInvites                RegistrationInvite[]
+  onboardingEvents                   OnboardingEvent[]
+  importRowOutcomes                  ImportRowOutcome[]
   labResultImports                   LabResultImport[]
   labCriticalAlerts                  LabCriticalAlert[]
   prescriptionSnapshots              PrescriptionSnapshot[]
@@ -1548,6 +1551,12 @@ model ImportJob {
   undoneAt        DateTime?
   createdAt       DateTime        @default(now())
   finishedAt      DateTime?
+  /// Patient identity programme (phase 1B): rows already written by the commit (progress), the engine planner summary and the confirmed column mapping.
+  progressDone    Int             @default(0)
+  planJson        Json?
+  mappingJson     Json?
+  inputFormat     String?
+  rowOutcomes     ImportRowOutcome[]
 
   @@index([tenantId, createdAt])
 }
@@ -1907,6 +1916,7 @@ model Clinic {
   fiscalDocuments                    FiscalDocument[]
   registrationLinks                  RegistrationLink[]
   registrationSubmissions            RegistrationSubmission[]
+  registrationInvites                RegistrationInvite[]
   fiscalSubmissions                  FiscalSubmission[]
   fiscalDevices                      FiscalDevice[]
   providerCredentials                ProviderCredential[]
@@ -3001,6 +3011,9 @@ model Appointment {
   recurrenceIndex              Int?
   notes                        String?
   bookingSource                BookingSource                @default(FRONT_DESK)
+  /// Patient identity programme (phase 1B): who booked on the patient's behalf (a guardian, caregiver or other related patient) and in which relationship. The patient stays `patientId`.
+  bookedByPatientId            String?
+  bookedByRelation             String?
   attributionJson              Json?
   /// Growth engine (GRW-P1-D0): commission-relevant origin from the Kiorex attribution decision. Null = UNATTRIBUTED, today's rules apply unchanged.
   acquisitionOrigin            AcquisitionOrigin?
@@ -3559,6 +3572,15 @@ model PatientFamilyLink {
   toPatient     Patient               @relation("PatientFamilyTo", fields: [toPatientId], references: [id], onDelete: Cascade)
   relation      PatientFamilyRelation
   createdAt     DateTime              @default(now())
+  /// Patient identity programme (phase 1B), all optional: delegated access. `fromPatientId` is the person who may act, `toPatientId` the patient.
+  /// roles = engine relationship types (PARENT, LEGAL_GUARDIAN, CAREGIVER, EMERGENCY_CONTACT, PRESCRIPTION_COLLECTOR ...); grantsJson = [{ scope, expiresAt? }].
+  roles         String[]              @default([])
+  grantsJson    Json?
+  startsAt      DateTime?
+  endsAt        DateTime?
+  revokedAt     DateTime?
+  revokedByUserId String?
+  createdByUserId String?
 
   @@unique([tenantId, fromPatientId, toPatientId, relation])
   @@index([tenantId, fromPatientId])
@@ -6773,6 +6795,7 @@ model RegistrationLink {
   createdByUserId String
   createdAt       DateTime             @default(now())
   submissions     RegistrationSubmission[]
+  invite          RegistrationInvite?
 
   @@index([tenantId, clinicId, createdAt])
   @@index([tenantId, revokedAt])
@@ -7002,4 +7025,128 @@ model RadiologyReferralVerificationToken {
   @@index([tenantId])
   @@index([referralId])
   @@index([snapshotId])
+}
+
+
+enum RegistrationInviteStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  OPENED
+  COMPLETED
+  EXPIRED
+}
+
+/// Patient identity programme (phase 1B): a registration link sent to a patient by WhatsApp, SMS or email. The link itself is a SESSION RegistrationLink (single use, expiring).
+/// The phone or email is NOT stored here: only a masked form and a blind index (HMAC, key from config) used to rate-limit sends to one contact.
+model RegistrationInvite {
+  id                String                   @id @default(cuid())
+  tenantId          String
+  tenant            Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId          String
+  clinic            Clinic                   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  linkId            String                   @unique
+  link              RegistrationLink         @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  /// The channel currently in use (changes when the fallback chain moves on).
+  channel           MessageChannel
+  status            RegistrationInviteStatus @default(QUEUED)
+  locale            String                   @default("ar")
+  appointmentId     String?
+  patientId         String?
+  submissionId      String?
+  contactMasked     String
+  contactIndex      String?
+  /// Channels already attempted, in order (WHATSAPP, SMS, EMAIL).
+  channelsTried     String[]                 @default([])
+  outboundMessageId String?
+  failureCode       String?
+  reminderCount     Int                      @default(0)
+  nextReminderAt    DateTime?
+  expiresAt         DateTime
+  createdBy         String
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  openedAt          DateTime?
+  completedAt       DateTime?
+
+  @@index([tenantId, clinicId, createdAt])
+  @@index([tenantId, status, nextReminderAt])
+  @@index([tenantId, contactIndex, createdAt])
+  @@index([tenantId, appointmentId])
+}
+
+enum OnboardingChannel {
+  MANUAL
+  ID_SCAN
+  VOICE
+  QR
+  WHATSAPP
+  KIOSK
+  PASSPORT
+  IMPORT
+  MARKETPLACE
+}
+
+enum OnboardingStage {
+  STARTED
+  COMPLETED
+  ABANDONED
+  FAILED
+}
+
+/// Patient identity programme (phase 1B): one row per onboarding step, NO personal data (no names, phones, ids, patient ids).
+/// `refId` is an opaque id of the submission, invite or import job. `count` lets an import record a whole batch in one row.
+model OnboardingEvent {
+  id           String            @id @default(cuid())
+  tenantId     String
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId     String?
+  channel      OnboardingChannel
+  stage        OnboardingStage
+  durationMs   Int?
+  matchOutcome String?
+  corrected    Boolean?
+  /// Staff confirmed the flagged match was the same person (linked the existing chart instead of creating a new one).
+  duplicateConfirmed Boolean?
+  /// A NEW patient chart came out of this event (false when an existing chart was reused or the row was skipped).
+  created      Boolean           @default(true)
+  /// KIOREX (booked or registered through the marketplace) or STANDALONE.
+  origin       String?
+  refId        String?
+  count        Int               @default(1)
+  createdAt    DateTime          @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, clinicId, createdAt])
+  @@index([tenantId, channel, stage])
+  @@index([tenantId, refId])
+}
+
+/// Patient identity programme (phase 1B): what the engine planner decided for one import row, the idempotency ledger of the commit, and the staff review list.
+/// `payload` holds the normalised row ONLY while it waits for a staff decision and is cleared when resolved.
+model ImportRowOutcome {
+  id               String    @id @default(cuid())
+  tenantId         String
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  jobId            String
+  job              ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  rowNumber        Int
+  idempotencyKey   String
+  action           String
+  codes            String[]  @default([])
+  matchedPatientId String?
+  /// PENDING_REVIEW, CREATED, SKIPPED, FAILED, RESOLVED_CREATED, RESOLVED_LINKED, RESOLVED_SKIPPED
+  status           String
+  patientId        String?
+  payload          Json?
+  resolvedByUserId String?
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([jobId, rowNumber])
+  @@index([tenantId, jobId, status])
+  @@index([tenantId, idempotencyKey])
 }

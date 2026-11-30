@@ -8,7 +8,9 @@ import { SubmitRegistrationDto } from "./dto/registration.dto";
 import { REGISTRATION_CONSENT_NOTICE_VERSION } from "./identity-config";
 import { IdentityRateLimiter } from "./identity-rate-limiter.service";
 import { REGISTRATION_LINK_UNAVAILABLE, RegistrationLinksService } from "./registration-links.service";
+import { RegistrationInvitesService } from "./registration-invites.service";
 import { RegistrationSubmissionsService } from "./registration-submissions.service";
+import { OnboardingEventsService } from "./onboarding-events.service";
 
 type Req_ = { headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string }; ip?: string };
 type Res_ = { setHeader: (k: string, v: string) => void };
@@ -26,6 +28,8 @@ export class PublicRegistrationController {
     private readonly submissions: RegistrationSubmissionsService,
     private readonly limiter: IdentityRateLimiter,
     private readonly flags: FeatureFlagsService,
+    private readonly invites: RegistrationInvitesService,
+    private readonly onboarding: OnboardingEventsService,
   ) {}
 
   private async throttle(req: Req_, kind: string, token: string, perIp: number, perToken: number) {
@@ -50,6 +54,9 @@ export class PublicRegistrationController {
     await requireFeature(this.flags, link.tenantId, "patients.self_registration");
     const clinic = await this.links.publicInfo(link);
     if (!clinic) this.unavailable();
+    // Funnel: an invite moves to OPENED once; any other link counts one QR page load as STARTED (reloads count, which can only understate completion).
+    const isInvite = link.kind === "SESSION" ? await this.invites.markOpened(link.id) : false;
+    if (!isInvite) await this.onboarding.record({ tenantId: link.tenantId, clinicId: link.clinicId, channel: "QR", stage: "STARTED", origin: "STANDALONE", refId: link.id });
     return {
       clinicNameEn: clinic.tenant.name || clinic.nameEn,
       clinicNameAr: clinic.tenant.nameAr || clinic.nameAr,

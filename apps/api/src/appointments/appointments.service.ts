@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { resolveBookedBy } from "../patient-identity/booked-by";
 import { AppointmentStatus, BookingSource, EncounterStatus, Prisma, ServiceLocation, UserRole, VisitCollectionMode } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
 import { findActiveSchedulingPhysician } from "../common/active-scheduling-physician";
@@ -233,6 +234,8 @@ export class AppointmentsService {
       queueTicketNumber: row.queueTicketNumber ?? null,
       whatsappConfirmedAt: row.whatsappConfirmedAt?.toISOString() ?? null,
       bookingSource: row.bookingSource,
+      bookedByPatientId: row.bookedByPatientId ?? null,
+      bookedByRelation: row.bookedByRelation ?? null,
       attributionJson:
         row.attributionJson && typeof row.attributionJson === "object" && !Array.isArray(row.attributionJson)
           ? (row.attributionJson as Record<string, unknown>)
@@ -805,6 +808,7 @@ export class AppointmentsService {
     const attributionJson =
       integration.attributionJson ?? dto.attributionJson ?? null;
     const newPatientStamp = await this.newPatients.stampNewPatientAtBooking(tenantId, patientId, start);
+    const bookedBy = await resolveBookedBy(this.prisma, tenantId, patientId, dto.bookedByPatientId);
 
     // ADR-039: a telehealth booking needs flag + entitlement + a doctor who offers it, and a patient phone (the link goes by SMS/WhatsApp).
     const wantsVideo = dto.visitMode === "TELEHEALTH" || (dto.visitMode !== "IN_CLINIC" && apptType?.serviceLocation === ServiceLocation.VIDEO);
@@ -835,6 +839,8 @@ export class AppointmentsService {
         integrationClientId: integration.integrationClientId ?? null,
         externalReference: integration.externalReference ?? null,
         bookingSource,
+        bookedByPatientId: bookedBy.bookedByPatientId,
+        bookedByRelation: bookedBy.bookedByRelation,
         attributionJson: attributionJson ? (attributionJson as Prisma.InputJsonValue) : undefined,
         isNewPatientAtBooking: newPatientStamp.isNewPatientAtBooking,
         newPatientCheckedAt: newPatientStamp.newPatientCheckedAt,

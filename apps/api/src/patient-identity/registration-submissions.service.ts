@@ -12,6 +12,8 @@ import type { AcceptSubmissionDto, RegistrationFieldsDto } from "./dto/registrat
 import { newQueueRef, REGISTRATION_CONSENT_NOTICE_VERSION, submissionRetentionDays } from "./identity-config";
 import { IdentityEventsService } from "./identity-events.service";
 import { IdentityMatchService } from "./identity-match.service";
+import { OnboardingEventsService } from "./onboarding-events.service";
+import { RegistrationInvitesService } from "./registration-invites.service";
 import { REGISTRATION_LINK_UNAVAILABLE, RegistrationLinksService, type ResolvedRegistrationLink } from "./registration-links.service";
 
 const SCRUBBED = { scrubbed: true } as const;
@@ -36,6 +38,21 @@ export function sanitizeFields(f: RegistrationFieldsDto): Record<string, string>
   return out;
 }
 
+const digits = (v?: string | null) => stripNonDigits(toAsciiDigits(v ?? ""));
+const fold = (v?: string | null) => (v ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Did reception change what the patient typed? Compares only fields the patient actually gave. Names are compared case and space insensitively. */
+export function submissionCorrected(f: Record<string, string>, p: { firstNameEn?: string; lastNameEn?: string; firstNameAr?: string; lastNameAr?: string; phone?: string; nationalId?: string; dob?: string; gender?: string }): boolean {
+  const differs = (a: string, b: string) => a !== "" && a !== b;
+  if (f.phone && differs(digits(f.phone).slice(-10), digits(p.phone).slice(-10))) return true;
+  if (f.nationalId && differs(digits(f.nationalId), digits(p.nationalId))) return true;
+  if (f.dob && differs(f.dob, (p.dob ?? "").slice(0, 10))) return true;
+  if (f.sex && differs(f.sex === "female" ? "f" : "m", (p.gender ?? "").toLowerCase().slice(0, 1))) return true;
+  if (f.nameEn && differs(fold(f.nameEn), fold(`${p.firstNameEn ?? ""} ${p.lastNameEn ?? ""}`))) return true;
+  if (f.nameAr && differs(fold(f.nameAr), fold(`${p.firstNameAr ?? ""} ${p.lastNameAr ?? ""}`))) return true;
+  return false;
+}
+
 @Injectable()
 export class RegistrationSubmissionsService {
   constructor(
@@ -45,12 +62,14 @@ export class RegistrationSubmissionsService {
     private readonly events: IdentityEventsService,
     private readonly patients: PatientsService,
     private readonly match: IdentityMatchService,
+    private readonly invites: RegistrationInvitesService,
+    private readonly onboarding: OnboardingEventsService,
   ) {}
 
   // ---------------------------------------------------------------- public
 
   /** The one public write. Never reads a patient, so the answer cannot depend on whether the person is already registered. */
-  async submit(link: ResolvedRegistrationLink, body: { fields: RegistrationFieldsDto; idempotencyKey: string }): Promise<PublicSubmissionReceipt> {
+  async submit(link: ResolvedRegistrationLink, body: { fields: RegistrationFieldsDto; idempotencyKey: string; fillMs?: number }): Promise<PublicSubmissionReceipt> {
     await requireFeature(this.flags, link.tenantId, "patients.self_registration");
     const fields = sanitizeFields(body.fields);
     if (!fields.nameAr && !fields.nameEn) throw new BadRequestException({ code: "NAME_REQUIRED", message: "A name is required" });
@@ -75,6 +94,9 @@ export class RegistrationSubmissionsService {
         select: { id: true, queueRef: true },
       });
       await this.links.emitStarted(link, row.id);
+      // Funnel: an invite link records its own COMPLETED; a QR link records one here. No chart exists yet (created=false until reception creates one).
+      const viaInvite = await this.invites.markCompleted(link.id, row.id);
+      if (!viaInvite) await this.onboarding.record({ tenantId: link.tenantId, clinicId: link.clinicId, channel: "QR", stage: "COMPLETED", durationMs: body.fillMs ?? null, created: false, origin: "STANDALONE", refId: row.id });
       return receipt(row.queueRef);
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -160,6 +182,7 @@ export class RegistrationSubmissionsService {
       });
       if (!existing) throw new NotFoundException("Patient not found");
     }
+    const matchOutcome = await this.outcomeFor(tenantId, user, row.payload as Record<string, string>);
     // Claim first so two staff cannot both accept the same request.
     const claimed = await this.prisma.registrationSubmission.updateMany({
       where: { id, tenantId, status: RegistrationSubmissionStatus.PENDING_REVIEW },
@@ -187,9 +210,23 @@ export class RegistrationSubmissionsService {
       where: { id },
       data: { ...(created ? { createdPatientId: patientId } : { matchedPatientId: patientId }), payload: SCRUBBED as Prisma.InputJsonValue },
     });
+    const flagged = matchOutcome === "VERIFIED_EXISTING" || matchOutcome === "POSSIBLE_MATCH" || matchOutcome === "CONFLICT";
+    await this.onboarding.annotateCompleted(tenantId, id, {
+      matchOutcome, created,
+      corrected: created ? submissionCorrected(row.payload as Record<string, string>, body.patient!) : null,
+      duplicateConfirmed: flagged ? !created : null,
+    });
     await this.events.emit("PatientRegistrationCompleted", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: id }, { registrationId: id, patientId, level: "L1", channel: "QR_LINK" });
     if (created) await this.events.emit("PatientIdentityCreated", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: patientId }, { patientId, identityLevel: "L1" });
     return { id, status: "ACCEPTED" as const, patientId, created };
+  }
+
+  /** The engine outcome for the submitted details, for the analytics funnel only. Never blocks the accept. */
+  private async outcomeFor(tenantId: string, user: JwtUser, f: Record<string, string>): Promise<string | null> {
+    try {
+      const r = await this.match.search(tenantId, user, { nationalId: f.nationalId, phone: f.phone, nameAr: f.nameAr, nameEn: f.nameEn, dob: f.dob, sex: f.sex as "male" | "female" | undefined });
+      return r.outcome;
+    } catch { return null; }
   }
 
   async reject(tenantId: string, user: JwtUser, id: string, reason?: string) {
@@ -199,6 +236,7 @@ export class RegistrationSubmissionsService {
       data: { status: RegistrationSubmissionStatus.REJECTED, reviewedByUserId: user.userId, reviewedAt: new Date(), payload: SCRUBBED as Prisma.InputJsonValue },
     });
     if (done.count !== 1) throw new ConflictException({ code: "SUBMISSION_NOT_PENDING", message: "This request was already reviewed" });
+    await this.onboarding.annotateCompleted(tenantId, id, { created: false });
     await this.events.emit("PatientRegistrationFailed", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: id }, { registrationId: id, reasonCode: "REJECTED_BY_STAFF" });
     void reason; // an internal note is deliberately not stored: it could contain patient data
     return { id, status: "REJECTED" as const };

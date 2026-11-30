@@ -218,6 +218,15 @@ export function PatientsPage() {
               ) : null}
             </Link>
           ) : null}
+          {canReviewDuplicates && isFlagOn(flagData, "patients.onboarding_analytics") ? (
+            <Link
+              to="/patients/onboarding-analytics"
+              className="inline-flex items-center gap-2 rounded-xl border border-border/80 px-3.5 py-2.5 text-sm font-medium shadow-sm transition hover:border-primary/40 hover:shadow-md"
+              data-testid="onboarding-analytics-link"
+            >
+              <span>{t("onb.analytics.title")}</span>
+            </Link>
+          ) : null}
           {regInbox.isSuccess ? (
             <Link
               to="/patients/registration-requests"

@@ -92,7 +92,7 @@ export class MarketplacePatientIntakeService {
               message: "National ID matches a patient whose name or sex does not agree; cannot reuse automatically",
             });
           }
-          return { id: byNationalId.id, flaggedAgainst: [] as string[] };
+          return { id: byNationalId.id, flaggedAgainst: [] as string[], reused: true, outcome: "VERIFIED_EXISTING" };
         }
       }
 
@@ -106,7 +106,7 @@ export class MarketplacePatientIntakeService {
         if (nationalId && !sameChart.nationalId?.trim()) {
           await tx.patient.update({ where: { id: sameChart.id }, data: { nationalId } });
         }
-        return { id: sameChart.id, flaggedAgainst: [] as string[] };
+        return { id: sameChart.id, flaggedAgainst: [] as string[], reused: true, outcome: "POSSIBLE_MATCH" };
       }
 
       const mrn = await this.nextMrn(tx, tenantId);
@@ -127,7 +127,7 @@ export class MarketplacePatientIntakeService {
         },
         select: { id: true },
       });
-      return { id: created.id, flaggedAgainst: onPhone.map((p) => p.id) };
+      return { id: created.id, flaggedAgainst: onPhone.map((p) => p.id), reused: false, outcome: onPhone.length ? "POSSIBLE_MATCH" : "NO_MATCH" };
     });
 
     if (result.flaggedAgainst.length) {
@@ -141,6 +141,12 @@ export class MarketplacePatientIntakeService {
         metadata: { reasonCode: KIOREX_INTAKE_SHARED_PHONE, existingPatientIds: result.flaggedAgainst.slice(0, 10), channel: "KIOREX" },
       });
     }
+    // Onboarding analytics (no personal data): a Kiorex booking either reused a chart (a confirmed match) or created one.
+    try {
+      await this.prisma.onboardingEvent.create({
+        data: { tenantId, clinicId, channel: "MARKETPLACE", stage: "COMPLETED", created: !result.reused, origin: "KIOREX", matchOutcome: result.outcome, duplicateConfirmed: result.outcome === "NO_MATCH" ? null : result.reused },
+      });
+    } catch { /* analytics never blocks a booking */ }
     return result.id;
   }
 

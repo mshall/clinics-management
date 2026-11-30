@@ -118,6 +118,12 @@ export class CreateAppointmentDto {
   @IsEnum(BookingSource)
   bookingSource?: BookingSource;
 
+  @ApiPropertyOptional({ description: "Another patient who is booking on this patient's behalf (guardian, caregiver ...). Needs an active BOOK_APPOINTMENTS grant; the patient stays patientId." })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  bookedByPatientId?: string;
+
   @ApiPropertyOptional({ description: "Kiorex / campaign attribution (search id, campaign, landing page)" })
   @IsOptional()
   attributionJson?: Record<string, unknown>;

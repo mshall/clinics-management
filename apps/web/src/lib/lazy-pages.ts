@@ -34,6 +34,10 @@ export const EmergencyReconciliationPage = lazyNamed(
   () => import("@/features/patients/onboarding/emergency-reconciliation-page"),
   "EmergencyReconciliationPage",
 );
+export const OnboardingAnalyticsPage = lazyNamed(
+  () => import("@/features/patients/onboarding/onboarding-analytics-page"),
+  "OnboardingAnalyticsPage",
+);
 export const PatientDetailPage = lazyNamed(
   () => import("@/features/patients/patient-detail-page"),
   "PatientDetailPage",

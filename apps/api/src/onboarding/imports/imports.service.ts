@@ -17,8 +17,10 @@ import { hasRole } from "../../common/effective-roles";
 import { normalizePhoneToE164 } from "../../common/phone-e164";
 import { PrismaService } from "../../prisma/prisma.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../../storage/upload-blob.storage";
-import { parseSpreadsheet, toCsv } from "./import-parse";
-import { IMPORT_COLUMNS } from "./import-templates";
+import { rowIdempotencyKey } from "@kiorex/patient-identity";
+import { detectInputFormat, parseSpreadsheet, toCsv } from "./import-parse";
+import { applyPatientMapping, engineRowChecks, fetchExistingCandidates, isTemplateHeaderRow, planPatientRows, reviewFields, suggestPatientMapping, toPlanRecord, type PatientMapTarget } from "./import-identity";
+import { IMPORT_COLUMNS, mapHeaders } from "./import-templates";
 import {
   phoneKey,
   resolveNationalIdPattern,
@@ -37,9 +39,20 @@ const CHUNK = 1000;
 const PREVIEW_ROWS = 20;
 const ERROR_PREVIEW = 500;
 
+/** A patient created by an import may only be rolled back while nothing clinical or financial hangs off it. Every relation below must be empty. */
+const NO_CLINICAL_DATA = {
+  encounters: { none: {} }, appointments: { none: {} }, operations: { none: {} }, documents: { none: {} }, invoices: { none: {} }, supportTickets: { none: {} },
+  allergies: { none: {} }, clinicalLetters: { none: {} }, activeProblems: { none: {} }, clinicalPhotos: { none: {} }, waitlistEntries: { none: {} }, appointmentSeries: { none: {} },
+  clinicalOrders: { none: {} }, dentalChartTeeth: { none: {} }, servicePackages: { none: {} }, billingPayments: { none: {} },
+  satisfactionSurveys: { none: {} }, kiorexCommissionCharges: { none: {} }, externalLabOrders: { none: {} }, externalLabClaimCodes: { none: {} },
+  familyLinksFrom: { none: {} }, familyLinksTo: { none: {} },
+} as const;
+
 export type ImportActor = { tenantId: string; userId: string; actingRepUserId?: string | null };
 
-export type DedupeMode = "SKIP" | "MERGE";
+/** SKIP / MERGE: the original exact phone / national id matching. REVIEW: the identity engine planner (possible matches and conflicts go to a staff review list; nothing is merged or overwritten). */
+export type DedupeMode = "SKIP" | "MERGE" | "REVIEW";
+export const DEDUPE_MODES: readonly DedupeMode[] = ["SKIP", "MERGE", "REVIEW"];
 
 type CreatedIds = { patients?: string[]; appointments?: string[]; catalogItems?: string[]; users?: string[] };
 
@@ -125,9 +138,11 @@ export class ImportsService {
     entity: ImportEntity,
     file: { originalname: string; buffer: Buffer; mimetype: string },
     dedupeMode: DedupeMode = "SKIP",
+    opts: { mapping?: Record<string, PatientMapTarget | null> } = {},
   ) {
     if (!Object.values(ImportEntity).includes(entity)) throw new BadRequestException("entity is invalid");
-    if (dedupeMode !== "SKIP" && dedupeMode !== "MERGE") throw new BadRequestException("dedupeMode is invalid");
+    if (!DEDUPE_MODES.includes(dedupeMode)) throw new BadRequestException("dedupeMode is invalid");
+    if (dedupeMode === "REVIEW" && entity !== ImportEntity.PATIENTS) throw new BadRequestException({ message: "REVIEW applies to patient imports only", code: "IMPORT_REVIEW_PATIENTS_ONLY" });
     let rows: string[][];
     try {
       rows = parseSpreadsheet(file.originalname, file.buffer);
@@ -137,9 +152,27 @@ export class ImportsService {
     if (rows.length - 1 > IMPORT_MAX_ROWS) {
       throw new BadRequestException({ message: `At most ${IMPORT_MAX_ROWS} rows per file`, code: "IMPORT_TOO_MANY_ROWS" });
     }
+    const inputFormat = detectInputFormat(file.originalname, file.buffer);
+
+    // Patients: a file whose headers are not the template's own is re-laid out with the confirmed (or engine suggested) column mapping.
+    let mappingApplied: Record<string, string> | null = null;
+    let ignoredTargets: string[] = [];
+    if (entity === ImportEntity.PATIENTS && rows.length) {
+      let mapping = opts.mapping ?? null;
+      if (!mapping && !isTemplateHeaderRow(mapHeaders(entity, rows[0]!).keys)) {
+        const sug = suggestPatientMapping(rows[0]!).filter((x) => x.field && x.confidence >= 0.7);
+        if (sug.some((x) => x.field === "mobile")) mapping = Object.fromEntries(sug.map((x) => [x.header, x.field as PatientMapTarget]));
+      }
+      if (mapping) {
+        const applied = applyPatientMapping(rows, mapping);
+        rows = applied.rows;
+        ignoredTargets = applied.ignoredTargets;
+        mappingApplied = Object.fromEntries(Object.entries(mapping).filter(([, v]) => v).map(([k, v]) => [k, v as string]));
+      }
+    }
 
     const jobId = randomUUID();
-    const ext = /\.xlsx$/i.test(file.originalname) ? "xlsx" : "csv";
+    const ext = inputFormat;
     const fileKey = `${actor.tenantId}/${jobId}.${ext}`;
     await this.uploads.put("imports", fileKey, file.buffer, file.mimetype || "application/octet-stream");
     await this.prisma.importJob.create({
@@ -152,11 +185,20 @@ export class ImportsService {
         dedupeMode,
         createdBy: actor.userId,
         actingRepUserId: actor.actingRepUserId ?? null,
+        inputFormat,
+        mappingJson: mappingApplied ? ({ applied: mappingApplied, ignoredTargets } as Prisma.InputJsonValue) : undefined,
       },
     });
 
     const ctx = await this.buildContext(actor.tenantId, entity);
     const result = validateImport(entity, rows, ctx);
+    if (entity === ImportEntity.PATIENTS && !result.missingColumns.length) {
+      // Egyptian aware checks on the national id (structure, real birth date, agreement with date of birth and sex). Failing rows move to the error list.
+      const checked = engineRowChecks(result.valid as PatientImportRow[], ctx.country);
+      result.valid = checked.valid;
+      result.errors.push(...checked.errors);
+      result.duplicateRows = (checked.valid as PatientImportRow[]).filter((r) => r.matchPatientId).length;
+    }
     const errorRows = new Set(result.errors.map((e) => e.row)).size;
     let reportKey: string | null = null;
     if (result.errors.length) {
@@ -164,10 +206,12 @@ export class ImportsService {
       await this.uploads.put("imports", reportKey, this.errorReportCsv(entity, result.errors), "text/csv");
     }
     const missing = result.missingColumns;
+    const planned = dedupeMode === "REVIEW" && !missing.length;
     await this.prisma.importJob.update({
       where: { id: jobId },
       data: {
-        status: missing.length ? ImportJobStatus.FAILED : ImportJobStatus.READY,
+        // REVIEW: the planner dry run still has to run (in the background); the job becomes READY when it is done.
+        status: missing.length ? ImportJobStatus.FAILED : planned ? ImportJobStatus.VALIDATING : ImportJobStatus.READY,
         failureMessage: missing.length ? `MISSING_COLUMNS:${missing.join(",")}` : null,
         totalRows: result.totalRows,
         okRows: result.valid.length,
@@ -186,9 +230,70 @@ export class ImportsService {
       action: "IMPORT_UPLOADED",
       resource: "ImportJob",
       resourceId: jobId,
-      metadata: { entity, totalRows: result.totalRows, errorRows, actingRepUserId: actor.actingRepUserId ?? null },
+      metadata: { entity, totalRows: result.totalRows, errorRows, dedupeMode, inputFormat, columnMapping: mappingApplied ? Object.keys(mappingApplied).length : 0, actingRepUserId: actor.actingRepUserId ?? null },
     });
+    if (planned) this.schedule(jobId, () => this.runPlan(jobId, actor));
     return this.get(actor.tenantId, jobId);
+  }
+
+  /** Suggests which patient field each column holds (engine, Arabic and English headers) so the wizard can show the mapping step before anything is validated. */
+  suggestMapping(file: { originalname: string; buffer: Buffer }) {
+    let rows: string[][];
+    try { rows = parseSpreadsheet(file.originalname, file.buffer); } catch { throw new BadRequestException({ message: "Unreadable spreadsheet", code: "IMPORT_FILE_UNREADABLE" }); }
+    const header = rows[0] ?? [];
+    return {
+      headers: header,
+      suggestions: suggestPatientMapping(header).map((s) => ({ header: s.header, field: s.field, confidence: s.confidence, reason: s.reason })),
+      matchesTemplate: isTemplateHeaderRow(mapHeaders(ImportEntity.PATIENTS, header).keys),
+      sampleRows: rows.slice(1, 4).map((r) => header.map((_, i) => (r[i] ?? "").slice(0, 40))),
+      totalRows: Math.max(0, rows.length - 1),
+      targets: ["name", "nameAr", "nameEn", "mobile", "nationalId", "dob", "sex", "email", "passportNo", "mrn", "approxAge"],
+      unsupportedTargets: ["passportNo", "mrn", "approxAge"],
+    };
+  }
+
+  private schedule(id: string, fn: () => Promise<void>) {
+    const run = new Promise<void>((resolve) => {
+      setImmediate(() => {
+        fn()
+          .catch((err: unknown) => this.logger.error(`import ${id} failed: ${err instanceof Error ? err.message : String(err)}`))
+          .finally(() => { this.running.delete(id); resolve(); });
+      });
+    });
+    this.running.set(id, run);
+  }
+
+  /** Dry run with the identity engine planner. Writes one ImportRowOutcome per skipped / review / conflict row; nothing is created. */
+  async runPlan(id: string, actor: ImportActor): Promise<void> {
+    const job = await this.prisma.importJob.findUniqueOrThrow({ where: { id } });
+    try {
+      const rows = (Array.isArray(job.rowsJson) ? job.rowsJson : []) as PatientImportRow[];
+      const errors = (Array.isArray(job.errorsJson) ? job.errorsJson : []) as unknown as ImportRowError[];
+      const country = (await this.buildContext(job.tenantId, ImportEntity.PATIENTS)).country;
+      const existing = await fetchExistingCandidates(this.prisma, job.tenantId, rows, country);
+      const plan = planPatientRows(rows, existing, country, errors);
+      const byRow = new Map(rows.map((r) => [r.row, r]));
+      const outcomes: Prisma.ImportRowOutcomeCreateManyInput[] = [];
+      for (const p of plan.rows) {
+        if (p.action === "CREATE" || p.action === "INVALID") continue;
+        const review = p.action === "POSSIBLE_MATCH_REVIEW" || p.action === "CONFLICT";
+        outcomes.push({
+          tenantId: job.tenantId, jobId: id, rowNumber: p.rowNumber, idempotencyKey: p.idempotencyKey, action: p.action, codes: p.codes,
+          matchedPatientId: p.matchedId && !p.matchedId.startsWith("row:") ? p.matchedId : null,
+          status: review ? "PENDING_REVIEW" : "SKIPPED",
+          payload: review ? ((byRow.get(p.rowNumber) ?? null) as unknown as Prisma.InputJsonValue) : undefined,
+        });
+      }
+      for (let i = 0; i < outcomes.length; i += CHUNK) await this.prisma.importRowOutcome.createMany({ data: outcomes.slice(i, i + CHUNK), skipDuplicates: true });
+      await this.prisma.importJob.update({
+        where: { id },
+        data: { status: ImportJobStatus.READY, planJson: { summary: plan.summary, country } as Prisma.InputJsonValue, duplicateRows: plan.summary.SKIP_ALREADY_EXISTS + plan.summary.SKIP_DUPLICATE_IN_FILE, okRows: plan.summary.CREATE },
+      });
+      await this.audit.recordEvent({ tenantId: job.tenantId, actorId: actor.userId, clinicId: null, action: "IMPORT_PLANNED", resource: "ImportJob", resourceId: id, metadata: { summary: plan.summary } });
+    } catch (err) {
+      await this.prisma.importJob.update({ where: { id }, data: { status: ImportJobStatus.FAILED, failureMessage: err instanceof Error ? err.message.slice(0, 500) : "PLAN_FAILED", finishedAt: new Date() } });
+      throw err;
+    }
   }
 
   private errorReportCsv(entity: ImportEntity, errors: ImportRowError[]): Buffer {
@@ -222,20 +327,27 @@ export class ImportsService {
       mergedRows: job.mergedRows,
       failureMessage: job.failureMessage,
       hasErrorReport: Boolean(job.reportKey),
+      inputFormat: job.inputFormat,
+      progressDone: job.progressDone,
+      plan: (job.planJson ?? null) as { summary: Record<string, number>; country: string } | null,
+      mapping: (job.mappingJson ?? null) as { applied: Record<string, string>; ignoredTargets: string[] } | null,
       actingRepUserId: job.actingRepUserId,
       createdAt: job.createdAt.toISOString(),
       committedAt: job.committedAt?.toISOString() ?? null,
       finishedAt: job.finishedAt?.toISOString() ?? null,
       undoUntil: job.undoUntil?.toISOString() ?? null,
       undoneAt: job.undoneAt?.toISOString() ?? null,
-      canUndo: job.status === ImportJobStatus.DONE && !!job.undoUntil && job.undoUntil.getTime() > Date.now(),
+      canUndo: (job.status === ImportJobStatus.DONE || (job.status === ImportJobStatus.FAILED && job.dedupeMode === "REVIEW" && job.createdRows > 0)) && !!job.undoUntil && job.undoUntil.getTime() > Date.now(),
       preview: valid.slice(0, PREVIEW_ROWS),
       errors: errors.slice(0, ERROR_PREVIEW),
     };
   }
 
   async get(tenantId: string, id: string) {
-    return this.summary(await this.findJob(tenantId, id));
+    const job = await this.findJob(tenantId, id);
+    const grouped = job.dedupeMode === "REVIEW" ? await this.prisma.importRowOutcome.groupBy({ by: ["status"], where: { tenantId, jobId: id }, _count: { _all: true } }) : [];
+    const n = (st: string) => grouped.find((g) => g.status === st)?._count._all ?? 0;
+    return { ...this.summary(job), review: { pending: n("PENDING_REVIEW"), resolved: n("RESOLVED_CREATED") + n("RESOLVED_LINKED") + n("RESOLVED_SKIPPED") }, canRetry: job.status === ImportJobStatus.FAILED && job.dedupeMode === "REVIEW" && Array.isArray(job.rowsJson) && job.rowsJson.length > 0 };
   }
 
   async list(tenantId: string) {
@@ -262,35 +374,38 @@ export class ImportsService {
   /** Flip READY → COMMITTING and run the write in the background so the request returns immediately. */
   async commit(actor: ImportActor, id: string, dedupeMode?: DedupeMode) {
     const job = await this.findJob(actor.tenantId, id);
-    if (dedupeMode && dedupeMode !== "SKIP" && dedupeMode !== "MERGE") throw new BadRequestException("dedupeMode is invalid");
+    if (dedupeMode && !DEDUPE_MODES.includes(dedupeMode)) throw new BadRequestException("dedupeMode is invalid");
+    // A planned job keeps the mode it was planned with: switching it at commit would skip the review.
+    if (dedupeMode && job.dedupeMode === "REVIEW" && dedupeMode !== "REVIEW") throw new BadRequestException({ message: "A job planned with REVIEW is committed with REVIEW", code: "IMPORT_MODE_LOCKED" });
+    if (dedupeMode === "REVIEW" && job.dedupeMode !== "REVIEW") throw new BadRequestException({ message: "Upload the file again with REVIEW to plan it", code: "IMPORT_MODE_LOCKED" });
     const flipped = await this.prisma.importJob.updateMany({
       where: { id, tenantId: actor.tenantId, status: ImportJobStatus.READY },
       data: { status: ImportJobStatus.COMMITTING, ...(dedupeMode ? { dedupeMode } : {}) },
     });
     if (!flipped.count) throw new ConflictException({ message: `Import is ${job.status}`, code: "IMPORT_NOT_READY" });
-    const run = new Promise<void>((resolve) => {
-      setImmediate(() => {
-        this.runCommit(id, actor)
-          .catch((err: unknown) => this.logger.error(`import ${id} failed: ${err instanceof Error ? err.message : String(err)}`))
-          .finally(() => {
-            this.running.delete(id);
-            resolve();
-          });
-      });
-    });
-    this.running.set(id, run);
+    this.schedule(id, () => this.runCommit(id, actor));
+    return this.get(actor.tenantId, id);
+  }
+
+  /** Re-runs a commit that stopped half way (a PLANNED patient import only). Rows already written are recognised by the ledger and skipped: nothing is created twice. */
+  async retry(actor: ImportActor, id: string) {
+    const job = await this.findJob(actor.tenantId, id);
+    const flipped = await this.prisma.importJob.updateMany({ where: { id, tenantId: actor.tenantId, status: ImportJobStatus.FAILED, dedupeMode: "REVIEW", entity: ImportEntity.PATIENTS, rowsJson: { not: Prisma.DbNull } }, data: { status: ImportJobStatus.COMMITTING, failureMessage: null, finishedAt: null } });
+    if (!flipped.count) throw new ConflictException({ message: `Import is ${job.status}`, code: "IMPORT_NOT_RETRYABLE" });
+    this.schedule(id, () => this.runCommit(id, actor));
     return this.get(actor.tenantId, id);
   }
 
   async runCommit(id: string, actor: ImportActor): Promise<void> {
     const job = await this.prisma.importJob.findUniqueOrThrow({ where: { id } });
     const rows = (Array.isArray(job.rowsJson) ? job.rowsJson : []) as unknown[];
-    const created: CreatedIds = {};
+    const planned = job.entity === ImportEntity.PATIENTS && job.dedupeMode === "REVIEW";
+    const created: CreatedIds = planned ? { patients: [...(((job.createdIdsJson ?? {}) as CreatedIds).patients ?? [])] } : {};
     let merged = 0;
     try {
       switch (job.entity) {
         case ImportEntity.PATIENTS:
-          merged = await this.commitPatients(job, rows as PatientImportRow[], created);
+          merged = planned ? await this.commitPatientsPlanned(job, rows as PatientImportRow[], created) : await this.commitPatients(job, rows as PatientImportRow[], created);
           break;
         case ImportEntity.APPOINTMENTS:
           await this.commitAppointments(job, rows as AppointmentImportRow[], created);
@@ -303,12 +418,23 @@ export class ImportsService {
           break;
       }
     } catch (err) {
+      const message = err instanceof Error ? err.message.slice(0, 400) : "COMMIT_FAILED";
+      if (planned) {
+        // Partial failure: what was written stays (and can be undone), the ledger lets a retry carry on without duplicates.
+        await this.prisma.importJob.update({
+          where: { id },
+          data: { status: ImportJobStatus.FAILED, failureMessage: `PARTIAL:${created.patients?.length ?? 0}/${rows.length}:${message}`.slice(0, 500), createdIdsJson: created as Prisma.InputJsonValue, createdRows: created.patients?.length ?? 0, finishedAt: new Date(), undoUntil: new Date(Date.now() + IMPORT_UNDO_WINDOW_MS) },
+        });
+        await this.recordImportEvents(job, created.patients?.length ?? 0, 0, Math.max(0, rows.length - (created.patients?.length ?? 0)));
+        await this.audit.recordEvent({ tenantId: job.tenantId, actorId: actor.userId, clinicId: null, action: "IMPORT_PARTIAL_FAILURE", resource: "ImportJob", resourceId: id, metadata: { entity: job.entity, created: created.patients?.length ?? 0, total: rows.length } });
+        throw err;
+      }
       await this.deleteCreated(job.tenantId, created, false).catch(() => undefined);
       await this.prisma.importJob.update({
         where: { id },
         data: {
           status: ImportJobStatus.FAILED,
-          failureMessage: err instanceof Error ? err.message.slice(0, 500) : "COMMIT_FAILED",
+          failureMessage: message,
           finishedAt: new Date(),
         },
       });
@@ -323,12 +449,14 @@ export class ImportsService {
         createdRows,
         mergedRows: merged,
         createdIdsJson: created as Prisma.InputJsonValue,
-        rowsJson: Prisma.DbNull,
+        progressDone: createdRows,
+        rowsJson: planned ? undefined : Prisma.DbNull,
         committedAt: now,
         finishedAt: now,
         undoUntil: new Date(now.getTime() + IMPORT_UNDO_WINDOW_MS),
       },
     });
+    if (job.entity === ImportEntity.PATIENTS) await this.recordImportEvents(job, created.patients?.length ?? 0, job.duplicateRows, job.errorRows);
     await this.audit.recordEvent({
       tenantId: job.tenantId,
       actorId: actor.userId,
@@ -338,6 +466,130 @@ export class ImportsService {
       resourceId: id,
       metadata: { entity: job.entity, createdRows, mergedRows: merged, actingRepUserId: job.actingRepUserId },
     });
+  }
+
+  /** Analytics for the batch (no personal data): created charts, rows skipped as already existing, rows that failed. Never blocks the import. */
+  private async recordImportEvents(job: ImportJob, created: number, skipped: number, failed: number): Promise<void> {
+    try {
+      const base = { tenantId: job.tenantId, channel: "IMPORT" as const, refId: job.id, origin: "STANDALONE" };
+      const data: Prisma.OnboardingEventCreateManyInput[] = [];
+      if (created > 0) data.push({ ...base, stage: "COMPLETED", created: true, count: created });
+      if (skipped > 0) data.push({ ...base, stage: "COMPLETED", created: false, duplicateConfirmed: true, count: skipped });
+      if (failed > 0) data.push({ ...base, stage: "FAILED", created: false, count: failed });
+      if (data.length) await this.prisma.onboardingEvent.createMany({ data });
+    } catch (e) { this.logger.warn(`import analytics not recorded: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
+  /**
+   * REVIEW mode commit: only rows the planner called CREATE are written. Rows sent to review, skipped or invalid are never written here, and existing patients are never touched.
+   * Each chunk is one transaction (patients + ledger rows), so a crash leaves either all or none of a chunk and a retry skips what the ledger already holds.
+   */
+  private async commitPatientsPlanned(job: ImportJob, rows: PatientImportRow[], created: CreatedIds): Promise<number> {
+    const known = await this.prisma.importRowOutcome.findMany({ where: { jobId: job.id }, select: { rowNumber: true } });
+    const settled = new Set(known.map((k) => k.rowNumber));
+    const fresh = rows.filter((r) => !settled.has(r.row));
+    let mrn = await this.nextMrnNumber(job.tenantId);
+    created.patients ??= [];
+    for (let i = 0; i < fresh.length; i += CHUNK) {
+      const slice = fresh.slice(i, i + CHUNK);
+      const data: Prisma.PatientCreateManyInput[] = slice.map((r) => ({
+        id: randomUUID(), tenantId: job.tenantId, mrn: `MRN-${String(mrn++).padStart(5, "0")}`,
+        firstNameEn: r.firstNameEn, lastNameEn: r.lastNameEn, firstNameAr: r.firstNameAr, lastNameAr: r.lastNameAr,
+        phone: r.phone, nationalId: r.nationalId, dob: r.dob ? new Date(r.dob) : null, gender: r.gender, email: r.email,
+        acquisitionChannel: PatientAcquisitionChannel.IMPORT,
+      }));
+      const country = ((job.planJson ?? {}) as { country?: string }).country ?? "EG";
+      await this.prisma.$transaction([
+        this.prisma.patient.createMany({ data }),
+        this.prisma.importRowOutcome.createMany({
+          data: slice.map((r, k) => ({ tenantId: job.tenantId, jobId: job.id, rowNumber: r.row, idempotencyKey: rowIdempotencyKey(toPlanRecord(r, country)), action: "CREATE", status: "CREATED", patientId: data[k]!.id! })),
+        }),
+      ]);
+      created.patients.push(...data.map((d) => d.id!));
+      await this.prisma.importJob.update({ where: { id: job.id }, data: { progressDone: created.patients.length, createdIdsJson: created as Prisma.InputJsonValue } });
+    }
+    return 0;
+  }
+
+  // ------------------------------------------------------------------------------------------------ review list
+
+  private reviewView(o: { id: string; rowNumber: number; action: string; codes: string[]; status: string; matchedPatientId: string | null; payload: unknown; resolvedAt: Date | null }, matched: Map<string, { id: string; mrn: string; firstNameEn: string; lastNameEn: string; firstNameAr: string | null; lastNameAr: string | null; phone: string | null }>) {
+    const p = o.payload as PatientImportRow | null;
+    const m = o.matchedPatientId ? matched.get(o.matchedPatientId) : undefined;
+    return {
+      id: o.id, rowNumber: o.rowNumber, action: o.action, codes: o.codes, status: o.status, resolvedAt: o.resolvedAt,
+      fields: p && typeof p === "object" && "firstNameEn" in p ? reviewFields(p) : null,
+      matched: m ? { id: m.id, mrn: m.mrn, nameEn: `${m.firstNameEn} ${m.lastNameEn}`.trim(), nameAr: `${m.firstNameAr ?? ""} ${m.lastNameAr ?? ""}`.trim() || null, phoneMasked: m.phone ? reviewFields({ phone: m.phone } as PatientImportRow).phoneMasked : null } : null,
+    };
+  }
+
+  /** Rows the planner would not import by itself (POSSIBLE_MATCH_REVIEW and CONFLICT). Masked identifiers only. */
+  async listReview(tenantId: string, id: string, status: "PENDING_REVIEW" | "RESOLVED" = "PENDING_REVIEW") {
+    await this.findJob(tenantId, id);
+    const rows = await this.prisma.importRowOutcome.findMany({
+      where: { tenantId, jobId: id, ...(status === "PENDING_REVIEW" ? { status: "PENDING_REVIEW" } : { status: { startsWith: "RESOLVED" } }) },
+      orderBy: { rowNumber: "asc" }, take: 500,
+    });
+    const ids = [...new Set(rows.map((r) => r.matchedPatientId).filter((x): x is string => !!x))];
+    const patients = ids.length ? await this.prisma.patient.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mrn: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true, phone: true } }) : [];
+    const matched = new Map(patients.map((p) => [p.id, p]));
+    return { items: rows.map((r) => this.reviewView(r, matched)) };
+  }
+
+  /**
+   * Staff decision on one review row. CREATE writes a new patient from the stored row (CONFLICT rows need `acknowledgeConflict`), LINK records that the row is the existing patient
+   * (nothing on that patient changes), SKIP drops it. The stored row is deleted on every decision.
+   */
+  async resolveReview(actor: ImportActor, id: string, rowId: string, body: { decision: "CREATE" | "LINK" | "SKIP"; acknowledgeConflict?: boolean }) {
+    const job = await this.findJob(actor.tenantId, id);
+    const row = await this.prisma.importRowOutcome.findFirst({ where: { id: rowId, tenantId: actor.tenantId, jobId: id } });
+    if (!row) throw new NotFoundException("Review row not found");
+    if (row.status !== "PENDING_REVIEW") throw new ConflictException({ message: "Already decided", code: "IMPORT_REVIEW_DECIDED" });
+    if (body.decision === "LINK" && !row.matchedPatientId) throw new BadRequestException({ message: "This row has no existing patient to link", code: "IMPORT_REVIEW_NO_MATCH" });
+    if (body.decision === "CREATE" && row.action === "CONFLICT" && !body.acknowledgeConflict) throw new BadRequestException({ message: "A conflicting row needs acknowledgeConflict: true", code: "IMPORT_CONFLICT_NOT_ACKNOWLEDGED" });
+    const claimed = await this.prisma.importRowOutcome.updateMany({ where: { id: rowId, status: "PENDING_REVIEW" }, data: { status: body.decision === "CREATE" ? "RESOLVED_CREATED" : body.decision === "LINK" ? "RESOLVED_LINKED" : "RESOLVED_SKIPPED", resolvedByUserId: actor.userId, resolvedAt: new Date() } });
+    if (claimed.count !== 1) throw new ConflictException({ message: "Already decided", code: "IMPORT_REVIEW_DECIDED" });
+    let patientId: string | null = null;
+    if (body.decision === "CREATE") {
+      const r = row.payload as unknown as PatientImportRow | null;
+      if (!r || typeof r !== "object" || !("firstNameEn" in r)) {
+        await this.prisma.importRowOutcome.update({ where: { id: rowId }, data: { status: "PENDING_REVIEW", resolvedByUserId: null, resolvedAt: null } });
+        throw new ConflictException({ message: "The stored row is gone", code: "IMPORT_REVIEW_PAYLOAD_GONE" });
+      }
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const created = await this.prisma.patient.create({
+            data: {
+              tenantId: actor.tenantId, mrn: `MRN-${String(await this.nextMrnNumber(actor.tenantId)).padStart(5, "0")}`, firstNameEn: r.firstNameEn, lastNameEn: r.lastNameEn, firstNameAr: r.firstNameAr, lastNameAr: r.lastNameAr,
+              phone: r.phone, nationalId: r.nationalId, dob: r.dob ? new Date(r.dob) : null, gender: r.gender, email: r.email, acquisitionChannel: PatientAcquisitionChannel.IMPORT,
+            },
+            select: { id: true },
+          });
+          patientId = created.id;
+          break;
+        } catch (e) {
+          if (attempt < 3 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+          await this.prisma.importRowOutcome.update({ where: { id: rowId }, data: { status: "PENDING_REVIEW", resolvedByUserId: null, resolvedAt: null } });
+          throw e;
+        }
+      }
+      const ids = ((job.createdIdsJson ?? {}) as CreatedIds).patients ?? [];
+      await this.prisma.importJob.update({ where: { id }, data: { createdIdsJson: { ...(job.createdIdsJson as object | null), patients: [...ids, patientId] } as Prisma.InputJsonValue } });
+    }
+    await this.prisma.importRowOutcome.update({ where: { id: rowId }, data: { payload: Prisma.DbNull, ...(patientId ? { patientId } : {}) } });
+    await this.prisma.onboardingEvent.create({
+      data: { tenantId: actor.tenantId, channel: "IMPORT", stage: "COMPLETED", created: body.decision === "CREATE", duplicateConfirmed: body.decision === "LINK" ? true : body.decision === "CREATE" ? false : null, matchOutcome: row.action === "CONFLICT" ? "CONFLICT" : "POSSIBLE_MATCH", refId: id, origin: "STANDALONE" },
+    }).catch(() => undefined);
+    await this.audit.recordEvent({ tenantId: actor.tenantId, actorId: actor.userId, clinicId: null, action: "IMPORT_REVIEW_RESOLVED", resource: "ImportJob", resourceId: id, metadata: { decision: body.decision, action: row.action, rowNumber: row.rowNumber } });
+    return { id: rowId, decision: body.decision, patientId };
+  }
+
+  /** Drops every row still waiting for review and deletes the stored rows. */
+  async discardReview(actor: ImportActor, id: string) {
+    await this.findJob(actor.tenantId, id);
+    const r = await this.prisma.importRowOutcome.updateMany({ where: { tenantId: actor.tenantId, jobId: id, status: "PENDING_REVIEW" }, data: { status: "RESOLVED_SKIPPED", payload: Prisma.DbNull, resolvedByUserId: actor.userId, resolvedAt: new Date() } });
+    await this.audit.recordEvent({ tenantId: actor.tenantId, actorId: actor.userId, clinicId: null, action: "IMPORT_REVIEW_DISCARDED", resource: "ImportJob", resourceId: id, metadata: { discarded: r.count } });
+    return { discarded: r.count };
   }
 
   private async nextMrnNumber(tenantId: string): Promise<number> {
@@ -489,12 +741,16 @@ export class ImportsService {
     created: CreatedIds,
     onlyUntouched: boolean,
     committedAt?: Date | null,
-  ): Promise<{ deleted: number; kept: number }> {
+  ): Promise<{ deleted: number; kept: number; keptPatientIds: string[] }> {
     let deleted = 0;
     let kept = 0;
     const cutoff = committedAt ? new Date(committedAt.getTime() + 1000) : null;
-    const touchedFilter = <T extends object>(base: T, extra: object): T =>
-      onlyUntouched && cutoff ? ({ ...base, ...extra } as T) : base;
+    // Undo (onlyUntouched) ALWAYS applies the "nothing attached" rules; the edited-since-import check needs a commit time to compare with.
+    const touchedFilter = <T extends object>(base: T, extra: object): T => {
+      if (!onlyUntouched) return base;
+      const { updatedAt: _u, ...rest } = extra as { updatedAt?: unknown };
+      return { ...base, ...rest, ...(cutoff ? { updatedAt: { lte: cutoff } } : {}) } as T;
+    };
 
     if (created.appointments?.length) {
       const ids = created.appointments;
@@ -507,6 +763,7 @@ export class ImportsService {
       deleted += res.count;
       kept += ids.length - res.count;
     }
+    const keptPatientIds: string[] = [];
     if (created.patients?.length) {
       const ids = created.patients;
       for (let i = 0; i < ids.length; i += CHUNK) {
@@ -514,18 +771,15 @@ export class ImportsService {
         const res = await this.prisma.patient.deleteMany({
           where: touchedFilter(
             { tenantId, id: { in: slice } } as Prisma.PatientWhereInput,
-            {
-              updatedAt: { lte: cutoff },
-              appointments: { none: {} },
-              encounters: { none: {} },
-              invoices: { none: {} },
-              documents: { none: {} },
-              billingPayments: { none: {} },
-            },
+            { updatedAt: { lte: cutoff }, ...NO_CLINICAL_DATA },
           ),
         });
         deleted += res.count;
         kept += slice.length - res.count;
+        if (res.count < slice.length) {
+          const left = await this.prisma.patient.findMany({ where: { tenantId, id: { in: slice } }, select: { id: true }, take: 500 });
+          keptPatientIds.push(...left.map((l) => l.id));
+        }
       }
     }
     if (created.catalogItems?.length) {
@@ -550,23 +804,26 @@ export class ImportsService {
       deleted += res.count;
       kept += ids.length - res.count;
     }
-    return { deleted, kept };
+    return { deleted, kept, keptPatientIds: keptPatientIds.slice(0, 500) };
   }
 
   async undo(actor: ImportActor, id: string) {
     const job = await this.findJob(actor.tenantId, id);
-    if (job.status !== ImportJobStatus.DONE) {
+    const partialPlanned = job.status === ImportJobStatus.FAILED && job.dedupeMode === "REVIEW" && job.createdRows > 0;
+    if (job.status !== ImportJobStatus.DONE && !partialPlanned) {
       throw new ConflictException({ message: `Import is ${job.status}`, code: "IMPORT_NOT_UNDOABLE" });
     }
     if (!job.undoUntil || job.undoUntil.getTime() <= Date.now()) {
       throw new ConflictException({ message: "Undo window (24h) has passed", code: "IMPORT_UNDO_EXPIRED" });
     }
     const created = (job.createdIdsJson ?? {}) as CreatedIds;
-    const result = await this.deleteCreated(actor.tenantId, created, true, job.committedAt);
+    const result = await this.deleteCreated(actor.tenantId, created, true, job.committedAt ?? job.finishedAt);
     await this.prisma.importJob.update({
       where: { id },
       data: { status: ImportJobStatus.UNDONE, undoneAt: new Date() },
     });
+    // Review rows still waiting for a decision are dropped with the batch.
+    await this.prisma.importRowOutcome.updateMany({ where: { tenantId: actor.tenantId, jobId: id, status: "PENDING_REVIEW" }, data: { status: "RESOLVED_SKIPPED", payload: Prisma.DbNull } });
     await this.audit.recordEvent({
       tenantId: actor.tenantId,
       actorId: actor.userId,
@@ -574,8 +831,13 @@ export class ImportsService {
       action: "IMPORT_UNDONE",
       resource: "ImportJob",
       resourceId: id,
-      metadata: { entity: job.entity, ...result },
+      metadata: { entity: job.entity, deleted: result.deleted, kept: result.kept, keptCount: result.keptPatientIds.length },
     });
-    return { ...(await this.get(actor.tenantId, id)), undo: result };
+    return {
+      ...(await this.get(actor.tenantId, id)),
+      undo: { deleted: result.deleted, kept: result.kept },
+      /** Patients that stayed because they were edited or have clinical or financial data attached: the reason is always one of these two. */
+      undoReport: { keptPatientIds: result.keptPatientIds, reason: result.kept ? "EDITED_OR_HAS_CLINICAL_DATA" : null },
+    };
   }
 }

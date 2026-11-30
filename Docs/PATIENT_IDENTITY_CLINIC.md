@@ -40,7 +40,7 @@ The draft endpoints, the match search and `registration/submissions/*` are skipp
 
 | Variable | Meaning |
 |---|---|
-| `PATIENT_REG_LINK_KEYS` | JSON array `[{"kid":"k2","secret":"..."},{"kid":"k1","secret":"..."}]`; first signs, all verify; secrets at least 16 bytes. Dev default only when `NODE_ENV` is not `production`; production without it throws at boot. |
+| `PATIENT_REG_LINK_KEYS` | JSON array `[{"kid":"k2","secret":"..."},{"kid":"k1","secret":"..."}]`; first signs, all verify; secrets at least 16 bytes. Dev default only when `NODE_ENV` is not `production`. Production without it (or with an unusable one) does NOT stop the API from starting (phase 1B): it logs one warning without values and the registration-link actions answer `503 REGISTRATION_KEYS_NOT_CONFIGURED`. |
 | `PATIENT_REG_LINK_REVOKED_KIDS` | Optional comma list of key ids that no longer verify or sign. |
 | `PATIENT_REG_SUBMISSION_TTL_DAYS` | Retention of pending requests (1 to 90, default 7). |
 | `PATIENT_DOC_TEXT_MODE` | `mock` (default) or `real` (not wired: 501). |
@@ -63,7 +63,7 @@ The Clinic outbox carries only types that exist in `kiorex-contracts`; `PatientR
 - Two different people with the same given and family name on one phone cannot be told apart without more data (a junior with his father): treated as the same person. Different spellings of one person across scripts can create a duplicate that staff merge later.
 - "Same person" on a shared phone with the staff override checks all charts on that phone; the plain PHONE_IN_USE check still reports only the first.
 - Real OCR and speech are not wired (`DocumentTextProvider` is mock; PG-14, PG-15). Pasted text is treated as unverified (confidence 0.65), so every extracted field is highlighted for review.
-- Registration link delivery by WhatsApp or SMS is not built (mock messaging); reception shows the QR or copies the link. Reception is not push notified: the patients page shows the pending count.
+- Registration link delivery by WhatsApp, SMS or email: see `PATIENT_IDENTITY_CLINIC_PHASE1B.md` (mock adapters). Reception is not push notified: the patients page shows the pending count.
 - Pending request expiry runs when the inbox is listed, not on a scheduler.
 - Consent wording on the public page is a placeholder (NH-PID-1).
 - Not covered by Playwright specs yet.

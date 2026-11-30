@@ -5,9 +5,13 @@ import type { HmacKey } from "@kiorex/patient-identity";
  * Registration link signing keys: PATIENT_REG_LINK_KEYS = JSON array [{ "kid": "k2", "secret": "..." }, { "kid": "k1", "secret": "..." }].
  * The FIRST entry signs new links; every entry verifies, so a rotation adds a new first key and keeps the old one until its links are retired.
  * Removing a key (or listing it in PATIENT_REG_LINK_REVOKED_KIDS) kills every link signed with it. Each secret must be at least 16 bytes.
- * A development default exists only when NODE_ENV is not "production"; in production a missing or invalid ring throws at boot.
+ * A development default exists only when NODE_ENV is not "production". In production a missing or invalid ring NEVER stops the Clinic from starting
+ * (`tryLoadRegistrationKeyring` returns null and the self-registration / invite actions answer 503 REGISTRATION_KEYS_NOT_CONFIGURED);
+ * `loadRegistrationKeyring` is the strict form that throws and is kept for tests and tooling.
  */
 export interface RegistrationKeyring { signing: HmacKey; verifying: HmacKey[]; revokedKids: string[] }
+
+export const REGISTRATION_KEYS_NOT_CONFIGURED = "REGISTRATION_KEYS_NOT_CONFIGURED";
 
 const DEV_KEY: HmacKey = { kid: "dev1", secret: "dev-only-registration-link-key-not-for-production" };
 
@@ -57,3 +61,21 @@ export const FLAG_IDENTITY_MATCH = "patients.identity_match";
 export const FLAG_SELF_REGISTRATION = "patients.self_registration";
 export const FLAG_VOICE_DRAFT = "patients.voice_draft";
 export const FLAG_ID_OCR_DRAFT = "patients.id_ocr_draft";
+
+
+export type KeyringLoad = { keyring: RegistrationKeyring; problem: null } | { keyring: null; problem: "MISSING" | "INVALID" };
+
+/**
+ * Non-throwing loader used at boot. Production with no key (or an unusable one) gives `keyring: null` and a problem code; it never includes values.
+ * Outside production a missing key falls back to the development key, an INVALID one is still reported as a problem (a typo should be noticed).
+ */
+export function tryLoadRegistrationKeyring(env: NodeJS.ProcessEnv = process.env): KeyringLoad {
+  const raw = env.PATIENT_REG_LINK_KEYS?.trim();
+  const production = env.NODE_ENV === "production";
+  if (!raw && production) return { keyring: null, problem: "MISSING" };
+  try {
+    return { keyring: loadRegistrationKeyring(env), problem: null };
+  } catch {
+    return { keyring: null, problem: "INVALID" };
+  }
+}

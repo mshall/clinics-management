@@ -36,16 +36,20 @@ export type IdentityMatchPanelProps = {
   dismissedIds: ReadonlySet<string>;
   /** Phone typed in the form (for the shared phone note). */
   sharedPhoneIds?: ReadonlySet<string>;
+  /** The best outcome of the latest check (for the onboarding analytics feed; no patient data). */
+  onOutcome?: (outcome: string | undefined) => void;
 };
 
 /** Live "possible existing patients" panel: outcome, explanation and MASKED identifiers only. A hint for the human, never an automatic merge. */
-export function IdentityMatchPanel({ query, enabled, onUse, onDifferent, dismissedIds, sharedPhoneIds }: IdentityMatchPanelProps) {
+export function IdentityMatchPanel({ query, enabled, onUse, onDifferent, dismissedIds, sharedPhoneIds, onOutcome }: IdentityMatchPanelProps) {
   const { t, i18n } = useTranslation();
   const debouncedKey = useDebounced(JSON.stringify(query), 600);
   const debounced = useMemo(() => JSON.parse(debouncedKey) as MatchQuery, [debouncedKey]);
   const worth = enabled && queryIsWorthSending(debounced);
   const q = useQuery({ queryKey: ["patient-identity", "match", debounced], queryFn: () => postMatch(debounced), enabled: worth, retry: false, staleTime: 15_000 });
   const ar = i18n.language.startsWith("ar");
+  const outcome = q.data?.outcome;
+  useEffect(() => { onOutcome?.(outcome); }, [outcome, onOutcome]);
 
   if (!enabled) return null;
   const candidates = (q.data?.candidates ?? []).filter((c) => !dismissedIds.has(c.patientId));
