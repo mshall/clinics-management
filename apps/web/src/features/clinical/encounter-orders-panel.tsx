@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Feature } from "@/features/flags/feature";
 import { Link } from "react-router-dom";
 import { LabOrderComposer } from "@/features/lab-orders/lab-order-composer";
+import { RadiologyReferralPanel } from "@/features/radiology-referrals/radiology-referral-panel";
 import { apiFetchBlob, apiGet, apiPatch, apiPost, apiPostFormData } from "@/lib/http";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
 
@@ -139,6 +140,9 @@ export function EncounterOrdersPanel({ encounterId, clinicId, patientId }: Props
               />
             ) : null}
           </div>
+        </Feature>
+        <Feature flag="clinic.radiology_referral_handoff">
+          <RadiologyReferralPanel encounterId={encounterId} clinicId={clinicId} patientId={patientId} />
         </Feature>
         {query.isPending ? (
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>

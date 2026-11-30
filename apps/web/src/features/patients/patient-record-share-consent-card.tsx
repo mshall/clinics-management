@@ -6,7 +6,7 @@ import { apiGet, apiPut } from "@/lib/http";
 import { canEditPatientDetails } from "@/lib/patient-edit-policy";
 import { useAuthStore } from "@/stores/auth-store";
 
-type Scope = "VISIT_SUMMARY" | "PRESCRIPTIONS" | "LAB_RESULTS" | "SHARE_WITH_OTHER_CLINICS";
+type Scope = "VISIT_SUMMARY" | "PRESCRIPTIONS" | "LAB_RESULTS" | "SHARE_WITH_OTHER_CLINICS" | "RADIOLOGY_REFERRALS";
 
 type ConsentRow = {
   scope: Scope;
@@ -22,6 +22,7 @@ const SCOPE_KEYS: Record<Scope, string> = {
   PRESCRIPTIONS: "recordShareConsent.scopePrescriptions",
   LAB_RESULTS: "recordShareConsent.scopeLabResults",
   SHARE_WITH_OTHER_CLINICS: "recordShareConsent.scopeOtherClinics",
+  RADIOLOGY_REFERRALS: "recordShareConsent.scopeRadiologyReferrals",
 };
 
 export function PatientRecordShareConsentCard({ patientId }: Props) {

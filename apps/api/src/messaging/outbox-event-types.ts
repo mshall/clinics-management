@@ -31,6 +31,10 @@ export const OUTBOX_EVENT = {
   LAB_ORDER_ISSUED: "LabOrderIssued",
   LAB_ORDER_CANCELLED: "LabOrderCancelled",
   LAB_ORDER_SUPERSEDED: "LabOrderSuperseded",
+  /** Radiology programme (contracts 1.19.0): a verified practitioner issued an immutable, hashed electronic radiology referral version; aggregateType RadiologyReferral. The opaque reference is never in an event. */
+  RADIOLOGY_REFERRAL_ISSUED: "RadiologyReferralIssued",
+  RADIOLOGY_REFERRAL_CANCELLED: "RadiologyReferralCancelled",
+  RADIOLOGY_REFERRAL_SUPERSEDED: "RadiologyReferralSuperseded",
   /** Contracts 1.18.0: the ordering doctor acknowledged a critical lab result in the Clinic; ids, who, when and channel only, never values. Kiorex relays it to the lab. */
   LAB_CRITICAL_ACKNOWLEDGED: "LabCriticalAcknowledged",
   /** Contracts 1.13.0: the clinician of a signed visit suggested follow-up care at home (ids and a time only). */

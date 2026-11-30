@@ -226,6 +226,16 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffAr: "تبقى طلبات التحاليل كسجلات فقط",
   }),
   clinic({
+    key: "clinic.radiology_referral_handoff",
+    scopes: GMO,
+    class: "Module",
+    dependsOn: [],
+    descriptionEn: "Electronic radiology referral handoff to an imaging centre (Kiorly Radiology)",
+    descriptionAr: "تحويل إحالات الأشعة الإلكترونية إلى مركز الأشعة (كيورلي للأشعة)",
+    whenOffEn: "Imaging orders are kept as records only; no electronic referral is issued",
+    whenOffAr: "تبقى طلبات الأشعة كسجلات فقط؛ لا تصدر إحالة إلكترونية",
+  }),
+  clinic({
     key: "clinic.payers_tpa",
     scopes: GMO,
     class: "Module",

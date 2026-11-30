@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/RadiologyReferralSuperseded.schema.json",
+  "title": "RadiologyReferralSuperseded",
+  "description": "The issuer amended a radiology referral; the earlier version and its reference are replaced (1.19.0, additive). Work already started under the old version is kept; the new version governs everything not yet started.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "RadiologyReferralSuperseded"
+    },
+    "aggregateType": {
+      "const": "RadiologyReferral"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "referralId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "supersededBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "supersededByVersion": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "reasonCode": {
+          "enum": [
+            "AMENDED",
+            "MODALITY_CHANGED",
+            "CORRECTED",
+            "OTHER"
+          ]
+        },
+        "supersededAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "referralId",
+        "supersededBy",
+        "clinicId",
+        "patientRef",
+        "version",
+        "supersededByVersion",
+        "supersededAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

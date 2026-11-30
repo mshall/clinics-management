@@ -3904,7 +3904,8 @@
     "scopeVisitSummary": "ملخص الزيارة",
     "scopePrescriptions": "الوصفات",
     "scopeLabResults": "نتائج التحاليل",
-    "scopeOtherClinics": "المشاركة مع عيادات أخرى"
+    "scopeOtherClinics": "المشاركة مع عيادات أخرى",
+    "scopeRadiologyReferrals": "إحالات الأشعة"
   },
   "reschedule": {
     "title": "إعادة جدولة موعدك",

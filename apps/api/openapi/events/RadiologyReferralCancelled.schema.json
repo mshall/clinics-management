@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/RadiologyReferralCancelled.schema.json",
+  "title": "RadiologyReferralCancelled",
+  "description": "The issuer cancelled a radiology referral (1.19.0, additive). The imaging centre must revoke the reference and stop booking against it; examinations already performed are unaffected. Ids and a closed reason code only.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "RadiologyReferralCancelled"
+    },
+    "aggregateType": {
+      "const": "RadiologyReferral"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "referralId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patientRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reasonCode": {
+          "enum": [
+            "ISSUED_IN_ERROR",
+            "CLINICAL_CHANGE",
+            "PATIENT_REQUEST",
+            "DUPLICATE",
+            "OTHER"
+          ]
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "referralId",
+        "clinicId",
+        "patientRef",
+        "version",
+        "cancelledAt"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

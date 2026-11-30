@@ -104,6 +104,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "clinical/clinical.controller.ts": { kind: "gated", entitlement: "mod_clinical" },
   "clinical/rx-share.controller.ts": { kind: "open" },
   "clinical/lab-orders.controller.ts": { kind: "mixed", entitlement: "mod_clinical", minDecorators: 1 }, // L-P1-1: staff routes gated by mod_clinical; the public verify route in the same file is open (token + throttle)
+  "clinical/radiology-referrals.controller.ts": { kind: "mixed", entitlement: "mod_clinical", minDecorators: 1 }, // Radiology referrals: staff routes gated by mod_clinical; the public verify route in the same file is open (opaque reference + throttle)
   "cohorts/public-cohorts.controller.ts": { kind: "open" },
   "clinician-verification/clinician-verification.controller.ts": { kind: "open" },
   "clinician-verification/profession.controller.ts": { kind: "open" },
