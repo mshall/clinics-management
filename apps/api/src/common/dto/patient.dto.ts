@@ -35,6 +35,21 @@ export class PatientDto {
   @ApiPropertyOptional({ nullable: true, type: String, description: "Government-issued national / social security identifier" })
   nationalId!: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      "Create/update responses, Egyptian market only: what the National ID encodes (birth date, sex, governorate) for the UI to OFFER. Never applied automatically. Format check only, not government verification.",
+  })
+  nationalIdDecoded?: {
+    birthDate: string | null;
+    sex: "male" | "female" | null;
+    governorateCode: string | null;
+    governorateNameEn: string | null;
+    governorateNameAr: string | null;
+    formatCheckOnly: true;
+    checkDigitVerified: false;
+  } | null;
+
   @ApiPropertyOptional({ nullable: true, type: String })
   homeBranch!: string | null;
 

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { UserPlus } from "lucide-react";
+import { FileText, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import {
   type PendingDocumentRow,
 } from "@/components/pending-document-utils";
 import { ValidationIssuesDialog } from "@/components/validation-issues-dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
@@ -36,7 +37,7 @@ import {
 import type { PatientDto } from "@/lib/api-schema";
 import { collectPatientRegisterValidationIssues } from "@/lib/create-form-validation";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
-import { apiPost, apiPostFormData } from "@/lib/http";
+import { ApiError, apiPost, apiPostFormData } from "@/lib/http";
 import { formatClinicName } from "@/lib/locale-display";
 import { allergiesFormToApi, type PatientAllergyFormItem } from "@/lib/patient-allergies";
 import {
@@ -47,6 +48,12 @@ import {
 import { cn } from "@/lib/utils";
 import { apiErrorMessage } from "@/features/platform/platform-shared";
 import { useAuthStore } from "@/stores/auth-store";
+import { isFlagOn, useEffectiveFlags } from "@/features/flags/use-effective-flags";
+import { decodeEgyptianNationalId, nationalIdDigits } from "./identity/eg-national-id";
+import { FillFromTextDialog, type DraftFill } from "./identity/fill-from-text-dialog";
+import { FLAG_ID_OCR_DRAFT, FLAG_IDENTITY_MATCH, FLAG_VOICE_DRAFT, type MatchCandidate } from "./identity/identity-api";
+import { IdentityMatchPanel } from "./identity/identity-match-panel";
+import "./identity/identity-i18n";
 
 type WizardStep = 1 | 2 | 3;
 
@@ -122,8 +129,28 @@ export function PatientRegisterWizard({
   );
   const [docInvalidRowIds, setDocInvalidRowIds] = useState<Set<string>>(() => new Set());
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(() => new Set());
+  // Patient identity programme (all optional helpers; ordinary manual registration never depends on them).
+  const { data: flagData } = useEffectiveFlags();
+  const matchOn = isFlagOn(flagData, FLAG_IDENTITY_MATCH);
+  const voiceOn = isFlagOn(flagData, FLAG_VOICE_DRAFT);
+  const idOcrOn = isFlagOn(flagData, FLAG_ID_OCR_DRAFT);
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
+  const [sharedPhoneConfirmed, setSharedPhoneConfirmed] = useState(false);
+  const [identityAck, setIdentityAck] = useState(false);
+  const [nidServerIssue, setNidServerIssue] = useState<"NATIONAL_ID_DOB_MISMATCH" | "NATIONAL_ID_SEX_MISMATCH" | null>(null);
+  const [fillOpen, setFillOpen] = useState(false);
+  const [draft, setDraft] = useState<{ filled: Set<string>; uncertain: Set<string>; reviewed: boolean } | null>(null);
+  const [approxAge, setApproxAge] = useState<number | null>(null);
+  const [dobApplied, setDobApplied] = useState(false);
 
   const resetForm = () => {
+    setDismissedIds(new Set());
+    setSharedPhoneConfirmed(false);
+    setIdentityAck(false);
+    setNidServerIssue(null);
+    setDraft(null);
+    setApproxAge(null);
+    setDobApplied(false);
     setStep(1);
     setFirstNameEn("");
     setLastNameEn("");
@@ -204,12 +231,14 @@ export function PatientRegisterWizard({
       if (!phone.trim()) {
         issues.push(t("patients.errorPhoneRequired", "Phone is required."));
       }
-      if (phoneConflict) {
+      if (phoneConflict && !sharedPhoneConfirmed) {
         issues.push(phoneConflictMessage(phoneConflict, t, i18n.language));
       }
       return { issues, invalidDocRowIds: new Set() };
     }
-    return collectPatientRegisterValidationIssues(registerInput(), t);
+    const base = collectPatientRegisterValidationIssues(registerInput(), t);
+    if (draft && draft.filled.size > 0 && !draft.reviewed) base.issues.push(t("pid.fill.reviewNeeded"));
+    return base;
   };
 
   const markStepFieldErrors = (s: WizardStep) => {
@@ -220,7 +249,7 @@ export function PatientRegisterWizard({
       if (!firstNameAr.trim()) errors.add("firstNameAr");
       if (!lastNameAr.trim()) errors.add("lastNameAr");
     } else if (s === 2) {
-      if (!phone.trim() || phoneConflict) errors.add("phone");
+      if (!phone.trim() || (phoneConflict && !sharedPhoneConfirmed)) errors.add("phone");
     }
     setFieldErrors(errors);
   };
@@ -266,6 +295,8 @@ export function PatientRegisterWizard({
         nationalId: nationalId.trim() || undefined,
         homeBranchId: homeBranchId || undefined,
         ...(allergies.length ? { allergies } : {}),
+        ...(sharedPhoneConfirmed ? { sharedPhoneConfirmed: true } : {}),
+        ...(identityAck ? { identityMismatchAcknowledged: true } : {}),
       };
       Object.assign(body, patientAcquisitionFormToBody(acquisition));
 
@@ -316,6 +347,18 @@ export function PatientRegisterWizard({
       await qc.invalidateQueries({ queryKey: ["dashboard", "kpis"] });
     },
     onError: (e: unknown) => {
+      const nidCode = e instanceof ApiError && e.body && typeof e.body === "object" ? (e.body as { code?: string }).code : undefined;
+      if (nidCode === "NATIONAL_ID_INVALID") {
+        setStep(2);
+        showStepIssues(2, [t("pid.nid.invalid") + " " + t("pid.fmtOnly")]);
+        return;
+      }
+      if (nidCode === "NATIONAL_ID_DOB_MISMATCH" || nidCode === "NATIONAL_ID_SEX_MISMATCH") {
+        setNidServerIssue(nidCode);
+        setStep(2);
+        showStepIssues(2, [nidCode === "NATIONAL_ID_DOB_MISMATCH" ? t("pid.nid.dobMismatch") : t("pid.nid.sexMismatch")]);
+        return;
+      }
       const conflict = parsePhoneConflictFromError(e);
       if (conflict) {
         setPhoneConflict(conflict);
@@ -376,7 +419,85 @@ export function PatientRegisterWizard({
   ];
 
   const inputRing = (key: string) =>
-    fieldInvalid(key) ? "border-destructive ring-1 ring-destructive" : undefined;
+    fieldInvalid(key)
+      ? "border-destructive ring-1 ring-destructive"
+      : draft?.filled.has(key)
+        ? "border-amber-500 ring-1 ring-amber-500"
+        : undefined;
+
+  /** The user edited a value that came from a draft: it is now their own entry. */
+  const touch = (key: string) => {
+    setDraft((d) => {
+      if (!d || !d.filled.has(key)) return d;
+      const filled = new Set(d.filled); filled.delete(key);
+      const uncertain = new Set(d.uncertain); uncertain.delete(key);
+      return { ...d, filled, uncertain };
+    });
+  };
+
+  const applyDraft = (d: DraftFill) => {
+    if (d.firstNameEn !== undefined) setFirstNameEn(d.firstNameEn);
+    if (d.lastNameEn !== undefined) setLastNameEn(d.lastNameEn);
+    if (d.firstNameAr !== undefined) setFirstNameAr(d.firstNameAr);
+    if (d.lastNameAr !== undefined) setLastNameAr(d.lastNameAr);
+    if (d.phone !== undefined) { setPhone(d.phone); setSharedPhoneConfirmed(false); }
+    if (d.nationalId !== undefined) setNationalId(d.nationalId);
+    if (d.gender !== undefined) setGender(d.gender);
+    if (d.approxAgeYears !== undefined) setApproxAge(d.approxAgeYears);
+    setDraft({ filled: new Set(d.filled), uncertain: new Set(d.uncertain), reviewed: false });
+    toast.message(t("pid.fill.applied"));
+  };
+
+  const matchQuery = {
+    ...(nationalId.trim() ? { nationalId: nationalId.trim() } : {}),
+    ...(phone.trim() ? { phone: phone.trim() } : {}),
+    ...(firstNameEn.trim() || lastNameEn.trim() ? { nameEn: `${firstNameEn} ${lastNameEn}`.trim() } : {}),
+    ...(firstNameAr.trim() || lastNameAr.trim() ? { nameAr: `${firstNameAr} ${lastNameAr}`.trim() } : {}),
+    ...(dob ? { dob } : {}),
+    ...(!dob && approxAge !== null ? { approxAgeYears: approxAge } : {}),
+    sex: gender === "F" ? ("female" as const) : ("male" as const),
+  };
+
+  const matchPanel = (
+    <IdentityMatchPanel
+      query={matchQuery}
+      enabled={open && matchOn}
+      dismissedIds={dismissedIds}
+      sharedPhoneIds={new Set(phoneConflict ? [phoneConflict.id] : [])}
+      onUse={() => { onOpenChange(false); }}
+      onDifferent={(c: MatchCandidate) => {
+        setDismissedIds((prev) => new Set(prev).add(c.patientId));
+        if (phoneConflict && phoneConflict.id === c.patientId) setSharedPhoneConfirmed(true);
+        toast.message(t("pid.match.differentDone"));
+      }}
+    />
+  );
+
+  const fillRow = voiceOn || idOcrOn ? (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Button type="button" size="sm" variant="outline" onClick={() => setFillOpen(true)} data-testid="fill-from-text-open">
+        <FileText className="size-4" aria-hidden />
+        {t("pid.fill.button")}
+      </Button>
+    </div>
+  ) : null;
+
+  const draftBanner = draft && draft.filled.size > 0 ? (
+    <div className="space-y-2 rounded-xl border border-amber-500/60 bg-amber-500/10 p-3 text-sm" role="status" data-testid="draft-banner">
+      <p className="font-medium">{t("pid.fill.banner")}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={draft.reviewed} onChange={(e) => setDraft({ ...draft, reviewed: e.target.checked })} data-testid="draft-reviewed" />
+        {t("pid.fill.reviewed")}
+      </label>
+    </div>
+  ) : null;
+
+  const nidDecoded = nationalId.trim() ? decodeEgyptianNationalId(nationalId) : null;
+  const nid14 = nationalIdDigits(nationalId).length === 14;
+  const decodedSexCode = nidDecoded ? (nidDecoded.sex === "male" ? "M" : "F") : null;
+  const dobDiffers = Boolean(nidDecoded && dob && dob !== nidDecoded.birthDate);
+  const sexDiffers = Boolean(decodedSexCode && gender !== decodedSexCode);
+  const showAck = dobDiffers || sexDiffers || nidServerIssue !== null;
 
   return (
     <>
@@ -414,6 +535,9 @@ export function PatientRegisterWizard({
 
             {step === 1 ? (
               <div className="grid gap-4">
+                {fillRow}
+                {draftBanner}
+                {matchPanel}
                 <WizardSection
                   title={t("patients.wizardSectionNamesEn", "English name")}
                   hint={t("patients.wizardSectionNamesEnHint", "Used on charts, invoices, and search.")}
@@ -426,6 +550,7 @@ export function PatientRegisterWizard({
                         value={firstNameEn}
                         onChange={(e) => {
                           setFirstNameEn(e.target.value);
+                          touch("firstNameEn");
                           clearFieldError("firstNameEn");
                         }}
                         autoComplete="given-name"
@@ -439,6 +564,7 @@ export function PatientRegisterWizard({
                         value={lastNameEn}
                         onChange={(e) => {
                           setLastNameEn(e.target.value);
+                          touch("lastNameEn");
                           clearFieldError("lastNameEn");
                         }}
                         autoComplete="family-name"
@@ -459,6 +585,7 @@ export function PatientRegisterWizard({
                         value={firstNameAr}
                         onChange={(e) => {
                           setFirstNameAr(e.target.value);
+                          touch("firstNameAr");
                           clearFieldError("firstNameAr");
                         }}
                         dir="rtl"
@@ -471,6 +598,7 @@ export function PatientRegisterWizard({
                         value={lastNameAr}
                         onChange={(e) => {
                           setLastNameAr(e.target.value);
+                          touch("lastNameAr");
                           clearFieldError("lastNameAr");
                         }}
                         dir="rtl"
@@ -487,15 +615,19 @@ export function PatientRegisterWizard({
                         className="ltr-nums"
                         type="date"
                         value={dob}
-                        onChange={(e) => setDob(e.target.value)}
+                        onChange={(e) => { setDob(e.target.value); setDobApplied(false); }}
                       />
+                      {approxAge !== null && !dob ? (
+                        <p className="text-xs text-muted-foreground" data-testid="approx-age">{t("pid.age.approx", { years: approxAge })}</p>
+                      ) : null}
                     </div>
                     <div className="space-y-2">
                       <Label>{t("patients.gender")}</Label>
                       <select
-                        className={nativeSelectClassName}
+                        className={cn(nativeSelectClassName, inputRing("gender"))}
                         value={gender}
-                        onChange={(e) => setGender(e.target.value)}
+                        onChange={(e) => { setGender(e.target.value); touch("gender"); }}
+                        data-testid="register-gender"
                       >
                         <option value="M">{t("patients.genderM")}</option>
                         <option value="F">{t("patients.genderF")}</option>
@@ -508,6 +640,8 @@ export function PatientRegisterWizard({
 
             {step === 2 ? (
               <div className="grid gap-4">
+                {draftBanner}
+                {matchPanel}
                 <section className="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5 sm:p-4">
                   <p className="text-xs text-muted-foreground">
                     {t(
@@ -519,12 +653,17 @@ export function PatientRegisterWizard({
                     value={phone}
                     onChange={(next) => {
                       setPhone(next);
+                      setSharedPhoneConfirmed(false);
+                      touch("phone");
                       clearFieldError("phone");
                     }}
                     enabled={open}
                     externalConflict={phoneConflict}
                     onConflictChange={setPhoneConflict}
+                    onDifferentPerson={() => setSharedPhoneConfirmed(true)}
+                    differentPersonConfirmed={sharedPhoneConfirmed}
                   />
+                  {sharedPhoneConfirmed ? <p className="text-xs text-muted-foreground">{t("pid.sharedPhone.hint")}</p> : null}
                 </section>
 
                 <WizardSection
@@ -535,10 +674,39 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label optional>{t("patients.nationalId")}</Label>
                       <Input
-                        className="ltr-nums"
+                        className={cn("ltr-nums", inputRing("nationalId"))}
                         value={nationalId}
-                        onChange={(e) => setNationalId(e.target.value)}
+                        onChange={(e) => { setNationalId(e.target.value); touch("nationalId"); setNidServerIssue(null); setIdentityAck(false); }}
+                        data-testid="register-national-id"
                       />
+                      {nidDecoded ? (
+                        <div className="rounded-lg border border-border bg-background/60 p-2.5 text-xs" data-testid="nid-decoded">
+                          <p className="font-medium">{t("pid.nid.decoded")}</p>
+                          <p className="ltr-nums">
+                            {t("pid.nid.birth", { date: nidDecoded.birthDate })} - {t(`pid.nid.sex.${nidDecoded.sex}`)} - {t("pid.nid.gov", { name: i18n.language.startsWith("ar") ? nidDecoded.governorateAr : nidDecoded.governorateEn })}
+                          </p>
+                          <p className="text-muted-foreground">{t("pid.fmtOnly")}</p>
+                          {dob !== nidDecoded.birthDate ? (
+                            <Button type="button" size="sm" variant="outline" className="mt-1.5" onClick={() => { setDob(nidDecoded.birthDate); setDobApplied(true); }} data-testid="nid-apply-dob">
+                              {t("pid.nid.apply")}
+                            </Button>
+                          ) : dobApplied ? (
+                            <p className="mt-1 text-muted-foreground">{t("pid.nid.applied")}</p>
+                          ) : null}
+                        </div>
+                      ) : nid14 ? (
+                        <p className="text-xs text-destructive">{t("pid.nid.invalid")} {t("pid.fmtOnly")}</p>
+                      ) : null}
+                      {showAck ? (
+                        <div className="space-y-1.5 rounded-lg border border-amber-500/60 bg-amber-500/10 p-2.5 text-xs" data-testid="nid-mismatch">
+                          {dobDiffers || nidServerIssue === "NATIONAL_ID_DOB_MISMATCH" ? <p>{t("pid.nid.dobMismatch")}</p> : null}
+                          {sexDiffers || nidServerIssue === "NATIONAL_ID_SEX_MISMATCH" ? <p>{t("pid.nid.sexMismatch")}</p> : null}
+                          <label className="flex items-center gap-2">
+                            <input type="checkbox" checked={identityAck} onChange={(e) => setIdentityAck(e.target.checked)} data-testid="nid-ack" />
+                            {t("pid.nid.acknowledge")}
+                          </label>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="space-y-2">
                       <Label optional>{t("patients.nationalIdDocument")}</Label>
@@ -598,6 +766,7 @@ export function PatientRegisterWizard({
 
             {step === 3 ? (
               <div className="grid gap-4">
+                {draftBanner}
                 <section className="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5 sm:p-4">
                   <p className="text-xs text-muted-foreground">
                     {t(
@@ -651,6 +820,7 @@ export function PatientRegisterWizard({
         </CreateWizardDialogContent>
       </Dialog>
       <ValidationIssuesDialog {...validation.dialogProps} />
+      <FillFromTextDialog open={fillOpen} onOpenChange={setFillOpen} voiceOn={voiceOn} idOn={idOcrOn} onApply={applyDraft} />
     </>
   );
 }

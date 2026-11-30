@@ -16,6 +16,7 @@ import { HrModule } from "./hr/hr.module";
 import { OperationsModule } from "./operations/operations.module";
 import { InvoicesModule } from "./invoices/invoices.module";
 import { PatientsModule } from "./patients/patients.module";
+import { PatientIdentityModule } from "./patient-identity/patient-identity.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ReportsModule } from "./reports/reports.module";
 import { RevenueModule } from "./revenue/revenue.module";
@@ -77,6 +78,7 @@ import { PushModule } from "./push/push.module";
     PrismaModule,
     AuthModule,
     PatientsModule,
+    PatientIdentityModule,
     ClinicsModule,
     DashboardModule,
     HealthModule,

@@ -57,6 +57,10 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.provider_credit_v2": { kind: "controller", files: ["credits/credits.controller.ts", "credits/credit-fee-drawdown.service.ts", "credits/credit-grants.service.ts", "credits/credit-promotion-hold.service.ts", "promotions/promotions.controller.ts", "promotions/promotion-budget.service.ts"] },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
   "clinic.pay_collections": { kind: "controller", files: ["billing/pay/pay-collections.controller.ts"] },
+  "patients.identity_match": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
+  "patients.self_registration": { kind: "controller", files: ["patient-identity/registration.controller.ts", "patient-identity/registration-links.service.ts", "patient-identity/registration-submissions.service.ts", "patient-identity/public-registration.controller.ts"] },
+  "patients.voice_draft": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
+  "patients.id_ocr_draft": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
   "clinic.usage_bundles": { kind: "service", files: ["credits/usage-bundles/usage-bundle.service.ts"] },
   "nurse.individual_kiorex_listing": { kind: "service", files: ["marketplace/marketplace-listing-eligibility.ts"] },
 };

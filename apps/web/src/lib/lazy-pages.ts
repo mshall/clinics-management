@@ -26,6 +26,10 @@ export const DuplicatePatientsPage = lazyNamed(
   () => import("@/features/patients/duplicate-patients-page"),
   "DuplicatePatientsPage",
 );
+export const RegistrationRequestsPage = lazyNamed(
+  () => import("@/features/patients/registration-requests-page"),
+  "RegistrationRequestsPage",
+);
 export const PatientDetailPage = lazyNamed(
   () => import("@/features/patients/patient-detail-page"),
   "PatientDetailPage",

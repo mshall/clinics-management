@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { Gender, EncounterDocumentKind, PatientAcquisitionChannel, PatientAllergyCode, Prisma, UserRole } from "@prisma/client";
 import { randomUUID } from "crypto";
@@ -56,6 +57,10 @@ import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles"
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
 import { assertEncounterWritable } from "../common/encounter-lock";
+import { AuditService } from "../audit/audit.service";
+import { STAFF_SHARED_PHONE_CONFIRMED } from "../patient-identity/identity-core";
+import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-override";
+import { guardNationalId, type NationalIdDecoded } from "../patient-identity/national-id.guard";
 
 const MAX_PATIENT_DOC_BYTES = MAX_UPLOAD_BYTES;
 const ALLOWED_PATIENT_DOC_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -89,7 +94,41 @@ export class PatientsService {
     @Inject(UPLOAD_BLOB_STORAGE) private readonly uploads: UploadBlobStorage,
     private readonly navTabAccess: NavTabAccessService,
     private readonly documentProcessing: DocumentProcessingService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
+
+  /** Market code of the organisation (null when it has none). Drives the Egyptian National ID format guard. */
+  private async tenantMarketCode(tenantId: string): Promise<string | null> {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { market: { select: { code: true } } } });
+    return t?.market?.code ?? null;
+  }
+
+  /**
+   * A phone that already belongs to a chart blocks creation (PHONE_IN_USE) unless staff confirm this is a DIFFERENT person on a shared phone
+   * (`sharedPhoneConfirmed`) AND no chart on that phone has the same name (same name = same person: use the existing chart).
+   */
+  private async phoneClashOverridden(
+    tenantId: string,
+    phone: string,
+    incoming: { firstNameEn?: string | null; lastNameEn?: string | null; firstNameAr?: string | null; lastNameAr?: string | null; gender?: string | null },
+    confirmed: boolean | undefined,
+    excludePatientId?: string,
+  ): Promise<boolean> {
+    if (confirmed !== true) return false;
+    return sharedPhoneOverrideAllowed(this.prisma, tenantId, phone, incoming, excludePatientId);
+  }
+
+  private async recordSharedPhoneReview(tenantId: string, user: JwtUser, patientId: string, clinicId: string | null, existingId: string): Promise<void> {
+    await this.audit?.recordEvent({
+      tenantId,
+      actorId: user.userId,
+      clinicId,
+      action: "PATIENT_DUPLICATE_REVIEW_FLAGGED",
+      resource: "Patient",
+      resourceId: patientId,
+      metadata: { reasonCode: STAFF_SHARED_PHONE_CONFIRMED, existingPatientIds: [existingId], channel: "STAFF" },
+    });
+  }
 
   private mapDoc(d: {
     id: string;
@@ -459,6 +498,16 @@ export class PatientsService {
       if (!branch) throw new BadRequestException("Invalid homeBranchId");
     }
     const nationalId = dto.nationalId?.trim() || null;
+    // Egyptian market: format check only (NATIONAL_ID_INVALID / _DOB_MISMATCH / _SEX_MISMATCH). The decoded birth date is returned for the UI to OFFER, never written.
+    const nationalIdDecoded: NationalIdDecoded | null = nationalId
+      ? guardNationalId({
+          marketCode: await this.tenantMarketCode(tenantId),
+          nationalId,
+          dob: dto.dob,
+          gender: dto.gender,
+          identityMismatchAcknowledged: dto.identityMismatchAcknowledged,
+        })
+      : null;
     if (nationalId) {
       const clash = await this.prisma.patient.findFirst({
         where: { tenantId, nationalId, deletedAt: null },
@@ -473,10 +522,14 @@ export class PatientsService {
     const allergyInputs = normalizePatientAllergyInputs(dto.allergies);
     // Serialize creates for the same org+phone so double-submit / parallel M+F posts cannot
     // both pass the pre-insert conflict check (application-level uniqueness only).
+    const overridden: { id: string | null } = { id: null };
     const row = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`patient-phone:${tenantId}:${normalizePhoneDigits(phone)}`}))`;
       const phoneClash = await this.findPatientByPhone(tenantId, phone);
-      if (phoneClash) this.throwPhoneInUse(phoneClash);
+      if (phoneClash) {
+        if (!(await this.phoneClashOverridden(tenantId, phone, dto, dto.sharedPhoneConfirmed))) this.throwPhoneInUse(phoneClash);
+        overridden.id = phoneClash.id;
+      }
       for (let attempt = 0; attempt < 6; attempt++) {
         const mrn = await this.nextMrn(tenantId);
         try {
@@ -519,7 +572,10 @@ export class PatientsService {
       }
       throw new BadRequestException("Could not allocate MRN");
     });
-    return this.map(row);
+    if (overridden.id) await this.recordSharedPhoneReview(tenantId, user, row.id, dto.homeBranchId ?? null, overridden.id);
+    const dtoOut = this.map(row);
+    if (nationalIdDecoded) dtoOut.nationalIdDecoded = nationalIdDecoded;
+    return dtoOut;
   }
 
   private mapAllergy(row: {
@@ -624,6 +680,17 @@ export class PatientsService {
       if (!branch) throw new BadRequestException("Invalid homeBranchId");
     }
     const nextNational = dto.nationalId !== undefined ? (dto.nationalId?.trim() || null) : undefined;
+    let nationalIdDecoded: NationalIdDecoded | null = null;
+    if (nextNational && nextNational !== (existing.nationalId ?? null)) {
+      // Only a CHANGED number is checked: legacy values already on the chart never block an unrelated edit.
+      nationalIdDecoded = guardNationalId({
+        marketCode: await this.tenantMarketCode(tenantId),
+        nationalId: nextNational,
+        dob: dto.dob !== undefined ? dto.dob : existing.dob ? existing.dob.toISOString().slice(0, 10) : null,
+        gender: dto.gender ?? existing.gender,
+        identityMismatchAcknowledged: dto.identityMismatchAcknowledged,
+      });
+    }
     if (nextNational) {
       const clash = await this.prisma.patient.findFirst({
         where: { tenantId, nationalId: nextNational, deletedAt: null, NOT: { id } },
@@ -640,7 +707,17 @@ export class PatientsService {
     if (dto.phone !== undefined) {
       const phone = dto.phone.trim();
       const phoneClash = await this.findPatientByPhone(tenantId, phone, id);
-      if (phoneClash) this.throwPhoneInUse(phoneClash);
+      if (phoneClash) {
+        const incoming = {
+          firstNameEn: dto.firstNameEn ?? existing.firstNameEn,
+          lastNameEn: dto.lastNameEn ?? existing.lastNameEn,
+          firstNameAr: dto.firstNameAr ?? existing.firstNameAr,
+          lastNameAr: dto.lastNameAr ?? existing.lastNameAr,
+          gender: dto.gender ?? existing.gender,
+        };
+        if (!(await this.phoneClashOverridden(tenantId, phone, incoming, dto.sharedPhoneConfirmed, id))) this.throwPhoneInUse(phoneClash);
+        await this.recordSharedPhoneReview(tenantId, user, id, existing.homeBranchId, phoneClash.id);
+      }
       data.phone = phone;
     }
     if (dto.email !== undefined) data.email = dto.email?.trim() || null;
@@ -696,7 +773,9 @@ export class PatientsService {
     if (dto.allergies !== undefined) {
       await this.mergePatientAllergies(tenantId, id, user, dto.allergies);
     }
-    return this.map(row);
+    const updated = this.map(row);
+    if (nationalIdDecoded) updated.nationalIdDecoded = nationalIdDecoded;
+    return updated;
   }
 
   async attachNationalIdDocument(

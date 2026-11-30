@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitMerge, Trash2, Pencil } from "lucide-react";
+import { GitMerge, Inbox, Trash2, Pencil } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -24,6 +24,9 @@ import { canEditPatientDetails, canManagePatientsInList } from "@/lib/patient-ed
 import { mapApiRole } from "@/lib/roles";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 import { PatientRegisterWizard } from "@/features/patients/patient-register-wizard";
+import { isFlagOn, useEffectiveFlags } from "@/features/flags/use-effective-flags";
+import { FLAG_SELF_REGISTRATION, listSubmissions } from "@/features/patients/identity/identity-api";
+import "@/features/patients/identity/identity-i18n";
 
 export function PatientsPage() {
   const { t, i18n } = useTranslation();
@@ -110,6 +113,14 @@ export function PatientsPage() {
     enabled: canReviewDuplicates,
     staleTime: 60_000,
   });
+  const { data: flagData } = useEffectiveFlags();
+  const regInbox = useQuery({
+    queryKey: ["registration", "submissions", "PENDING_REVIEW"],
+    queryFn: () => listSubmissions("PENDING_REVIEW"),
+    enabled: canManagePatients && isFlagOn(flagData, FLAG_SELF_REGISTRATION),
+    retry: false,
+    staleTime: 30_000,
+  });
   const [registerOpen, setRegisterOpen] = useState(false);
 
   const deleteMut = useMutation({
@@ -188,6 +199,19 @@ export function PatientsPage() {
                 <span className="ms-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">
                   {dupSummary.data?.duplicatePatientCount}
                 </span>
+              ) : null}
+            </Link>
+          ) : null}
+          {regInbox.isSuccess ? (
+            <Link
+              to="/patients/registration-requests"
+              className="inline-flex items-center gap-2 rounded-xl border border-border/80 px-3.5 py-2.5 text-sm font-medium shadow-sm transition hover:border-primary/40 hover:shadow-md"
+              data-testid="registration-requests-link"
+            >
+              <Inbox className="size-4" aria-hidden />
+              <span>{t("pid.inbox.link")}</span>
+              {regInbox.data.pendingCount > 0 ? (
+                <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">{regInbox.data.pendingCount}</span>
               ) : null}
             </Link>
           ) : null}

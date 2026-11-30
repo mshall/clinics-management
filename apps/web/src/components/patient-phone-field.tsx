@@ -26,6 +26,10 @@ type PatientPhoneFieldProps = {
   useExistingLabel?: string;
   showLabel?: boolean;
   id?: string;
+  /** Registration only: staff say this is a DIFFERENT person who shares the phone (household). Shows the action next to the conflict message. */
+  onDifferentPerson?: () => void;
+  /** True once staff confirmed a different person: the conflict is shown as a note instead of an error. */
+  differentPersonConfirmed?: boolean;
 };
 
 export function PatientPhoneField({
@@ -39,6 +43,8 @@ export function PatientPhoneField({
   useExistingLabel,
   showLabel = true,
   id,
+  onDifferentPerson,
+  differentPersonConfirmed = false,
 }: PatientPhoneFieldProps) {
   const { t, i18n } = useTranslation();
   const debouncedPhone = useDebouncedValue(value.trim(), 400);
@@ -70,7 +76,7 @@ export function PatientPhoneField({
     }
   });
 
-  const showConflict = Boolean(activeConflict);
+  const showConflict = Boolean(activeConflict) && !differentPersonConfirmed;
 
   return (
     <div className="space-y-2">
@@ -98,13 +104,30 @@ export function PatientPhoneField({
           >
             {t("patients.phoneConflictViewDetails", "View details")}
           </button>
+          {onDifferentPerson ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                className="font-medium underline underline-offset-2"
+                onClick={onDifferentPerson}
+                data-testid="phone-different-person"
+              >
+                {t("pid.sharedPhone.confirm", "Yes, a different person (shared phone)")}
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : differentPersonConfirmed && activeConflict ? (
+        <p className="text-xs text-muted-foreground" data-testid="phone-shared-confirmed">
+          {t("pid.sharedPhone.confirmed", "Saved as a different person on a shared phone.")}
         </p>
       ) : isFetching && digits.length >= MIN_PHONE_DIGITS ? (
         <p className="text-xs text-muted-foreground">{t("patients.checkingPhone", "Checking phone number…")}</p>
       ) : null}
 
       <PatientPhoneConflictDialog
-        open={dialogOpen && Boolean(activeConflict)}
+        open={dialogOpen && showConflict}
         patient={activeConflict}
         onOpenChange={setDialogOpen}
         onUseExisting={onUseExisting}

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
 /** Minimal identity for a first-time booking without a finished patient chart. */
 export class ProvisionalPatientDto {
@@ -32,4 +32,11 @@ export class ProvisionalPatientDto {
   @IsString()
   @MaxLength(120)
   lastNameAr?: string;
+
+  @ApiPropertyOptional({
+    description: "Staff confirm this is a DIFFERENT person who shares the phone with an existing chart (household phone).",
+  })
+  @IsOptional()
+  @IsBoolean()
+  sharedPhoneConfirmed?: boolean;
 }

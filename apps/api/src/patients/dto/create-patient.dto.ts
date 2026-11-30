@@ -94,6 +94,22 @@ export class CreatePatientDto extends PatientAcquisitionFieldsDto {
   @IsBoolean()
   needsChaperone?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      "Egyptian market: set true to save although the date of birth or sex differs from what the National ID encodes (staff reviewed it). Format check only, not government verification.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  identityMismatchAcknowledged?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Staff confirm this is a DIFFERENT person who shares the phone with an existing chart (household phone). Ignored when the existing chart has the same name.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  sharedPhoneConfirmed?: boolean;
+
   @ApiPropertyOptional({ type: [PatientAllergyInputDto] })
   @IsOptional()
   @IsArray()
