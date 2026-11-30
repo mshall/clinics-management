@@ -3584,7 +3584,18 @@
     "signinLinked": "Linked to Kiorex",
     "signinNotLinked": "Not linked to Kiorex",
     "signinSaved": "Default sign-in method saved",
-    "signinOwnerOnly": "Only the organisation owner or an administrator can change this."
+    "signinOwnerOnly": "Only the organisation owner or an administrator can change this.",
+    "erxValidityTitle": "Prescription validity",
+    "erxValidityHint": "How many days a signed prescription can be dispensed, from {{min}} to {{max}}. Leave blank to follow the market setting, then the 14 day default.",
+    "erxValidityLabel": "Validity (days)",
+    "erxValidityInvalid": "Enter a whole number from {{min}} to {{max}}, or leave blank.",
+    "erxValidityEffective": "Applies now: {{days}} days ({{source}})",
+    "erxValiditySaved": "Prescription validity saved",
+    "erxValiditySource": {
+      "ORG": "set by your organisation",
+      "MARKET": "market setting",
+      "DEFAULT": "default"
+    }
   },
   "pagination": {
     "showing": "{{from}}–{{to}} of {{total}}",
