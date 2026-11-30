@@ -59,6 +59,7 @@ export function LabOrdersPage() {
       <div>
         <h1 className="text-2xl font-semibold">{t("labOrders.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("labOrders.intro")}</p>
+        <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/lab-orders/policy" data-testid="lab-policy-link">{t("labOrders.policy.navLabel")}</Link></Button>
       </div>
       <div role="tablist" className="flex gap-2 border-b border-border">
         {(["orders", "critical"] as const).map((k) => (

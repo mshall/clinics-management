@@ -39,6 +39,10 @@ export type LabSnapshotContent = {
   patient: { ref: string; name: string };
   prescriber: { userId: string; displayName: string; licenceNo: string | null; licenceVerified: boolean; profession: string | null; specialty: string | null };
   tests: LabSnapshotTest[];
+  /** Present only for an order placed from a telehealth visit (an in-person order has no key, so its digests are unchanged). */
+  visit?: { type: "TELEMEDICINE"; sessionId: string; appointmentId: string };
+  /** Present only when a Clinic doctor re-issued an UNVERIFIED outside order. The claims below are what the outside doctor said, never verified here. */
+  derivedFrom?: { externalOrderId: string; source: "PATIENT_UPLOAD" | "EXTERNAL_DOCTOR"; contentSha256: string; claimedDoctorName: string | null; verification: "UNVERIFIED" };
 };
 
 export type LabSnapshotSource = Omit<LabSnapshotContent, "schema" | "version" | "previousDigest" | "trustLevel" | "issuedAt" | "validUntil"> & { issuedAt: Date; validUntil: Date };
@@ -60,6 +64,8 @@ export function buildLabSnapshotContent(src: LabSnapshotSource, version: number,
     patient: src.patient,
     prescriber: src.prescriber,
     tests: src.tests,
+    ...(src.visit ? { visit: src.visit } : {}),
+    ...(src.derivedFrom ? { derivedFrom: src.derivedFrom } : {}),
   };
 }
 

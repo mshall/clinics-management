@@ -136,3 +136,8 @@ credentials exist. No credentials are ever committed; keys live in Secrets Manag
 | NH-LBO-5 | Contracts owner | No contract event carries the doctor's critical acknowledgement back to the lab; it is recorded in the Clinic only. | open |
 | NH-LBO-6 | Founder | LOINC licence: no LOINC data is bundled; organisations enter codes themselves. Decide whether to license an import. | open |
 | NH-LBO-7 | Founder | Existing organisations get the new issue path fail-closed (ENFORCE): a doctor without verification cannot issue electronic lab orders. The old free-text order and hand-off still work. Confirm. | open |
+| NH-LBO-8 | Founder | External-doctor intake partners: provision `LAB_INTAKE_PARTNERS` (`keyId:secret:tenantId`) per partner in the secrets manager, never in git. Nothing configured = the intake endpoint refuses everything. Decide which partners may send and for which organisations. | open |
+| NH-LBO-9 | Founder + counsel | Patient-uploaded order documents are PHI files stored under the `patients` upload kind: set the retention period and what happens to rejected uploads; confirm the 5 MB PDF/JPEG/PNG limit and the 10 per day cap. | open |
+| NH-LBO-10 | Founder | Telemedicine orders: confirm that only the visit's doctor (or a supervisor) may order, and the 72 hour window after a visit both sides attended. | open |
+| NH-LBO-11 | Deployer | Order PDF needs `LAB_PDF_TOKEN_SECRET` (32+ characters, from the secrets manager); `JWT_SECRET` is the fallback. Without a secret the PDF is refused (503). Changing it makes old PDF QR codes stop verifying. | open |
+| NH-LBO-12 | Native reviewer | Arabic text of the order policy page, the video-visit entry and the PDF is machine drafted; needs a native clinical-Arabic review. | open |

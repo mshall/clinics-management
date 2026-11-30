@@ -25,6 +25,14 @@ export class CreateLabOrderDto {
   @ApiProperty({ type: [LabTestDto] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(80) @ValidateNested({ each: true }) @Type(() => LabTestDto) tests!: LabTestDto[];
 }
 
+export class CreateTelehealthLabOrderDto {
+  @ApiPropertyOptional({ enum: ["ROUTINE", "URGENT", "STAT"] }) @IsOptional() @IsIn(["ROUTINE", "URGENT", "STAT"]) priority?: "ROUTINE" | "URGENT" | "STAT";
+  @ApiPropertyOptional({ enum: ["LAB_VISIT", "HOME", "EITHER"] }) @IsOptional() @IsIn(["LAB_VISIT", "HOME", "EITHER"]) collectionType?: "LAB_VISIT" | "HOME" | "EITHER";
+  @ApiPropertyOptional({ maxLength: 500 }) @IsOptional() @IsString() @MaxLength(500) clinicalInfo?: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() preferredLabId?: string | null;
+  @ApiProperty({ type: [LabTestDto] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(80) @ValidateNested({ each: true }) @Type(() => LabTestDto) tests!: LabTestDto[];
+}
+
 export class UpdateLabOrderDto {
   @ApiPropertyOptional({ enum: ["ROUTINE", "URGENT", "STAT"] }) @IsOptional() @IsIn(["ROUTINE", "URGENT", "STAT"]) priority?: "ROUTINE" | "URGENT" | "STAT";
   @ApiPropertyOptional({ enum: ["LAB_VISIT", "HOME", "EITHER"] }) @IsOptional() @IsIn(["LAB_VISIT", "HOME", "EITHER"]) collectionType?: "LAB_VISIT" | "HOME" | "EITHER";
@@ -91,4 +99,28 @@ export class LabDirectoryEntryDto {
 @Lenient()
 export class LabDirectoryDto {
   @ApiProperty({ type: [LabDirectoryEntryDto] }) @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => LabDirectoryEntryDto) labs!: LabDirectoryEntryDto[];
+}
+
+export class ClaimCodeDto {
+  @ApiProperty() @IsString() patientId!: string;
+  @ApiPropertyOptional({ minimum: 1, maximum: 168, description: "Hours the code stays valid (default 72)" }) @IsOptional() ttlHours?: number;
+}
+
+export class RejectExternalOrderDto {
+  @ApiProperty({ minLength: 3, maxLength: 500 }) @IsString() @MinLength(3) @MaxLength(500) reason!: string;
+}
+
+export class AdoptExternalOrderDto {
+  @ApiProperty({ description: "The clinic that will issue the order" }) @IsString() clinicId!: string;
+  @ApiPropertyOptional({ enum: ["ROUTINE", "URGENT", "STAT"] }) @IsOptional() @IsIn(["ROUTINE", "URGENT", "STAT"]) priority?: "ROUTINE" | "URGENT" | "STAT";
+  @ApiPropertyOptional({ maxLength: 500 }) @IsOptional() @IsString() @MaxLength(500) clinicalInfo?: string;
+  @ApiPropertyOptional({ type: [LabTestDto], description: "Tests typed by the doctor from the document (replaces the claimed tests)" }) @IsOptional() @IsArray() @ArrayMaxSize(80) @ValidateNested({ each: true }) @Type(() => LabTestDto) tests?: LabTestDto[];
+}
+
+export class UpsertLabPolicyDto {
+  @ApiProperty({ enum: ["LOINC", "CODE", "NAME"] }) @IsIn(["LOINC", "CODE", "NAME"]) matchKind!: "LOINC" | "CODE" | "NAME";
+  @ApiProperty({ minLength: 2, maxLength: 120 }) @IsString() @MinLength(2) @MaxLength(120) matchValue!: string;
+  @ApiProperty({ enum: ["RESTRICTED", "CONTROLLED"] }) @IsIn(["RESTRICTED", "CONTROLLED"]) classification!: "RESTRICTED" | "CONTROLLED";
+  @ApiProperty({ enum: ["BLOCK", "ALLOW"], description: "BLOCK refuses the test for electronic ordering; ALLOW (organisation owner only) permits a test the platform list blocks and needs a reason of 10+ characters" }) @IsIn(["BLOCK", "ALLOW"]) effect!: "BLOCK" | "ALLOW";
+  @ApiProperty({ minLength: 3, maxLength: 300 }) @IsString() @MinLength(3) @MaxLength(300) reason!: string;
 }

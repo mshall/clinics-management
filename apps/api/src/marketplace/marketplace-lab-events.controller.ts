@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, Post, UseGuards } from "@nestjs/common";
 import { ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { LabDirectoryDto, LabInboundEventDto } from "../clinical/lab-orders.dto";
 import { LabResultsService } from "../clinical/lab-results.service";
+import { LabExternalOrdersService } from "../clinical/lab-external-orders.service";
 import { MarketplaceAuthGuard } from "./marketplace-auth.guard";
 
 /**
@@ -17,13 +18,20 @@ import { MarketplaceAuthGuard } from "./marketplace-auth.guard";
 @ApiHeader({ name: "X-Kiorly-Nonce", required: true })
 @ApiHeader({ name: "X-Kiorly-Signature", required: true })
 export class MarketplaceLabEventsController {
-  constructor(private readonly results: LabResultsService) {}
+  constructor(private readonly results: LabResultsService, private readonly external: LabExternalOrdersService) {}
 
   @Post("events")
   @HttpCode(200)
   @ApiOperation({ summary: "Kiorex relays a lab event about an electronic lab order (envelope: {type, eventId?, data})" })
   event(@Body() body: LabInboundEventDto) {
     return this.results.handleInbound(body);
+  }
+
+  @Post("external-uploads")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Kiorex relays a patient's upload of an order from an outside doctor (PDF/JPEG/PNG, 5 MB). Stored UNVERIFIED; never sent to a lab from here. Idempotent per idempotencyKey" })
+  externalUpload(@Body() body: Record<string, unknown>) {
+    return this.external.uploadFromPatient(typeof body?.patientId === "string" ? body.patientId : "", body);
   }
 
   @Post("directory")
