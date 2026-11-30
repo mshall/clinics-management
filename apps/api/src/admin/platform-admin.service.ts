@@ -1,3 +1,4 @@
+import { assertValiditySetting } from "../clinical/erx-policy";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { BillingInterval, PlanKey, SubscriptionStatus, UserRole } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
@@ -636,7 +637,9 @@ export class PlatformAdminService {
       defaultLocale?: string;
       defaultVisitFee?: number;
       erxRequireVerifiedPrescriber?: "OFF" | "WARN" | "ENFORCE";
+      erxValidityDays?: number | null;
     } = {};
+    if (dto.erxValidityDays !== undefined) data.erxValidityDays = dto.erxValidityDays === null ? null : assertValiditySetting(dto.erxValidityDays);
     if (dto.erxRequireVerifiedPrescriber !== undefined) data.erxRequireVerifiedPrescriber = dto.erxRequireVerifiedPrescriber;
     if (dto.name !== undefined) {
       const n = dto.name.trim();
@@ -662,6 +665,11 @@ export class PlatformAdminService {
       }
       return updated;
     });
+    if (data.erxValidityDays !== undefined && data.erxValidityDays !== existing.erxValidityDays) {
+      await this.prisma.auditLog.create({
+        data: { tenantId: id, actorId: user.userId, action: "ERX_VALIDITY_CHANGED", resource: "Tenant", resourceId: id, metadata: { setting: "erx.validity_days", from: existing.erxValidityDays, to: data.erxValidityDays, by: "PLATFORM" } },
+      });
+    }
     if (data.erxRequireVerifiedPrescriber && data.erxRequireVerifiedPrescriber !== existing.erxRequireVerifiedPrescriber) {
       await this.prisma.auditLog.create({
         data: {

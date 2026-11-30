@@ -1,3 +1,4 @@
+import { validateErxMarketSettings } from "../clinical/erx-policy";
 import { BadRequestException } from "@nestjs/common";
 import { MarketLaunchStatus, type Market } from "@prisma/client";
 import { assertMarketMatchesProductionBinding } from "./data-cells";
@@ -28,6 +29,7 @@ export function assertMarketPackConfigured(market: Market | null | undefined): a
   }
   assertMarketMatchesProductionBinding(market);
   assertMarketProfessionPackValid(market);
+  assertMarketErxSettingsValid(market);
 }
 
 /** PRSOP02: a market's `clinicalConfig.professionPack` override must be a valid matrix (unknown capability => reject). */
@@ -40,6 +42,12 @@ export function assertMarketProfessionPackValid(market: Pick<Market, "code" | "c
   if (errors.length) {
     throw new BadRequestException(`Market pack ${market.code} has an invalid professionPack: ${errors.join("; ")}`);
   }
+}
+
+/** eRx market settings (super admin / ops): `rxValidityDays` 1 to 90 and `erxTrustPolicy` valid per erx-core (controlled never configurable). */
+export function assertMarketErxSettingsValid(market: Pick<Market, "code" | "clinicalConfig">): void {
+  const errors = validateErxMarketSettings(market.clinicalConfig);
+  if (errors.length) throw new BadRequestException(`Market pack ${market.code} has invalid eRx settings: ${errors.join("; ")}`);
 }
 
 /** LIVE markets must ship a complete tax pack (FD-00). */

@@ -53,6 +53,7 @@ import { SectionNav } from "@/components/section-nav";
 import { TenantFeatureFlagsPanel } from "./tenant-feature-flags-panel";
 import { OrgWhatsAppRemindersCard } from "./org-whatsapp-reminders-card";
 import { OrgSignInDefaultCard } from "./org-sign-in-default-card";
+import { OrgErxValidityCard } from "./org-erx-validity-card";
 import { AdminOrgBillingPanel } from "./admin-org-billing-panel";
 import { AdminKiorlyInvoicesPanel } from "./admin-kiorly-invoices-panel";
 import { AdminKiorlyStatementsPanel } from "./admin-kiorly-statements-panel";
@@ -664,6 +665,8 @@ export function AdminPage() {
           {isGroupAdmin || authUser?.isTenantOwner ? <OrgWhatsAppRemindersCard /> : null}
 
           {isGroupAdmin ? <OrgSignInDefaultCard /> : null}
+
+          {isGroupAdmin || isClinicAdmin || authUser?.isTenantOwner ? <OrgErxValidityCard /> : null}
 
           {isGroupAdmin ? <TenantPaymentChannelsPanel /> : null}
 
