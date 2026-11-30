@@ -112,10 +112,10 @@ export async function apiGet<T>(path: string): Promise<T> {
   return parseSuccessJsonText<T>(await res.text());
 }
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+export async function apiPost<T>(path: string, body: unknown, extraHeaders?: Record<string, string>): Promise<T> {
   const res = await fetch(apiUrl(path), {
     method: "POST",
-    headers: { ...authHeadersJson(), "Content-Type": "application/json" },
+    headers: { ...authHeadersJson(), "Content-Type": "application/json", ...extraHeaders },
     body: JSON.stringify(body),
   });
   observeWebBuildIdHeader(res);

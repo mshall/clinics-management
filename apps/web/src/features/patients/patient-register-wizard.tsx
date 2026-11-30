@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileText, UserPlus } from "lucide-react";
+import { FileText, QrCode, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -54,6 +54,11 @@ import { FillFromTextDialog, type DraftFill } from "./identity/fill-from-text-di
 import { FLAG_ID_OCR_DRAFT, FLAG_IDENTITY_MATCH, FLAG_VOICE_DRAFT, type MatchCandidate } from "./identity/identity-api";
 import { IdentityMatchPanel } from "./identity/identity-match-panel";
 import "./identity/identity-i18n";
+import { FLAG_OFFLINE_DRAFTS } from "./onboarding/onboarding-api";
+import { newIdempotencyKey } from "./identity/identity-api";
+import { isNetworkFailure, saveOfflineDraft } from "./onboarding/offline/offline-store";
+import { PassportScanDialog } from "./onboarding/passport-scan-dialog";
+import "./onboarding/onboarding-i18n";
 
 type WizardStep = 1 | 2 | 3;
 
@@ -142,8 +147,14 @@ export function PatientRegisterWizard({
   const [draft, setDraft] = useState<{ filled: Set<string>; uncertain: Set<string>; reviewed: boolean } | null>(null);
   const [approxAge, setApproxAge] = useState<number | null>(null);
   const [dobApplied, setDobApplied] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const offlineOn = isFlagOn(flagData, FLAG_OFFLINE_DRAFTS);
+  /** One key per registration attempt: the online request and the offline draft share it, so a lost answer can never create the patient twice. */
+  const submitKeyRef = useRef(newIdempotencyKey());
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const resetForm = () => {
+    submitKeyRef.current = newIdempotencyKey();
     setDismissedIds(new Set());
     setSharedPhoneConfirmed(false);
     setIdentityAck(false);
@@ -278,6 +289,8 @@ export function PatientRegisterWizard({
   };
 
   const createMut = useMutation({
+    // react-query pauses mutations while offline; this one must run so the registration can be kept as an offline draft
+    networkMode: "always",
     mutationFn: async () => {
       const result = collectPatientRegisterValidationIssues(registerInput(), t);
       if (result.issues.length > 0) throw new Error(result.issues.join(" "));
@@ -300,7 +313,20 @@ export function PatientRegisterWizard({
       };
       Object.assign(body, patientAcquisitionFormToBody(acquisition));
 
-      const patient = await apiPost<PatientDto>("/api/v1/patients", body);
+      // Offline drafts: without a connection the registration is kept encrypted on this device and synced later (never merged automatically).
+      const hasAttachments = Boolean(nationalIdDocFile) || docRows.some((r) => r.files.length > 0);
+      const keepOffline = async (): Promise<{ offlineDraftId: string; attachmentsDropped: boolean }> => {
+        const id = await saveOfflineDraft(userId ?? "", body, `${firstNameEn} ${lastNameEn}`.trim(), submitKeyRef.current);
+        return { offlineDraftId: id, attachmentsDropped: hasAttachments };
+      };
+      if (offlineOn && userId && typeof navigator !== "undefined" && navigator.onLine === false) return keepOffline();
+      let patient: PatientDto;
+      try {
+        patient = await apiPost<PatientDto>("/api/v1/patients", body, { "Idempotency-Key": submitKeyRef.current });
+      } catch (e) {
+        if (offlineOn && userId && !(e instanceof ApiError) && isNetworkFailure(e)) return keepOffline();
+        throw e;
+      }
       if (nationalIdDocFile) {
         const fd = new FormData();
         fd.append("file", nationalIdDocFile);
@@ -324,12 +350,16 @@ export function PatientRegisterWizard({
     onSettled: () => {
       createInFlightRef.current = false;
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       validation.clear();
       setDocInvalidRowIds(new Set());
       onOpenChange(false);
       resetForm();
       onRegistered?.();
+      if ("offlineDraftId" in result) {
+        toast.message(result.attachmentsDropped ? t("ob.offline.savedNoDocs") : t("ob.offline.saved"));
+        return;
+      }
       toast.success(t("patients.createSuccess", "Patient registered."));
 
       const listParams = {
@@ -473,14 +503,20 @@ export function PatientRegisterWizard({
     />
   );
 
-  const fillRow = voiceOn || idOcrOn ? (
+  const fillRow = (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button type="button" size="sm" variant="outline" onClick={() => setFillOpen(true)} data-testid="fill-from-text-open">
-        <FileText className="size-4" aria-hidden />
-        {t("pid.fill.button")}
+      {voiceOn || idOcrOn ? (
+        <Button type="button" size="sm" variant="outline" onClick={() => setFillOpen(true)} data-testid="fill-from-text-open">
+          <FileText className="size-4" aria-hidden />
+          {t("pid.fill.button")}
+        </Button>
+      ) : <span />}
+      <Button type="button" size="sm" variant="outline" onClick={() => setPassportOpen(true)} data-testid="wizard-passport-scan">
+        <QrCode className="size-4" aria-hidden />
+        {t("ob.passport.button")}
       </Button>
     </div>
-  ) : null;
+  );
 
   const draftBanner = draft && draft.filled.size > 0 ? (
     <div className="space-y-2 rounded-xl border border-amber-500/60 bg-amber-500/10 p-3 text-sm" role="status" data-testid="draft-banner">
@@ -547,6 +583,7 @@ export function PatientRegisterWizard({
                       <Label required>{t("patients.firstNameEn")}</Label>
                       <Input
                         className={cn(inputRing("firstNameEn"))}
+                        data-testid="register-firstNameEn"
                         value={firstNameEn}
                         onChange={(e) => {
                           setFirstNameEn(e.target.value);
@@ -561,6 +598,7 @@ export function PatientRegisterWizard({
                       <Label required>{t("patients.lastNameEn")}</Label>
                       <Input
                         className={cn(inputRing("lastNameEn"))}
+                        data-testid="register-lastNameEn"
                         value={lastNameEn}
                         onChange={(e) => {
                           setLastNameEn(e.target.value);
@@ -582,6 +620,7 @@ export function PatientRegisterWizard({
                       <Label required>{t("patients.firstNameAr")}</Label>
                       <Input
                         className={cn(inputRing("firstNameAr"))}
+                        data-testid="register-firstNameAr"
                         value={firstNameAr}
                         onChange={(e) => {
                           setFirstNameAr(e.target.value);
@@ -595,6 +634,7 @@ export function PatientRegisterWizard({
                       <Label required>{t("patients.lastNameAr")}</Label>
                       <Input
                         className={cn(inputRing("lastNameAr"))}
+                        data-testid="register-lastNameAr"
                         value={lastNameAr}
                         onChange={(e) => {
                           setLastNameAr(e.target.value);
@@ -820,6 +860,7 @@ export function PatientRegisterWizard({
         </CreateWizardDialogContent>
       </Dialog>
       <ValidationIssuesDialog {...validation.dialogProps} />
+      <PassportScanDialog open={passportOpen} onOpenChange={setPassportOpen} onDone={() => { onOpenChange(false); onRegistered?.(); }} />
       <FillFromTextDialog open={fillOpen} onOpenChange={setFillOpen} voiceOn={voiceOn} idOn={idOcrOn} onApply={applyDraft} />
     </>
   );

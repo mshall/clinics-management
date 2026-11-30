@@ -24,6 +24,7 @@ import { DepositPayPage } from "@/features/appointments/deposit-pay-page";
 import { PayLinkPublicPage } from "@/features/pay/PayLinkPublicPage";
 import { PublicBookingPage } from "@/features/kiorex/public-booking-page";
 import { PublicRegistrationPage } from "@/features/patients/public-registration-page";
+import { KioskPage } from "@/features/kiosk/kiosk-page";
 import { PublicShortLinkPage } from "@/features/growth/public-short-link";
 import { PublicRxVerifyPage } from "@/features/prescriptions/public-rx-verify-page";
 import { PublicLabOrderVerifyPage } from "@/features/lab-orders/public-lab-order-verify-page";
@@ -64,6 +65,7 @@ import {
   PatientDetailPage,
   DuplicatePatientsPage,
   RegistrationRequestsPage,
+  EmergencyReconciliationPage,
   PatientsPage,
   PlatformClinicsTab,
   PlatformDrugDatasetsTab,
@@ -133,6 +135,8 @@ export const router = createBrowserRouter([
   { path: "/pay/:token", element: <DepositPayPage /> },
   { path: "/b/:slug", element: <PublicBookingPage /> },
   { path: "/register/:token", element: <PublicRegistrationPage /> },
+  // Patient onboarding phase 1: self-service kiosk (public; the tablet's session secret rides in the URL fragment).
+  { path: "/kiosk", element: <KioskPage /> },
   { path: "/q/:code", element: <PublicShortLinkPage /> },
   { path: "/rx/:token", element: <PublicRxVerifyPage /> },
   { path: "/lab-order/:token", element: <PublicLabOrderVerifyPage /> },
@@ -176,6 +180,7 @@ export const router = createBrowserRouter([
       { path: "offline/today", element: <OfflineTodayPage /> },
       { path: "team", element: <TeamPage /> },
       { path: "patients", element: <NavGate tab="patients">{defer(PatientsPage)}</NavGate> },
+      { path: "patients/emergency-reconciliation", element: <NavGate tab="patients">{defer(EmergencyReconciliationPage)}</NavGate> },
       { path: "patients/registration-requests", element: <NavGate tab="patients">{defer(RegistrationRequestsPage)}</NavGate> },
       { path: "patients/duplicates", element: <NavGate tab="patients">{defer(DuplicatePatientsPage)}</NavGate> },
       { path: "patients/:id", element: <NavGate tab="patients">{defer(PatientDetailPage)}</NavGate> },

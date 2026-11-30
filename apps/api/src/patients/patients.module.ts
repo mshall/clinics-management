@@ -8,6 +8,7 @@ import { Patient360Service } from "./patient-360.service";
 import { MessagingConsentService } from "./messaging-consent.service";
 import { NewPatientService } from "./new-patient.service";
 import { ProvisionalPatientService } from "./provisional-patient.service";
+import { PatientCreateIdempotencyService } from "./patient-create-idempotency.service";
 
 @Module({
   imports: [AuditModule, ComplianceModule, UserNavTabsModule],
@@ -18,6 +19,7 @@ import { ProvisionalPatientService } from "./provisional-patient.service";
     MessagingConsentService,
     NewPatientService,
     ProvisionalPatientService,
+    PatientCreateIdempotencyService,
   ],
   exports: [
     PatientsService,
@@ -25,6 +27,7 @@ import { ProvisionalPatientService } from "./provisional-patient.service";
     MessagingConsentService,
     NewPatientService,
     ProvisionalPatientService,
+    PatientCreateIdempotencyService,
   ],
 })
 export class PatientsModule {}

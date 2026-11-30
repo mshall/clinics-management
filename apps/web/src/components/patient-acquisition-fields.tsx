@@ -25,6 +25,7 @@ export function PatientAcquisitionFields({ values, onChange, className, required
         <Label required={required}>{t("patients.howDidTheyFindUs", "How did they find us?")}</Label>
         <select
           className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          data-testid="acquisition-channel"
           value={values.channel}
           onChange={(e) => {
             const v = e.target.value as PatientAcquisitionChannel | "";
