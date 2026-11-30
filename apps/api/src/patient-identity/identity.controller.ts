@@ -1,5 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, Post, Query, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { memoryStorage } from "multer";
+import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DEFAULT_ONBOARDING_POLICIES, assessCompleteness, type SexValue } from "@kiorex/patient-identity";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -12,7 +14,9 @@ import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
 import { PatientsService } from "../patients/patients.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { CompletenessQueryDto, IdentityMatchBodyDto, IdOcrDraftBodyDto, InsuranceOcrDraftBodyDto, VoiceDraftBodyDto } from "./dto/identity.dto";
+import { CompletenessQueryDto, IdentityMatchBodyDto, IdOcrDraftBodyDto, IdUploadBodyDto, InsuranceOcrDraftBodyDto, VoiceDraftBodyDto, VoiceUploadBodyDto } from "./dto/identity.dto";
+import { DOCUMENT_TEXT_PROVIDER, type DocumentTextProvider, type RecogniserMeta } from "./document-text.provider";
+import { PAYLOAD_SCANNER, guardUpload, uploadLimitsFromEnv, type PayloadScanner } from "./upload-guard";
 import { IdentityDraftsService } from "./identity-drafts.service";
 import { IdentityMatchService } from "./identity-match.service";
 import { IdentityRateLimiter } from "./identity-rate-limiter.service";
@@ -37,6 +41,8 @@ export class IdentityController {
     private readonly prisma: PrismaService,
     private readonly patients: PatientsService,
     private readonly audit: AuditService,
+    @Inject(DOCUMENT_TEXT_PROVIDER) private readonly docText: DocumentTextProvider,
+    @Inject(PAYLOAD_SCANNER) private readonly scanner: PayloadScanner,
   ) {}
 
   @Post("identity/match")
@@ -112,4 +118,74 @@ export class IdentityController {
     await this.limiter.enforce(`pid-draft:u:${user.userId}`, 30, 60_000);
     return this.drafts.fromInsuranceOcr(user, body);
   }
+
+  // ---- photo / voice upload. Bytes live in memory for this request only: never written to disk, DB, logs or audit metadata.
+
+  private async prepareUpload(user: JwtUser, kind: "image" | "audio", file: Express.Multer.File | undefined) {
+    requireTenantId(user);
+    await this.assertRegistrar(user);
+    await this.limiter.enforce(`pid-upload:u:${user.userId}`, 10, 60_000);
+    const g = guardUpload(kind, file, uploadLimitsFromEnv());
+    await this.scanner.scan(g.data);
+    return g;
+  }
+
+  private recogniser(provider: string, r: RecogniserMeta) {
+    const status = r.status ?? "ok";
+    return { provider, status, ...(r.reason ? { reason: r.reason } : {}), ...(r.quality ? { quality: r.quality } : {}) };
+  }
+
+  @Post("onboarding/draft/voice-upload")
+  @HttpCode(200)
+  @RequiresFeature("patients.voice_draft")
+  @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: uploadLimitsFromEnv().audioMaxBytes, files: 1 } }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "DRAFT from a short voice recording (multipart: file, locale). Audio is recognised in memory and never stored. Same unconfirmed draft as voice-text, plus recogniser status; when the recogniser is unavailable the draft is empty (continue manually)." })
+  @ApiOkResponse()
+  async voiceUpload(@CurrentUser() user: JwtUser, @UploadedFile() file: Express.Multer.File | undefined, @Body() body: VoiceUploadBodyDto) {
+    const g = await this.prepareUpload(user, "audio", file);
+    const locale = body?.locale === "en" ? "en" : body?.locale === "ar" || body?.locale === undefined || body?.locale === "" ? "ar" : undefined;
+    if (!locale) throw new BadRequestException({ code: "BAD_LOCALE", message: "locale must be ar or en" });
+    const r = await this.docText.transcribeAudio({ bytes: g.bytes, seconds: 0, locale, data: g.data });
+    const usable = (r.status ?? "ok") === "ok";
+    const draft = await this.drafts.fromVoice(requireTenantId(user), user, { transcript: usable ? r.transcript : "", locale });
+    return { ...draft, recogniser: this.recogniser(r.provider, r) };
+  }
+
+  @Post("onboarding/draft/id-upload")
+  @HttpCode(200)
+  @RequiresFeature("patients.id_ocr_draft")
+  @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: uploadLimitsFromEnv().imageMaxBytes, files: 1 } }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "DRAFT from a photo of an Egyptian ID card side (multipart: file, side). JPEG, PNG or WEBP only. The image is recognised in memory and never stored. Source OCR_UNCONFIRMED; retake or unavailable gives an empty draft plus recogniser status." })
+  @ApiOkResponse()
+  async idUpload(@CurrentUser() user: JwtUser, @UploadedFile() file: Express.Multer.File | undefined, @Body() body: IdUploadBodyDto) {
+    if (body?.side !== "front" && body?.side !== "back") throw new BadRequestException({ code: "BAD_SIDE", message: "side must be front or back" });
+    const side = body.side;
+    const g = await this.prepareUpload(user, "image", file);
+    const r = await this.docText.recognizeIdCard({ side, data: g.data });
+    const usable = (r.status ?? "ok") === "ok";
+    const draft = await this.drafts.fromIdOcr(requireTenantId(user), user, { side, lines: usable ? clampLines(r.lines) : [] });
+    return { ...draft, recogniser: this.recogniser(r.provider, r) };
+  }
+
+  @Post("onboarding/draft/insurance-upload")
+  @HttpCode(200)
+  @RequiresFeature("patients.id_ocr_draft")
+  @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: uploadLimitsFromEnv().imageMaxBytes, files: 1 } }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "DRAFT from a photo of an insurance card (multipart: file). JPEG, PNG or WEBP only, recognised in memory and never stored. Source SCANNED_NOT_VERIFIED: nothing is checked with an insurer." })
+  @ApiOkResponse()
+  async insuranceUpload(@CurrentUser() user: JwtUser, @UploadedFile() file: Express.Multer.File | undefined) {
+    const g = await this.prepareUpload(user, "image", file);
+    const r = await this.docText.recognizeInsuranceCard({ data: g.data });
+    const usable = (r.status ?? "ok") === "ok";
+    const draft = await this.drafts.fromInsuranceOcr(user, { lines: usable ? clampLines(r.lines) : [] });
+    return { ...draft, recogniser: this.recogniser(r.provider, r) };
+  }
+}
+
+/** The extraction accepts at most 60 lines of 200 characters; a recogniser can return more, so clamp instead of failing. */
+function clampLines(lines: Array<{ text: string; confidence: number }>) {
+  return lines.slice(0, 60).map((l) => ({ text: l.text.slice(0, 200), confidence: l.confidence }));
 }

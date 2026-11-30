@@ -22,6 +22,7 @@ import { OnboardingEventsService } from "./onboarding-events.service";
 import { PublicRegistrationController } from "./public-registration.controller";
 import { RegistrationLinksService } from "./registration-links.service";
 import { RegistrationSubmissionsService } from "./registration-submissions.service";
+import { NoopPayloadScanner } from "./upload-guard";
 import { RegistrationController } from "./registration.controller";
 
 const prisma: PrismaClient = createPrismaClient();
@@ -47,7 +48,7 @@ const submissions = new RegistrationSubmissionsService(p, links, flags, events, 
 const publicCtl = new PublicRegistrationController(links, submissions, limiter, flags, inviteStub, onboardingEvents);
 const drafts = new IdentityDraftsService(match, audit, new MockDocumentTextProvider());
 const staffCtl = new RegistrationController(links, submissions, navTabs, limiter);
-const idCtl = new IdentityController(match, drafts, limiter, navTabs, p, patientsSvc, audit);
+const idCtl = new IdentityController(match, drafts, limiter, navTabs, p, patientsSvc, audit, new MockDocumentTextProvider(), new NoopPayloadScanner());
 
 const req = (ip = "10.0.0.1") => ({ headers: {}, socket: { remoteAddress: ip } });
 const res = () => ({ setHeader: () => undefined });
@@ -162,6 +163,9 @@ describe("feature flags: OFF answers 403 FEATURE_DISABLED and never blocks manua
         [IdentityController.prototype, "voiceDraft", "patients.voice_draft"],
         [IdentityController.prototype, "idOcrDraft", "patients.id_ocr_draft"],
         [IdentityController.prototype, "insuranceOcrDraft", "patients.id_ocr_draft"],
+        [IdentityController.prototype, "voiceUpload", "patients.voice_draft"],
+        [IdentityController.prototype, "idUpload", "patients.id_ocr_draft"],
+        [IdentityController.prototype, "insuranceUpload", "patients.id_ocr_draft"],
         [RegistrationController.prototype, "createLink", "patients.self_registration"],
         [RegistrationController.prototype, "accept", "patients.self_registration"],
       ];
@@ -437,5 +441,38 @@ describe("Kiorex intake on a real database: a phone is not an identity", () => {
     assert.equal(await prisma.patient.count({ where: { tenantId: A.tenantId, phone } }), 2);
     const flag = await prisma.auditLog.findFirst({ where: { tenantId: A.tenantId, action: "PATIENT_DUPLICATE_REVIEW_FLAGGED", resourceId: child } });
     assert.equal((flag!.metadata as { reasonCode: string }).reasonCode, "KIOREX_INTAKE_SHARED_PHONE");
+  });
+});
+
+describe("photo / voice upload drafts (mock recogniser, SYNTHETIC bytes only)", () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+  const wav = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WAVE"), Buffer.alloc(64, 1)]);
+  const file = (buffer: Buffer, mimetype: string) => ({ buffer, size: buffer.length, mimetype, originalname: "x" }) as never;
+
+  it("id, insurance and voice uploads give unconfirmed drafts plus recogniser status, and create nothing", async () => {
+    const before = await prisma.patient.count({ where: { tenantId: A.tenantId } });
+    const id = await idCtl.idUpload(A.user, file(png, "image/png"), { side: "front" });
+    assert.equal(id.source, "OCR_UNCONFIRMED");
+    assert.equal(id.reviewRequired, true);
+    assert.equal(id.recogniser.status, "ok");
+    const ins = await idCtl.insuranceUpload(A.user, file(png, "image/png"));
+    assert.equal(ins.source, "SCANNED_NOT_VERIFIED");
+    assert.equal(ins.eligibilityChecked, false);
+    const v = await idCtl.voiceUpload(A.user, file(wav, "audio/wav"), { locale: "ar" });
+    assert.equal(v.source, "VOICE_TRANSCRIPT_UNCONFIRMED");
+    assert.equal(v.recogniser.provider, "mock_doc_text");
+    assert.equal(await prisma.patient.count({ where: { tenantId: A.tenantId } }), before);
+  });
+
+  it("rejects wrong magic bytes (415), oversized (413) and a missing file (400)", async () => {
+    assert.equal(await code(() => idCtl.idUpload(A.user, file(Buffer.from("<html>not an image</html>"), "image/png"), { side: "front" })), "UPLOAD_TYPE_NOT_ALLOWED");
+    assert.equal(await code(() => idCtl.insuranceUpload(A.user, file(Buffer.concat([png, Buffer.alloc(9 * 1024 * 1024)]), "image/png"))), "UPLOAD_TOO_LARGE");
+    assert.equal(await code(() => idCtl.voiceUpload(A.user, undefined, { locale: "ar" })), "UPLOAD_REQUIRED");
+  });
+
+  it("never persists the bytes: audit metadata holds kind and field names only", async () => {
+    const rows = await prisma.auditLog.findMany({ where: { tenantId: A.tenantId, action: "PATIENT_DRAFT_EXTRACTED" } });
+    const json = JSON.stringify(rows);
+    assert.ok(!json.includes(png.toString("base64")) && !json.includes(png.toString("latin1")));
   });
 });

@@ -5,6 +5,7 @@ import { MessagingModule } from "../messaging/messaging.module";
 import { PatientsModule } from "../patients/patients.module";
 import { UserNavTabsModule } from "../user-nav-tabs/user-nav-tabs.module";
 import { DOCUMENT_TEXT_PROVIDER, documentTextProviderFromEnv } from "./document-text.provider";
+import { PAYLOAD_SCANNER, payloadScannerFromEnv } from "./upload-guard";
 import { IdentityController } from "./identity.controller";
 import { IdentityDraftsService } from "./identity-drafts.service";
 import { IdentityEventsService } from "./identity-events.service";
@@ -40,6 +41,7 @@ import { RegistrationSubmissionsService } from "./registration-submissions.servi
     OnboardingAnalyticsService,
     PatientRelationshipsService,
     { provide: DOCUMENT_TEXT_PROVIDER, useFactory: documentTextProviderFromEnv },
+    { provide: PAYLOAD_SCANNER, useFactory: payloadScannerFromEnv },
   ],
   exports: [IdentityMatchService, IdentityEventsService, OnboardingEventsService, RegistrationInvitesService],
 })

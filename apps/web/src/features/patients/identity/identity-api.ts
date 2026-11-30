@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from "@/lib/http";
+import { apiGet, apiPost, apiPostFormData } from "@/lib/http";
 
 export const FLAG_IDENTITY_MATCH = "patients.identity_match";
 export const FLAG_SELF_REGISTRATION = "patients.self_registration";
@@ -69,6 +69,21 @@ export type IdOcrDraft = {
     dob: Extracted<string> | null;
   };
 };
+
+export type RecogniserStatus = "ok" | "retake" | "unavailable";
+export type RecogniserInfo = { provider: string; status: RecogniserStatus; reason?: string; quality?: { ok: boolean; retake: boolean; reasons: string[] } };
+export type WithRecogniser<T> = T & { recogniser: RecogniserInfo };
+
+/** Photo / voice upload: the file is sent as multipart and never stored by the server. `enhance: false` keeps the original bytes (no client re-encoding). */
+const upload = <T>(path: string, file: File, fields: Record<string, string> = {}) => {
+  const f = new FormData();
+  f.append("file", file);
+  for (const [k, v] of Object.entries(fields)) f.append(k, v);
+  return apiPostFormData<WithRecogniser<T>>(`/api/v1/patients/onboarding/draft/${path}`, f, { enhance: false });
+};
+export const postVoiceUpload = (file: File, locale: "ar" | "en") => upload<VoiceDraft>("voice-upload", file, { locale });
+export const postIdUpload = (file: File, side: "front" | "back") => upload<IdOcrDraft>("id-upload", file, { side });
+export const postInsuranceUpload = (file: File) => upload<{ source: "SCANNED_NOT_VERIFIED"; reviewRequired: true; eligibilityChecked: false; draft: Record<string, unknown> }>("insurance-upload", file);
 
 export const postVoiceDraft = (transcript: string) => apiPost<VoiceDraft>("/api/v1/patients/onboarding/draft/voice-text", { transcript });
 export const postIdOcrDraft = (lines: Array<{ text: string; confidence: number }>) => apiPost<IdOcrDraft>("/api/v1/patients/onboarding/draft/id-ocr", { lines, side: "front" });

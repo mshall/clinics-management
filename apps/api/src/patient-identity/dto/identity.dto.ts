@@ -62,3 +62,12 @@ export class CompletenessQueryDto {
   @ApiPropertyOptional({ description: "Workflow of the clinic policy: standard, emergency or walk_in_quick" })
   @IsOptional() @IsString() @MaxLength(40) workflow?: string;
 }
+
+/** Text fields of the multipart upload endpoints (the file itself comes from the interceptor). Validated by hand in the controller so a bad value gives a clear code. */
+export class VoiceUploadBodyDto {
+  @ApiPropertyOptional({ enum: ["ar", "en"] }) @IsOptional() @IsString() locale?: string;
+}
+
+export class IdUploadBodyDto {
+  @ApiProperty({ enum: ["front", "back"] }) @IsString() side!: string;
+}

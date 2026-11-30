@@ -43,8 +43,23 @@ The draft endpoints, the match search and `registration/submissions/*` are skipp
 | `PATIENT_REG_LINK_KEYS` | JSON array `[{"kid":"k2","secret":"..."},{"kid":"k1","secret":"..."}]`; first signs, all verify; secrets at least 16 bytes. Dev default only when `NODE_ENV` is not `production`. Production without it (or with an unusable one) does NOT stop the API from starting (phase 1B): it logs one warning without values and the registration-link actions answer `503 REGISTRATION_KEYS_NOT_CONFIGURED`. |
 | `PATIENT_REG_LINK_REVOKED_KIDS` | Optional comma list of key ids that no longer verify or sign. |
 | `PATIENT_REG_SUBMISSION_TTL_DAYS` | Retention of pending requests (1 to 90, default 7). |
-| `PATIENT_DOC_TEXT_MODE` | `mock` (default) or `real` (not wired: 501). |
+| `PATIENT_DOC_TEXT_MODE` | `mock` (default) or `real`. `real` without `PATIENT_DOC_TEXT_URL` answers 501 `DOC_TEXT_PROVIDER_NOT_CONFIGURED`. |
+| `PATIENT_DOC_TEXT_URL` | Base URL of the OCR and speech sidecar (used only when mode is `real`). |
+| `PATIENT_DOC_TEXT_KEY` | Optional shared key sent as `x-sidecar-key`. |
+| `PATIENT_UPLOAD_SCAN` | `none` (default) or `clamd`; with `clamd` set `PATIENT_UPLOAD_SCAN_HOST` (default 127.0.0.1) and `PATIENT_UPLOAD_SCAN_PORT` (default 3310). |
+| `PATIENT_UPLOAD_IMAGE_MAX_BYTES` / `PATIENT_UPLOAD_AUDIO_MAX_BYTES` | Optional size caps (defaults 8 MB and 12 MB). |
 | `APP_WEB_URL` | Existing; the public link is `<APP_WEB_URL>/register/<token>`. |
+
+## Photo and voice upload (staff)
+
+`POST /patients/onboarding/draft/voice-upload` (fields `file`, `locale`), `.../id-upload` (`file`, `side`) and `.../insurance-upload` (`file`), multipart, same flags (`patients.voice_draft`, `patients.id_ocr_draft`), registrar check and a tighter limit (10 per minute per user) as the text endpoints. Flow: payload guard, optional scan, recogniser, then the SAME extraction as the text endpoints, so the output is still `*_UNCONFIRMED`, `reviewRequired: true`, plus `recogniser: { provider, status, reason?, quality? }`.
+
+- **Accepted**: photos JPEG, PNG, WEBP (max 8 MB); audio WAV, OGG, WEBM, MP3, M4A (max 12 MB). The type comes from the file's magic bytes; the client mimetype and filename are ignored, and a declared mimetype that contradicts the bytes is refused (415). Empty 400, too large 413.
+- **Recogniser status**: `retake` (photo or recording judged unusable) and `unavailable` (timeout, error, circuit open) answer 200 with an EMPTY draft so staff continue manually. `real` mode without a URL answers 501. Mock mode accepts a valid synthetic upload and returns the mock sample text.
+- **What is scanned, and what is not**: by default (`PATIENT_UPLOAD_SCAN=none`) NOTHING is scanned for malware; only type, size and magic bytes are checked, which proves a file starts like an image or audio clip, not that it is harmless. With `clamd` every upload is streamed to clamd (INSTREAM) first and the endpoint FAILS CLOSED: unreachable or unreadable reply 503 `UPLOAD_SCAN_UNAVAILABLE`, virus found 422 `UPLOAD_REJECTED`. Production should run clamd.
+- **Retention**: nothing is stored. The bytes stay in memory for the request, are sent to the sidecar and dropped; they are never written to disk, the database, logs or audit metadata (audit keeps the kind and field names only).
+- **Sidecar**: the OCR and speech sidecar must be hosted in Egypt (patient data residency). It was evaluated on SYNTHETIC data only; accuracy on real cards and real voices is not established, which is why every value stays unconfirmed. The client never throws and has a circuit breaker (3 infrastructure failures open it for 30 s).
+- **Web**: the "Fill from text" dialog has an optional upload button for the ID card (front or back) and for a voice recording, with a retake hint. There is no insurance card screen in the wizard yet; the endpoint and `postInsuranceUpload` exist.
 
 ## Database
 

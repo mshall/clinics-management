@@ -1,19 +1,26 @@
 import { NotImplementedException } from "@nestjs/common";
 import type { OcrLine } from "@kiorex/patient-identity";
+import { httpDocumentTextProviderFromEnv } from "./http-document-text.provider";
 
 /**
  * Adapter for the two recognisers behind the onboarding drafts: speech to text and OCR of an identity or insurance document.
  * The draft ENDPOINTS take text that a recogniser already produced (so the extraction, validation and "unconfirmed" labelling are real today);
  * this interface is where the recogniser itself plugs in. MODE follows the project rule (mock by default, real only by configuration):
- *   PATIENT_DOC_TEXT_MODE=mock|real   (mock is the default; "real" is NOT wired yet and every call answers 501 DOC_TEXT_PROVIDER_NOT_CONFIGURED).
+ *   PATIENT_DOC_TEXT_MODE=mock|real   (mock is the default; "real" with PATIENT_DOC_TEXT_URL uses the sidecar, "real" without it answers 501 DOC_TEXT_PROVIDER_NOT_CONFIGURED).
  * The mock returns deterministic SYNTHETIC text (invented people, no real document, no real number).
  * Real OCR (self-hosted PaddleOCR or Tesseract) and an Egyptian-Arabic speech model are NEEDS_HUMAN: see Docs/KIORLY_NEEDS_HUMAN.md (Provider go-live).
  */
+export type RecogniserStatus = "ok" | "retake" | "unavailable";
+export interface RecogniserQuality { ok: boolean; retake: boolean; reasons: string[]; metrics?: Record<string, number> }
+/** Optional extras a real recogniser adds (backwards compatible: the mock returns none of them). */
+export interface RecogniserMeta { status?: RecogniserStatus; quality?: RecogniserQuality; reason?: string }
+
 export interface DocumentTextProvider {
   readonly mode: "mock" | "real";
-  transcribeAudio(input: { bytes: number; seconds: number; locale?: "ar" | "en" }): Promise<{ transcript: string; provider: string }>;
-  recognizeIdCard(input: { side: "front" | "back" }): Promise<{ lines: OcrLine[]; provider: string }>;
-  recognizeInsuranceCard(): Promise<{ lines: OcrLine[]; provider: string }>;
+  /** `data` is the in-memory upload (never written anywhere by the caller). */
+  transcribeAudio(input: { bytes: number; seconds: number; locale?: "ar" | "en"; data?: Uint8Array }): Promise<{ transcript: string; provider: string } & RecogniserMeta>;
+  recognizeIdCard(input: { side: "front" | "back"; data?: Uint8Array }): Promise<{ lines: OcrLine[]; provider: string } & RecogniserMeta>;
+  recognizeInsuranceCard(input?: { data?: Uint8Array }): Promise<{ lines: OcrLine[]; provider: string } & RecogniserMeta>;
 }
 
 export const DOCUMENT_TEXT_PROVIDER = Symbol("DOCUMENT_TEXT_PROVIDER");
@@ -67,6 +74,11 @@ export class UnconfiguredRealDocumentTextProvider implements DocumentTextProvide
   async recognizeInsuranceCard(): Promise<never> { return this.fail(); }
 }
 
+/**
+ * mock (default) | real. real WITH PATIENT_DOC_TEXT_URL (+ optional PATIENT_DOC_TEXT_KEY) uses the self-hosted sidecar;
+ * real WITHOUT a url stays unconfigured (501), never a silent mock.
+ */
 export function documentTextProviderFromEnv(env: NodeJS.ProcessEnv = process.env): DocumentTextProvider {
-  return env.PATIENT_DOC_TEXT_MODE?.trim().toLowerCase() === "real" ? new UnconfiguredRealDocumentTextProvider() : new MockDocumentTextProvider();
+  if (env.PATIENT_DOC_TEXT_MODE?.trim().toLowerCase() !== "real") return new MockDocumentTextProvider();
+  return httpDocumentTextProviderFromEnv(env) ?? new UnconfiguredRealDocumentTextProvider();
 }
