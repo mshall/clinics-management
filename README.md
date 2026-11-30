@@ -908,3 +908,24 @@ Palette, typography and components come from the shared Kiorex brand kit (`_bran
 - **Section navigation** for consoles: `components/section-nav.tsx` (`SectionNav`, buttons with `aria-current`) for Admin and HR; Platform uses `NavLink`s inside `.kx-secnav`. Underline tabs scroll sideways on phones.
 - **Clinical/safety states** use `.kx-callout[data-tone="danger|warn|good|info"]` (icon + text + tone; never colour alone) and `.kx-actionbar` (sticky 56 px action bar) in the Nurse pages (safety timer phases, MAR allergy/order blocks, lab refusals, critical vitals).
 - **Playwright on a shared Postgres**: the API rate-limits logins (20/min per email); the `login`/`apiLogin` helpers honour `Retry-After`. Run the suite against a throw-away stack on `kiorly_test` (`DATABASE_URL=...kiorly_test?connection_limit=2 bash scripts/nurse-e2e-stack.sh`, then `PLAYWRIGHT_BASE_URL=http://localhost:5185 PLAYWRIGHT_NO_SERVER=1 npx playwright test --project=chromium`). Screenshot sweep for round 3: `TAG=r3-after MODES=en-light,en-dark,ar-light VIEWS=desk node apps/web/scripts/ui-shots-r3.mjs`.
+
+
+---
+
+## Status and documentation (1 Dec 2026)
+
+Kiorly Clinic (NestJS, Prisma, React). Branch rule: every change goes to BOTH `kiorex` and `main`; a push to `main` deploys unless the commit message carries `[skip ci]`.
+
+| Area | Status |
+|---|---|
+| eRx signing, notices, retention hold | **BUILT**, **OFF** (`ERX_SIGNER=off`, `ERX_DOCTOR_NOTICES`); tested with fake KMS clients; no key exists. `ERX_TRUST_ENFORCE` stays off until a key exists. Not described as integrated or legally valid. |
+| eRx validity and trust settings | **BUILT** (`/admin/erx-settings`, default 14 days, market pack `rxValidityDays`, `erxTrustPolicy`) |
+| Electronic lab orders (ADR-094) | **BUILT** (telemedicine, patient upload, external doctor, PDF with QR); lab side **SIMULATED**/**FIXTURE_TESTED** |
+| Radiology referrals (contracts 1.19.0) | **BUILT**, flag `clinic.radiology_referral_handoff`, prescriber gate fail closed (default ENFORCE), consent `RADIOLOGY_REFERRALS`, opaque reference never in an event |
+| Patient identity (match, drafts, QR self-registration, passport scan, kiosk) | **BUILT**; real providers for invites, OCR and speech **UNVERIFIED**; secrets `PATIENT_REG_LINK_KEYS` required in production |
+| Dr Ahmed's live organisation | Do not touch. Prescriber gate OFF, then WARN, then ENFORCE is a founder step, **not applied** |
+| Tests (last reported) | API unit 1795, integration 825, web unit 277 (30 Nov, `_docs/LLM_HANDOFF.md` section 40); re-run before relying on them |
+
+Run and test: see the sections above (`npm run dev`, `npm test`, integration suites need a PRIVATE database, never the `.env` database). Env flags for the new work: `ERX_SIGNER`, `ERX_TRUST_ENFORCE`, `ERX_DOCTOR_NOTICES`, `clinic.radiology_referral_handoff`.
+
+Labels: **BUILT** (code and tests pushed), **FIXTURE_TESTED** (local mocks or fixtures only), **SIMULATED** (built-in simulator), **OFF** (flag or mode keeps it disabled), **UNVERIFIED** (needs a human, vendor, regulator or counsel). Nothing is deployed from this programme. Diagram atlas (system, eRx, Lab, Radiology, provider config, identity, environments): `kiorex-v2/_docs/architecture/SYSTEM_DIAGRAMS.md`. Handoff and remaining work: `kiorex-v2/_docs/LLM_HANDOFF.md` (section 12 and later). Go-live checklist: `kiorex-v2/_docs/LAUNCH_PREPARATION_GUIDE.md`.
