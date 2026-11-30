@@ -3,6 +3,7 @@ import { ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { LabDirectoryDto, LabInboundEventDto } from "../clinical/lab-orders.dto";
 import { LabResultsService } from "../clinical/lab-results.service";
 import { LabExternalOrdersService } from "../clinical/lab-external-orders.service";
+import { BoundedObjectPipe } from "../common/bounded-json";
 import { MarketplaceAuthGuard } from "./marketplace-auth.guard";
 
 /**
@@ -30,7 +31,7 @@ export class MarketplaceLabEventsController {
   @Post("external-uploads")
   @HttpCode(200)
   @ApiOperation({ summary: "Kiorex relays a patient's upload of an order from an outside doctor (PDF/JPEG/PNG, 5 MB). Stored UNVERIFIED; never sent to a lab from here. Idempotent per idempotencyKey" })
-  externalUpload(@Body() body: Record<string, unknown>) {
+  externalUpload(@Body(new BoundedObjectPipe({ maxBytes: 8 * 1024 * 1024, maxDepth: 4, maxKeys: 100 })) body: Record<string, unknown>) {
     return this.external.uploadFromPatient(typeof body?.patientId === "string" ? body.patientId : "", body);
   }
 
