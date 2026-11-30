@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -40,7 +41,7 @@ import { TenantPaymentChannelsService } from "./tenant-payment-channels.service"
 import { CreateTenantPaymentChannelDto } from "./dto/create-tenant-payment-channel.dto";
 import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles";
 import { AdminOutboxService } from "./admin-outbox.service";
-import { AdminPutSignInMethodBodyDto } from "./admin.controller.dto";
+import { AdminPutErxSettingsBodyDto, AdminPutSignInMethodBodyDto } from "./admin.controller.dto";
 
 @ApiTags("admin")
 @ApiBearerAuth("bearer")
@@ -291,6 +292,29 @@ export class AdminController {
   putSignInMethod(@CurrentUser() user: JwtUser, @Body() body: AdminPutSignInMethodBodyDto) {
     if (!hasRole(user, UserRole.GROUP_ADMIN)) throw new ForbiddenException("Only group administrators can change the sign-in default");
     return this.admin.setSignInDefault(requireTenantId(user), user, body?.defaultSignInMethod);
+  }
+
+  @Get("erx-settings")
+  @ApiOperation({ summary: "eRx settings for the organisation: prescription validity (org admin, org ops, owner)" })
+  @ApiOkResponse()
+  getErxSettings(@CurrentUser() user: JwtUser) {
+    this.assertErxSettingsRole(user);
+    return this.admin.getErxSettings(requireTenantId(user));
+  }
+
+  @Put("erx-settings")
+  @ApiOperation({ summary: "Set or clear (null) the organisation's prescription validity in days, 1 to 90; audited" })
+  @ApiOkResponse()
+  putErxSettings(@CurrentUser() user: JwtUser, @Body() body: AdminPutErxSettingsBodyDto) {
+    this.assertErxSettingsRole(user);
+    if (!body || !("erxValidityDays" in body)) throw new BadRequestException("erxValidityDays is required (a number or null)");
+    return this.admin.setErxValidity(requireTenantId(user), user, body.erxValidityDays);
+  }
+
+  private assertErxSettingsRole(user: JwtUser) {
+    if (!hasRole(user, UserRole.GROUP_ADMIN) && !hasRole(user, UserRole.CLINIC_ADMIN) && !user.isTenantOwner) {
+      throw new ForbiddenException("Only organisation administrators, organisation operations admins or the owner can manage eRx settings");
+    }
   }
 
   @Get("payment-channels")

@@ -1,6 +1,7 @@
 import { canonicalJson, digestOfContent as coreDigestOfContent, sha256Hex, snapshotIntegrityOk } from "@kiorex/erx-core";
 import { Prisma, RxSnapshotProvenance, RxSnapshotStatus, type PrismaClient } from "@prisma/client";
 import { assessPrescriber } from "./erx-prescriber-gate";
+import { resolveRxValidity } from "./erx-policy";
 import { printedRxItem, type PrintedRx, type PrintedRxItem } from "./rx-print";
 import { parseDurationDays } from "./rx-duration";
 
@@ -20,7 +21,7 @@ export type RxSnapshotContent = {
   clinic: { id?: string; nameEn: string; nameAr: string | null };
   prescriber: RxPrescriberIdentity;
   patient: { name: string };
-  /** Present only when the market pack states a validity window (`clinicalConfig.rxValidityDays`); never invented. */
+  /** Always present on new snapshots: org setting, then market `clinicalConfig.rxValidityDays`, then the 14 day product default (founder 30 Nov 2026). */
   validity?: { days: number; validUntil: string };
   items: PrintedRxItem[];
 };
@@ -108,7 +109,7 @@ export async function loadSnapshotSource(db: Db, tenantId: string, encounterId: 
     include: {
       clinic: { select: { nameEn: true, nameAr: true } },
       clinician: { select: { id: true, displayName: true, profession: true } },
-      tenant: { select: { market: { select: { clinicalConfig: true } } } },
+      tenant: { select: { erxValidityDays: true, market: { select: { clinicalConfig: true } } } },
       patient: { select: { firstNameEn: true, lastNameEn: true } },
       medications: { include: medicationInclude, orderBy: { createdAt: "asc" } },
     },
@@ -139,7 +140,7 @@ export async function loadSnapshotSource(db: Db, tenantId: string, encounterId: 
       profession: enc.clinician.profession ?? null,
       specialty: verification?.verifiedSpecialty ?? verification?.specialty ?? null,
     },
-    validityDays: rxValidityDays(enc.tenant?.market?.clinicalConfig),
+    validityDays: resolveRxValidity({ orgDays: enc.tenant?.erxValidityDays, clinicalConfig: enc.tenant?.market?.clinicalConfig }).days,
   };
 }
 
@@ -213,7 +214,7 @@ export async function supersedeOnAmend(
   return { revokedTokens: res.count, superseded };
 }
 
-/** Pack `clinicalConfig.rxValidityDays` (1 to 3650). Null when the market states none: the Clinic never invents a validity window. */
+/** Pack `clinicalConfig.rxValidityDays` (1 to 3650). Null when the market states none; `resolveRxValidity` then applies the product default. */
 export function rxValidityDays(clinicalConfig: unknown): number | null {
   const cfg = clinicalConfig && typeof clinicalConfig === "object" ? (clinicalConfig as Record<string, unknown>) : {};
   const n = Number(cfg.rxValidityDays);
