@@ -333,10 +333,10 @@ async function main() {
       ]);
       const pm = Number(price?.amount ?? 1299);
       for (let m = 3; m >= 1; m--) {
-        const iid = `demo_ki_${tk}_${m}`; const periodStart = at(-m * 30, 0); const key = `${periodStart.getUTCFullYear()}-${String(periodStart.getUTCMonth() + 1).padStart(2, "0")}`;
+        const iid = `demo_ki_${tk}_${m}`; const _n = new Date(); const periodStart = new Date(Date.UTC(_n.getUTCFullYear(), _n.getUTCMonth() - m, 1)); /* calendar months: 30-day steps collide on month-end dates (unique tenantId+periodKey) */ const key = `${periodStart.getUTCFullYear()}-${String(periodStart.getUTCMonth() + 1).padStart(2, "0")}`;
         const comm = T.key === "df" ? 60 * 3 : 0; const sub = pm; const tax = Math.round((sub + comm) * VAT) / 100; const total = sub + comm + tax;
         const status = m === 1 ? (T.key === "df" ? "PARTIALLY_PAID" : "ISSUED") : "PAID";
-        await many("kiorlyInvoice", [{ id: iid, tenantId: tid, number: `KDEMO-${tk.toUpperCase()}-${key}`, periodKey: key, periodStart, periodEnd: at(-m * 30 + 30, 0), currency: "EGP", subtotal: sub + comm, tax, total, status, amountPaid: status === "PAID" ? total : status === "PARTIALLY_PAID" ? Math.round(total / 2) : 0, issuedAt: periodStart, dueAt: m === 1 && status !== "PAID" ? at(10, 0) : at(-m * 30 + 14, 0), paidAt: status === "PAID" ? at(-m * 30 + 3, 0) : null }]);
+        await many("kiorlyInvoice", [{ id: iid, tenantId: tid, number: `KDEMO-${tk.toUpperCase()}-${key}`, periodKey: key, periodStart, periodEnd: new Date(Date.UTC(_n.getUTCFullYear(), _n.getUTCMonth() - m + 1, 1)), currency: "EGP", subtotal: sub + comm, tax, total, status, amountPaid: status === "PAID" ? total : status === "PARTIALLY_PAID" ? Math.round(total / 2) : 0, issuedAt: periodStart, dueAt: m === 1 && status !== "PAID" ? at(10, 0) : at(-m * 30 + 14, 0), paidAt: status === "PAID" ? at(-m * 30 + 3, 0) : null }]);
         await many("kiorlyInvoiceLine", [
           { id: `${iid}_1`, invoiceId: iid, type: "SUBSCRIPTION", descEn: `${plan.nameEn} plan (monthly)`, descAr: `باقة ${plan.nameAr} (شهري)`, quantity: 1, unitAmount: sub, amount: sub },
           ...(comm ? [{ id: `${iid}_2`, invoiceId: iid, type: "KIOREX_COMMISSION", descEn: "Kiorex marketplace commission (3 attended new patients, DEMO rate)", descAr: "عمولة كيوريكس (٣ مرضى جدد) - سعر تجريبي", quantity: 3, unitAmount: 60, amount: comm }] : []),
