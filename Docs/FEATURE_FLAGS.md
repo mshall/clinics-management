@@ -53,6 +53,12 @@ dependencies live in code). Scopes: G global · M market · O organization.
 | `nurse.private_duty_shifts` | Module | G M O | nurse.edition | shift booking |
 | `nurse.family_updates` | Integration | G M O | whatsapp_reminders | post-visit family WhatsApp updates |
 | `nurse.individual_kiorex_listing` | Launch-locked | G M | kiorex.home_visits · gate: GKN2 | listing of SOLO nurses on Kiorex (agencies list under `clinic.kiorex_listing`) |
+| `dental.enabled` | Launch-locked | G M O | gate: GDN1 | Kiorly Dental engine (ADR-095). Registered only: no code path is gated yet (`pending`); `dentalAvailability()` in `dental/kde-bridge.ts` also needs `pack_dental`. Existing dental charts stay readable. Sterilization, consent, guardian and pregnancy-screening rules are never flags |
+| `dental.marketplace` | Launch-locked | G M | kiorex.marketplace, dental.enabled · gate: GDN2 | dental services on the clinic's single Kiorex listing (registered only) |
+| `dental.imaging` | Launch-locked | G M O | dental.enabled · gate: GDN1 | dental imaging requests via Radiology referral contracts (registered only) |
+| `dental.lab_work_orders` | Launch-locked | G M O | dental.enabled · gate: GDN1 | dental lab work orders to external vendors, never lab orders (registered only) |
+| `dental.staff_app` | Launch-locked | G M O | dental.enabled · gate: GDN1 | dental screens in the Kiorly staff app (registered only) |
+| `dental.ai` | Launch-locked | G M O | dental.enabled, ai_assistant · gate: GDN1 | AI suggestions in the dental workflow (registered only) |
 
 The five pre-v2 keys (`ai_assistant`, `whatsapp_reminders`, `instapay`, `fawry`, `card_payments`) are unchanged
 (`FEATURE_FLAG_KEYS`, plan entitlement mapping, DB rows).

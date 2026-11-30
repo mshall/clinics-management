@@ -21,7 +21,7 @@ const SRC = join(process.cwd(), "src");
  * Docs/contracts/telehealth-contract-change.md (a PR against the sibling repo, which this repo must not edit). Remove the key
  * from this list as soon as flags/catalogue.json carries it; the drift test then checks it like every other flag.
  */
-export const PENDING_CONTRACT_FLAG_KEYS: readonly string[] = ["telehealth.video", "clinic.pay_collections", "patients.identity_match", "patients.self_registration", "patients.voice_draft", "patients.id_ocr_draft"];
+export const PENDING_CONTRACT_FLAG_KEYS: readonly string[] = ["telehealth.video", "clinic.pay_collections", "dental.enabled", "dental.marketplace", "dental.imaging", "dental.lab_work_orders", "dental.staff_app", "dental.ai", "patients.identity_match", "patients.self_registration", "patients.voice_draft", "patients.id_ocr_draft"]; // dental.* are in contracts 1.20.0 (sibling repo); pending only while the vendored tarball is older
 
 function listTs(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
@@ -71,7 +71,7 @@ describe("FF01 flag registry", () => {
       flags: { key: string; product: string; scopes: string[]; class: string; dependsOn: string[]; launchLocked: boolean }[];
     };
     // Kiorly Nurse is an edition of this codebase (ADR-031): its nurse.* keys (product "kiorly-nurse") live in the same registry.
-    const mine = cat.flags.filter((f) => f.product === "kiorly-clinic" || f.product === "kiorly-nurse");
+    const mine = cat.flags.filter((f) => f.product === "kiorly-clinic" || f.product === "kiorly-nurse" || f.product === "kiorly-dental");
     assert.deepEqual(
       mine.map((f) => f.key).sort(),
       CLINIC_FLAG_DEFINITIONS.map((d) => d.key)

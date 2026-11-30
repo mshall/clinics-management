@@ -64,6 +64,7 @@ export const TOP_LEVEL_FOLDER_TO_CONTEXT: Record<string, BoundedContextId> = {
   "field-visit": "clinical",
   "home-visits": "clinical",
   telehealth: "clinical",
+  dental: "clinical",
   nurse: "clinical",
 
   "front-desk": "front-office",
