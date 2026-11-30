@@ -20,7 +20,7 @@ export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
 export type FlagScopeName = "global" | "market" | "org";
 export type FlagClass = "Module" | "Commercial" | "Integration" | "AI" | "Launch-locked";
-export type FlagProduct = "kiorly-clinic" | "kiorly-nurse" | "kiorex" | "kiorex-account" | "kiorly-pharmacy" | "kiorly-lab";
+export type FlagProduct = "kiorly-clinic" | "kiorly-nurse" | "kiorex" | "kiorex-account" | "kiorly-pharmacy" | "kiorly-lab" | "kiorly-dental";
 
 export type FlagDefinition = {
   key: string;
@@ -54,6 +54,11 @@ function clinic(def: ClinicInput): FlagDefinition {
 /** Kiorly Nurse is an EDITION of Kiorly Clinic (ADR-031): its keys live in the same registry (KX-23 §07), `edition: "NURSE"`. */
 function nurse(def: ClinicInput): FlagDefinition {
   return { product: "kiorly-nurse", launchLocked: false, gate: null, edition: "NURSE", ...def };
+}
+
+/** Kiorly Dental (KDE, ADR-095): dental.* keys, launch-locked, effective OFF. Clinic keeps `pack_dental` and maps it to `dental.access` in `dental/kde-bridge.ts`. */
+function dental(def: ClinicInput): FlagDefinition {
+  return { product: "kiorly-dental", launchLocked: true, gate: "GDN1", ...def };
 }
 
 /** Flags owned by Kiorly Clinic. */
@@ -457,6 +462,66 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     descriptionAr: "إدراج الممرضين المنفردين على سوق كيوريكس",
     whenOffEn: "Solo nurses not listed on Kiorex",
     whenOffAr: "لا يُدرج الممرضون المنفردون على كيوريكس",
+  }),  dental({
+    key: "dental.enabled",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: [],
+    descriptionEn: "Kiorly Dental engine (odontogram, periodontal chart, treatment plans, dental records)",
+    descriptionAr: "محرك كيوريلي لطب الأسنان (مخطط الأسنان وفحص اللثة وخطط العلاج والسجلات السنية)",
+    whenOffEn: "Dental engine hidden for new use; existing dental records, charts, plans and invoices stay readable and exportable",
+    whenOffAr: "يُخفى محرك الأسنان للاستخدام الجديد؛ تبقى السجلات والمخططات والخطط والفواتير السنية القائمة قابلة للقراءة والتصدير",
+  }),
+  dental({
+    key: "dental.marketplace",
+    scopes: GM,
+    class: "Launch-locked",
+    dependsOn: ["kiorex.marketplace", "dental.enabled"],
+    gate: "GDN2",
+    descriptionEn: "Dental services on the clinic's single Kiorex listing",
+    descriptionAr: "الخدمات السنية على قائمة العيادة الواحدة في كيوريكس",
+    whenOffEn: "Dental services not shown on the Kiorex listing; booked dental appointments honoured",
+    whenOffAr: "لا تظهر الخدمات السنية في قائمة كيوريكس؛ تُحترم المواعيد السنية المحجوزة",
+  }),
+  dental({
+    key: "dental.imaging",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: ["dental.enabled"],
+    descriptionEn: "Dental imaging requests through the Radiology referral contracts",
+    descriptionAr: "طلبات التصوير السني عبر عقود الإحالة الإشعاعية",
+    whenOffEn: "New dental imaging requests hidden; existing requests and reports stay readable",
+    whenOffAr: "تُخفى طلبات التصوير السني الجديدة؛ تبقى الطلبات والتقارير القائمة قابلة للقراءة",
+  }),
+  dental({
+    key: "dental.lab_work_orders",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: ["dental.enabled"],
+    descriptionEn: "Dental lab work orders to external vendors (crowns, dentures, aligners)",
+    descriptionAr: "أوامر عمل معمل الأسنان إلى موردين خارجيين (تيجان وأطقم ومقوّمات)",
+    whenOffEn: "New dental lab work orders cannot be created; existing work orders stay readable and finish their lifecycle",
+    whenOffAr: "لا يمكن إنشاء أوامر عمل جديدة لمعمل الأسنان؛ تبقى الأوامر القائمة قابلة للقراءة وتُكمل دورتها",
+  }),
+  dental({
+    key: "dental.staff_app",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: ["dental.enabled"],
+    descriptionEn: "Dental screens in the Kiorly staff app",
+    descriptionAr: "شاشات الأسنان في تطبيق كيوريلي للعاملين",
+    whenOffEn: "Dental screens hidden in the staff app; records stay readable on the web",
+    whenOffAr: "تُخفى شاشات الأسنان في تطبيق العاملين؛ تبقى السجلات قابلة للقراءة على الويب",
+  }),
+  dental({
+    key: "dental.ai",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: ["dental.enabled", "ai_assistant"],
+    descriptionEn: "AI suggestions in the dental workflow",
+    descriptionAr: "اقتراحات الذكاء الاصطناعي في سير عمل الأسنان",
+    whenOffEn: "Dental AI suggestions hidden; signed dental records unaffected",
+    whenOffAr: "تُخفى اقتراحات الذكاء الاصطناعي للأسنان؛ لا تتأثر السجلات السنية الموقّعة",
   }),
 ];
 
