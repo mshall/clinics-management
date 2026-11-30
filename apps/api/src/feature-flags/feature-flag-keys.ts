@@ -353,7 +353,7 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   clinic({
     key: "patients.voice_draft",
     scopes: GMO,
-    class: "Module",
+    class: "AI",
     dependsOn: [],
     descriptionEn: "Fill the registration form as an unconfirmed draft from a speech transcript (patient identity programme)",
     descriptionAr: "تعبئة نموذج التسجيل كمسودة غير مؤكدة من نص كلام المريض (برنامج هوية المريض)",
@@ -363,7 +363,7 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   clinic({
     key: "patients.id_ocr_draft",
     scopes: GMO,
-    class: "Module",
+    class: "AI",
     dependsOn: [],
     descriptionEn: "Fill the registration form as an unconfirmed draft from recognised ID card or insurance card text (patient identity programme)",
     descriptionAr: "تعبئة نموذج التسجيل كمسودة غير مؤكدة من نص بطاقة الهوية أو بطاقة التأمين المقروء (برنامج هوية المريض)",
@@ -374,7 +374,7 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     key: "patients.kiosk",
     scopes: GMO,
     class: "Module",
-    dependsOn: [],
+    dependsOn: ["patients.self_registration"],
     descriptionEn: "Self-service patient kiosk on a branch tablet: new patient, check-in, appointment lookup and Health Passport scan, all reviewed by reception (patient identity programme)",
     descriptionAr: "كشك خدمة ذاتية للمرضى على جهاز لوحي في الفرع: مريض جديد وتسجيل وصول والاستعلام عن موعد ومسح جواز الصحة، وكلها يراجعها الاستقبال (برنامج هوية المريض)",
     whenOffEn: "New kiosk sessions and the public kiosk answer 403; ending a kiosk session still works; reception and QR registration are unchanged",
@@ -393,8 +393,8 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   clinic({
     key: "patients.whatsapp_onboarding",
     scopes: GMO,
-    class: "Module",
-    dependsOn: [],
+    class: "Integration",
+    dependsOn: ["patients.self_registration", "whatsapp_reminders"],
     descriptionEn: "Send patients a secure registration link by WhatsApp, SMS or email, with delivery, reminder and completion tracking (patient identity programme)",
     descriptionAr: "إرسال رابط تسجيل آمن للمريض عبر واتساب أو رسالة نصية أو بريد، مع تتبع التسليم والتذكير والإكمال (برنامج هوية المريض)",
     whenOffEn: "Sending registration invites and the invite list are unavailable; QR and branch links, the reception inbox and manual registration are unchanged",
