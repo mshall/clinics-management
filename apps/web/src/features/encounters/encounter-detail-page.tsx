@@ -1203,7 +1203,7 @@ export function EncounterDetailPage() {
                     ) : (
                       <ComposerEmpty>{t("encounters.noMedsYet")}</ComposerEmpty>
                     )}
-                    {meds.length > 0 && enc.signedAt ? <SignedPrescriptionActions encounterId={enc.id} clinicId={enc.clinicId} /> : null}
+                    {meds.length > 0 && enc.signedAt ? <SignedPrescriptionActions encounterId={enc.id} clinicId={enc.clinicId} stamp={`${enc.status}:${enc.signedAt}`} /> : null}
                     {meds.length > 0 && draft && medsPanelActive ? (
                       <GenerateBar
                         onGenerate={() => generatePrescriptionMutation.mutate()}

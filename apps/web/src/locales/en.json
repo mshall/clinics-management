@@ -4348,12 +4348,42 @@
     "sendToPharmacy": "Send to pharmacy",
     "cancel": "Cancel prescription",
     "cancelTitle": "Cancel this prescription",
-    "cancelHint": "The QR code and PDF link stop verifying immediately. Give a reason; it is recorded in the audit trail.",
-    "cancelReason": "Reason for cancelling",
+    "cancelHint": "Cancelling withdraws this prescription. Choose a reason, add a note, then review what happens next.",
+    "cancelReason": "Note for the clinic record",
     "cancelConfirm": "Cancel prescription",
     "cancelled": "Prescription cancelled. Its QR and PDF links no longer verify.",
     "errorCancelled": "This prescription was cancelled by the doctor.",
-    "errorAmended": "This visit was amended. Sign it again to issue a new version."
+    "errorAmended": "This visit was amended. Sign it again to issue a new version.",
+    "reasonStaysHere": "Your note stays in this clinic and in the audit trail. It is not sent to the pharmacy or the patient app.",
+    "reasonCodeLabel": "Reason",
+    "reasonCode": {
+      "ISSUED_IN_ERROR": "Issued in error",
+      "CLINICAL_CHANGE": "Clinical change",
+      "PATIENT_REQUEST": "Patient request",
+      "SAFETY": "Safety concern",
+      "OTHER": "Other"
+    },
+    "cancelReview": "Review",
+    "cancelBack": "Back",
+    "confirmTitle": "Cancel this prescription?",
+    "confirmIntro": "Please check what happens when you confirm:",
+    "confirmQr": "The QR code and the PDF link are revoked at once. Anyone who scans them will see that the prescription is no longer valid.",
+    "confirmPharmacyTold": "This prescription was already sent out. The pharmacy and the patient's records are told that it is cancelled, with the reason category only.",
+    "confirmNotSent": "This prescription was not sent to a pharmacy from here. Printed copies and links stop verifying.",
+    "confirmDispensed": "If a pharmacy has already dispensed it, the dispense is not undone. The pharmacist is asked to review it.",
+    "confirmReasonScope": "Only the reason category leaves the clinic. Your note stays here.",
+    "confirmFinal": "This cannot be undone. To prescribe again, amend the visit and sign it again.",
+    "versionLabel": "Version {{n}}",
+    "historyTitle": "Prescription versions",
+    "status": {
+      "ISSUED": "Issued",
+      "SUPERSEDED": "Superseded",
+      "CANCELLED": "Cancelled"
+    },
+    "supersededAt": "Superseded {{at}}",
+    "stateCancelled": "This prescription was cancelled. Its QR code and PDF link no longer verify, and it cannot be printed or sent.",
+    "stateSuperseded": "This visit was amended. The previous QR code and PDF link are superseded and no longer verify. Sign the visit again to issue version {{n}} with a new QR code.",
+    "cancelReasonShown": "Note: {{reason}}"
   },
   "rxVerify": {
     "valid": "Valid prescription",
@@ -4384,7 +4414,9 @@
     "amendTitle": "Amend a signed note",
     "amendBody": "The original signature and your reason are kept in the amendment history. Sign the note again when you are done.",
     "amendConfirm": "Reopen for amendment",
-    "resignAction": "Sign amended note"
+    "resignAction": "Sign amended note",
+    "amendRxNotice": "This visit has an issued prescription (version {{n}}). Amending supersedes it: its QR code and PDF link stop verifying at once. After you sign again, version {{next}} is issued with a new QR code.",
+    "amendRxPharmacy": "It was already sent out, so the pharmacy is told that version {{n}} is superseded."
   },
   "waitlist": {
     "title": "Waitlist",
