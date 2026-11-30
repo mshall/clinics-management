@@ -4866,6 +4866,355 @@
         ]
       }
     },
+    "/patients/registration/invites": {
+      "post": {
+        "operationId": "RegistrationInvitesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRegistrationInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a patient a secure registration link by WhatsApp, SMS or email (falls back WhatsApp, SMS, email). The message carries only the clinic name and the link.",
+        "tags": [
+          "patient-identity"
+        ]
+      },
+      "get": {
+        "operationId": "RegistrationInvitesController_list",
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appointmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "SENT",
+                "DELIVERED",
+                "FAILED",
+                "OPENED",
+                "COMPLETED",
+                "EXPIRED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invitations with their delivery and completion state (masked contact only)",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/registration/invite-templates": {
+      "get": {
+        "operationId": "RegistrationInvitesController_templates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite, reminder and completion message templates per channel (AR and EN). Wording is NEEDS_HUMAN until the clinic approves it.",
+        "tags": [
+          "patient-identity"
+        ]
+      },
+      "put": {
+        "operationId": "RegistrationInvitesController_putTemplate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutInviteTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit one template. Only {{clinic}} and {{link}} are allowed; medical, document and demographic wording is refused.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/analytics": {
+      "get": {
+        "operationId": "OnboardingAnalyticsController_summary",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2027-03-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2027-03-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "clinicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Onboarding analytics for a date range (UTC days) and optional branch: aggregates only, never individual patient data. Admin roles. Metric definitions: Docs/PATIENT_ONBOARDING_METRICS.md",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/events": {
+      "post": {
+        "operationId": "OnboardingAnalyticsController_wizardEvent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardOnboardingEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The registration wizard reports how a registration went (channel, stage, duration, match outcome, correction). No personal data is accepted; unknown fields are a 400.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/{id}/relationships": {
+      "get": {
+        "operationId": "PatientRelationshipsController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delegated access around one patient: who may act for them and for whom they may act, with roles, scopes, expiry and status; minor flag and the guardian review date",
+        "tags": [
+          "patient-identity"
+        ]
+      },
+      "post": {
+        "operationId": "PatientRelationshipsController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRelationshipDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Grant delegated access: roles and explicit scopes (optional expiry). Guardian roles need a minor patient; the acting person must not be a minor.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/{id}/relationships/can-act": {
+      "post": {
+        "operationId": "PatientRelationshipsController_canAct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanActDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "May another patient perform a scope for this patient right now? (booking, prescription collection ...)",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/{id}/relationships/{linkId}/revoke": {
+      "post": {
+        "operationId": "PatientRelationshipsController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a delegation: it stops working immediately",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
     "/clinics": {
       "get": {
         "operationId": "ClinicsController_list",
@@ -25754,8 +26103,13 @@
                     "type": "string",
                     "enum": [
                       "SKIP",
-                      "MERGE"
+                      "MERGE",
+                      "REVIEW"
                     ]
+                  },
+                  "mapping": {
+                    "type": "string",
+                    "description": "Patients: JSON object { sourceHeader: field } confirmed in the mapping step (name, nameAr, nameEn, mobile, nationalId, dob, sex, email, passportNo, mrn, approxAge)"
                   }
                 }
               }
@@ -25773,6 +26127,26 @@
           }
         ],
         "summary": "Upload xlsx/csv → validate → preview job (ON-05)",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/imports/suggest-mapping": {
+      "post": {
+        "operationId": "ImportsController_suggestMapping",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Patients: which field each column of the file looks like (Arabic and English headers), with sample rows. Nothing is stored.",
         "tags": [
           "imports"
         ]
@@ -25859,6 +26233,148 @@
           }
         ],
         "summary": "Commit valid rows in the background",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/imports/{id}/retry": {
+      "post": {
+        "operationId": "ImportsController_retry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Carry on a planned patient import that stopped part way (rows already written are not written again)",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/imports/{id}/review": {
+      "get": {
+        "operationId": "ImportsController_listReview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rows that need a staff decision (possible match or conflict). Masked identifiers.",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/imports/{id}/review/discard": {
+      "post": {
+        "operationId": "ImportsController_discardReview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Drop every row still waiting for review and delete the stored rows",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/imports/{id}/review/{rowId}/resolve": {
+      "post": {
+        "operationId": "ImportsController_resolveReview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveImportReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decide one review row: CREATE a new patient, LINK to the existing patient (nothing changes on it) or SKIP",
         "tags": [
           "imports"
         ]
@@ -34496,7 +35012,7 @@
           "reason": {
             "type": "string",
             "maxLength": 120,
-            "description": "Short internal reason code or note. Never shown to the patient."
+            "description": "Accepted but NOT stored (a free note could contain patient data); the rejection itself is recorded."
           }
         }
       },
@@ -34558,12 +35074,256 @@
             "description": "Client generated unique key; a replay with the same key returns the first answer",
             "minLength": 8,
             "maxLength": 80
+          },
+          "fillMs": {
+            "type": "number",
+            "description": "Milliseconds the patient spent on the form (client reported, used only for aggregate timing)"
           }
         },
         "required": [
           "fields",
           "consentAccepted",
           "idempotencyKey"
+        ]
+      },
+      "CreateRegistrationInviteDto": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string",
+            "description": "Send to the patient on this appointment (their phone and email are read server side)"
+          },
+          "patientId": {
+            "type": "string",
+            "description": "Send to this existing patient (their phone and email are read server side and their messaging consent is checked)"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Mobile number to send to when there is no appointment. Never stored in clear by the invite."
+          },
+          "email": {
+            "type": "string",
+            "description": "Optional email: used as the last step of the fallback chain, or when channel is EMAIL"
+          },
+          "clinicId": {
+            "type": "string",
+            "description": "Branch the patient will register at (required without appointmentId)"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "WHATSAPP",
+              "SMS",
+              "EMAIL"
+            ],
+            "description": "First channel to try; the chain then continues WhatsApp, SMS, email"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          },
+          "expiresInHours": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "How long the link stays valid"
+          }
+        },
+        "required": [
+          "channel",
+          "locale",
+          "expiresInHours"
+        ]
+      },
+      "PutInviteTemplateDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invite",
+              "reminder",
+              "completed"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "WHATSAPP",
+              "SMS",
+              "EMAIL"
+            ]
+          },
+          "bodyEn": {
+            "type": "string",
+            "description": "Only {{clinic}} and {{link}} are allowed; no medical, document or demographic wording"
+          },
+          "bodyAr": {
+            "type": "string"
+          },
+          "subjectEn": {
+            "type": "string"
+          },
+          "subjectAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "channel",
+          "bodyEn",
+          "bodyAr"
+        ]
+      },
+      "WizardOnboardingEventDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "ID_SCAN",
+              "VOICE"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "STARTED",
+              "COMPLETED",
+              "ABANDONED",
+              "FAILED"
+            ]
+          },
+          "clinicId": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "number",
+            "description": "Milliseconds from opening the form to the end of this stage"
+          },
+          "matchOutcome": {
+            "type": "string",
+            "enum": [
+              "VERIFIED_EXISTING",
+              "POSSIBLE_MATCH",
+              "CONFLICT",
+              "NO_MATCH",
+              "INSUFFICIENT_INFO"
+            ]
+          },
+          "corrected": {
+            "type": "boolean",
+            "description": "A field filled from a scan or voice draft was corrected by staff"
+          },
+          "duplicateConfirmed": {
+            "type": "boolean",
+            "description": "Staff linked the existing chart instead of creating a new one"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "false when no new chart came out of this registration (an existing chart was used)"
+          }
+        },
+        "required": [
+          "channel",
+          "stage"
+        ]
+      },
+      "GrantDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "BOOK_APPOINTMENTS",
+              "VIEW_RECORDS",
+              "GIVE_CONSENT",
+              "PAY",
+              "COLLECT_PRESCRIPTION",
+              "RECEIVE_RESULTS",
+              "RECEIVE_DELIVERY",
+              "CONTACT_IN_EMERGENCY"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "ISO timestamp; absent = no expiry"
+          }
+        },
+        "required": [
+          "scope"
+        ]
+      },
+      "CreateRelationshipDto": {
+        "type": "object",
+        "properties": {
+          "relatedPatientId": {
+            "type": "string",
+            "description": "The person who may act for this patient (must also be a patient record)"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PARENT",
+                "LEGAL_GUARDIAN",
+                "CAREGIVER",
+                "SPOUSE",
+                "CHILD",
+                "REPRESENTATIVE",
+                "EMERGENCY_CONTACT",
+                "PRESCRIPTION_COLLECTOR"
+              ]
+            }
+          },
+          "grants": {
+            "description": "Explicit grants: nothing is implied by a relationship",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantDto"
+            }
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "relatedPatientId",
+          "roles",
+          "grants"
+        ]
+      },
+      "CanActDto": {
+        "type": "object",
+        "properties": {
+          "actorPatientId": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "BOOK_APPOINTMENTS",
+              "VIEW_RECORDS",
+              "GIVE_CONSENT",
+              "PAY",
+              "COLLECT_PRESCRIPTION",
+              "RECEIVE_RESULTS",
+              "RECEIVE_DELIVERY",
+              "CONTACT_IN_EMERGENCY"
+            ]
+          }
+        },
+        "required": [
+          "actorPatientId",
+          "scope"
         ]
       },
       "ClinicDto": {
@@ -37766,6 +38526,16 @@
               "IMPORT"
             ]
           },
+          "bookedByPatientId": {
+            "type": "object",
+            "nullable": true,
+            "description": "Another patient who booked on this patient's behalf (guardian, caregiver ...); the patient stays patientId"
+          },
+          "bookedByRelation": {
+            "type": "object",
+            "nullable": true,
+            "description": "Relationship under which bookedByPatientId booked (PARENT, LEGAL_GUARDIAN, CAREGIVER ...)"
+          },
           "attributionJson": {
             "type": "object",
             "nullable": true
@@ -37970,6 +38740,10 @@
               "IMPORT"
             ],
             "description": "Defaults to FRONT_DESK for staff-created bookings"
+          },
+          "bookedByPatientId": {
+            "type": "string",
+            "description": "Another patient who is booking on this patient's behalf (guardian, caregiver ...). Needs an active BOOK_APPOINTMENTS grant; the patient stays patientId."
           },
           "attributionJson": {
             "type": "object",
@@ -42163,6 +42937,26 @@
         },
         "required": [
           "action"
+        ]
+      },
+      "ResolveImportReviewDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "LINK",
+              "SKIP"
+            ]
+          },
+          "acknowledgeConflict": {
+            "type": "boolean",
+            "description": "Needed to CREATE a row the planner called CONFLICT"
+          }
+        },
+        "required": [
+          "decision"
         ]
       },
       "PlatformSalesRepsRoiBodyDto": {

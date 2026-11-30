@@ -123,9 +123,40 @@ export function parseXlsx(buf: Buffer): SheetRows {
   return rows.filter((r) => r.some((c) => (c ?? "").trim() !== ""));
 }
 
-export function parseSpreadsheet(fileName: string, buf: Buffer): SheetRows {
+/**
+ * JSON input: an array of flat objects, or `{ "rows": [...] }`. Headers are the union of the keys (first-seen order); every value becomes text
+ * (numbers and booleans as written, null and nested values as empty). At most 200 distinct keys.
+ */
+export function parseJsonRows(text: string): SheetRows {
+  let data: unknown;
+  try { data = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text); } catch { throw new Error("INVALID_JSON"); }
+  const list = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { rows?: unknown }).rows) ? (data as { rows: unknown[] }).rows : null;
+  if (!list) throw new Error("INVALID_JSON");
+  const headers: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("INVALID_JSON");
+    for (const k of Object.keys(item)) if (!seen.has(k)) { seen.add(k); headers.push(k); if (headers.length > 200) throw new Error("INVALID_JSON"); }
+  }
+  if (!headers.length) return [];
+  const cell = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "");
+  return [headers, ...list.map((item) => headers.map((h) => cell((item as Record<string, unknown>)[h])))];
+}
+
+export type InputFormat = "csv" | "xlsx" | "json";
+
+export function detectInputFormat(fileName: string, buf: Buffer): InputFormat {
   const isZip = buf.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b;
-  if (isZip || /\.xlsx$/i.test(fileName)) return parseXlsx(buf);
+  if (isZip || /\.xlsx$/i.test(fileName)) return "xlsx";
+  const head = buf.subarray(0, 8).toString("utf8").replace(/^\uFEFF/, "").trimStart();
+  if (/\.json$/i.test(fileName) || head.startsWith("[") || head.startsWith("{")) return "json";
+  return "csv";
+}
+
+export function parseSpreadsheet(fileName: string, buf: Buffer): SheetRows {
+  const format = detectInputFormat(fileName, buf);
+  if (format === "xlsx") return parseXlsx(buf);
+  if (format === "json") return parseJsonRows(buf.toString("utf8"));
   return parseCsv(buf.toString("utf8"));
 }
 

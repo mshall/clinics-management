@@ -125,6 +125,12 @@ export class AppointmentDto {
   @ApiProperty({ enum: BookingSource })
   bookingSource!: BookingSource;
 
+  @ApiPropertyOptional({ nullable: true, description: "Another patient who booked on this patient's behalf (guardian, caregiver ...); the patient stays patientId" })
+  bookedByPatientId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: "Relationship under which bookedByPatientId booked (PARENT, LEGAL_GUARDIAN, CAREGIVER ...)" })
+  bookedByRelation?: string | null;
+
   @ApiPropertyOptional({ nullable: true })
   attributionJson?: Record<string, unknown> | null;
 

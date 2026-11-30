@@ -30,6 +30,10 @@
     "KIOREX_MARKETPLACE_CLIENT_SECRET": {
       "secretName": "/kx/test/clinic",
       "key": "KIOREX_MARKETPLACE_CLIENT_SECRET"
+    },
+    "PATIENT_REG_LINK_KEYS": {
+      "secretName": "/kx/test/clinic",
+      "key": "PATIENT_REG_LINK_KEYS"
     }
   }
 }

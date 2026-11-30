@@ -38,6 +38,7 @@ import { useClinicCurrencyResolver } from "@/lib/use-clinic-currency-resolver";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { PatientChartAlerts } from "@/components/patient-chart-alerts";
+import { SendRegistrationLinkButton } from "@/features/patients/onboarding/send-registration-link-dialog";
 import { AppointmentVisitFlowCard } from "@/features/front-desk/appointment-visit-flow-card";
 import { OutboundMessageLog } from "@/features/messaging/outbound-message-log";
 import { QuickCheckInPanel } from "@/features/front-desk/quick-check-in-panel";
@@ -538,6 +539,7 @@ export function AppointmentDetailPage() {
           <p className="text-xs text-muted-foreground ltr-nums">{t("appointments.referenceId", "Reference")}: {apt.id}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <SendRegistrationLinkButton appointmentId={apt.id} testId="appointment-send-registration-link" />
           {canDelete ? (
             <Button
               type="button"

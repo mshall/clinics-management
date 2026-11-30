@@ -29,6 +29,8 @@ import { PatientEditDialog } from "@/components/patient-edit-dialog";
 import { PatientClinicalDocuments } from "@/components/patient-clinical-documents";
 import { PatientInvoicesSection } from "@/features/invoices/patient-invoices-section";
 import { OutboundMessageLog } from "@/features/messaging/outbound-message-log";
+import { SendRegistrationLinkButton } from "@/features/patients/onboarding/send-registration-link-dialog";
+import { PatientRelationshipsCard } from "@/features/patients/onboarding/patient-relationships-card";
 import { PatientMessagingConsentCard } from "@/features/patients/patient-messaging-consent-card";
 import { PatientRecordShareConsentCard } from "@/features/patients/patient-record-share-consent-card";
 import { PatientEncountersSection } from "@/features/patients/patient-encounters-section";
@@ -357,6 +359,7 @@ export function PatientDetailPage() {
                   </span>
                 </Button>
               ) : null}
+              <SendRegistrationLinkButton patientId={patient.id} clinicId={patient.homeBranchId ?? undefined} testId="patient-send-registration-link" />
             </div>
           </div>
         </CardContent>
@@ -593,6 +596,7 @@ export function PatientDetailPage() {
         ) : null}
 
         <TabsContent value="notifications" className="mt-0 space-y-6">
+          <PatientRelationshipsCard patientId={patient.id} />
           <PatientMessagingConsentCard patientId={patient.id} />
           <PatientRecordShareConsentCard patientId={patient.id} />
           <OutboundMessageLog patientId={patient.id} />

@@ -67,6 +67,8 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "patients.self_registration": { kind: "controller", files: ["patient-identity/registration.controller.ts", "patient-identity/registration-links.service.ts", "patient-identity/registration-submissions.service.ts", "patient-identity/public-registration.controller.ts"] },
   "patients.voice_draft": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
   "patients.id_ocr_draft": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
+  "patients.whatsapp_onboarding": { kind: "controller", files: ["patient-identity/registration-invites.controller.ts", "patient-identity/registration-invites.service.ts"] },
+  "patients.onboarding_analytics": { kind: "controller", files: ["patient-identity/onboarding-analytics.controller.ts"] },
   "clinic.usage_bundles": { kind: "service", files: ["credits/usage-bundles/usage-bundle.service.ts"] },
   "nurse.individual_kiorex_listing": { kind: "service", files: ["marketplace/marketplace-listing-eligibility.ts"] },
 };

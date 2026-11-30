@@ -27,6 +27,7 @@ import { PatientRegisterWizard } from "@/features/patients/patient-register-wiza
 import { isFlagOn, useEffectiveFlags } from "@/features/flags/use-effective-flags";
 import { FLAG_SELF_REGISTRATION, listSubmissions } from "@/features/patients/identity/identity-api";
 import "@/features/patients/identity/identity-i18n";
+import "@/features/patients/onboarding/onboarding-i18n";
 
 export function PatientsPage() {
   const { t, i18n } = useTranslation();
@@ -200,6 +201,15 @@ export function PatientsPage() {
                   {dupSummary.data?.duplicatePatientCount}
                 </span>
               ) : null}
+            </Link>
+          ) : null}
+          {canReviewDuplicates && isFlagOn(flagData, "patients.onboarding_analytics") ? (
+            <Link
+              to="/patients/onboarding-analytics"
+              className="inline-flex items-center gap-2 rounded-xl border border-border/80 px-3.5 py-2.5 text-sm font-medium shadow-sm transition hover:border-primary/40 hover:shadow-md"
+              data-testid="onboarding-analytics-link"
+            >
+              <span>{t("onb.analytics.title")}</span>
             </Link>
           ) : null}
           {regInbox.isSuccess ? (
