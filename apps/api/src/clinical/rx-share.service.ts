@@ -12,6 +12,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtlDays, rxWebBase } from "./rx-verification-token";
 import { prescriptionPdfSections, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
 import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
+import { jwksPublicUrl, signatureBlockFor } from "./rx-signing";
+import { writeErxNotice } from "./erx-notices.service";
 import { loadSnapshotSource, prescriptionIssuedData, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
 import { enqueueRxLifecycleEvent, isRxCancelReasonCode, prescriptionCancelledData, rxLeftTheClinic, rxPrescriptionId, type RxCancelReasonCode } from "./rx-lifecycle-events";
 
@@ -225,14 +227,14 @@ export class RxShareService {
       type: OUTBOX_EVENT.PRESCRIPTION_ISSUED,
       aggregateType: "Prescription",
       aggregateId: prescriptionId,
-      payload: prescriptionIssuedData(snap, {
+      payload: await this.withSignature(snap, prescriptionIssuedData(snap, {
         prescriptionId,
         encounterId: enc.id,
         clinicId: enc.clinicId,
         patientRef: enc.patientId,
         prescriberId: enc.clinicianId,
         consentToken,
-      }),
+      })),
     });
     await this.audit.recordEvent({
       tenantId,
@@ -244,6 +246,12 @@ export class RxShareService {
       metadata: { patientId: enc.patientId, outboxEventId: eventId, items: enc.medications.length, snapshotId: snap.id, version: snap.version },
     });
     return { handedOff: true, alreadyHandedOff: false, eventId, status: "PENDING", version: snap.version };
+  }
+
+  /** ADR-066 / contracts 1.22: adds the detached signature of this snapshot version when one exists and covers exactly this content; otherwise the payload is unchanged (level L1). */
+  private async withSignature(snap: { id: string }, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const block = await signatureBlockFor(this.prisma, snap.id, jwksPublicUrl(), data);
+    return block ? { ...data, signature: block } : data;
   }
 
   /** One answer for "no such token", whatever the reason (malformed, unknown, not usable): nothing to enumerate. */
@@ -409,6 +417,8 @@ export class RxShareService {
       resourceId: enc.id,
       metadata: { patientId: enc.patientId, snapshotId: target.id, version: target.version, reason: trimmed, reasonCode: code, revokedTokens: out.revoked, ...(out.eventId ? { outboxEventId: out.eventId } : {}) },
     });
+    // The prescribing doctor is told when somebody else (a supervisor) cancelled their prescription. Flagged, never throws.
+    await writeErxNotice(this.prisma, { tenantId, clinicId: enc.clinicId, encounterId, version: target.version, kind: "RX_CANCELLED", recipientUserId: enc.clinicianId, actorUserId: viewer.userId, dedupeKey: `cancel:${target.id}` });
     return { cancelled: true, alreadyCancelled: false, version: target.version, revokedTokens: out.revoked, notified: !!out.eventId };
   }
 }

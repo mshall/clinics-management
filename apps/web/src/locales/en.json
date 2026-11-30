@@ -6095,6 +6095,14 @@
   },
   "erx": {
     "prescriberNotVerified": "You cannot sign or issue a prescription until your professional verification is approved. Complete verification in your profile.",
-    "prescriberNotVerifiedWarn": "Your professional verification is not complete. Prescriptions will soon require it; please finish verification."
+    "prescriberNotVerifiedWarn": "Your professional verification is not complete. Prescriptions will soon require it; please finish verification.",
+    "notice": {
+      "title": "Updates on this prescription",
+      "markRead": "Mark as read",
+      "RX_CANCELLED": "Version {{version}} was cancelled by another user.",
+      "RX_SUPERSEDED": "Version {{version}} was replaced when the visit was amended by another user.",
+      "RX_PHARMACY_CHOSEN": "The patient chose {{pharmacy}} for this prescription.",
+      "RX_PHARMACY_CHANGED": "The patient changed the pharmacy to {{pharmacy}}."
+    }
   }
 }

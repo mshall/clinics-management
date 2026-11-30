@@ -1491,6 +1491,8 @@ model Tenant {
   updatedAt                          DateTime                            @updatedAt
   kiorexCommissionCollections        KiorexCommissionCollection[]
   kiorexCommissionRateView           KiorexCommissionRateView?
+  prescriptionSignatures PrescriptionSignature[]
+  erxNotices             ErxNotice[]
 }
 
 model OnboardingProgress {
@@ -4620,9 +4622,79 @@ model PrescriptionSnapshot {
   cancelReason           String?
   createdAt              DateTime                        @default(now())
   tokens                 PrescriptionVerificationToken[]
+  signature              PrescriptionSignature?
 
   @@unique([encounterId, version])
   @@index([tenantId])
+}
+
+/// eRx signature (ADR-066): one detached ES256 JWS per snapshot VERSION, over a statement of ids and the snapshot digest (never content).
+/// An amend writes a new snapshot and so a new signature; old rows stay verifiable because the key that made them stays in ErxSigningKey.
+/// `retainUntil` is the 10 year floor (erx-core `retainUntil`): nothing in code deletes a signature before it. L1 legacy snapshots simply have no row.
+model PrescriptionSignature {
+  id           String               @id @default(cuid())
+  tenantId     String
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  snapshotId   String               @unique
+  snapshot     PrescriptionSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  encounterId  String
+  /// Snapshot version this signs (the verifier checks it against its own copy).
+  version      Int
+  /// Id the hand-off event carries: the encounter id for version 1, `<encounterId>:v<N>` later.
+  rxId         String
+  issuer       String
+  digestSha256 String
+  /// SHA-256 of the hand-off content (erx-core `handoffContentDigest`): what a pharmacy receives, signed, so altered drugs or quantities fail verification.
+  contentSha256 String?
+  kid          String
+  alg          String               @default("ES256")
+  /// LOCAL_DEV | AWS_KMS | HUAWEI_KMS. A LOCAL_DEV row is trust L0 and can never satisfy a policy.
+  signerKind   String
+  trustLevel   String
+  /// Detached compact JWS `header..signature`; the payload is rebuilt from the columns above on verify.
+  jwsDetached  String
+  signedAt     DateTime
+  retainUntil  DateTime
+  createdAt    DateTime             @default(now())
+
+  @@index([tenantId, encounterId])
+  @@index([kid])
+}
+
+/// In-app notice for the prescribing doctor about what happened to an eRx they issued (ADR-066 follow-up, 30 Nov 2026). Closed `kind`, ids and a pharmacy business name only:
+/// no patient data and no drug text. Off unless ERX_DOCTOR_NOTICES is on. `dedupeKey` makes a repeated event or a retried call a single notice.
+model ErxNotice {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId        String
+  encounterId     String
+  rxId            String
+  version         Int?
+  /// RX_CANCELLED | RX_SUPERSEDED | RX_PHARMACY_CHOSEN | RX_PHARMACY_CHANGED
+  kind            String
+  recipientUserId String
+  actorUserId     String?
+  /// Business name of the pharmacy the patient chose (RX_PHARMACY_*), never a patient field.
+  pharmacyName    String?
+  dedupeKey       String
+  createdAt       DateTime  @default(now())
+  readAt          DateTime?
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, recipientUserId, readAt])
+}
+
+/// Public keys the Clinic ever signed prescriptions with (public JWK only, never private material). ACTIVE signs, RETIRED only verifies and stays published
+/// until `retiredAt` plus the 10 year floor. Rotation is a runbook step (asymmetric KMS keys do not rotate by themselves).
+model ErxSigningKey {
+  id         String    @id @default(cuid())
+  kid        String    @unique
+  signerKind String
+  publicJwk  Json
+  status     String    @default("ACTIVE")
+  createdAt  DateTime  @default(now())
+  retiredAt  DateTime?
 }
 
 /// CL-05 append-only amendment trail. One row per Amend; resignedAt is set when the amended note is signed again.

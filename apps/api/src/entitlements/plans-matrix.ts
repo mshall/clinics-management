@@ -103,6 +103,8 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "clinic-ai/clinic-ai.controller.ts": { kind: "mixed", entitlement: "ai_scribe", minDecorators: 4 },
   "clinical/clinical.controller.ts": { kind: "gated", entitlement: "mod_clinical" },
   "clinical/rx-share.controller.ts": { kind: "open" },
+  "clinical/rx-jwks.controller.ts": { kind: "open" }, // ADR-066: public key set, public keys only, 404 while ERX_JWKS_ENABLED is off
+  "clinical/erx-notices.controller.ts": { kind: "open" }, // own eRx notices (JWT) and the signed Kiorex pharmacy-chosen event; both off unless ERX_DOCTOR_NOTICES
   "clinical/lab-orders.controller.ts": { kind: "mixed", entitlement: "mod_clinical", minDecorators: 1 }, // L-P1-1: staff routes gated by mod_clinical; the public verify route in the same file is open (token + throttle)
   "clinical/radiology-referrals.controller.ts": { kind: "mixed", entitlement: "mod_clinical", minDecorators: 1 }, // Radiology referrals: staff routes gated by mod_clinical; the public verify route in the same file is open (opaque reference + throttle)
   "cohorts/public-cohorts.controller.ts": { kind: "open" },

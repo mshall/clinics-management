@@ -35,6 +35,8 @@ import { HomeVisitsModule } from "../home-visits/home-visits.module";
 import { NurseModule } from "../nurse/nurse.module";
 import { RecordShareModule } from "./record-share.module";
 import { LabOrdersModule } from "../clinical/lab-orders.module";
+import { ErxNoticesModule } from "../clinical/erx-notices.module";
+import { MarketplaceErxEventsController } from "../clinical/erx-notices.controller";
 import { MarketplaceLabEventsController } from "./marketplace-lab-events.controller";
 import { SlotCapacityService } from "./slot-capacity.service";
 import { MarketplaceWaitlistService } from "./marketplace-waitlist.service";
@@ -77,6 +79,7 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     BillingModule,
     RecordShareModule,
     LabOrdersModule,
+    ErxNoticesModule,
     KiorexModule,
     MarketsModule,
     ProviderLinkCoreModule,
@@ -88,6 +91,7 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
   controllers: [
     MarketplaceController,
     MarketplaceLabEventsController,
+    MarketplaceErxEventsController,
     MarketplaceReferralLinksController,
     MarketplaceStaffPhoneMatchController,
     MarketplaceProviderVerificationController,
