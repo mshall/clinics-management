@@ -125,3 +125,14 @@ credentials exist. No credentials are ever committed; keys live in Secrets Manag
 | LG-SUB-4 | Founder | Apple App Store and Google Play: subscriptions for this SaaS are sold on the web only; the Kiorly staff app shows a read-only plan card and "manage on the web". Confirm that reading plan status in the app and linking out is acceptable under the current store rules before submission; do not add in-app purchase. | open |
 | LG-SUB-5 | Founder | Saved-card mandate wording and the PSP's recurring/tokenised-charge approval (Paymob merchant account), cancellation and refund policy for the period already paid when auto-renew is switched off. | open |
 | LG-SUB-6 | Founder | Whether the free Lite plan should also be offered to Pharmacy and Lab at launch and which limits (patients, users, branches) it carries; Pharmacy and Lab values are placeholders. | open |
+
+## Electronic lab orders (L-P1-1, 30 Nov 2026)
+| ID | Owner | Item | Status |
+|---|---|---|---|
+| NH-LBO-1 | Founder + counsel | D-L02: Egypt rules for restricted and controlled tests. The platform default BLOCK list (HIV, toxicology, paternity, genetic, karyotype) is an engineering placeholder in `LabTestPolicy`. | open |
+| NH-LBO-2 | Founder | D-L04: platform-attested order is not a legal signature; confirm it is acceptable for launch or choose a signature provider. | open |
+| NH-LBO-3 | Founder | Order validity: engineering default 30 days (STAT 2, URGENT 7); confirm per market and set `clinicalConfig.labOrderValidityDays`. | open |
+| NH-LBO-4 | Kiorex + Lab owners | Lab events must echo the Clinic order id as `sourceRef` in `LabOrderStatusChanged` (that is how the Clinic learns the lab's order id), and Kiorex must post events to `/marketplace/v1/lab-order-documents/events` and the lab feed to `/directory`. | open |
+| NH-LBO-5 | Contracts owner | No contract event carries the doctor's critical acknowledgement back to the lab; it is recorded in the Clinic only. | open |
+| NH-LBO-6 | Founder | LOINC licence: no LOINC data is bundled; organisations enter codes themselves. Decide whether to license an import. | open |
+| NH-LBO-7 | Founder | Existing organisations get the new issue path fail-closed (ENFORCE): a doctor without verification cannot issue electronic lab orders. The old free-text order and hand-off still work. Confirm. | open |

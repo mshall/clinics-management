@@ -195,6 +195,30 @@ export class KiorexFlagSnapshotService implements OnModuleInit, OnModuleDestroy 
     return this.refreshing;
   }
 
+  /**
+   * Product-key HMAC POST to Kiorex with the same credentials as the flag poll (L-P1-1: the telemedicine lab order). Returns null when Kiorex is not configured here.
+   * `path` is the full server path (for example /api/v1/telemedicine/clinician/bookings/<id>/lab-orders); the signature covers the method, path and body hash.
+   */
+  async signedPost(path: string, body: unknown): Promise<{ status: number; data: any } | null> {
+    const base = this.controlPlaneUrl();
+    const secret = this.secret();
+    if (!base || !secret) return null;
+    const raw = JSON.stringify(body);
+    const timestamp = String(Date.now());
+    const nonce = randomUUID();
+    const signature = signControlPlaneRequest({ secret, timestamp, nonce, method: "POST", path, body: Buffer.from(raw) });
+    const res = await fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "X-Kiorex-Product-Key": this.productKey(), "X-Kiorly-Timestamp": timestamp, "X-Kiorly-Nonce": nonce, "X-Kiorly-Signature": signature },
+      body: raw,
+      signal: AbortSignal.timeout(8000),
+    });
+    const text = await res.text();
+    let data: any = undefined;
+    try { data = text ? JSON.parse(text) : undefined; } catch { data = { raw: text.slice(0, 200) }; }
+    return { status: res.status, data };
+  }
+
   private async doRefresh(source: SnapshotRefreshSource): Promise<boolean> {
     const base = this.controlPlaneUrl();
     const secret = this.secret();

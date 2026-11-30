@@ -1,0 +1,317 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
+import { ClinicalOrderKind, ClinicalOrderStatus, LabCriticalAckStatus, LabResultImportStatus, Prisma, RecordShareScope } from "@prisma/client";
+import { AuditService } from "../audit/audit.service";
+import type { JwtUser } from "../auth/jwt-user";
+import { MobilePushService } from "../mobile/mobile-push.service";
+import { OutboxEventService } from "../messaging/outbox-event.service";
+import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
+import { RecordShareService } from "../marketplace/record-share.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { analyteKeyOf, buildTrend, normMethod, normUnit, unitFamily } from "./lab-trend";
+
+/** Inbound events from Kiorex (contracts 1.17.0 and earlier lab events). Anything else is rejected. */
+export const LAB_INBOUND_TYPES = ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked"] as const;
+export type LabInboundType = (typeof LAB_INBOUND_TYPES)[number];
+export type LabInboundBody = { type: string; eventId?: string; data: Record<string, unknown> };
+
+const STATUS_RANK = ["DRAFT", "AWAITING_COLLECTION", "COLLECTED", "IN_LAB", "PARTIALLY_RESULTED", "AWAITING_VALIDATION", "VALIDATED", "RELEASED"];
+const str = (v: unknown, max = 200): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const date = (v: unknown): Date | null => {
+  if (typeof v !== "string") return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const baseId = (id: string) => id.replace(/:v\d+$/, "");
+
+@Injectable()
+export class LabResultsService {
+  private readonly log = new Logger(LabResultsService.name);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly recordShare: RecordShareService,
+    private readonly outbox: OutboxEventService,
+    @Optional() private readonly push?: MobilePushService,
+  ) {}
+
+  // ── inbound ─────────────────────────────────────────────────────────────────────
+  /** Find the Clinic order an event is about: our own order id (sourceRef / `<id>:vN`), or the lab's order id learned from LabOrderStatusChanged. */
+  private async resolveOrder(candidates: (string | null)[], clinicId?: string | null) {
+    const ids = candidates.filter((c): c is string => Boolean(c)).map(baseId);
+    if (!ids.length) return null;
+    // our own order id wins; a lab order id is accepted only when exactly one Clinic order holds it (an ambiguous reference resolves to nothing: fail-safe)
+    let order = await this.prisma.clinicalOrder.findFirst({ where: { kind: ClinicalOrderKind.LAB, id: { in: ids } } });
+    if (!order) {
+      const byRef = await this.prisma.clinicalOrder.findMany({ where: { kind: ClinicalOrderKind.LAB, labOrderRef: { in: ids } }, take: 2 });
+      order = byRef.length === 1 ? byRef[0]! : null;
+    }
+    if (!order) return null;
+    if (clinicId && clinicId !== order.clinicId) return null; // a mismatching clinic never resolves
+    return order;
+  }
+
+  private async dedupe(tenantId: string, eventKey: string, type: string): Promise<boolean> {
+    try {
+      await this.prisma.labInboundEvent.create({ data: { tenantId, eventKey: eventKey.slice(0, 300), type } });
+      return false;
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return true;
+      throw e;
+    }
+  }
+
+  async handleInbound(body: LabInboundBody): Promise<{ applied: boolean; duplicate?: boolean; type: string }> {
+    if (!body || typeof body !== "object" || !body.data || typeof body.data !== "object") throw new BadRequestException({ message: "type and data are required", errorCode: "LAB_EVENT_INVALID" });
+    const type = body.type as LabInboundType;
+    if (!LAB_INBOUND_TYPES.includes(type)) throw new BadRequestException({ message: `Unsupported event type; expected one of ${LAB_INBOUND_TYPES.join(", ")}`, errorCode: "LAB_EVENT_TYPE" });
+    const d = body.data;
+    const clinicId = str(d.clinicId);
+    switch (type) {
+      case "LabOrderStatusChanged": return this.onStatus(d, clinicId);
+      case "LabResultReleased": return this.onReleased(d, clinicId);
+      case "LabStructuredResultsShared": return this.onStructured(d, clinicId);
+      case "LabCriticalEscalated": return this.onCritical(d, clinicId);
+      case "LabReportRevoked": return this.onRevoked(d, clinicId);
+    }
+  }
+
+  private notFound(): never {
+    throw new NotFoundException({ message: "Unknown lab order", errorCode: "LAB_ORDER_UNKNOWN" });
+  }
+
+  private async onStatus(d: Record<string, unknown>, clinicId: string | null) {
+    const labOrderId = str(d.orderId);
+    const next = str(d.nextStatus);
+    if (!labOrderId || !next || !STATUS_RANK.concat(["CANCELLED"]).includes(next)) throw new BadRequestException({ message: "orderId and a known nextStatus are required", errorCode: "LAB_EVENT_INVALID" });
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.sourceRef), labOrderId], clinicId);
+    if (!order) this.notFound();
+    if (order.labOrderRef && order.labOrderRef !== labOrderId) throw new ConflictException({ message: "This order is already linked to a different laboratory order", errorCode: "LAB_ORDER_REF_CONFLICT" });
+    const taken = await this.prisma.clinicalOrder.findFirst({ where: { labOrderRef: labOrderId, id: { not: order.id } }, select: { id: true } });
+    if (taken) throw new ConflictException({ message: "That laboratory order id is already linked to another order", errorCode: "LAB_ORDER_REF_CONFLICT" });
+    if (await this.dedupe(order.tenantId, `status:${labOrderId}:${next}`, "LabOrderStatusChanged")) return { applied: false, duplicate: true, type: "LabOrderStatusChanged" };
+    const cur = order.labStatus;
+    const regress = cur !== null && next !== "CANCELLED" && (cur === "CANCELLED" || STATUS_RANK.indexOf(next) < STATUS_RANK.indexOf(cur));
+    const data: Prisma.ClinicalOrderUpdateInput = { labOrderRef: labOrderId.slice(0, 120) };
+    if (str(d.orderNumber, 60)) data.labOrderNumber = str(d.orderNumber, 60);
+    if (!regress) { data.labStatus = next; data.labStatusAt = new Date(); }
+    if (!regress && order.status === ClinicalOrderStatus.ORDERED && next !== "DRAFT" && next !== "CANCELLED") data.status = ClinicalOrderStatus.IN_PROGRESS;
+    await this.prisma.clinicalOrder.update({ where: { id: order.id }, data });
+    return { applied: !regress, type: "LabOrderStatusChanged" };
+  }
+
+  private async onReleased(d: Record<string, unknown>, clinicId: string | null) {
+    const reportId = str(d.reportId);
+    const version = Math.trunc(num(d.reportVersion) ?? 0);
+    if (!reportId || version < 1) throw new BadRequestException({ message: "reportId and reportVersion are required", errorCode: "LAB_EVENT_INVALID" });
+    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    if (!order) this.notFound();
+    if (await this.dedupe(order.tenantId, `released:${reportId}:${version}`, "LabResultReleased")) return { applied: false, duplicate: true, type: "LabResultReleased" };
+    const link = str(d.secureLink, 2000);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.labResultImport.upsert({
+        where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } },
+        create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(d.labId), secureLink: link, signedAt: date(d.signedAt) },
+        update: { secureLink: link, signedAt: date(d.signedAt), labId: str(d.labId) },
+      });
+      await tx.clinicalOrder.update({ where: { id: order.id }, data: { status: ClinicalOrderStatus.RESULTS_READY, resultsReadyAt: new Date(), labStatus: "RELEASED", labStatusAt: new Date(), performingLabId: str(d.labId) ?? order.performingLabId } });
+    });
+    await this.notifyDoctor(order, "LAB_RESULT_READY", { orderId: order.id });
+    return { applied: true, type: "LabResultReleased" };
+  }
+
+  private async onStructured(d: Record<string, unknown>, clinicId: string | null) {
+    const reportId = str(d.reportId);
+    const version = Math.trunc(num(d.reportVersion) ?? 0);
+    const items = Array.isArray(d.items) ? (d.items as Record<string, unknown>[]) : [];
+    if (!reportId || version < 1 || !items.length) throw new BadRequestException({ message: "reportId, reportVersion and items are required", errorCode: "LAB_EVENT_INVALID" });
+    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    if (!order) this.notFound();
+    if (await this.dedupe(order.tenantId, `structured:${reportId}:${version}`, "LabStructuredResultsShared")) return { applied: false, duplicate: true, type: "LabStructuredResultsShared" };
+    // values are stored only while the patient's LAB_RESULTS consent is active (the doctor still sees the released report link)
+    const consent = await this.recordShare.consentTokenFor(order.tenantId, order.patientId, RecordShareScope.LAB_RESULTS);
+    const lab = (d.performingLab && typeof d.performingLab === "object" ? (d.performingLab as Record<string, unknown>) : {}) as Record<string, unknown>;
+    const imp = await this.prisma.labResultImport.upsert({
+      where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } },
+      create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(lab.labId), labName: str(lab.name), verifyRef: str(d.verifyRef, 40) },
+      update: { labName: str(lab.name), labId: str(lab.labId), verifyRef: str(d.verifyRef, 40) },
+    });
+    if (imp.status === LabResultImportStatus.WITHDRAWN) return { applied: false, type: "LabStructuredResultsShared" };
+    if (!consent) {
+      await this.audit.recordEvent({ tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, action: "LAB_STRUCTURED_RESULTS_WITHHELD_NO_CONSENT", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version } });
+      return { applied: false, type: "LabStructuredResultsShared" };
+    }
+    const collectedAt = date(d.collectedAt);
+    const releasedAt = date(d.releasedAt);
+    const rows = items.slice(0, 500).flatMap((it) => {
+      const analyteName = str(it.analyteName);
+      if (!analyteName) return [];
+      const value = it.value;
+      const numeric = typeof value === "number" ? value : typeof value === "string" && it.valueType === "NUMERIC" && Number.isFinite(Number(value)) ? Number(value) : null;
+      const unit = str(it.unit, 40);
+      const method = str(it.method, 120);
+      return [{
+        tenantId: order.tenantId, importId: imp.id, patientId: order.patientId, orderId: order.id,
+        analyteKey: analyteKeyOf({ loincNum: str(it.loincNum, 16), testCode: str(it.testCode, 64), analyteName }),
+        testCode: str(it.testCode, 64), loincNum: str(it.loincNum, 16), analyteName, valueType: str(it.valueType, 20) ?? "TEXT",
+        valueNum: numeric, valueText: typeof value === "string" ? value.slice(0, 2000) : numeric !== null ? String(numeric) : null,
+        unit, normUnit: normUnit(unit), unitFamily: unitFamily(unit), refLow: num(it.refLow), refHigh: num(it.refHigh), refText: str(it.refText), flag: str(it.flag, 20),
+        method, normMethod: normMethod(method), performingLabId: str(lab.labId), collectedAt, releasedAt,
+      }];
+    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.labResultValue.deleteMany({ where: { importId: imp.id } });
+      await tx.labResultValue.createMany({ data: rows });
+      await tx.labResultImport.update({ where: { id: imp.id }, data: { structuredReceivedAt: new Date() } });
+    });
+    return { applied: true, type: "LabStructuredResultsShared" };
+  }
+
+  private async onCritical(d: Record<string, unknown>, clinicId: string | null) {
+    const alertId = str(d.alertId);
+    const level = Math.trunc(num(d.level) ?? 0);
+    if (!alertId || level < 1) throw new BadRequestException({ message: "alertId and level are required", errorCode: "LAB_EVENT_INVALID" });
+    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    if (!order) this.notFound(); // the event carries no values; without an order we cannot place it with a doctor
+    if (await this.dedupe(order.tenantId, `critical:${alertId}:${level}`, "LabCriticalEscalated")) return { applied: false, duplicate: true, type: "LabCriticalEscalated" };
+    const existing = await this.prisma.labCriticalAlert.findUnique({ where: { tenantId_alertId: { tenantId: order.tenantId, alertId } } });
+    if (existing) {
+      await this.prisma.labCriticalAlert.update({ where: { id: existing.id }, data: { level: Math.max(existing.level, level) } });
+    } else {
+      await this.prisma.labCriticalAlert.create({ data: { tenantId: order.tenantId, alertId, orderId: str(d.orderId), clinicalOrderId: order.id, patientId: order.patientId, clinicId: order.clinicId, level } });
+    }
+    if (!existing || existing.status === LabCriticalAckStatus.OPEN) await this.notifyDoctor(order, "LAB_CRITICAL_ESCALATED", { orderId: order.id, alertId, level });
+    return { applied: true, type: "LabCriticalEscalated" };
+  }
+
+  private async onRevoked(d: Record<string, unknown>, clinicId: string | null) {
+    const reportId = str(d.reportId);
+    const version = Math.trunc(num(d.reportVersion) ?? 0);
+    if (!reportId || version < 1 || !str(d.revokedAt)) throw new BadRequestException({ message: "reportId, reportVersion and revokedAt are required", errorCode: "LAB_EVENT_INVALID" });
+    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    if (!order) this.notFound();
+    if (await this.dedupe(order.tenantId, `revoked:${reportId}:${version}`, "LabReportRevoked")) return { applied: false, duplicate: true, type: "LabReportRevoked" };
+    const revokedAt = date(d.revokedAt) ?? new Date();
+    const reason = str(d.reasonCode, 40) ?? "OTHER";
+    await this.prisma.$transaction(async (tx) => {
+      // never deleted: the import is marked WITHDRAWN (created as withdrawn when the revocation arrives before the release)
+      const imp = await tx.labResultImport.upsert({
+        where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } },
+        create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(d.labId), status: LabResultImportStatus.WITHDRAWN, withdrawnAt: revokedAt, withdrawReasonCode: reason },
+        update: { status: LabResultImportStatus.WITHDRAWN, withdrawnAt: revokedAt, withdrawReasonCode: reason },
+      });
+      await tx.labResultValue.updateMany({ where: { importId: imp.id }, data: { withdrawn: true } });
+      const active = await tx.labResultImport.count({ where: { tenantId: order.tenantId, orderId: order.id, status: LabResultImportStatus.ACTIVE } });
+      if (!active && order.status === ClinicalOrderStatus.RESULTS_READY) await tx.clinicalOrder.update({ where: { id: order.id }, data: { status: ClinicalOrderStatus.IN_PROGRESS } });
+      await tx.auditLog.create({ data: { tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, patientId: order.patientId, action: "LAB_REPORT_WITHDRAWN", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version, reasonCode: reason } } });
+    });
+    await this.notifyDoctor(order, "LAB_REPORT_REVOKED", { orderId: order.id, reportId });
+    return { applied: true, type: "LabReportRevoked" };
+  }
+
+  private async notifyDoctor(order: { id: string; tenantId: string; createdByUserId: string | null; encounterId: string | null }, template: "LAB_RESULT_READY" | "LAB_CRITICAL_ESCALATED" | "LAB_REPORT_REVOKED", data: Record<string, unknown>) {
+    if (!this.push) return;
+    try {
+      const doc = order.createdByUserId ?? (order.encounterId ? (await this.prisma.encounter.findFirst({ where: { id: order.encounterId }, select: { clinicianId: true } }))?.clinicianId : undefined);
+      if (doc) await this.push.notifyUsers(order.tenantId, [doc], template, data);
+    } catch (e) {
+      this.log.warn(`doctor notification skipped: ${(e as Error).message}`);
+    }
+  }
+
+  /** Kiorex feed of laboratories a doctor may choose (verification comes from Kiorex only). */
+  async upsertDirectory(body: { labs: { labId: string; name: string; nameAr?: string; city?: string; verifiedByKiorex?: boolean; acceptsHome?: boolean; active?: boolean }[] }) {
+    const labs = Array.isArray(body?.labs) ? body.labs.slice(0, 500) : [];
+    for (const l of labs) {
+      if (!l?.labId || !l?.name) throw new BadRequestException({ message: "labId and name are required", errorCode: "LAB_DIRECTORY_INVALID" });
+      const data = { name: l.name.slice(0, 200), nameAr: l.nameAr?.slice(0, 200) ?? null, city: l.city?.slice(0, 80) ?? null, verifiedByKiorex: l.verifiedByKiorex === true, acceptsHome: l.acceptsHome === true, active: l.active !== false };
+      await this.prisma.labDirectoryEntry.upsert({ where: { labId: l.labId }, create: { labId: l.labId, ...data }, update: data });
+    }
+    return { upserted: labs.length };
+  }
+
+  // ── doctor reads ────────────────────────────────────────────────────────────────
+  async patientResults(tenantId: string, patientId: string) {
+    const patient = await this.prisma.patient.findFirst({ where: { id: patientId, tenantId }, select: { id: true } });
+    if (!patient) throw new NotFoundException("Patient not found");
+    return this.prisma.labResultImport.findMany({
+      where: { tenantId, patientId },
+      orderBy: { receivedAt: "desc" },
+      include: { values: { orderBy: { analyteName: "asc" } }, order: { select: { id: true, labOrderNumber: true, performingLabName: true } } },
+      take: 100,
+    });
+  }
+
+  /** Analytes this patient has numeric values for, with how many comparable series each has. */
+  async analytes(tenantId: string, patientId: string) {
+    const rows = await this.prisma.labResultValue.findMany({ where: { tenantId, patientId, withdrawn: false, valueNum: { not: null } }, select: { analyteKey: true, analyteName: true } });
+    const m = new Map<string, { analyteKey: string; analyteName: string; count: number }>();
+    for (const r of rows) {
+      const e = m.get(r.analyteKey) ?? { analyteKey: r.analyteKey, analyteName: r.analyteName, count: 0 };
+      e.count++;
+      m.set(r.analyteKey, e);
+    }
+    return [...m.values()].sort((a, b) => a.analyteName.localeCompare(b.analyteName));
+  }
+
+  /** Trend for one analyte. Only values from active reports, only the newest version of each report, and only like with like (same unit and method). */
+  async trend(tenantId: string, patientId: string, analyteKey: string) {
+    const rows = await this.prisma.labResultValue.findMany({ where: { tenantId, patientId, analyteKey, withdrawn: false }, include: { import: { select: { reportId: true, reportVersion: true, status: true } } } });
+    const newest = new Map<string, number>();
+    const all = await this.prisma.labResultImport.findMany({ where: { tenantId, patientId, status: LabResultImportStatus.ACTIVE }, select: { reportId: true, reportVersion: true } });
+    for (const i of all) newest.set(i.reportId, Math.max(newest.get(i.reportId) ?? 0, i.reportVersion));
+    const live = rows.filter((r) => r.import.status === LabResultImportStatus.ACTIVE && newest.get(r.import.reportId) === r.import.reportVersion);
+    return buildTrend(
+      live.map((r) => ({
+        analyteKey: r.analyteKey, analyteName: r.analyteName, valueNum: r.valueNum === null ? null : Number(r.valueNum), valueText: r.valueText, unit: r.unit, method: r.method, collectedAt: r.collectedAt, releasedAt: r.releasedAt,
+        flag: r.flag, refLow: r.refLow === null ? null : Number(r.refLow), refHigh: r.refHigh === null ? null : Number(r.refHigh), performingLabId: r.performingLabId, reportId: r.import.reportId,
+      })),
+    );
+  }
+
+  // ── critical acknowledgement ────────────────────────────────────────────────────
+  async listCritical(tenantId: string, user: JwtUser, status?: "OPEN" | "ACKNOWLEDGED") {
+    const rows = await this.prisma.labCriticalAlert.findMany({ where: { tenantId, ...(status ? { status } : {}) }, orderBy: [{ status: "asc" }, { escalatedAt: "desc" }], take: 200 });
+    const orderIds = rows.map((r) => r.clinicalOrderId).filter((x): x is string => Boolean(x));
+    const orders = await this.prisma.clinicalOrder.findMany({ where: { tenantId, id: { in: orderIds } }, select: { id: true, createdByUserId: true, patient: { select: { id: true, firstNameEn: true, lastNameEn: true } }, items: { select: { nameEn: true } } } });
+    const byId = new Map(orders.map((o) => [o.id, o]));
+    return rows.map((r) => {
+      const o = r.clinicalOrderId ? byId.get(r.clinicalOrderId) : undefined;
+      return { ...r, patient: o?.patient ?? null, tests: o?.items.map((i) => i.nameEn) ?? [], mine: o?.createdByUserId === user.userId };
+    });
+  }
+
+  /** The doctor records that they have seen the critical result. Idempotent: the first acknowledgement stands. */
+  async acknowledgeCritical(tenantId: string, user: JwtUser, id: string, note?: string) {
+    const alert = await this.prisma.labCriticalAlert.findFirst({ where: { id, tenantId } });
+    if (!alert) throw new NotFoundException("Critical alert not found");
+    if (alert.status === LabCriticalAckStatus.ACKNOWLEDGED) return { acknowledged: true, alreadyAcknowledged: true, acknowledgedAt: alert.acknowledgedAt };
+    const text = note?.trim();
+    if (text && text.length > 500) throw new BadRequestException({ message: "The note is limited to 500 characters", errorCode: "LAB_ACK_NOTE_LENGTH" });
+    const now = new Date();
+    // contracts 1.18.0: the acknowledgement and the LabCriticalAcknowledged event are one transaction, so the lab is told exactly once per acknowledgement (ids, who, when, channel; never values or the note)
+    const res = await this.prisma.$transaction(async (tx) => {
+      const r = await tx.labCriticalAlert.updateMany({ where: { id, tenantId, status: LabCriticalAckStatus.OPEN }, data: { status: LabCriticalAckStatus.ACKNOWLEDGED, acknowledgedAt: now, acknowledgedByUserId: user.userId, acknowledgementNote: text || null } });
+      if (r.count === 1 && alert.clinicId) {
+        await this.outbox.enqueueEvent({ tenantId, type: OUTBOX_EVENT.LAB_CRITICAL_ACKNOWLEDGED, aggregateType: "CriticalAlert", aggregateId: alert.alertId, payload: { alertId: alert.alertId, orderId: alert.orderId ?? null, labOrderId: alert.clinicalOrderId ?? null, clinicId: alert.clinicId, acknowledgedBy: { id: user.userId, role: "DOCTOR" }, acknowledgedAt: now.toISOString(), channel: "CLINIC_UI" } }, tx);
+      }
+      return r;
+    });
+    if (res.count === 0) return { acknowledged: true, alreadyAcknowledged: true, acknowledgedAt: alert.acknowledgedAt };
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: alert.clinicId, action: "LAB_CRITICAL_ACKNOWLEDGED", resource: "LabCriticalAlert", resourceId: alert.id, metadata: { alertId: alert.alertId, orderId: alert.clinicalOrderId, level: alert.level } });
+    return { acknowledged: true, alreadyAcknowledged: false, acknowledgedAt: now };
+  }
+
+  // ── follow-up ───────────────────────────────────────────────────────────────────
+  /** Link an appointment the doctor booked (through the normal appointment API) to a received report as its follow-up. */
+  async linkFollowUp(tenantId: string, user: JwtUser, importId: string, appointmentId: string) {
+    const imp = await this.prisma.labResultImport.findFirst({ where: { id: importId, tenantId } });
+    if (!imp) throw new NotFoundException("Result not found");
+    if (imp.status === LabResultImportStatus.WITHDRAWN) throw new ConflictException({ message: "This report was withdrawn by the laboratory", errorCode: "LAB_REPORT_WITHDRAWN" });
+    const appt = await this.prisma.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { id: true, patientId: true, clinicId: true } });
+    if (!appt || appt.patientId !== imp.patientId) throw new ForbiddenException({ message: "The appointment must belong to the same patient", errorCode: "LAB_FOLLOWUP_PATIENT_MISMATCH" });
+    await this.prisma.labResultImport.update({ where: { id: imp.id }, data: { followUpAppointmentId: appt.id, acknowledgedAt: imp.acknowledgedAt ?? new Date(), acknowledgedByUserId: imp.acknowledgedByUserId ?? user.userId } });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: appt.clinicId, action: "LAB_RESULT_FOLLOWUP_LINKED", resource: "LabResultImport", resourceId: imp.id, metadata: { appointmentId: appt.id, orderId: imp.orderId } });
+    return { linked: true, appointmentId: appt.id };
+  }
+}

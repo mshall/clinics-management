@@ -34,6 +34,8 @@ import { PublicBookingPageController } from "./public-booking-page.controller";
 import { HomeVisitsModule } from "../home-visits/home-visits.module";
 import { NurseModule } from "../nurse/nurse.module";
 import { RecordShareModule } from "./record-share.module";
+import { LabOrdersModule } from "../clinical/lab-orders.module";
+import { MarketplaceLabEventsController } from "./marketplace-lab-events.controller";
 import { SlotCapacityService } from "./slot-capacity.service";
 import { MarketplaceWaitlistService } from "./marketplace-waitlist.service";
 import { KiorexImportController } from "./kiorex-import.controller";
@@ -74,6 +76,7 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     PromotionsModule,
     BillingModule,
     RecordShareModule,
+    LabOrdersModule,
     KiorexModule,
     MarketsModule,
     ProviderLinkCoreModule,
@@ -84,6 +87,7 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
   ],
   controllers: [
     MarketplaceController,
+    MarketplaceLabEventsController,
     MarketplaceReferralLinksController,
     MarketplaceStaffPhoneMatchController,
     MarketplaceProviderVerificationController,

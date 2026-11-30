@@ -9,7 +9,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/Users/postgres/bin:$PATH"
-DB=kiorly_e2e_erx
+# Overridable so two private stacks (e.g. eRx and Lab specs) can run side by side: E2E_DB, E2E_API_PORT, E2E_WEB_PORT, E2E_NURSE_PORT, E2E_FLAGS_PORT.
+DB="${E2E_DB:-kiorly_e2e_erx}"
+API_PORT="${E2E_API_PORT:-3041}"
+WEB_PORT="${E2E_WEB_PORT:-5241}"
+NURSE_PORT="${E2E_NURSE_PORT:-5285}"
+FLAGS_PORT="${E2E_FLAGS_PORT:-4141}"
 export DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5433/$DB?schema=public"
 export NODE_ENV=development
 if ! psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -tAc "select 1 from pg_database where datname='$DB'" | grep -q 1; then
@@ -17,9 +22,9 @@ if ! psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -tAc "select 1 from pg_da
   (cd apps/api && npx prisma migrate deploy && PRISMA_SEED_ENSURE_DEMO_PASSWORDS=true npm run db:seed && npm run db:seed:nurse)
 fi
 (cd apps/api && npx prisma migrate deploy >/dev/null && npm run build >/dev/null)
-(cd apps/web && NURSE_E2E_FLAGS_PORT=4141 NURSE_E2E_LOCKED_FLAGS= npx tsx e2e/support/nurse-flag-snapshot-server.ts) &
+(cd apps/web && NURSE_E2E_FLAGS_PORT=$FLAGS_PORT NURSE_E2E_LOCKED_FLAGS= npx tsx e2e/support/nurse-flag-snapshot-server.ts) &
 sleep 2
-(cd apps/api && PORT=3041 API_PORT=3041 APP_WEB_URL=http://localhost:5241 KIOREX_CONTROL_PLANE_URL=http://127.0.0.1:4141 KIOREX_FLAGS_SECRET=e2e_flags_secret KIOREX_FLAGS_POLL_MS=1000 node --enable-source-maps dist/src/main.js) &
-(cd apps/web && API_PROXY_TARGET=http://127.0.0.1:3041 VITE_DEV_API_PORT=3041 npx vite --port 5241 --strictPort --host localhost) &
-(cd apps/web && API_PROXY_TARGET=http://127.0.0.1:3041 VITE_DEV_API_PORT=3041 npx vite --port 5285 --strictPort --host localhost) &
+(cd apps/api && PORT=$API_PORT API_PORT=$API_PORT APP_WEB_URL=http://localhost:$WEB_PORT KIOREX_CONTROL_PLANE_URL=http://127.0.0.1:$FLAGS_PORT KIOREX_FLAGS_SECRET=e2e_flags_secret KIOREX_FLAGS_POLL_MS=1000 node --enable-source-maps dist/src/main.js) &
+(cd apps/web && API_PROXY_TARGET=http://127.0.0.1:$API_PORT VITE_DEV_API_PORT=$API_PORT npx vite --port $WEB_PORT --strictPort --host localhost) &
+(cd apps/web && API_PROXY_TARGET=http://127.0.0.1:$API_PORT VITE_DEV_API_PORT=$API_PORT npx vite --port $NURSE_PORT --strictPort --host localhost) &
 wait

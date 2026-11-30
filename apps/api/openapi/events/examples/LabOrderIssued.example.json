@@ -1,0 +1,31 @@
+{
+  "eventId": "01JF3ZEVTLABORDER",
+  "type": "LabOrderIssued",
+  "aggregateType": "LabOrderDocument",
+  "aggregateId": "lo_01JF3ZK000",
+  "target": "KIOREX",
+  "occurredAt": "2027-03-04T09:12:44.000Z",
+  "data": {
+    "labOrderId": "lo_01JF3ZK000",
+    "issuerKind": "KIORLY_CLINIC",
+    "encounterId": "enc_01JF3ZB000",
+    "clinicId": "clinic_01JF3Z7ZZZ",
+    "patientRef": "sub_01JF3Z0001",
+    "version": 1,
+    "priority": "ROUTINE",
+    "collectionType": "EITHER",
+    "tests": [
+      {
+        "code": "CBC",
+        "loincNum": "58410-2",
+        "nameEn": "Complete blood count",
+        "specimenType": "Whole blood EDTA"
+      }
+    ],
+    "validUntil": "2027-03-30T09:00:00.000Z",
+    "issuedAt": "2027-03-04T09:00:00.000Z",
+    "digestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "trustLevel": "PLATFORM_ATTESTED",
+    "consentToken": "ct_01JF3ZC111"
+  }
+}

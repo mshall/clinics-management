@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/LabCriticalAcknowledged.schema.json",
+  "title": "LabCriticalAcknowledged",
+  "description": "A doctor acknowledged a critical laboratory result (1.18.0, additive; closes the Lab critical-result loop for ordering clinics). Ids, who, when and channel only, never result values. The Lab stops escalation of the alert when it receives this from the ordering clinic; if the alert cannot be matched the Lab keeps escalating (fail safe). Relay to the Lab may go through Kiorex.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "LabCriticalAcknowledged"
+    },
+    "aggregateType": {
+      "const": "CriticalAlert"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "orderId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Lab order id when known."
+        },
+        "labOrderId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Clinic electronic order id (the sourceRef the Lab holds)."
+        },
+        "reportId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "acknowledgedBy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "role": {
+              "enum": [
+                "DOCTOR",
+                "NURSE",
+                "OTHER"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "acknowledgedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "channel": {
+          "enum": [
+            "CLINIC_UI",
+            "PHONE",
+            "KIOREX_APP",
+            "OTHER"
+          ]
+        },
+        "values": false,
+        "results": false
+      },
+      "required": [
+        "alertId",
+        "clinicId",
+        "acknowledgedBy",
+        "acknowledgedAt",
+        "channel"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}
