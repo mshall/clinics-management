@@ -48,6 +48,21 @@ export const OUTBOX_EVENT = {
   PROVIDER_VERIFICATION_UPDATE_REQUESTED: "ProviderVerificationUpdateRequested",
   /** GRW-P4-C (unreleased contracts 1.14.0 set): a provider referred a company to Kiorex as an enterprise lead. Company data only; no reward or fee share. */
   CORPORATE_LEAD_REFERRED: "CorporateLeadReferred",
+  /** Patient identity programme (contracts 1.21.0): minimal-PII events, opaque ids and closed codes only; aggregateType PatientIdentity. */
+  PATIENT_REGISTRATION_STARTED: "PatientRegistrationStarted",
+  PATIENT_REGISTRATION_COMPLETED: "PatientRegistrationCompleted",
+  PATIENT_REGISTRATION_FAILED: "PatientRegistrationFailed",
+  PATIENT_IDENTITY_CREATED: "PatientIdentityCreated",
+  PATIENT_IDENTITY_VERIFIED: "PatientIdentityVerified",
+  PATIENT_IDENTITY_MATCHED: "PatientIdentityMatched",
+  PATIENT_IDENTITY_CONFLICT_DETECTED: "PatientIdentityConflictDetected",
+  PATIENT_PROFILE_UPDATED: "PatientProfileUpdated",
+  PATIENT_RECORD_LINKED: "PatientRecordLinked",
+  PATIENT_IDENTITY_MERGED: "PatientIdentityMerged",
+  PATIENT_CONSENT_GRANTED: "PatientConsentGranted",
+  PATIENT_CONSENT_REVOKED: "PatientConsentRevoked",
+  PATIENT_RELATIONSHIP_CREATED: "PatientRelationshipCreated",
+  PATIENT_MIGRATION_COMPLETED: "PatientMigrationCompleted",
 } as const;
 
 export type OutboxEventType = (typeof OUTBOX_EVENT)[keyof typeof OUTBOX_EVENT];

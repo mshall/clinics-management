@@ -1,0 +1,20 @@
+{
+  "eventId": "01JF3ZEVTPATIENTI",
+  "type": "PatientIdentityConflictDetected",
+  "aggregateType": "PatientIdentity",
+  "aggregateId": "pat_01JF6P3000",
+  "target": "KIOREX",
+  "occurredAt": "2027-03-04T09:12:44.000Z",
+  "data": {
+    "patientId": "pat_01JF6P3000",
+    "otherPatientId": "pat_01JF6P3001",
+    "conflictCodes": [
+      "NID_MISMATCH"
+    ],
+    "eventVersion": 1,
+    "tenantId": "tenant_01JF6P0000",
+    "correlationId": "corr_01JF6P0001",
+    "aggregateType": "PatientIdentity",
+    "aggregateId": "pat_01JF6P3000"
+  }
+}

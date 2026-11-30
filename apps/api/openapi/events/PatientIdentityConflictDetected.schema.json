@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/PatientIdentityConflictDetected.schema.json",
+  "title": "PatientIdentityConflictDetected",
+  "description": "A conflict between two patient identities was detected; closed conflict codes only (1.21.0, additive). Minimal PII: opaque ids, closed codes, counts and timestamps only; never a name, phone, national id, date of birth, address, e-mail or free text. Consumers look the person up by opaque id through an authorised API.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "PatientIdentityConflictDetected"
+    },
+    "aggregateType": {
+      "const": "PatientIdentity"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "otherPatientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "conflictCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 64
+        },
+        "eventVersion": {
+          "const": 1,
+          "description": "Engine event version (additive, 1.21.0)."
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "correlationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "patientId",
+        "otherPatientId",
+        "conflictCodes",
+        "eventVersion",
+        "tenantId",
+        "correlationId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

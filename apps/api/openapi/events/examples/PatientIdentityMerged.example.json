@@ -1,0 +1,18 @@
+{
+  "eventId": "01JF3ZEVTPATIENTI",
+  "type": "PatientIdentityMerged",
+  "aggregateType": "PatientIdentity",
+  "aggregateId": "pat_01JF6P3000",
+  "target": "KIOREX",
+  "occurredAt": "2027-03-04T09:12:44.000Z",
+  "data": {
+    "survivorPatientId": "pat_01JF6P3000",
+    "mergedPatientId": "pat_01JF6P3001",
+    "mergeId": "mrg_01JF6P5000",
+    "eventVersion": 1,
+    "tenantId": "tenant_01JF6P0000",
+    "correlationId": "corr_01JF6P0001",
+    "aggregateType": "PatientIdentity",
+    "aggregateId": "pat_01JF6P3000"
+  }
+}
