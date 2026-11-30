@@ -24,6 +24,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import type { CreateTenantUserDto } from "./dto/create-tenant-user.dto";
 import type { PlatformPatchTenantUserDto } from "./dto/platform-patch-tenant-user.dto";
 import { tenantLinkedToKiorex } from "../auth/sign-in-config";
+import { assertValiditySetting, resolveRxValidity } from "../clinical/erx-policy";
 import { effectiveOrgDefault, parseSignInMethod } from "../auth/sign-in-default";
 import type { PatchTenantSettingsDto } from "./dto/patch-tenant-settings.dto";
 import { isBaseCurrency } from "../common/base-currencies";
@@ -883,6 +884,28 @@ export class AdminService {
       });
     }
     return this.getSignInDefault(tenantId);
+  }
+
+  /** eRx validity: what the organisation set, the market setting, and what applies now (org, then market, then the 14 day default). */
+  async getErxSettings(tenantId: string) {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { erxValidityDays: true, market: { select: { clinicalConfig: true } } } });
+    if (!t) throw new NotFoundException("Tenant not found");
+    const eff = resolveRxValidity({ orgDays: t.erxValidityDays, clinicalConfig: t.market?.clinicalConfig });
+    return { erxValidityDays: t.erxValidityDays, effectiveValidityDays: eff.days, effectiveSource: eff.source, minDays: 1, maxDays: 90, defaultDays: 14 };
+  }
+
+  /** Org admin / org ops: set (1 to 90) or clear (null = follow the market, then the default) the prescription validity. Audited. */
+  async setErxValidity(tenantId: string, user: import("../auth/jwt-user").JwtUser, raw: unknown) {
+    const next = raw === null ? null : assertValiditySetting(raw);
+    const before = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { erxValidityDays: true } });
+    if (!before) throw new NotFoundException("Tenant not found");
+    if (before.erxValidityDays !== next) {
+      await this.prisma.tenant.update({ where: { id: tenantId }, data: { erxValidityDays: next } });
+      await this.prisma.auditLog.create({
+        data: { tenantId, actorId: user.userId, action: "ERX_VALIDITY_CHANGED", resource: "tenant", resourceId: tenantId, metadata: { setting: "erx.validity_days", from: before.erxValidityDays, to: next, by: "ORG" } },
+      });
+    }
+    return this.getErxSettings(tenantId);
   }
 
   async setFeatureFlag(key: string, enabled: boolean) {

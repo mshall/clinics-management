@@ -15,7 +15,7 @@ import { MessagingConsentService } from "../patients/messaging-consent.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { UsageMeterService } from "../usage/usage-meter.service";
-import { snapshotIntegrityOk } from "./rx-snapshot";
+import { loadSnapshotSource, snapshotIntegrityOk } from "./rx-snapshot";
 import { RxShareService } from "./rx-share.service";
 import { RxVerifyRateLimitGuard, RxVerifyThrottle, rxAccessLog, type RxAccessEntry } from "./rx-verify-throttle";
 import { clearRateLimitStore } from "../common/rate-limit";
@@ -205,6 +205,31 @@ describe("ERX P0 (clinic): snapshot, revocation, prescriber gate, public verify 
     assert.equal((await rx().cancel(tenantId, id, doc, "again please")).alreadyCancelled, true);
   });
 
+  it("settings: org validity changes the snapshot window (default 14), clearing it falls back, and the trust gate fails closed only when enforced", async () => {
+    await setGate("OFF");
+    const prior = (await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } })).erxValidityDays;
+    try {
+      await prisma.tenant.update({ where: { id: tenantId }, data: { erxValidityDays: null } });
+      const a = await newVisit();
+      await encounters().finalize(tenantId, doc, a);
+      let src = await loadSnapshotSource(prisma, tenantId, a);
+      assert.equal(src?.validityDays, 14, "no org or market setting: product default 14");
+      await prisma.tenant.update({ where: { id: tenantId }, data: { erxValidityDays: 5 } });
+      src = await loadSnapshotSource(prisma, tenantId, a);
+      assert.equal(src?.validityDays, 5, "org setting wins");
+      const prevEnforce = process.env.ERX_TRUST_ENFORCE;
+      process.env.ERX_TRUST_ENFORCE = "true";
+      try {
+        const b = await newVisit();
+        await assert.rejects(() => encounters().finalize(tenantId, doc, b), (e: unknown) => JSON.stringify((e as { getResponse?: () => unknown }).getResponse?.()).includes("ERX_TRUST_LEVEL_TOO_LOW"));
+      } finally {
+        if (prevEnforce === undefined) delete process.env.ERX_TRUST_ENFORCE; else process.env.ERX_TRUST_ENFORCE = prevEnforce;
+      }
+    } finally {
+      await prisma.tenant.update({ where: { id: tenantId }, data: { erxValidityDays: prior } });
+    }
+  });
+
   it("legacy signed visit (no snapshot) is frozen lazily as UNSIGNED_LEGACY, never labelled verified", async () => {
     const id = await newVisit({ signed: true });
     assert.equal(await prisma.prescriptionSnapshot.count({ where: { encounterId: id } }), 0);
@@ -237,7 +262,8 @@ describe("ERX P0 (clinic): snapshot, revocation, prescriber gate, public verify 
     assert.equal(e1.prescriber.licenceVerified, true);
     assert.equal(e1.prescriber.name, "Dr Erx Test");
     assert.equal(e1.prescriber.facility.id, clinicId);
-    assert.equal(e1.validUntil, undefined, "no validity invented");
+    assert.ok(e1.validUntil, "the 14 day default validity is always sent (founder 30 Nov 2026)");
+    if (e1.issuedAt) assert.equal(Math.round((new Date(e1.validUntil).getTime() - new Date(e1.issuedAt).getTime()) / 86_400_000), 14);
     const byName = Object.fromEntries(e1.items.map((i: any) => [i.drugName, i]));
     assert.deepEqual([byName["Panadol 500mg"].quantity, byName["Panadol 500mg"].quantitySource, byName["Panadol 500mg"].refills], [21, "PRESCRIBER", 2]);
     assert.equal(byName["Brufen 400"].quantitySource, "UNSPECIFIED");

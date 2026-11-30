@@ -1317,6 +1317,8 @@ model Tenant {
   providerSettings                   Json                                @default("{}")
   /// ERX P0-2 — 'erx.require_verified_prescriber': OFF (existing organisations), WARN (audit + non-blocking warning) or ENFORCE (403 PRACTITIONER_NOT_VERIFIED).
   erxRequireVerifiedPrescriber       ErxPrescriberGate                   @default(OFF)
+  /// Prescription validity in days set by the organisation (org admin / org ops). null = use the market setting, then the product default (14). Bounds 1 to 90.
+  erxValidityDays                    Int?
   /// L-P1-1 — 'lab_orders.require_verified_prescriber': fail-closed (ENFORCE) for every organisation, including existing ones; the electronic lab order is a new path so nothing existing is affected.
   labOrderRequireVerifiedPrescriber  ErxPrescriberGate                   @default(ENFORCE)
   labOrderSnapshots                  LabOrderSnapshot[]

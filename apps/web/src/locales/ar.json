@@ -3593,7 +3593,18 @@
     "signinLinked": "مرتبطة بكيوريكس",
     "signinNotLinked": "غير مرتبطة بكيوريكس",
     "signinSaved": "تم حفظ طريقة تسجيل الدخول الافتراضية",
-    "signinOwnerOnly": "يمكن لمالك المنشأة أو أحد المسؤولين فقط تغيير هذا."
+    "signinOwnerOnly": "يمكن لمالك المنشأة أو أحد المسؤولين فقط تغيير هذا.",
+    "erxValidityTitle": "مدة صلاحية الوصفة",
+    "erxValidityHint": "عدد الأيام التي يمكن خلالها صرف الوصفة الموقّعة، من {{min}} إلى {{max}}. اتركه فارغًا لاتباع إعداد السوق ثم الافتراضي (14 يومًا).",
+    "erxValidityLabel": "الصلاحية (بالأيام)",
+    "erxValidityInvalid": "أدخل عددًا صحيحًا من {{min}} إلى {{max}}، أو اتركه فارغًا.",
+    "erxValidityEffective": "المطبّق الآن: {{days}} يومًا ({{source}})",
+    "erxValiditySaved": "تم حفظ مدة صلاحية الوصفة",
+    "erxValiditySource": {
+      "ORG": "محددة من مؤسستك",
+      "MARKET": "إعداد السوق",
+      "DEFAULT": "افتراضي"
+    }
   },
   "pagination": {
     "showing": "{{from}}–{{to}} من {{total}}",

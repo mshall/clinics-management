@@ -52,6 +52,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { FrontDeskFlowService } from "../front-desk/front-desk-flow.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { applyPrescriberGate, type ErxWarning } from "../clinical/erx-prescriber-gate";
+import { assertRxTrust, erxTrustEnforced } from "../clinical/erx-policy";
 import { loadSnapshotSource, supersedeOnAmend, writeSnapshot } from "../clinical/rx-snapshot";
 import { enqueueRxLifecycleEvent, prescriptionSupersededData, rxPrescriptionId } from "../clinical/rx-lifecycle-events";
 import { PatientsService } from "../patients/patients.service";
@@ -1204,6 +1205,11 @@ export class EncountersService {
         { prisma: this.prisma, audit: this.audit },
         { tenantId, clinicId: enc.clinicId, encounterId, prescriberUserId: viewer.userId, actorId: viewer.userId, action: "SIGN" },
       );
+      // D-1 (30 Nov 2026): minimum signature trust level per market, fail closed. Off unless ERX_TRUST_ENFORCE is set (no key exists yet), so no extra query by default.
+      if (erxTrustEnforced()) {
+        const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { market: { select: { code: true, clinicalConfig: true } } } });
+        assertRxTrust({ clinicalConfig: t?.market?.clinicalConfig, market: t?.market?.code ?? null, drugClass: "STANDARD" });
+      }
     }
     const finalizedAt = new Date();
 

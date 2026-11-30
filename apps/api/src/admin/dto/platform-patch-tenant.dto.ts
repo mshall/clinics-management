@@ -11,6 +11,10 @@ function trimOptionalString(value: unknown): string | undefined {
 }
 
 export class PlatformPatchTenantDto {
+  @ApiPropertyOptional({ description: "Organisation prescription validity in days (1 to 90); null clears it so the market setting, then the 14 day default, applies" })
+  @IsOptional()
+  erxValidityDays?: number | null;
+
   @ApiPropertyOptional({ enum: ["OFF", "WARN", "ENFORCE"], description: "erx.require_verified_prescriber: OFF (existing orgs), WARN (audit + warning), ENFORCE (403 PRACTITIONER_NOT_VERIFIED)" })
   @IsOptional()
   @IsIn(["OFF", "WARN", "ENFORCE"])
