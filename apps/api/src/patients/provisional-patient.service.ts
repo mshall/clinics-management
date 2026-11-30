@@ -1,19 +1,27 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { Gender, PatientAcquisitionChannel } from "@prisma/client";
 import { normalizePhoneToE164 } from "../common/phone-e164";
 import { PrismaService } from "../prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
+import { STAFF_SHARED_PHONE_CONFIRMED } from "../patient-identity/identity-core";
+import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-override";
 import { MIN_PHONE_DIGITS, normalizePhoneDigits } from "./patient-phone";
 import type { ProvisionalPatientDto } from "../appointments/dto/provisional-patient.dto";
 import type { PatientPhoneConflictPatientDto } from "./dto/patient-phone-conflict.dto";
 
 @Injectable()
 export class ProvisionalPatientService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly audit?: AuditService,
+  ) {}
 
   /**
    * Create a provisional chart (profileComplete=false) for first-time booking.
    * If the phone already belongs to a patient in this org, reject with PHONE_IN_USE
    * so the client can show the existing chart and book against that patient instead.
+   * `sharedPhoneConfirmed: true` (staff say this is a DIFFERENT person on a household phone) lets the chart be created only when the existing
+   * chart's name does not agree with the new one; the override is recorded for duplicate review.
    */
   async resolveOrCreateProvisional(
     tenantId: string,
@@ -32,15 +40,20 @@ export class ProvisionalPatientService {
     const e164 = normalizePhoneToE164(phoneRaw) ?? phoneRaw;
     const firstNameAr = (input.firstNameAr?.trim() || firstNameEn).trim();
     const lastNameAr = (input.lastNameAr?.trim() || lastNameEn).trim();
+    const overridden: { id: string | null } = { id: null };
     const created = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`patient-phone:${tenantId}:${normalizePhoneDigits(e164)}`}))`;
       const existing = await this.findConflictByPhone(tenantId, phoneRaw);
       if (existing) {
-        throw new BadRequestException({
-          message: "phone already in use",
-          code: "PHONE_IN_USE",
-          existingPatient: existing,
-        });
+        const allowed = input.sharedPhoneConfirmed === true && (await sharedPhoneOverrideAllowed(this.prisma, tenantId, e164, { firstNameEn, lastNameEn, firstNameAr, lastNameAr }));
+        if (!allowed) {
+          throw new BadRequestException({
+            message: "phone already in use",
+            code: "PHONE_IN_USE",
+            existingPatient: existing,
+          });
+        }
+        overridden.id = existing.id;
       }
       const mrn = await this.nextMrn(tenantId);
       return tx.patient.create({
@@ -61,6 +74,17 @@ export class ProvisionalPatientService {
         select: { id: true },
       });
     });
+    if (overridden.id) {
+      await this.audit?.recordEvent({
+        tenantId,
+        actorId: null,
+        clinicId,
+        action: "PATIENT_DUPLICATE_REVIEW_FLAGGED",
+        resource: "Patient",
+        resourceId: created.id,
+        metadata: { reasonCode: STAFF_SHARED_PHONE_CONFIRMED, existingPatientIds: [overridden.id], channel: "STAFF_PROVISIONAL" },
+      });
+    }
     return { patientId: created.id, created: true };
   }
 

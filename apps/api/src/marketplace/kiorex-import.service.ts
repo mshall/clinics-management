@@ -7,6 +7,7 @@ import { AuditService } from "../audit/audit.service";
 import { normalizePhoneToE164 } from "../common/phone-e164";
 import { tenantCreateDefaultsFromMarket } from "../markets/market-tax-pack";
 import { PrismaService } from "../prisma/prisma.service";
+import { givenNamesAgree, isSamePersonOnSharedPhone, sexConflict } from "../patient-identity/identity-core";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
 import { ensureTenantSubscription } from "../subscriptions/subscription-provision";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
@@ -285,7 +286,27 @@ export class KiorexImportService {
 
     // De-duplicate against patients already in the org: national id, else same phone + same first name.
     let dup = nationalId ? await tx.patient.findFirst({ where: { tenantId: org.tenantId, nationalId, deletedAt: null }, select: { id: true } }) : null;
-    if (!dup) dup = await tx.patient.findFirst({ where: { tenantId: org.tenantId, phone, firstNameEn: first, deletedAt: null }, select: { id: true } });
+    // A phone is not an identity (households share phones): the same phone only reuses a chart when the GIVEN and FAMILY names agree and the sexes do not conflict
+    // (identity-core). Otherwise a new chart is created on the shared phone and the pair stays visible on the duplicate-review page. A row with no family name at
+    // all ("-") can only match a chart that has none either.
+    if (!dup) {
+      const g0 = str(d.gender, 10)?.toUpperCase();
+      const incomingGender = g0 === "MALE" || g0 === "M" ? Gender.M : g0 === "FEMALE" || g0 === "F" ? Gender.F : Gender.UNKNOWN;
+      const incoming = { firstNameEn: first, lastNameEn: lastName, firstNameAr: ARABIC.test(first) ? first : null, lastNameAr: ARABIC.test(lastName) ? lastName : null, gender: incomingGender };
+      const onPhone = await tx.patient.findMany({
+        where: { tenantId: org.tenantId, phone, deletedAt: null },
+        select: { id: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true, gender: true, nationalId: true },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      });
+      const same = onPhone.find((p) => {
+        if (nationalId && p.nationalId && p.nationalId !== nationalId) return false;
+        const noFamily = lastName === "-" && (p.lastNameEn === "-" || !p.lastNameEn?.trim());
+        const agree = noFamily ? givenNamesAgree(p, incoming) && !sexConflict(p.gender, incomingGender) : isSamePersonOnSharedPhone(p, incoming);
+        return agree;
+      });
+      if (same) dup = { id: same.id };
+    }
     if (dup) return { targetId: dup.id, created: false };
 
     const g = str(d.gender, 10)?.toUpperCase();

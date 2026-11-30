@@ -1327,6 +1327,8 @@ model Tenant {
   labTestPolicies                    LabTestPolicy[]
   externalLabOrders                  ExternalLabOrder[]
   externalLabClaimCodes              ExternalLabClaimCode[]
+  registrationLinks                  RegistrationLink[]
+  registrationSubmissions            RegistrationSubmission[]
   labResultImports                   LabResultImport[]
   labCriticalAlerts                  LabCriticalAlert[]
   prescriptionSnapshots              PrescriptionSnapshot[]
@@ -1891,6 +1893,8 @@ model Clinic {
   clinicalFormTemplates              ClinicalFormTemplate[]
   cashierShiftCloses                 CashierShiftClose[]
   fiscalDocuments                    FiscalDocument[]
+  registrationLinks                  RegistrationLink[]
+  registrationSubmissions            RegistrationSubmission[]
   fiscalSubmissions                  FiscalSubmission[]
   fiscalDevices                      FiscalDevice[]
   providerCredentials                ProviderCredential[]
@@ -2025,6 +2029,9 @@ model Patient {
   @@unique([tenantId, nationalId])
   @@index([tenantId])
   @@index([tenantId, phone])
+  /// Patient identity match: name-prefix candidate retrieval (tenant scoped, bounded).
+  @@index([tenantId, firstNameEn])
+  @@index([tenantId, firstNameAr])
   externalLabOrders          ExternalLabOrder[]
   externalLabClaimCodes      ExternalLabClaimCode[]
 }
@@ -6717,4 +6724,66 @@ model ExternalLabClaimCode {
   createdAt       DateTime  @default(now())
 
   @@index([tenantId, patientId])
+}
+
+enum RegistrationLinkKind {
+  BRANCH_PERMANENT
+  SESSION
+}
+
+enum RegistrationSubmissionStatus {
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+/// Patient identity programme: self-registration link behind a QR code. The signed token (kxrg1) is NEVER stored: `id` is its nonce, `kid` the signing key id.
+/// Revoking sets revokedAt; a SESSION link is single use (usedAt) and short lived (expiresAt). A BRANCH_PERMANENT link has neither.
+model RegistrationLink {
+  id              String               @id @default(cuid())
+  tenantId        String
+  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId        String
+  clinic          Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  kind            RegistrationLinkKind
+  kid             String
+  revokedAt       DateTime?
+  expiresAt       DateTime?
+  usedAt          DateTime?
+  createdByUserId String
+  createdAt       DateTime             @default(now())
+  submissions     RegistrationSubmission[]
+
+  @@index([tenantId, clinicId, createdAt])
+  @@index([tenantId, revokedAt])
+}
+
+/// A patient's self-registration, waiting for reception. NOT a patient: only the form fields are kept, and nothing is created or merged until staff accept it.
+model RegistrationSubmission {
+  id                   String                       @id @default(cuid())
+  tenantId             String
+  tenant               Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId             String
+  clinic               Clinic                       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  linkId               String
+  link                 RegistrationLink             @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  status               RegistrationSubmissionStatus @default(PENDING_REVIEW)
+  /// Only the form fields (names, phone, dob, sex, national id, locality...). Never the token, never anything about other patients.
+  payload              Json
+  consentNoticeVersion String
+  consentAcceptedAt    DateTime
+  /// Short code shown to the patient to quote at reception.
+  queueRef             String
+  createdPatientId     String?
+  matchedPatientId     String?
+  reviewedByUserId     String?
+  reviewedAt           DateTime?
+  idempotencyKey       String                       @unique
+  createdAt            DateTime                     @default(now())
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, clinicId, status])
+  @@index([tenantId, queueRef])
+  @@index([linkId])
 }

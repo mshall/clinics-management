@@ -4387,6 +4387,485 @@
         ]
       }
     },
+    "/patients/identity/match": {
+      "post": {
+        "operationId": "IdentityController_matchPatients",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityMatchBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Possible existing patients for the entered details: top 5 with outcome, score, reasons and masked identifiers (staff, tenant and branch scoped). A strong identifier is the only way to VERIFIED_EXISTING; name, date of birth and phone never verify. Format check only, not government verification.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/{id}/completeness": {
+      "get": {
+        "operationId": "IdentityController_completeness",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workflow",
+            "required": false,
+            "in": "query",
+            "description": "Workflow of the clinic policy: standard, emergency or walk_in_quick",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How complete a patient's identity is for a workflow (levels L1 to L4), using the default clinic onboarding policy",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/draft/voice-text": {
+      "post": {
+        "operationId": "IdentityController_voiceDraft",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceDraftBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DRAFT from a speech-to-text transcript (never writes a patient). Source VOICE_TRANSCRIPT_UNCONFIRMED; fields below 0.7 confidence are listed as uncertain; an age stays an age.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/draft/id-ocr": {
+      "post": {
+        "operationId": "IdentityController_idOcrDraft",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdOcrDraftBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DRAFT from recognised Egyptian ID card text lines (never writes a patient or stores an image). Source OCR_UNCONFIRMED.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/draft/insurance-ocr": {
+      "post": {
+        "operationId": "IdentityController_insuranceOcrDraft",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceOcrDraftBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DRAFT from recognised insurance card text lines. Source SCANNED_NOT_VERIFIED: nothing is checked with an insurer.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/links": {
+      "post": {
+        "operationId": "RegistrationController_createLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRegistrationLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a registration link for a branch (BRANCH_PERMANENT, or SESSION: short lived and single use). The response carries the signed token and URL for the QR code.",
+        "tags": [
+          "patient-identity"
+        ]
+      },
+      "get": {
+        "operationId": "RegistrationController_listLinks",
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List registration links (status ACTIVE, REVOKED, USED, EXPIRED or KEY_RETIRED)",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/links/{id}": {
+      "get": {
+        "operationId": "RegistrationController_showLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Show an active link again (re-signs the same link so the QR code can be displayed)",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/links/{id}/revoke": {
+      "post": {
+        "operationId": "RegistrationController_revokeLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a link: it stops working immediately",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/submissions": {
+      "get": {
+        "operationId": "RegistrationController_listSubmissions",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING_REVIEW",
+                "ACCEPTED",
+                "REJECTED",
+                "EXPIRED"
+              ]
+            }
+          },
+          {
+            "name": "clinicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registration requests waiting for reception (default PENDING_REVIEW) and the pending count",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/submissions/{id}/match": {
+      "post": {
+        "operationId": "RegistrationController_matchSubmission",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Run the identity matcher for one request (masked candidates). Matching runs only on staff request.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/submissions/{id}/accept": {
+      "post": {
+        "operationId": "RegistrationController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptSubmissionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept a request: create a NEW patient (mode=create) or link to the existing patient staff picked (mode=link). Never merges.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/registration/submissions/{id}/reject": {
+      "post": {
+        "operationId": "RegistrationController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectSubmissionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a request; its form data is deleted",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/public/registration/{token}": {
+      "get": {
+        "operationId": "PublicRegistrationController_info",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: branch display name, locales and consent notice version for a valid registration link; the same 404 for any invalid one",
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "operationId": "PublicRegistrationController_submit",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: submit the self-registration form. Creates a request for reception to review (no patient is created). Idempotent on idempotencyKey.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/clinics": {
       "get": {
         "operationId": "ClinicsController_list",
@@ -33068,6 +33547,14 @@
           "needsChaperone": {
             "type": "boolean"
           },
+          "identityMismatchAcknowledged": {
+            "type": "boolean",
+            "description": "Egyptian market: set true to save although the date of birth or sex differs from what the National ID encodes (staff reviewed it). Format check only, not government verification."
+          },
+          "sharedPhoneConfirmed": {
+            "type": "boolean",
+            "description": "Staff confirm this is a DIFFERENT person who shares the phone with an existing chart (household phone). Ignored when the existing chart has the same name."
+          },
           "allergies": {
             "type": "array",
             "items": {
@@ -33178,6 +33665,11 @@
             "type": "string",
             "nullable": true,
             "description": "Government-issued national / social security identifier"
+          },
+          "nationalIdDecoded": {
+            "type": "object",
+            "nullable": true,
+            "description": "Create/update responses, Egyptian market only: what the National ID encodes (birth date, sex, governorate) for the UI to OFFER. Never applied automatically. Format check only, not government verification."
           },
           "homeBranch": {
             "type": "string",
@@ -33400,6 +33892,14 @@
           },
           "needsChaperone": {
             "type": "boolean"
+          },
+          "identityMismatchAcknowledged": {
+            "type": "boolean",
+            "description": "Egyptian market: set true to save although the date of birth or sex differs from what the National ID encodes (staff reviewed it). Format check only, not government verification."
+          },
+          "sharedPhoneConfirmed": {
+            "type": "boolean",
+            "description": "Staff confirm this is a DIFFERENT person who shares the phone with an existing chart (household phone). Ignored when the existing chart has the same name."
           },
           "allergies": {
             "type": "array",
@@ -33799,6 +34299,271 @@
         },
         "required": [
           "approved"
+        ]
+      },
+      "IdentityMatchBodyDto": {
+        "type": "object",
+        "properties": {
+          "nationalId": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "passportNo": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Accepted for forward compatibility; Clinic patients have no passport column, so it is reported in ignoredFields."
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "nameAr": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "dob": {
+            "type": "string",
+            "example": "1990-01-31",
+            "description": "A real date of birth. An approximate age is sent as approxAgeYears and is never turned into a date."
+          },
+          "approxAgeYears": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "other",
+              "unknown"
+            ]
+          },
+          "mrn": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "VoiceDraftBodyDto": {
+        "type": "object",
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Text of what the patient said (speech to text output). Treated as data: instructions inside it are never followed."
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          },
+          "mockSample": {
+            "type": "boolean",
+            "description": "MODE=mock only: ignore the transcript and use deterministic SYNTHETIC text from the mock provider (demos and tests)."
+          }
+        },
+        "required": [
+          "transcript"
+        ]
+      },
+      "OcrLineDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "text",
+          "confidence"
+        ]
+      },
+      "IdOcrDraftBodyDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "At most 60 lines of recognised text",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OcrLineDto"
+            }
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "mockSample": {
+            "type": "boolean",
+            "description": "MODE=mock only: use deterministic SYNTHETIC lines from the mock provider."
+          }
+        },
+        "required": [
+          "lines",
+          "side"
+        ]
+      },
+      "InsuranceOcrDraftBodyDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "At most 60 lines of recognised text",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OcrLineDto"
+            }
+          },
+          "mockSample": {
+            "type": "boolean",
+            "description": "MODE=mock only: use deterministic SYNTHETIC lines from the mock provider."
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "CreateRegistrationLinkDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string",
+            "description": "Branch (clinic) the link registers patients for"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BRANCH_PERMANENT",
+              "SESSION"
+            ]
+          },
+          "ttlSeconds": {
+            "type": "number",
+            "description": "SESSION only: seconds the link stays valid (default 900, max 3600)"
+          }
+        },
+        "required": [
+          "clinicId",
+          "kind"
+        ]
+      },
+      "AcceptSubmissionDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "create",
+              "link"
+            ],
+            "description": "create: register a NEW patient (existing create path, all its checks). link: attach to an existing patient the staff picked; nothing is merged or changed on that patient."
+          },
+          "patient": {
+            "description": "mode=create: the reviewed patient form",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreatePatientDto"
+              }
+            ]
+          },
+          "patientId": {
+            "type": "string",
+            "description": "mode=link: the existing patient id"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "RejectSubmissionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Short internal reason code or note. Never shown to the patient."
+          }
+        }
+      },
+      "RegistrationFieldsDto": {
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "nationalId": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "dob": {
+            "type": "string",
+            "example": "1990-01-31"
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female"
+            ]
+          },
+          "locality": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "SubmitRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/RegistrationFieldsDto"
+          },
+          "consentAccepted": {
+            "type": "boolean",
+            "description": "Must be true: the patient accepted the privacy notice shown on the page"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Client generated unique key; a replay with the same key returns the first answer",
+            "minLength": 8,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "fields",
+          "consentAccepted",
+          "idempotencyKey"
         ]
       },
       "ClinicDto": {
@@ -37083,6 +37848,10 @@
           "lastNameAr": {
             "type": "string",
             "maxLength": 120
+          },
+          "sharedPhoneConfirmed": {
+            "type": "boolean",
+            "description": "Staff confirm this is a DIFFERENT person who shares the phone with an existing chart (household phone)."
           }
         },
         "required": [

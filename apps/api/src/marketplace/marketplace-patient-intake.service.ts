@@ -1,8 +1,17 @@
-import { ConflictException, Injectable, BadRequestException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, Optional } from "@nestjs/common";
+import { matchRecords } from "@kiorex/patient-identity";
 import { Gender, PatientAcquisitionChannel, Prisma } from "@prisma/client";
 import { normalizePhoneToE164 } from "../common/phone-e164";
 import { PrismaService } from "../prisma/prisma.service";
 import { MIN_PHONE_DIGITS, normalizePhoneDigits } from "../patients/patient-phone";
+import { AuditService } from "../audit/audit.service";
+import {
+  canonicalPhone,
+  isSamePersonOnSharedPhone,
+  KIOREX_INTAKE_SHARED_PHONE,
+  PATIENT_IDENTITY_CONFLICT,
+  toIdentityRecord,
+} from "../patient-identity/identity-core";
 
 /** Never let an unrecognised gender string reach Prisma (it threw a 500, which Kiorex reads as "clinic busy"). */
 export function normalizeMarketplaceGender(raw: unknown): Gender {
@@ -34,109 +43,133 @@ export type MarketplacePatientInput = {
 
 @Injectable()
 export class MarketplacePatientIntakeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly audit?: AuditService,
+  ) {}
 
+  /**
+   * Resolve or create the chart for a Kiorex-sourced booking.
+   *  - National ID path: the same national id reuses that chart unless the sex or the name clearly conflicts (409 PATIENT_IDENTITY_CONFLICT).
+   *  - Phone-only path: a phone is NOT an identity (households share phones). The existing chart on that phone is reused ONLY when the given
+   *    AND family name agree (Arabic normalisation / transliteration keys) and the sexes do not conflict. Otherwise a NEW chart is created on the
+   *    same phone (a child booked from a parent's phone) and flagged for duplicate review (audit reason KIOREX_INTAKE_SHARED_PHONE).
+   * A national id on the incoming booking that differs from the one on a name-agreeing chart also means a different person.
+   */
   async resolveOrCreate(tenantId: string, clinicId: string, input: MarketplacePatientInput): Promise<string> {
     const phone = input.phone?.trim();
     if (!phone || normalizePhoneDigits(phone).length < MIN_PHONE_DIGITS) {
       throw new BadRequestException("Valid phone is required");
     }
-  const e164 = normalizePhoneToE164(phone) ?? phone;
+    const e164 = normalizePhoneToE164(phone) ?? phone;
     const nationalId = input.nationalId?.trim() || null;
+    const incoming = {
+      firstNameEn: input.firstNameEn,
+      lastNameEn: input.lastNameEn,
+      firstNameAr: input.firstNameAr ?? null,
+      lastNameAr: input.lastNameAr ?? null,
+      gender: normalizeMarketplaceGender(input.gender),
+    };
 
-    const byPhone = await this.findByPhone(tenantId, phone);
-    const byNationalId = nationalId
-      ? await this.prisma.patient.findFirst({
-          where: { tenantId, nationalId, deletedAt: null },
-          select: { id: true, nationalId: true, phone: true },
-        })
-      : null;
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Same lock key as patient registration, so two bookings of the same person cannot both create a chart.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`patient-phone:${tenantId}:${normalizePhoneDigits(e164)}`}))`;
+      const select = {
+        id: true, nationalId: true, phone: true, gender: true, dob: true, mrn: true,
+        firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true,
+      } as const;
 
-    if (byPhone && byNationalId && byPhone.id !== byNationalId.id) {
-      throw new ConflictException({
-        code: "PATIENT_IDENTITY_CONFLICT",
-        message: "Phone and national ID match different patients; cannot merge automatically",
+      if (nationalId) {
+        const byNationalId = await tx.patient.findFirst({ where: { tenantId, nationalId, deletedAt: null }, select });
+        if (byNationalId) {
+          const verdict = matchRecords(
+            { ...toIdentityRecord({ id: "incoming", ...incoming, phone: e164, nationalId }), dob: undefined },
+            toIdentityRecord(byNationalId),
+          );
+          if (verdict.outcome === "CONFLICT") {
+            throw new ConflictException({
+              code: PATIENT_IDENTITY_CONFLICT,
+              message: "National ID matches a patient whose name or sex does not agree; cannot reuse automatically",
+            });
+          }
+          return { id: byNationalId.id, flaggedAgainst: [] as string[] };
+        }
+      }
+
+      const onPhone = await this.findAllByPhone(tx, tenantId, e164, select);
+      const sameChart = onPhone.find((p) => {
+        if (!isSamePersonOnSharedPhone(p, incoming)) return false;
+        const stored = p.nationalId?.trim();
+        return !(nationalId && stored && stored !== nationalId); // a different national id is a different person
       });
-    }
-
-    if (byNationalId) {
-      const storedNational = byNationalId.nationalId?.trim() || null;
-      if (byPhone && storedNational && nationalId && storedNational !== nationalId) {
-        throw new ConflictException({
-          code: "PATIENT_IDENTITY_CONFLICT",
-          message: "National ID does not match the patient for this phone",
-        });
+      if (sameChart) {
+        if (nationalId && !sameChart.nationalId?.trim()) {
+          await tx.patient.update({ where: { id: sameChart.id }, data: { nationalId } });
+        }
+        return { id: sameChart.id, flaggedAgainst: [] as string[] };
       }
-      return byNationalId.id;
-    }
 
-    if (byPhone) {
-      if (nationalId && byPhone.nationalId?.trim() && byPhone.nationalId.trim() !== nationalId) {
-        throw new ConflictException({
-          code: "PATIENT_IDENTITY_CONFLICT",
-          message: "National ID conflicts with existing patient on this phone",
-        });
-      }
-      if (nationalId && !byPhone.nationalId?.trim()) {
-        const clash = await this.prisma.patient.findFirst({
-          where: { tenantId, nationalId, deletedAt: null, NOT: { id: byPhone.id } },
-        });
-        if (clash) throw new BadRequestException("nationalId already in use");
-        await this.prisma.patient.update({
-          where: { id: byPhone.id },
-          data: { nationalId },
-        });
-      }
-      return byPhone.id;
-    }
-
-    if (nationalId) {
-      const clash = await this.prisma.patient.findFirst({
-        where: { tenantId, nationalId, deletedAt: null },
+      const mrn = await this.nextMrn(tx, tenantId);
+      const created = await tx.patient.create({
+        data: {
+          tenantId,
+          mrn,
+          firstNameEn: input.firstNameEn.trim(),
+          lastNameEn: input.lastNameEn.trim(),
+          firstNameAr: (input.firstNameAr ?? input.firstNameEn).trim(),
+          lastNameAr: (input.lastNameAr ?? input.lastNameEn).trim(),
+          gender: incoming.gender,
+          phone: e164,
+          email: input.email?.trim() || null,
+          nationalId,
+          homeBranchId: clinicId,
+          acquisitionChannel: PatientAcquisitionChannel.KIOREX,
+        },
+        select: { id: true },
       });
-      if (clash) return clash.id;
-    }
-
-    const mrn = await this.nextMrn(tenantId);
-    const created = await this.prisma.patient.create({
-      data: {
-        tenantId,
-        mrn,
-        firstNameEn: input.firstNameEn.trim(),
-        lastNameEn: input.lastNameEn.trim(),
-        firstNameAr: (input.firstNameAr ?? input.firstNameEn).trim(),
-        lastNameAr: (input.lastNameAr ?? input.lastNameEn).trim(),
-        gender: normalizeMarketplaceGender(input.gender),
-        phone: e164,
-        email: input.email?.trim() || null,
-        nationalId,
-        homeBranchId: clinicId,
-        acquisitionChannel: PatientAcquisitionChannel.KIOREX,
-      },
-      select: { id: true },
+      return { id: created.id, flaggedAgainst: onPhone.map((p) => p.id) };
     });
-    return created.id;
+
+    if (result.flaggedAgainst.length) {
+      await this.audit?.recordEvent({
+        tenantId,
+        actorId: null,
+        clinicId,
+        action: "PATIENT_DUPLICATE_REVIEW_FLAGGED",
+        resource: "Patient",
+        resourceId: result.id,
+        metadata: { reasonCode: KIOREX_INTAKE_SHARED_PHONE, existingPatientIds: result.flaggedAgainst.slice(0, 10), channel: "KIOREX" },
+      });
+    }
+    return result.id;
   }
 
-  private async findByPhone(
+  private async findAllByPhone<S extends Prisma.PatientSelect>(
+    tx: Prisma.TransactionClient,
     tenantId: string,
     phone: string,
-  ): Promise<{ id: string; nationalId: string | null; phone: string } | null> {
-    const digits = normalizePhoneDigits(phone);
+    select: S,
+  ) {
+    // Compare in one canonical form: a stored "+2010..." and an incoming "010..." are the same line.
+    const canon = (v: string) => normalizePhoneDigits(canonicalPhone(v) ?? v);
+    const digits = canon(phone);
     const tail = digits.length >= 9 ? digits.slice(-9) : digits;
-    const rows = await this.prisma.patient.findMany({
+    const rows = await tx.patient.findMany({
       where: { tenantId, deletedAt: null, phone: { contains: tail } },
-      select: { id: true, nationalId: true, phone: true },
+      select,
+      orderBy: { createdAt: "asc" },
       take: 40,
     });
-    const match = rows.find((p) => normalizePhoneDigits(p.phone) === digits);
-    return match ?? null;
+    return rows.filter((p) => canon((p as { phone: string }).phone) === digits) as unknown as Array<{
+      id: string; nationalId: string | null; phone: string; gender: Gender; dob: Date | null; mrn: string;
+      firstNameEn: string; lastNameEn: string; firstNameAr: string | null; lastNameAr: string | null;
+    }>;
   }
 
-  private async nextMrn(tenantId: string): Promise<string> {
+  private async nextMrn(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
     for (let i = 0; i < 8; i++) {
       const mrn = `MRN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
-      const exists = await this.prisma.patient.findFirst({ where: { tenantId, mrn } });
+      const exists = await tx.patient.findFirst({ where: { tenantId, mrn } });
       if (!exists) return mrn;
     }
     throw new BadRequestException("Could not allocate MRN");

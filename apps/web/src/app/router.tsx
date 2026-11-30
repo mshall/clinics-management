@@ -23,6 +23,7 @@ import { AppointmentReschedulePage } from "@/features/appointments/appointment-r
 import { DepositPayPage } from "@/features/appointments/deposit-pay-page";
 import { PayLinkPublicPage } from "@/features/pay/PayLinkPublicPage";
 import { PublicBookingPage } from "@/features/kiorex/public-booking-page";
+import { PublicRegistrationPage } from "@/features/patients/public-registration-page";
 import { PublicShortLinkPage } from "@/features/growth/public-short-link";
 import { PublicRxVerifyPage } from "@/features/prescriptions/public-rx-verify-page";
 import { PublicLabOrderVerifyPage } from "@/features/lab-orders/public-lab-order-verify-page";
@@ -62,6 +63,7 @@ import {
   OperationsPage,
   PatientDetailPage,
   DuplicatePatientsPage,
+  RegistrationRequestsPage,
   PatientsPage,
   PlatformClinicsTab,
   PlatformDrugDatasetsTab,
@@ -130,6 +132,7 @@ export const router = createBrowserRouter([
   { path: "/pay/l/:token", element: <PayLinkPublicPage /> },
   { path: "/pay/:token", element: <DepositPayPage /> },
   { path: "/b/:slug", element: <PublicBookingPage /> },
+  { path: "/register/:token", element: <PublicRegistrationPage /> },
   { path: "/q/:code", element: <PublicShortLinkPage /> },
   { path: "/rx/:token", element: <PublicRxVerifyPage /> },
   { path: "/lab-order/:token", element: <PublicLabOrderVerifyPage /> },
@@ -173,6 +176,7 @@ export const router = createBrowserRouter([
       { path: "offline/today", element: <OfflineTodayPage /> },
       { path: "team", element: <TeamPage /> },
       { path: "patients", element: <NavGate tab="patients">{defer(PatientsPage)}</NavGate> },
+      { path: "patients/registration-requests", element: <NavGate tab="patients">{defer(RegistrationRequestsPage)}</NavGate> },
       { path: "patients/duplicates", element: <NavGate tab="patients">{defer(DuplicatePatientsPage)}</NavGate> },
       { path: "patients/:id", element: <NavGate tab="patients">{defer(PatientDetailPage)}</NavGate> },
       { path: "encounters", element: <NavGate tab="encounters">{defer(EncountersListPage)}</NavGate> },

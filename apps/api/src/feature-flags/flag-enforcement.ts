@@ -63,6 +63,10 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "dental.ai": { kind: "pending", note: "registered per contracts 1.20.0 (Kiorly Dental, ADR-095); default OFF and launch-locked; gate only enforced once the dental UI and write paths are wired (see Docs/DENTAL_KDE_INTEGRATION.md)" },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
   "clinic.pay_collections": { kind: "controller", files: ["billing/pay/pay-collections.controller.ts"] },
+  "patients.identity_match": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
+  "patients.self_registration": { kind: "controller", files: ["patient-identity/registration.controller.ts", "patient-identity/registration-links.service.ts", "patient-identity/registration-submissions.service.ts", "patient-identity/public-registration.controller.ts"] },
+  "patients.voice_draft": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
+  "patients.id_ocr_draft": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },
   "clinic.usage_bundles": { kind: "service", files: ["credits/usage-bundles/usage-bundle.service.ts"] },
   "nurse.individual_kiorex_listing": { kind: "service", files: ["marketplace/marketplace-listing-eligibility.ts"] },
 };

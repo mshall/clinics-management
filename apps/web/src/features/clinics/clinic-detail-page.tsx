@@ -20,6 +20,7 @@ import { ClinicRoomsSettingsPanel } from "@/features/clinics/clinic-rooms-settin
 import { ClinicAppointmentTypesPanel } from "@/features/clinics/clinic-appointment-types-panel";
 import { ClinicKiorexListingsPanel } from "@/features/clinics/clinic-kiorex-listings-panel";
 import { ClinicClinicalTemplatesPanel } from "@/features/clinics/clinic-clinical-templates-panel";
+import { ClinicRegistrationLinksPanel } from "@/features/clinics/clinic-registration-links-panel";
 import { ClinicReactivateDialog } from "@/features/clinics/clinic-reactivate-dialog";
 import { useClinicQuery } from "@/lib/api-hooks";
 import { ApiError, apiPost } from "@/lib/http";
@@ -300,6 +301,7 @@ export function ClinicDetailPage() {
             canEdit={canManageClinic}
           />
           <ClinicKiorexListingsPanel clinicId={c.id} />
+          <ClinicRegistrationLinksPanel clinicId={c.id} canEdit={canManageClinic} />
           <ClinicAppointmentTypesPanel clinicId={c.id} canEdit={canManageClinic} />
           <ClinicClinicalTemplatesPanel clinicId={c.id} canEdit={canManageClinic} />
         </TabsContent>
