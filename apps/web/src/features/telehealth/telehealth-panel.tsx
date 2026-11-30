@@ -11,6 +11,7 @@ import type { AppointmentDto } from "@/lib/api-types";
 import { localeForLanguage } from "@/lib/locale-display";
 import { createSession, getSessionByAppointment, regenerateLink, type TelehealthSessionView } from "./telehealth-api";
 import { shareMessage, smsShareUrl, whatsappShareUrl } from "./share-link";
+import { LabOrderFromVisit } from "@/features/lab-orders/lab-order-from-visit";
 
 const STATUS_LABEL: Record<TelehealthSessionView["status"], [string, string]> = {
   SCHEDULED: ["statusScheduled", "Scheduled"],
@@ -59,7 +60,7 @@ export function TelehealthPanel({ apt }: { apt: AppointmentDto }) {
         <CardTitle className="flex items-center gap-2 text-base"><Video className="h-4 w-4" />{t("telehealth.panelTitle", "Telehealth visit")}</CardTitle>
         {s ? <TelehealthStatusChip status={s.status} /> : null}
       </CardHeader>
-      <CardContent className="grid gap-3">
+      <CardContent className="grid gap-3 [&>*]:min-w-0">
         {s && !s.enabled ? <p role="status" className="flex items-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm" data-testid="th-disabled-banner"><AlertTriangle className="h-4 w-4" />{t("telehealth.disabledBanner", "Telehealth is disabled for your organization. This scheduled visit stays available, but you cannot create new telehealth visits.")}</p> : null}
         {s?.needsStaffReview ? <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm" data-testid="th-review-banner">{t("telehealth.needsReview", "The doctor did not join. This visit needs staff review: the patient was not charged.")}</p> : null}
         {q.isError ? <p className="text-sm text-destructive">{t("telehealth.loadError", "Could not load the telehealth session.")}</p> : null}
@@ -89,6 +90,7 @@ export function TelehealthPanel({ apt }: { apt: AppointmentDto }) {
                 <Button type="button" disabled data-testid="th-start" title={s.isCurrentClinician ? t("telehealth.startEarly", "Available 10 minutes before the start time") : t("telehealth.startOnlyDoctor", "Only the assigned doctor can start the visit")}><Video className="me-2 h-4 w-4" />{t("telehealth.start", "Start video visit")}</Button>
               )}
             </div>
+            {s.isCurrentClinician && (s.status === "ACTIVE" || s.status === "ENDED") ? <LabOrderFromVisit appointmentId={apt.id} clinicId={apt.clinicId} patientId={apt.patientId} /> : null}
           </>
         ) : q.isPending ? <p className="text-sm text-muted-foreground">{t("common.loading", "Loading…")}</p> : null}
       </CardContent>

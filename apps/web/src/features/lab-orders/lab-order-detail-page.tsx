@@ -12,7 +12,7 @@ import { nativeSelectClassName, pageStackClassName } from "@/lib/form-control-st
 import { useAuthStore } from "@/stores/auth-store";
 import { LabOrderComposer } from "./lab-order-composer";
 import { LabTrendPanel } from "./lab-trend-panel";
-import { errorCodeOf, labOrderBadge, useLabMutations, useLabOrder, type LabImport } from "./lab-orders-api";
+import { errorCodeOf, labOrderBadge, openLabOrderPdf, useLabMutations, useLabOrder, type LabImport } from "./lab-orders-api";
 
 const STEPS = ["AWAITING_COLLECTION", "COLLECTED", "IN_LAB", "AWAITING_VALIDATION", "VALIDATED", "RELEASED"];
 
@@ -80,6 +80,7 @@ export function LabOrderDetailPage() {
         <Badge variant={b.variant} data-testid="lab-order-status">{t(`labOrders.${b.key}`)}</Badge>
         {o.labPriority ? <Badge variant="outline">{t(`labOrders.priority.${o.labPriority}`)}</Badge> : null}
         {o.collectionType ? <Badge variant="outline">{t(`labOrders.collection.${o.collectionType}`)}</Badge> : null}
+        {o.labOrigin === "TELEMEDICINE" ? <Badge variant="secondary" data-testid="lab-order-tele">{t("labOrders.detail.tele")}</Badge> : null}
       </div>
       <p className="text-sm text-muted-foreground">{o.items.map((i) => (i18n.language === "ar" && i.nameAr ? i.nameAr : i.nameEn)).join(" · ")}</p>
 
@@ -87,6 +88,7 @@ export function LabOrderDetailPage() {
         {draft ? <Button data-testid="lab-detail-issue" disabled={m.issue.isPending} onClick={() => m.issue.mutate({ id: o.id }, { onSuccess: (r) => { toast.success(t("labOrders.composer.issued", { v: r.version })); setVerifyUrl(r.verifyUrl); }, onError: fail })}>{t("labOrders.detail.issue")}</Button> : null}
         {canChange ? <Button variant="outline" data-testid="lab-detail-amend" onClick={() => setAmendOpen(true)}>{t("labOrders.detail.amend")}</Button> : null}
         {canChange ? <Button variant="outline" data-testid="lab-detail-cancel" onClick={() => setCancelOpen(true)}>{t("labOrders.detail.cancel")}</Button> : null}
+        {issued ? <Button variant="outline" data-testid="lab-detail-pdf" onClick={() => void openLabOrderPdf(o.id).catch(fail)}>{t("labOrders.detail.pdf")}</Button> : null}
         {!draft ? <Button variant="outline" data-testid="lab-detail-repeat" disabled={m.repeat.isPending} onClick={() => m.repeat.mutate(o.id, { onSuccess: (r) => toast.success(t("labOrders.detail.repeated"), { description: r.id }), onError: fail })}>{t("labOrders.detail.repeat")}</Button> : null}
       </div>
       {verifyUrl ? <p className="break-all text-xs text-muted-foreground" dir="ltr" data-testid="lab-verify-url">{t("labOrders.detail.verifyLink")}: {verifyUrl}</p> : null}

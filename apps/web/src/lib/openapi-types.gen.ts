@@ -5734,6 +5734,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/erx-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** eRx settings for the organisation: prescription validity (org admin, org ops, owner) */
+        get: operations["AdminController_getErxSettings"];
+        /** Set or clear (null) the organisation's prescription validity in days, 1 to 90; audited */
+        put: operations["AdminController_putErxSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/payment-channels": {
         parameters: {
             query?: never;
@@ -8118,6 +8136,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clinical/external-lab-orders/claim-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A one-time code (shown once, 72 h by default) the patient gives an outside doctor so the doctor can send an order for them */
+        post: operations["ExternalLabOrdersController_claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/external-lab-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outside orders received (always marked UNVERIFIED) */
+        get: operations["ExternalLabOrdersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/external-lab-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One outside order */
+        get: operations["ExternalLabOrdersController_one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/external-lab-orders/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The file the patient uploaded (viewing is audited) */
+        get: operations["ExternalLabOrdersController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/external-lab-orders/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an outside order with a reason */
+        post: operations["ExternalLabOrdersController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/external-lab-orders/{id}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take responsibility: makes a normal DRAFT lab order that must be issued by a verified doctor (gate, consent, policy and duplicates apply). Nothing is sent to a lab */
+        post: operations["ExternalLabOrdersController_adopt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinical/lab-orders/catalogue": {
         parameters: {
             query?: never;
@@ -8306,6 +8426,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clinical/lab-orders/telehealth/{appointmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft a lab order from a video visit. Patient, clinic and encounter come from the visit; only the visit's doctor (or a supervisor) can order; issuing uses the same gate, consent, policy and snapshot as in person */
+        post: operations["LabOrdersController_createFromTelehealth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Restricted-test list in force for this organisation (platform rows read-only) and the prescriber gate mode (set by the platform) */
+        get: operations["LabOrdersController_policy"];
+        put?: never;
+        /** Add an organisation rule to the restricted-test list (audited; ALLOW rules need the organisation owner and a reason) */
+        post: operations["LabOrdersController_addPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/policy/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Switch off an organisation rule (kept for audit; switching off a BLOCK rule needs the organisation owner) */
+        delete: operations["LabOrdersController_removePolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical/lab-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Printable order PDF of the issued snapshot: full SHA-256 and a verification QR. Platform attestation, never a legal signature */
+        get: operations["LabOrdersController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinical/lab-orders/{id}": {
         parameters: {
             query?: never;
@@ -8386,6 +8575,23 @@ export interface paths {
         put?: never;
         /** Repeat order: a new draft with the same tests (must be issued and pass every check) */
         post: operations["LabOrdersController_repeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/lab-order-intake/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An outside doctor sends a lab order for a patient who gave them a code. Stored UNVERIFIED; never forwarded to a lab by this call */
+        post: operations["LabOrderIntakeController_intake"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11299,6 +11505,23 @@ export interface paths {
         put?: never;
         /** Kiorex relays a lab event about an electronic lab order (envelope: {type, eventId?, data}) */
         post: operations["MarketplaceLabEventsController_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/marketplace/v1/lab-order-documents/external-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kiorex relays a patient's upload of an order from an outside doctor (PDF/JPEG/PNG, 5 MB). Stored UNVERIFIED; never sent to a lab from here. Idempotent per idempotencyKey */
+        post: operations["MarketplaceLabEventsController_externalUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15266,6 +15489,9 @@ export interface components {
         AdminPutSignInMethodBodyDto: {
             defaultSignInMethod?: Record<string, never>;
         };
+        AdminPutErxSettingsBodyDto: {
+            erxValidityDays?: number | null;
+        };
         CreateTenantPaymentChannelDto: {
             /** @description Display name for staff (e.g. Clinic InstaPay) */
             name: string;
@@ -15392,6 +15618,8 @@ export interface components {
             initialClinic?: components["schemas"]["CreateClinicDto"];
         };
         PlatformPatchTenantDto: {
+            /** @description Organisation prescription validity in days (1 to 90); null clears it so the market setting, then the 14 day default, applies */
+            erxValidityDays?: Record<string, never>;
             /**
              * @description erx.require_verified_prescriber: OFF (existing orgs), WARN (audit + warning), ENFORCE (403 PRACTITIONER_NOT_VERIFIED)
              * @enum {string}
@@ -15625,14 +15853,13 @@ export interface components {
              */
             reasonCode?: "ISSUED_IN_ERROR" | "CLINICAL_CHANGE" | "PATIENT_REQUEST" | "SAFETY" | "OTHER";
         };
-        LabMappingDto: {
-            /** @example 2345-7 */
-            loincNum?: Record<string, never> | null;
-            labTestCode?: Record<string, never> | null;
-            specimenType?: Record<string, never> | null;
-            fasting?: Record<string, never> | null;
-            /** @description Where the code came from (e.g. the LOINC release under the organisation's licence) */
-            source?: Record<string, never> | null;
+        ClaimCodeDto: {
+            patientId: string;
+            /** @description Hours the code stays valid (default 72) */
+            ttlHours?: number;
+        };
+        RejectExternalOrderDto: {
+            reason: string;
         };
         LabTestDto: {
             /** @description Id of a service-catalogue item (preferred: brings the LOINC / lab-code mapping) */
@@ -15646,6 +15873,24 @@ export interface components {
             labTestCode?: string;
             specimenType?: string;
             fasting?: boolean;
+        };
+        AdoptExternalOrderDto: {
+            /** @description The clinic that will issue the order */
+            clinicId: string;
+            /** @enum {string} */
+            priority?: "ROUTINE" | "URGENT" | "STAT";
+            clinicalInfo?: string;
+            /** @description Tests typed by the doctor from the document (replaces the claimed tests) */
+            tests?: components["schemas"]["LabTestDto"][];
+        };
+        LabMappingDto: {
+            /** @example 2345-7 */
+            loincNum?: Record<string, never> | null;
+            labTestCode?: Record<string, never> | null;
+            specimenType?: Record<string, never> | null;
+            fasting?: Record<string, never> | null;
+            /** @description Where the code came from (e.g. the LOINC release under the organisation's licence) */
+            source?: Record<string, never> | null;
         };
         DuplicateCheckDto: {
             patientId: string;
@@ -15670,6 +15915,28 @@ export interface components {
             /** @description Eligible laboratory id, or null/omitted to leave the choice to the patient */
             preferredLabId?: Record<string, never> | null;
             tests: components["schemas"]["LabTestDto"][];
+        };
+        CreateTelehealthLabOrderDto: {
+            /** @enum {string} */
+            priority?: "ROUTINE" | "URGENT" | "STAT";
+            /** @enum {string} */
+            collectionType?: "LAB_VISIT" | "HOME" | "EITHER";
+            clinicalInfo?: string;
+            preferredLabId?: Record<string, never> | null;
+            tests: components["schemas"]["LabTestDto"][];
+        };
+        UpsertLabPolicyDto: {
+            /** @enum {string} */
+            matchKind: "LOINC" | "CODE" | "NAME";
+            matchValue: string;
+            /** @enum {string} */
+            classification: "RESTRICTED" | "CONTROLLED";
+            /**
+             * @description BLOCK refuses the test for electronic ordering; ALLOW (organisation owner only) permits a test the platform list blocks and needs a reason of 10+ characters
+             * @enum {string}
+             */
+            effect: "BLOCK" | "ALLOW";
+            reason: string;
         };
         UpdateLabOrderDto: {
             /** @enum {string} */
@@ -24774,6 +25041,44 @@ export interface operations {
             };
         };
     };
+    AdminController_getErxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_putErxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPutErxSettingsBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminController_listPaymentChannels: {
         parameters: {
             query?: never;
@@ -28205,6 +28510,131 @@ export interface operations {
             };
         };
     };
+    ExternalLabOrdersController_claim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimCodeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExternalLabOrdersController_list: {
+        parameters: {
+            query: {
+                status: string;
+                patientId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExternalLabOrdersController_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExternalLabOrdersController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExternalLabOrdersController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectExternalOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExternalLabOrdersController_adopt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdoptExternalOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     LabOrdersController_catalogue: {
         parameters: {
             query?: never;
@@ -28449,6 +28879,105 @@ export interface operations {
             };
         };
     };
+    LabOrdersController_createFromTelehealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTelehealthLabOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_addPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertLabPolicyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_removePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrdersController_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     LabOrdersController_one: {
         parameters: {
             query?: never;
@@ -28567,6 +29096,23 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LabOrderIntakeController_intake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -32666,6 +33212,29 @@ export interface operations {
                 "application/json": components["schemas"]["LabInboundEventDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarketplaceLabEventsController_externalUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Kiorly-Signature": string;
+                "X-Kiorly-Nonce": string;
+                "X-Kiorly-Timestamp": string;
+                "X-Kiorly-Client-Secret": string;
+                "X-Kiorly-Client-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

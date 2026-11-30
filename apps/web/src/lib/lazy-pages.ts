@@ -166,4 +166,5 @@ export const NurseLabOrdersPage = lazyNamed(() => import("@/features/nurse/lab-p
 export const NurseLabOrderDetailPage = lazyNamed(() => import("@/features/nurse/lab-page"), "LabOrderDetailPage");
 
 export const LabOrdersPage = lazyNamed(() => import("@/features/lab-orders/lab-orders-page"), "LabOrdersPage");
+export const LabPolicyPage = lazyNamed(() => import("@/features/lab-orders/lab-policy-page"), "LabPolicyPage");
 export const LabOrderDetailPage = lazyNamed(() => import("@/features/lab-orders/lab-order-detail-page"), "LabOrderDetailPage");

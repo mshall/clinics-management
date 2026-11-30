@@ -12,6 +12,8 @@ type Props = {
   clinicId: string;
   patientId: string;
   encounterId?: string;
+  /** Placed from a video visit: the patient, clinic and encounter come from the visit on the server, not from this form. */
+  appointmentId?: string;
   /** Amend mode: an existing issued order; tests and details start from it and Save calls amend. */
   amend?: { orderId: string; tests: DraftTest[]; priority: LabPriority; collectionType: LabCollection; clinicalInfo: string; preferredLabId?: string | null };
   onDone?: (r: { orderId: string; version?: number; verifyUrl?: string | null }) => void;
@@ -27,7 +29,7 @@ function useDebounced<T>(v: T, ms = 250): T {
 }
 
 /** L-P1-1: pick tests from the catalogue (free text allowed, flagged), set priority and collection, choose an eligible lab or leave it to the patient, then issue. */
-export function LabOrderComposer({ clinicId, patientId, encounterId, amend, onDone }: Props) {
+export function LabOrderComposer({ clinicId, patientId, encounterId, appointmentId, amend, onDone }: Props) {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
   const m = useLabMutations();
@@ -84,7 +86,9 @@ export function LabOrderComposer({ clinicId, patientId, encounterId, amend, onDo
         onDone?.({ orderId: amend.orderId, version: r.version });
         return;
       }
-      const draft = await m.create.mutateAsync({ clinicId, patientId, ...(encounterId ? { encounterId } : {}), tests: testBody(), ...details() });
+      const draft = appointmentId
+        ? await m.createFromVisit.mutateAsync({ appointmentId, body: { tests: testBody(), ...details() } })
+        : await m.create.mutateAsync({ clinicId, patientId, ...(encounterId ? { encounterId } : {}), tests: testBody(), ...details() });
       if (!issue) {
         toast.success(t("labOrders.composer.drafted"));
         onDone?.({ orderId: draft.id });

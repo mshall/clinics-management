@@ -14292,6 +14292,54 @@
         ]
       }
     },
+    "/admin/erx-settings": {
+      "get": {
+        "operationId": "AdminController_getErxSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "eRx settings for the organisation: prescription validity (org admin, org ops, owner)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminController_putErxSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPutErxSettingsBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or clear (null) the organisation's prescription validity in days, 1 to 90; audited",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/payment-channels": {
       "get": {
         "operationId": "AdminController_listPaymentChannels",
@@ -19928,6 +19976,209 @@
         ]
       }
     },
+    "/clinical/external-lab-orders/claim-codes": {
+      "post": {
+        "operationId": "ExternalLabOrdersController_claim",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A one-time code (shown once, 72 h by default) the patient gives an outside doctor so the doctor can send an order for them",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/external-lab-orders": {
+      "get": {
+        "operationId": "ExternalLabOrdersController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Outside orders received (always marked UNVERIFIED)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/external-lab-orders/{id}": {
+      "get": {
+        "operationId": "ExternalLabOrdersController_one",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One outside order",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/external-lab-orders/{id}/document": {
+      "get": {
+        "operationId": "ExternalLabOrdersController_document",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The file the patient uploaded (viewing is audited)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/external-lab-orders/{id}/reject": {
+      "post": {
+        "operationId": "ExternalLabOrdersController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectExternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject an outside order with a reason",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/external-lab-orders/{id}/adopt": {
+      "post": {
+        "operationId": "ExternalLabOrdersController_adopt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptExternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take responsibility: makes a normal DRAFT lab order that must be issued by a verified doctor (gate, consent, policy and duplicates apply). Nothing is sent to a lab",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
     "/clinical/lab-orders/catalogue": {
       "get": {
         "operationId": "LabOrdersController_catalogue",
@@ -20312,6 +20563,151 @@
         ]
       }
     },
+    "/clinical/lab-orders/telehealth/{appointmentId}": {
+      "post": {
+        "operationId": "LabOrdersController_createFromTelehealth",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTelehealthLabOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Draft a lab order from a video visit. Patient, clinic and encounter come from the visit; only the visit's doctor (or a supervisor) can order; issuing uses the same gate, consent, policy and snapshot as in person",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/policy": {
+      "get": {
+        "operationId": "LabOrdersController_policy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restricted-test list in force for this organisation (platform rows read-only) and the prescriber gate mode (set by the platform)",
+        "tags": [
+          "lab-orders"
+        ]
+      },
+      "post": {
+        "operationId": "LabOrdersController_addPolicy",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertLabPolicyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an organisation rule to the restricted-test list (audited; ALLOW rules need the organisation owner and a reason)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/policy/{ruleId}": {
+      "delete": {
+        "operationId": "LabOrdersController_removePolicy",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Switch off an organisation rule (kept for audit; switching off a BLOCK rule needs the organisation owner)",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
+    "/clinical/lab-orders/{id}/pdf": {
+      "get": {
+        "operationId": "LabOrdersController_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Printable order PDF of the issued snapshot: full SHA-256 and a verification QR. Platform attestation, never a legal signature",
+        "tags": [
+          "lab-orders"
+        ]
+      }
+    },
     "/clinical/lab-orders/{id}": {
       "get": {
         "operationId": "LabOrdersController_one",
@@ -20521,6 +20917,21 @@
         "summary": "Repeat order: a new draft with the same tests (must be issued and pass every check)",
         "tags": [
           "lab-orders"
+        ]
+      }
+    },
+    "/public/lab-order-intake/orders": {
+      "post": {
+        "operationId": "LabOrderIntakeController_intake",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "An outside doctor sends a lab order for a patient who gave them a code. Stored UNVERIFIED; never forwarded to a lab by this call",
+        "tags": [
+          "public"
         ]
       }
     },
@@ -27497,6 +27908,62 @@
           }
         },
         "summary": "Kiorex relays a lab event about an electronic lab order (envelope: {type, eventId?, data})",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/v1/lab-order-documents/external-uploads": {
+      "post": {
+        "operationId": "MarketplaceLabEventsController_externalUpload",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kiorex relays a patient's upload of an order from an outside doctor (PDF/JPEG/PNG, 5 MB). Stored UNVERIFIED; never sent to a lab from here. Idempotent per idempotencyKey",
         "tags": [
           "marketplace"
         ]
@@ -38382,6 +38849,17 @@
           }
         }
       },
+      "AdminPutErxSettingsBodyDto": {
+        "type": "object",
+        "properties": {
+          "erxValidityDays": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 90
+          }
+        }
+      },
       "CreateTenantPaymentChannelDto": {
         "type": "object",
         "properties": {
@@ -38755,6 +39233,10 @@
       "PlatformPatchTenantDto": {
         "type": "object",
         "properties": {
+          "erxValidityDays": {
+            "type": "object",
+            "description": "Organisation prescription validity in days (1 to 90); null clears it so the market setting, then the 14 day default, applies"
+          },
           "erxRequireVerifiedPrescriber": {
             "type": "string",
             "enum": [
@@ -39591,32 +40073,35 @@
           "reason"
         ]
       },
-      "LabMappingDto": {
+      "ClaimCodeDto": {
         "type": "object",
         "properties": {
-          "loincNum": {
-            "type": "object",
-            "nullable": true,
-            "example": "2345-7"
+          "patientId": {
+            "type": "string"
           },
-          "labTestCode": {
-            "type": "object",
-            "nullable": true
-          },
-          "specimenType": {
-            "type": "object",
-            "nullable": true
-          },
-          "fasting": {
-            "type": "object",
-            "nullable": true
-          },
-          "source": {
-            "type": "object",
-            "nullable": true,
-            "description": "Where the code came from (e.g. the LOINC release under the organisation's licence)"
+          "ttlHours": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "Hours the code stays valid (default 72)"
           }
-        }
+        },
+        "required": [
+          "patientId"
+        ]
+      },
+      "RejectExternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "LabTestDto": {
         "type": "object",
@@ -39647,6 +40132,64 @@
           },
           "fasting": {
             "type": "boolean"
+          }
+        }
+      },
+      "AdoptExternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string",
+            "description": "The clinic that will issue the order"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "ROUTINE",
+              "URGENT",
+              "STAT"
+            ]
+          },
+          "clinicalInfo": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "tests": {
+            "description": "Tests typed by the doctor from the document (replaces the claimed tests)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabTestDto"
+            }
+          }
+        },
+        "required": [
+          "clinicId"
+        ]
+      },
+      "LabMappingDto": {
+        "type": "object",
+        "properties": {
+          "loincNum": {
+            "type": "object",
+            "nullable": true,
+            "example": "2345-7"
+          },
+          "labTestCode": {
+            "type": "object",
+            "nullable": true
+          },
+          "specimenType": {
+            "type": "object",
+            "nullable": true
+          },
+          "fasting": {
+            "type": "object",
+            "nullable": true
+          },
+          "source": {
+            "type": "object",
+            "nullable": true,
+            "description": "Where the code came from (e.g. the LOINC release under the organisation's licence)"
           }
         }
       },
@@ -39739,6 +40282,89 @@
           "clinicId",
           "patientId",
           "tests"
+        ]
+      },
+      "CreateTelehealthLabOrderDto": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "ROUTINE",
+              "URGENT",
+              "STAT"
+            ]
+          },
+          "collectionType": {
+            "type": "string",
+            "enum": [
+              "LAB_VISIT",
+              "HOME",
+              "EITHER"
+            ]
+          },
+          "clinicalInfo": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "preferredLabId": {
+            "type": "object",
+            "nullable": true
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabTestDto"
+            }
+          }
+        },
+        "required": [
+          "tests"
+        ]
+      },
+      "UpsertLabPolicyDto": {
+        "type": "object",
+        "properties": {
+          "matchKind": {
+            "type": "string",
+            "enum": [
+              "LOINC",
+              "CODE",
+              "NAME"
+            ]
+          },
+          "matchValue": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "RESTRICTED",
+              "CONTROLLED"
+            ]
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "BLOCK",
+              "ALLOW"
+            ],
+            "description": "BLOCK refuses the test for electronic ordering; ALLOW (organisation owner only) permits a test the platform list blocks and needs a reason of 10+ characters"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "matchKind",
+          "matchValue",
+          "classification",
+          "effect",
+          "reason"
         ]
       },
       "UpdateLabOrderDto": {

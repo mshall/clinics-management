@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, UnprocessableEntityException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, ServiceUnavailableException, UnprocessableEntityException } from "@nestjs/common";
 import {
   ClinicalOrderKind,
   ClinicalOrderStatus,
   ErxPrescriberGate,
   LabCollectionType,
   LabOrderDocStatus,
+  LabOrderOrigin,
   LabOrderPriority,
   Prisma,
   RecordShareScope,
@@ -41,6 +42,9 @@ import {
   type LabSupersedeReason,
 } from "./lab-order-snapshot";
 import { blockedTests, type PolicyRow } from "./lab-policy";
+import { labOrderPdfSections, labPdfToken } from "./lab-order-pdf";
+import { buildBilingualPdf } from "../billing-platform/bilingual-pdf";
+import { assessTelehealthVisit } from "./lab-telehealth";
 import { hashRxToken, rxWebBase } from "./rx-verification-token";
 
 export const LAB_GATE_SETTING_KEY = "lab_orders.require_verified_prescriber";
@@ -67,6 +71,9 @@ export type LabOrderInput = {
   preferredLabId?: string | null;
   tests: LabTestInput[];
 };
+
+/** The telehealth visit an order belongs to (resolved from facts in the database, never from the request). */
+export type LabVisitContext = { sessionId: string; appointmentId: string; encounterId: string; clinicId: string; patientId: string };
 
 const isSupervisor = (u: JwtUser) => isTenantOwnerPrincipal(u) || effectiveRoles(u).some((r) => r === UserRole.GROUP_ADMIN || r === UserRole.GROUP_SUPERVISOR);
 const hashToken = (raw: string) => hashRxToken(raw);
@@ -212,9 +219,13 @@ export class LabOrdersService {
     if (!patient) throw new NotFoundException("Patient not found");
     const clinic = await this.prisma.clinic.findFirst({ where: { id: body.clinicId, tenantId }, select: { id: true } });
     if (!clinic) throw new NotFoundException("Clinic not found");
+    let visit: LabVisitContext | null = null;
     if (body.encounterId) {
       const enc = await this.prisma.encounter.findFirst({ where: { id: body.encounterId, tenantId, patientId: body.patientId }, select: { id: true } });
       if (!enc) throw new NotFoundException("Encounter not found");
+      // a visit that was a video visit cannot be ordered from as if it were in person: the same checks apply whichever route created the draft
+      visit = await this.telehealthVisitOfEncounter(tenantId, user, body.encounterId);
+      if (visit && visit.clinicId !== body.clinicId) throw new ConflictException({ message: "The order must use the clinic of the video visit", errorCode: "LAB_TELEHEALTH_CLINIC_MISMATCH" });
     }
     const d = this.normaliseDetails(body);
     const tests = await this.resolveTests(tenantId, body.tests);
@@ -224,11 +235,42 @@ export class LabOrdersService {
         tenantId, clinicId: body.clinicId, patientId: body.patientId, encounterId: body.encounterId ?? null, kind: ClinicalOrderKind.LAB,
         status: ClinicalOrderStatus.DRAFT, createdByUserId: user.userId,
         labPriority: d.priority as LabOrderPriority, collectionType: d.collectionType as LabCollectionType, clinicalInfo: d.clinicalInfo, ...lab,
+        ...(visit ? { labOrigin: LabOrderOrigin.TELEMEDICINE, telehealthSessionId: visit.sessionId } : {}),
         items: { create: tests.map((t, i) => this.itemData(t, i)) },
       },
       include: { items: { orderBy: { sortOrder: "asc" } } },
     });
     return order;
+  }
+
+  // ── telemedicine ────────────────────────────────────────────────────────────────
+  /**
+   * The video visit behind an encounter, or null for an in-person encounter. Throws when the encounter IS a video visit but may not order now (visit not held, or the
+   * caller is not its doctor). Facts come from the database; the request never says "this is a telemedicine order".
+   */
+  private async telehealthVisitOfEncounter(tenantId: string, user: JwtUser, encounterId: string): Promise<LabVisitContext | null> {
+    const enc = await this.prisma.encounter.findFirst({
+      where: { id: encounterId, tenantId },
+      select: { id: true, clinicId: true, patientId: true, appointmentId: true, appointment: { select: { id: true, telehealthSession: { select: { id: true, status: true, attendedAt: true, endedAt: true, clinicianUserId: true } } } } },
+    });
+    const sess = enc?.appointment?.telehealthSession;
+    if (!enc || !enc.appointment || !sess) return null;
+    const verdict = assessTelehealthVisit({ sessionStatus: sess.status, attendedAt: sess.attendedAt, endedAt: sess.endedAt, clinicianUserId: sess.clinicianUserId }, user.userId, isSupervisor(user));
+    if (!verdict.ok) throw new ForbiddenException({ message: verdict.message, errorCode: verdict.code });
+    return { sessionId: sess.id, appointmentId: enc.appointment.id, encounterId: enc.id, clinicId: enc.clinicId, patientId: enc.patientId };
+  }
+
+  /**
+   * Draft an order from a video visit. Patient, clinic and encounter come from the visit, never from the request, so a doctor cannot order for somebody who was not in the visit.
+   * Issuing goes through the same gate, consent, policy and snapshot as an in-person order.
+   */
+  async createTelehealthDraft(tenantId: string, user: JwtUser, appointmentId: string, body: Omit<LabOrderInput, "clinicId" | "patientId" | "encounterId">) {
+    const appt = await this.prisma.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { id: true, clinicId: true, patientId: true, telehealthSession: { select: { id: true } } } });
+    if (!appt) throw new NotFoundException("Appointment not found");
+    if (!appt.telehealthSession) throw new UnprocessableEntityException({ message: "This appointment is not a video visit", errorCode: "LAB_NOT_A_TELEHEALTH_VISIT" });
+    const enc = await this.prisma.encounter.findFirst({ where: { tenantId, appointmentId: appt.id }, select: { id: true }, orderBy: { createdAt: "asc" } });
+    if (!enc) throw new ConflictException({ message: "The visit has no encounter yet; it is created when both sides have joined", errorCode: "LAB_TELEHEALTH_NO_ENCOUNTER" });
+    return this.createDraft(tenantId, user, { ...body, clinicId: appt.clinicId, patientId: appt.patientId, encounterId: enc.id });
   }
 
   private itemData(t: LabSnapshotTest, i: number) {
@@ -347,8 +389,9 @@ export class LabOrdersService {
     const first = await this.loadOrder(tenantId, orderId);
     if (first.labDocStatus === LabOrderDocStatus.ISSUED && first.labVersion >= 1) return this.issuedView(tenantId, first.id, true);
     if (first.labDocStatus === LabOrderDocStatus.CANCELLED) throw new ConflictException({ message: "This order was cancelled", errorCode: "LAB_ORDER_CANCELLED" });
+    const visit = first.encounterId ? await this.telehealthVisitOfEncounter(tenantId, user, first.encounterId) : null;
     const gate = await this.applyGate(tenantId, first.clinicId, first.id, user, "ISSUE");
-    return this.write(tenantId, user, orderId, "ISSUE", gate, opts);
+    return this.write(tenantId, user, orderId, "ISSUE", gate, { ...opts, visit });
   }
 
   private async write(
@@ -357,7 +400,7 @@ export class LabOrdersService {
     orderId: string,
     mode: "ISSUE" | "AMEND",
     gate: { verification: string; warnings: unknown[] },
-    opts: { acknowledgeDuplicates?: boolean; amend?: { tests?: LabSnapshotTest[]; details?: ReturnType<LabOrdersService["normaliseDetails"]>; lab?: { preferredLabId: string | null; preferredLabName: string | null }; reasonCode?: LabSupersedeReason } },
+    opts: { acknowledgeDuplicates?: boolean; visit?: LabVisitContext | null; derivedFrom?: LabSnapshotContent["derivedFrom"]; amend?: { tests?: LabSnapshotTest[]; details?: ReturnType<LabOrdersService["normaliseDetails"]>; lab?: { preferredLabId: string | null; preferredLabName: string | null }; reasonCode?: LabSupersedeReason } },
   ) {
     const consentToken = await this.recordShare.consentTokenFor(tenantId, (await this.loadOrder(tenantId, orderId)).patientId, RecordShareScope.LAB_RESULTS);
     if (!consentToken) throw new ConflictException({ message: "The patient has not consented to share lab orders and results with a lab", errorCode: "LAB_ORDER_NO_CONSENT" });
@@ -397,6 +440,12 @@ export class LabOrdersService {
       if (mode === "AMEND" && !previous) throw new ConflictException({ message: "Only an issued order can be amended", errorCode: "LAB_ORDER_NOT_ISSUED" });
       const version = (previous?.version ?? order.labVersion) + 1;
       const now = new Date();
+      // an order re-issued from an UNVERIFIED outside order keeps saying so in every version
+      let derivedFrom = opts.derivedFrom ?? (previous ? (JSON.parse(previous.canonicalJson) as LabSnapshotContent).derivedFrom : undefined);
+      if (!derivedFrom && order.adoptedFromExternalId) {
+        const ext = await tx.externalLabOrder.findFirst({ where: { id: order.adoptedFromExternalId, tenantId } });
+        if (ext) derivedFrom = { externalOrderId: ext.id, source: ext.source, contentSha256: ext.contentSha256, claimedDoctorName: ext.doctorName ?? null, verification: "UNVERIFIED" };
+      }
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { market: { select: { clinicalConfig: true } } } });
       const validUntil = labOrderValidUntil(now, tenant?.market?.clinicalConfig, details.priority);
       const content = buildLabSnapshotContent(
@@ -406,6 +455,8 @@ export class LabOrdersService {
           clinic: { id: order.clinic.id, nameEn: order.clinic.nameEn, nameAr: order.clinic.nameAr?.trim() || null },
           patient: { ref: order.patientId, name: `${order.patient.firstNameEn} ${order.patient.lastNameEn}`.trim() },
           prescriber: { ...prescriber }, tests,
+          ...(opts.visit ? { visit: { type: "TELEMEDICINE" as const, sessionId: opts.visit.sessionId, appointmentId: opts.visit.appointmentId } } : {}),
+          ...(derivedFrom ? { derivedFrom } : {}),
         },
         version,
         previous?.digestSha256 ?? null,
@@ -428,7 +479,7 @@ export class LabOrdersService {
       }
       await tx.clinicalOrder.update({
         where: { id: orderId },
-        data: { status: ClinicalOrderStatus.ORDERED, orderedAt: order.orderedAt ?? now, labVersion: version, labDocStatus: LabOrderDocStatus.ISSUED, labPriority: details.priority as LabOrderPriority, collectionType: details.collectionType as LabCollectionType, clinicalInfo: details.clinicalInfo ?? null, preferredLabId: lab.preferredLabId, preferredLabName: lab.preferredLabName, createdByUserId: order.createdByUserId ?? user.userId },
+        data: { status: ClinicalOrderStatus.ORDERED, orderedAt: order.orderedAt ?? now, labVersion: version, labDocStatus: LabOrderDocStatus.ISSUED, ...(opts.visit ? { labOrigin: LabOrderOrigin.TELEMEDICINE, telehealthSessionId: opts.visit.sessionId } : {}), labPriority: details.priority as LabOrderPriority, collectionType: details.collectionType as LabCollectionType, clinicalInfo: details.clinicalInfo ?? null, preferredLabId: lab.preferredLabId, preferredLabName: lab.preferredLabName, createdByUserId: order.createdByUserId ?? user.userId },
       });
       const raw = await this.mintToken(tx, { tenantId, orderId, snapshotId: snap.id, expiresAt: new Date(validUntil.getTime() + TOKEN_TTL_BUFFER_DAYS * 86_400_000), userId: user.userId });
       if (previous && supersedeReason) {
@@ -465,8 +516,9 @@ export class LabOrdersService {
     const details = this.normaliseDetails({ priority: body.priority ?? order.labPriority ?? undefined, collectionType: body.collectionType ?? order.collectionType ?? undefined, clinicalInfo: body.clinicalInfo !== undefined ? body.clinicalInfo : order.clinicalInfo ?? undefined });
     const tests = body.tests ? await this.resolveTests(tenantId, body.tests) : undefined;
     const lab = body.preferredLabId !== undefined ? await this.resolvePreferredLab(body.preferredLabId) : undefined;
+    const visit = order.encounterId ? await this.telehealthVisitOfEncounter(tenantId, user, order.encounterId) : null;
     const gate = await this.applyGate(tenantId, order.clinicId, order.id, user, "AMEND");
-    const r = await this.write(tenantId, user, orderId, "AMEND", gate, { acknowledgeDuplicates: body.acknowledgeDuplicates, amend: { tests, details, lab, reasonCode: body.reasonCode } });
+    const r = await this.write(tenantId, user, orderId, "AMEND", gate, { acknowledgeDuplicates: body.acknowledgeDuplicates, visit, amend: { tests, details, lab, reasonCode: body.reasonCode } });
     return r;
   }
 
@@ -561,6 +613,31 @@ export class LabOrdersService {
       })),
       criticalAlerts: alerts,
     };
+  }
+
+  /**
+   * Printable order PDF of the ISSUED snapshot with its full digest and a QR to the public check page. Only an issued order prints (not a draft, a superseded or a cancelled one),
+   * a tampered record never prints, and the QR token is deterministic per snapshot and revoked with the order. Audited. Never worded as a legal signature.
+   */
+  async pdf(tenantId: string, user: JwtUser, orderId: string): Promise<{ pdf: Buffer; filename: string; digestSha256: string; version: number }> {
+    const order = await this.loadOrder(tenantId, orderId);
+    if (order.labDocStatus !== LabOrderDocStatus.ISSUED) throw new ConflictException({ message: "Only an issued lab order can be printed", errorCode: "LAB_ORDER_NOT_ISSUED" });
+    const snap = await this.prisma.labOrderSnapshot.findFirst({ where: { tenantId, orderId, status: LabOrderDocStatus.ISSUED }, orderBy: { version: "desc" } });
+    if (!snap) throw new ConflictException({ message: "No issued version", errorCode: "LAB_ORDER_NOT_ISSUED" });
+    if (!labSnapshotIntegrityOk(snap)) throw new ConflictException({ message: "The stored order failed its integrity check and will not be printed", errorCode: "LAB_ORDER_INTEGRITY" });
+    if (snap.validUntil.getTime() <= Date.now()) throw new ConflictException({ message: "This order has expired", errorCode: "LAB_ORDER_EXPIRED" });
+    const raw = labPdfToken(snap.id);
+    if (!raw) throw new ServiceUnavailableException({ message: "Order printing is not configured", errorCode: "LAB_PDF_NOT_CONFIGURED" });
+    const existing = await this.prisma.labOrderVerificationToken.findUnique({ where: { tokenHash: hashToken(raw) } });
+    if (!existing) {
+      await this.prisma.labOrderVerificationToken.create({ data: { tenantId, orderId, snapshotId: snap.id, tokenHash: hashToken(raw), expiresAt: snap.validUntil, createdByUserId: user.userId } });
+    } else if (existing.revokedAt) {
+      throw new ConflictException({ message: "This order version is no longer valid", errorCode: "LAB_ORDER_REVOKED" });
+    }
+    const content = JSON.parse(snap.canonicalJson) as LabSnapshotContent;
+    const pdf = buildBilingualPdf(labOrderPdfSections({ content, version: snap.version, digestSha256: snap.digestSha256, prescriberVerification: snap.prescriberVerification, verifyUrl: this.verifyUrl(raw) }));
+    await this.prisma.auditLog.create({ data: { tenantId, actorId: user.userId, clinicId: order.clinicId, patientId: order.patientId, action: "LAB_ORDER_PDF_PRINTED", resource: "ClinicalOrder", resourceId: order.id, metadata: { version: snap.version, digest: snap.digestSha256.slice(0, 12) } } });
+    return { pdf, filename: `lab-order-${content.issuedAt.slice(0, 10)}-v${snap.version}.pdf`, digestSha256: snap.digestSha256, version: snap.version };
   }
 
   /** Public verification of an issued order version by its token. Uniform not-found for unknown/malformed tokens; a valid token reveals only its state. */
