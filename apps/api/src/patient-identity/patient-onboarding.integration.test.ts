@@ -109,6 +109,8 @@ describe("patient onboarding, phase 1B", () => {
     await prisma.outboundMessage.updateMany({ where: { status: { in: ["QUEUED", "RETRY"] } }, data: { status: "FAILED", failureClass: "POLICY" } });
   });
   after(async () => {
+    // leave nothing queued for suites that drain the global worker with a stub channel (billing-platform provider-flows)
+    await prisma.outboundMessage.updateMany({ where: { status: { in: ["QUEUED", "RETRY"] } }, data: { status: "FAILED", failureClass: "POLICY" } }).catch(() => undefined);
     await prisma.tenant.deleteMany({ where: { id: { in: [A?.tenantId, B?.tenantId].filter(Boolean) } } }).catch(() => undefined);
     await prisma.$disconnect();
   });
