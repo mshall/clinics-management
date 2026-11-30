@@ -5,12 +5,13 @@ import { isActiveShareGrant, isRecordShareScope, RECORD_SHARE_SCOPES } from "./r
 import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 
 describe("KX-11 record-share scopes", () => {
-  it("defines VISIT_SUMMARY, PRESCRIPTIONS, LAB_RESULTS, SHARE_WITH_OTHER_CLINICS", () => {
+  it("defines VISIT_SUMMARY, PRESCRIPTIONS, LAB_RESULTS, SHARE_WITH_OTHER_CLINICS, RADIOLOGY_REFERRALS", () => {
     assert.deepEqual([...RECORD_SHARE_SCOPES], [
       RecordShareScope.VISIT_SUMMARY,
       RecordShareScope.PRESCRIPTIONS,
       RecordShareScope.LAB_RESULTS,
       RecordShareScope.SHARE_WITH_OTHER_CLINICS,
+      RecordShareScope.RADIOLOGY_REFERRALS,
     ]);
     assert.equal(isRecordShareScope("VISIT_SUMMARY"), true);
     assert.equal(isRecordShareScope("NOPE"), false);

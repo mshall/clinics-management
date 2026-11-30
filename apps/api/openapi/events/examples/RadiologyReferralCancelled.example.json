@@ -1,0 +1,16 @@
+{
+  "eventId": "01JF3ZEVTRADIOLOG",
+  "type": "RadiologyReferralCancelled",
+  "aggregateType": "RadiologyReferral",
+  "aggregateId": "rr_01JF5R0000",
+  "target": "KIOREX",
+  "occurredAt": "2027-03-04T09:12:44.000Z",
+  "data": {
+    "referralId": "rr_01JF5R0000",
+    "clinicId": "clinic_01JF3Z7ZZZ",
+    "patientRef": "sub_01JF3Z0001",
+    "version": 1,
+    "reasonCode": "DUPLICATE",
+    "cancelledAt": "2027-03-04T10:00:00.000Z"
+  }
+}

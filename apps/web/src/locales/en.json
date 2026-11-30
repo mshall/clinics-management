@@ -3895,7 +3895,8 @@
     "scopeVisitSummary": "Visit summary",
     "scopePrescriptions": "Prescriptions",
     "scopeLabResults": "Lab results",
-    "scopeOtherClinics": "Share with other clinics"
+    "scopeOtherClinics": "Share with other clinics",
+    "scopeRadiologyReferrals": "Radiology referrals"
   },
   "reschedule": {
     "title": "Reschedule your visit",

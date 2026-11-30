@@ -5,6 +5,7 @@ export const RECORD_SHARE_SCOPES = [
   RecordShareScope.PRESCRIPTIONS,
   RecordShareScope.LAB_RESULTS,
   RecordShareScope.SHARE_WITH_OTHER_CLINICS,
+  RecordShareScope.RADIOLOGY_REFERRALS,
 ] as const;
 
 export type RecordShareScopeId = (typeof RECORD_SHARE_SCOPES)[number];

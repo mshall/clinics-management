@@ -1323,6 +1323,11 @@ model Tenant {
   labOrderRequireVerifiedPrescriber  ErxPrescriberGate                   @default(ENFORCE)
   labOrderSnapshots                  LabOrderSnapshot[]
   labOrderTokens                     LabOrderVerificationToken[]
+  /// Radiology referral gate (same rule as the Rx / lab gate); new path, default ENFORCE (fail-closed).
+  radiologyReferralRequireVerifiedPrescriber ErxPrescriberGate @default(ENFORCE)
+  radiologyReferrals                 RadiologyReferral[]
+  radiologyReferralSnapshots         RadiologyReferralSnapshot[]
+  radiologyReferralTokens            RadiologyReferralVerificationToken[]
   labTestMappings                    LabTestMapping[]
   labTestPolicies                    LabTestPolicy[]
   externalLabOrders                  ExternalLabOrder[]
@@ -1883,6 +1888,7 @@ model Clinic {
   patientsHome                       Patient[]                           @relation("PatientHomeBranch")
   encounters                         Encounter[]
   clinicalOrders                     ClinicalOrder[]
+  radiologyReferrals                 RadiologyReferral[]
   revenueEntries                     RevenueEntry[]
   expenses                           Expense[]
   employees                          Employee[]
@@ -2015,6 +2021,7 @@ model Patient {
   messagingConsents          MessagingConsent[]
   recordShareConsents        PatientRecordShareConsent[]
   clinicalOrders             ClinicalOrder[]
+  radiologyReferrals         RadiologyReferral[]
   dentalChartTeeth           DentalChartTooth[]
   servicePackages            PatientServicePackage[]
   billingPayments            BillingPayment[]
@@ -4405,6 +4412,7 @@ enum RecordShareScope {
   PRESCRIPTIONS
   LAB_RESULTS
   SHARE_WITH_OTHER_CLINICS
+  RADIOLOGY_REFERRALS
 }
 
 model PatientRecordShareConsent {
@@ -6786,4 +6794,109 @@ model RegistrationSubmission {
   @@index([tenantId, clinicId, status])
   @@index([tenantId, queueRef])
   @@index([linkId])
+}
+
+// ── Radiology referrals (Radiology programme, Clinic half; mirrors the electronic lab order) ─────────────────────────────────────────
+
+enum RadiologyReferralStatus {
+  DRAFT
+  ISSUED
+  CANCELLED
+}
+
+enum RadiologyReferralDocStatus {
+  ISSUED
+  SUPERSEDED
+  CANCELLED
+}
+
+/// An electronic radiology referral. The live row is the working copy; the issued content is the immutable RadiologyReferralSnapshot chain.
+model RadiologyReferral {
+  id                  String                               @id @default(cuid())
+  tenantId            String
+  tenant              Tenant                               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clinicId            String
+  clinic              Clinic                               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patientId           String
+  patient             Patient                              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  encounterId         String?
+  createdByUserId     String?
+  status              RadiologyReferralStatus              @default(DRAFT)
+  /// Latest issued version (0 = never issued).
+  version             Int                                  @default(0)
+  /// XR | US | CT | MR | MG | DX | NM | PT | FL | BMD | OPG | CBCT | CEPH | OTHER (closed list, checked in code and by the contract).
+  modality            String
+  /// ROUTINE | URGENT | STAT
+  priority            String                               @default("ROUTINE")
+  /// Clinical question / indication (max 500).
+  clinicalInfo        String?
+  /// Requested examinations: [{ nameEn, nameAr?, code?, bodyRegion?, laterality?, contrast? }]
+  exams               Json
+  /// Doctor's chosen imaging centre (free text id and name), or null = left to the patient.
+  preferredCentreId   String?
+  preferredCentreName String?
+  createdAt           DateTime                             @default(now())
+  updatedAt           DateTime                             @updatedAt
+  snapshots           RadiologyReferralSnapshot[]
+  tokens              RadiologyReferralVerificationToken[]
+
+  @@index([tenantId, patientId, status])
+  @@index([tenantId, encounterId])
+}
+
+/// Immutable record of the referral exactly as issued (canonical JSON + SHA-256). Amend writes version N+1. Content cannot change (DB trigger).
+model RadiologyReferralSnapshot {
+  id                     String                               @id @default(cuid())
+  tenantId               String
+  tenant                 Tenant                               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  referralId             String
+  referral               RadiologyReferral                    @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  version                Int
+  previousSnapshotId     String?
+  previous               RadiologyReferralSnapshot?           @relation("RadiologySnapshotChain", fields: [previousSnapshotId], references: [id], onDelete: SetNull)
+  next                   RadiologyReferralSnapshot[]          @relation("RadiologySnapshotChain")
+  canonicalJson          String
+  digestSha256           String
+  issuedAt               DateTime
+  validUntil             DateTime
+  issuedByUserId         String?
+  /// PLATFORM_ATTESTED only: never a legal signature.
+  trustLevel             String                               @default("PLATFORM_ATTESTED")
+  prescriberVerification String?
+  status                 RadiologyReferralDocStatus           @default(ISSUED)
+  supersededAt           DateTime?
+  supersedeReasonCode    String?
+  cancelledAt            DateTime?
+  cancelledByUserId      String?
+  cancelReasonCode       String?
+  cancelReason           String?
+  createdAt              DateTime                             @default(now())
+  tokens                 RadiologyReferralVerificationToken[]
+
+  @@unique([referralId, version])
+  @@index([tenantId, status])
+}
+
+/// The opaque referral reference: shown to the patient only (hash stored). Revoked for real on cancel / amend. Never in an event.
+model RadiologyReferralVerificationToken {
+  id              String                    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  referralId      String
+  referral        RadiologyReferral         @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  snapshotId      String
+  snapshot        RadiologyReferralSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  tokenHash       String                    @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  /// CANCELLED | SUPERSEDED
+  revokeReason    String?
+  createdByUserId String?
+  lastViewedAt    DateTime?
+  viewCount       Int                       @default(0)
+  createdAt       DateTime                  @default(now())
+
+  @@index([tenantId])
+  @@index([referralId])
+  @@index([snapshotId])
 }
