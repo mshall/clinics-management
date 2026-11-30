@@ -41,6 +41,9 @@ async function bootstrap() {
   // "jsonParser"; mounting body-parser's json() directly (even path-scoped) made Nest skip it, so EVERY other JSON body arrived empty.
   const importsJson = json({ limit: "48mb", verify: (req, _res, buf) => { (req as { rawBody?: Buffer }).rawBody = buf; } });
   app.use("/marketplace/v1/imports", (req: Request, res: Response, next: NextFunction) => importsJson(req, res, next));
+  // a patient's order upload (base64, 5 MB file) needs more than the default body size, on that one signed route only
+  const uploadsJson = json({ limit: "8mb", verify: (req, _res, buf) => { (req as { rawBody?: Buffer }).rawBody = buf; } });
+  app.use("/marketplace/v1/lab-order-documents/external-uploads", (req: Request, res: Response, next: NextFunction) => uploadsJson(req, res, next));
   app.use(
     compressionMiddleware({
       threshold: 1024,

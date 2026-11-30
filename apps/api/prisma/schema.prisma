@@ -1325,6 +1325,8 @@ model Tenant {
   labOrderTokens                     LabOrderVerificationToken[]
   labTestMappings                    LabTestMapping[]
   labTestPolicies                    LabTestPolicy[]
+  externalLabOrders                  ExternalLabOrder[]
+  externalLabClaimCodes              ExternalLabClaimCode[]
   labResultImports                   LabResultImport[]
   labCriticalAlerts                  LabCriticalAlert[]
   prescriptionSnapshots              PrescriptionSnapshot[]
@@ -2023,6 +2025,8 @@ model Patient {
   @@unique([tenantId, nationalId])
   @@index([tenantId])
   @@index([tenantId, phone])
+  externalLabOrders          ExternalLabOrder[]
+  externalLabClaimCodes      ExternalLabClaimCode[]
 }
 
 model ClinicalFormTemplate {
@@ -2390,6 +2394,11 @@ model ClinicalOrder {
   labSnapshots           LabOrderSnapshot[]
   labTokens              LabOrderVerificationToken[]
   labResults             LabResultImport[]
+  /// L-P1-1 follow-up: how the electronic order came about. NULL = in person (legacy and default); TELEMEDICINE = from a Kiorex telehealth visit (same gate, consent, policy and snapshot).
+  labOrigin              LabOrderOrigin?
+  telehealthSessionId    String?
+  /// Set when a verified Clinic doctor re-issued an UNVERIFIED external order through the normal path.
+  adoptedFromExternalId  String?
 
   @@index([tenantId, patientId, status])
   @@index([tenantId, encounterId])
@@ -2435,6 +2444,22 @@ enum LabOrderDocStatus {
   ISSUED
   SUPERSEDED
   CANCELLED
+}
+
+enum LabOrderOrigin {
+  IN_PERSON
+  TELEMEDICINE
+}
+
+enum ExternalLabOrderSource {
+  PATIENT_UPLOAD
+  EXTERNAL_DOCTOR
+}
+
+enum ExternalLabOrderStatus {
+  RECEIVED
+  ADOPTED
+  REJECTED
 }
 
 enum LabMappingProvenance {
@@ -6635,4 +6660,61 @@ model MarketChangeRequest {
   createdAt       DateTime  @default(now())
 
   @@index([marketId, status, createdAt])
+}
+
+/// An order that came from OUTSIDE the Clinic (patient upload or external-doctor intake). It is NEVER verified here (CHECK constraint), never gets a snapshot, a verification
+/// token or an outbox event, and never reaches a lab from this table: a verified Clinic doctor may re-issue it through the normal gated path (status ADOPTED).
+model ExternalLabOrder {
+  id               String                 @id @default(cuid())
+  tenantId         String
+  tenant           Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patientId        String
+  patient          Patient                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  source           ExternalLabOrderSource
+  status           ExternalLabOrderStatus @default(RECEIVED)
+  /// Always UNVERIFIED (DB CHECK). What the outside doctor claims below is claims only.
+  verification     String                 @default("UNVERIFIED")
+  partnerKeyId     String?
+  /// Per partner (or per patient for an upload) replay key: the same key returns the same record.
+  idempotencyKey   String?
+  doctorName       String?
+  doctorLicenceNo  String?
+  facilityName     String?
+  tests            Json
+  priority         String?
+  clinicalInfo     String?
+  orderDate        DateTime?              @db.Date
+  patientNote      String?
+  documentKey      String?
+  documentMime     String?
+  documentBytes    Int?
+  documentSha256   String?
+  contentSha256    String
+  receivedAt       DateTime               @default(now())
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  rejectReason     String?
+  adoptedOrderId   String?
+  createdAt        DateTime               @default(now())
+
+  @@unique([tenantId, source, partnerKeyId, idempotencyKey])
+  @@index([tenantId, status, receivedAt])
+  @@index([tenantId, patientId])
+}
+
+/// One-time code the patient gives an outside doctor so the doctor can send an order for that patient (hash only stored). Fail closed: unknown, expired, used and cross-tenant all look the same.
+model ExternalLabClaimCode {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patientId       String
+  patient         Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  codeHash        String    @unique
+  createdByUserId String?
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  consumedOrderId String?
+  createdAt       DateTime  @default(now())
+
+  @@index([tenantId, patientId])
 }
