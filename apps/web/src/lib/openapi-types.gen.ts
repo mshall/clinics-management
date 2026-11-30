@@ -5734,6 +5734,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/erx-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** eRx settings for the organisation: prescription validity (org admin, org ops, owner) */
+        get: operations["AdminController_getErxSettings"];
+        /** Set or clear (null) the organisation's prescription validity in days, 1 to 90; audited */
+        put: operations["AdminController_putErxSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/payment-channels": {
         parameters: {
             query?: never;
@@ -15471,6 +15489,9 @@ export interface components {
         AdminPutSignInMethodBodyDto: {
             defaultSignInMethod?: Record<string, never>;
         };
+        AdminPutErxSettingsBodyDto: {
+            erxValidityDays?: number | null;
+        };
         CreateTenantPaymentChannelDto: {
             /** @description Display name for staff (e.g. Clinic InstaPay) */
             name: string;
@@ -15597,6 +15618,8 @@ export interface components {
             initialClinic?: components["schemas"]["CreateClinicDto"];
         };
         PlatformPatchTenantDto: {
+            /** @description Organisation prescription validity in days (1 to 90); null clears it so the market setting, then the 14 day default, applies */
+            erxValidityDays?: Record<string, never>;
             /**
              * @description erx.require_verified_prescriber: OFF (existing orgs), WARN (audit + warning), ENFORCE (403 PRACTITIONER_NOT_VERIFIED)
              * @enum {string}
@@ -25007,6 +25030,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminPutSignInMethodBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_getErxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_putErxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPutErxSettingsBodyDto"];
             };
         };
         responses: {
