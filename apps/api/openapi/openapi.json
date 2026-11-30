@@ -14292,6 +14292,54 @@
         ]
       }
     },
+    "/admin/erx-settings": {
+      "get": {
+        "operationId": "AdminController_getErxSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "eRx settings for the organisation: prescription validity (org admin, org ops, owner)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminController_putErxSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPutErxSettingsBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or clear (null) the organisation's prescription validity in days, 1 to 90; audited",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/payment-channels": {
       "get": {
         "operationId": "AdminController_listPaymentChannels",
@@ -38801,6 +38849,17 @@
           }
         }
       },
+      "AdminPutErxSettingsBodyDto": {
+        "type": "object",
+        "properties": {
+          "erxValidityDays": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 90
+          }
+        }
+      },
       "CreateTenantPaymentChannelDto": {
         "type": "object",
         "properties": {
@@ -39174,6 +39233,10 @@
       "PlatformPatchTenantDto": {
         "type": "object",
         "properties": {
+          "erxValidityDays": {
+            "type": "object",
+            "description": "Organisation prescription validity in days (1 to 90); null clears it so the market setting, then the 14 day default, applies"
+          },
           "erxRequireVerifiedPrescriber": {
             "type": "string",
             "enum": [
