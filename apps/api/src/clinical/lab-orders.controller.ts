@@ -8,6 +8,7 @@ import { EntitlementGuard } from "../entitlements/entitlement.guard";
 import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator";
 import { FeatureGuard, RequiresFeature } from "../feature-flags/feature-flags-public";
 import { RequiresScope, ScopeGuard } from "../scope-of-practice/scope-of-practice-public";
+import { BoundedObjectPipe } from "../common/bounded-json";
 import { clientIpOf } from "../common/http-hardening";
 import { LabOrdersService } from "./lab-orders.service";
 import { LabResultsService } from "./lab-results.service";
@@ -287,7 +288,7 @@ export class LabOrderIntakeController {
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "An outside doctor sends a lab order for a patient who gave them a code. Stored UNVERIFIED; never forwarded to a lab by this call" })
-  intake(@Req() req: { labIntakePartner?: import("./lab-external-intake").IntakePartner }, @Body() body: Record<string, unknown>) {
+  intake(@Req() req: { labIntakePartner?: import("./lab-external-intake").IntakePartner }, @Body(new BoundedObjectPipe({ maxBytes: 32 * 1024, maxDepth: 4, maxKeys: 100 })) body: Record<string, unknown>) {
     return this.ext.intakeFromDoctor(req.labIntakePartner!, body);
   }
 }
