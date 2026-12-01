@@ -4131,7 +4131,14 @@ model BillingPayment {
   allocations    BillingPaymentAllocation[]
   fiscalDocument FiscalDocument?
   createdAt      DateTime                   @default(now())
+  /// E31-G1 (additive, all null for every existing row): opt-in Idempotency-Key on POST /billing/split-payments. Only a hash of tenant, user and key is stored.
+  idempotencyKeyHash  String?
+  /// sha256 of the canonical request, so the same key with a different request is refused instead of answered with the wrong payment.
+  idempotencyBodyHash String?
+  /// The first response, returned unchanged on a replay. Ids, amounts and method names only.
+  idempotencyResult   Json?
 
+  @@unique([tenantId, idempotencyKeyHash])
   @@index([tenantId, clinicId, createdAt])
   @@index([patientId])
 }

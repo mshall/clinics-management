@@ -11,8 +11,7 @@
  *        pay twice, credit grants/consumes with the same idempotency key post once, the wallet reconciles after a mixed sequence, and the
  *        revenue-share statement engine is exact to the cent and stable when recomputed.
  *
- * Known gap recorded as a `todo` test (not a failure): a SERVICE-target split payment has no idempotency key and no balance to exhaust, so an
- * identical retry posts a second payment. VISIT and OPERATION targets are protected by their balance. See E31-G1 in the integration plan.
+ * E31-G1 (fixed): a split payment accepts an opt-in Idempotency-Key; a retry returns the first result and posts nothing (see the last describe).
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -227,10 +226,53 @@ describe("E31 ledger invariants: B. behaviour (fresh organisation)", () => {
     assert.equal(rec.revenueNet, 100);
   });
 
-  it("known gap E31-G1: an identical retry of a SERVICE split payment is not recognised as a replay", { todo: "no idempotency key on SERVICE payments (E31-G1); fix needs an additive request key, not done here" }, async () => {
-    const before = await prisma.billingPayment.count({ where: { tenantId } });
-    await servicePayment([{ method: "CASH", amount: 11 }]);
-    await servicePayment([{ method: "CASH", amount: 11 }]);
-    assert.equal(await prisma.billingPayment.count({ where: { tenantId } }), before + 1, "a retry should post once");
+  describe("E31-G1 idempotent split payment (opt-in Idempotency-Key)", () => {
+    const payOnce = (key: string | undefined, amount = 11, who: JwtUser = desk, description = "E31 service") =>
+      split.record(tenantId, who, { clinicId, patientId, target: { kind: "SERVICE", description }, allocations: [{ method: "CASH", amount }] }, key);
+    const count = () => prisma.billingPayment.count({ where: { tenantId } });
+    const revenue = () => prisma.revenueEntry.count({ where: { tenantId } });
+
+    it("a retry with the same key returns the first result and posts nothing", async () => {
+      const key = `g1-retry-${stamp}`;
+      const n0 = await count(); const r0 = await revenue();
+      const first = await payOnce(key);
+      const again = await payOnce(key);
+      assert.equal(await count(), n0 + 1, "one payment");
+      assert.equal(await revenue(), r0 + 1, "one revenue row");
+      const { idempotentReplay, ...rest } = again as typeof again & { idempotentReplay?: boolean };
+      assert.equal(idempotentReplay, true);
+      assert.deepEqual(rest, first, "the replay is the first answer, unchanged");
+    });
+    it("parallel retries with one key post once", async () => {
+      const key = `g1-par-${stamp}`; const n0 = await count();
+      const out = await Promise.all([payOnce(key, 12), payOnce(key, 12), payOnce(key, 12)]);
+      assert.equal(await count(), n0 + 1);
+      assert.equal(new Set(out.map((o) => o.paymentId)).size, 1, "all three answers name the same payment");
+    });
+    it("the same key with a different request is refused, and nothing is posted", async () => {
+      const key = `g1-diff-${stamp}`; await payOnce(key, 13); const n0 = await count();
+      await assert.rejects(payOnce(key, 14), code("IDEMPOTENCY_KEY_REUSED"));
+      assert.equal(await count(), n0);
+    });
+    it("a key belongs to its user and organisation: another user with the same key posts separately", async () => {
+      const key = `g1-user-${stamp}`; const n0 = await count();
+      await payOnce(key, 15); await payOnce(key, 15, finance);
+      assert.equal(await count(), n0 + 2);
+    });
+    it("without a key nothing changed: two identical calls are two payments (non-retry path)", async () => {
+      const n0 = await count();
+      await payOnce(undefined, 16); await payOnce(undefined, 16);
+      assert.equal(await count(), n0 + 2);
+      const stored = await prisma.billingPayment.findFirst({ where: { tenantId, idempotencyKeyHash: null }, select: { idempotencyResult: true } });
+      assert.equal(stored?.idempotencyResult, null, "no key, no stored result");
+    });
+    it("an operation payment replay with a key is answered from the first result, not refused as an over-payment", async () => {
+      const op = await prisma.operation.create({ data: { tenantId, clinicId, patientId, clinicianId: doctorId, totalCost: new Prisma.Decimal("40"), paidAmount: new Prisma.Decimal(0), feeCurrency: "EGP", operationDate: new Date("2026-02-01T09:00:00Z") } as never });
+      const body = { clinicId, patientId, target: { kind: "OPERATION" as const, operationId: op.id }, allocations: [{ method: "CASH" as const, amount: 40 }] };
+      const first = await split.record(tenantId, desk, body, `g1-op-${stamp}`);
+      const again = await split.record(tenantId, desk, body, `g1-op-${stamp}`);
+      assert.equal(again.paymentId, first.paymentId);
+      assert.equal((await prisma.operation.findUniqueOrThrow({ where: { id: op.id } })).paidAmount.toFixed(2), "40.00");
+    });
   });
 });
