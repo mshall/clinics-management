@@ -1,6 +1,8 @@
 import { Controller, Get, Header, NotFoundException, Param, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
+import { EntitlementGuard } from "../entitlements/entitlement.guard";
+import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { FhirExportService, fhirExportEnabled } from "./fhir-export.service";
@@ -9,7 +11,8 @@ import { FhirExportService, fhirExportEnabled } from "./fhir-export.service";
 @ApiTags("fhir")
 @ApiBearerAuth("bearer")
 @Controller("fhir/r4")
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, EntitlementGuard)
+@RequiresEntitlement("mod_clinical")
 export class FhirController {
   constructor(private readonly svc: FhirExportService) {}
 

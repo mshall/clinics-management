@@ -36,6 +36,8 @@ export const HOST_DEFAULTS = Object.freeze({
   contactAddress: "hello@kiorly.com",
   /** Frozen schema identifier base of Kiorex events (contracts keep it forever; never a deployment host). */
   eventSchemaBase: "https://schemas.kiorex.com",
+  /** Base of the identifier and code-system URIs in the FHIR export (E12). These are names, not endpoints: they must stay stable once a recipient stores them. */
+  fhirNamespaceBase: "https://kiorly.com/fhir",
 });
 
 const clean = (v: string | undefined): string => (v ?? "").trim();
