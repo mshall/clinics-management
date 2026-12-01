@@ -35,7 +35,7 @@ export function decryptVisitAddress(payload: string | null | undefined, tenantId
   const buf = Buffer.from(payload, "base64");
   if (buf.length < IV_LEN + TAG_LEN + 1) return null;
   try {
-    const decipher = createDecipheriv(ALGO, resolveKey(), buf.subarray(0, IV_LEN));
+    const decipher = createDecipheriv(ALGO, resolveKey(), buf.subarray(0, IV_LEN), { authTagLength: 16 });
     decipher.setAAD(Buffer.from(tenantId, "utf8"));
     decipher.setAuthTag(buf.subarray(IV_LEN, IV_LEN + TAG_LEN));
     const json = Buffer.concat([decipher.update(buf.subarray(IV_LEN + TAG_LEN)), decipher.final()]).toString("utf8");
