@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { type AuditDigestStore, createAuditDigestStore, DigestStoreUnauthorized } from "./audit-digest-store";
+import { type AuditDigestStore, DigestStoreUnauthorized } from "./audit-digest-store";
+import { createAuditDigestStore } from "./audit-digest-store.factory";
 import { compareWithBaseline, type Finding } from "./audit-integrity";
 import { AuditIntegrityService, auditIntegrityEnabled } from "./audit-integrity.service";
 

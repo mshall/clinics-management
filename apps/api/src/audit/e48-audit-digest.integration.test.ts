@@ -3,37 +3,19 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { Prisma } from "@prisma/client";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { AuditDigestScheduler, AuditDigestService } from "./audit-digest.service";
-import { createAuditDigestStore, DigestStoreUnauthorized, digestKey, FileAuditDigestStore, S3AuditDigestStore, type AuditDigestStore } from "./audit-digest-store";
+import { type AuditDigestStore, digestKey, FileAuditDigestStore } from "./audit-digest-store";
+import { createAuditDigestStore } from "./audit-digest-store.factory";
+import { S3AuditDigestStore } from "../platform/adapters/audit-digest.s3.adapter";
+import { fakeS3 } from "../platform/adapters/audit-digest.s3.fixture";
 import { AuditIntegrityService } from "./audit-integrity.service";
 
 const prisma = createPrismaClient();
 const integrity = new AuditIntegrityService(prisma as unknown as PrismaService);
 const mk = (factory: () => AuditDigestStore | null) => { const s = new AuditDigestService(prisma as unknown as PrismaService, integrity); s.storeFactory = factory; return s; };
-
-/** In-memory fake of the three S3 calls the adapter uses, with write-once (IfNoneMatch), an optional deny switch, and a call log. */
-function fakeS3(opts: { deny?: () => boolean } = {}) {
-  const objects = new Map<string, string>(); const calls: string[] = [];
-  const denied = () => Object.assign(new Error("Access Denied"), { name: "AccessDenied", $metadata: { httpStatusCode: 403 } });
-  const client = {
-    async send(cmd: unknown) {
-      if (opts.deny?.()) throw denied();
-      if (cmd instanceof PutObjectCommand) {
-        const i = cmd.input; calls.push(`PUT ${i.Bucket}/${i.Key}`);
-        if (i.IfNoneMatch === "*" && objects.has(i.Key!)) throw Object.assign(new Error("exists"), { name: "PreconditionFailed", $metadata: { httpStatusCode: 412 } });
-        objects.set(i.Key!, String(i.Body)); return {};
-      }
-      if (cmd instanceof ListObjectsV2Command) { calls.push(`LIST ${cmd.input.Prefix}`); return { Contents: [...objects.keys()].filter((k) => k.startsWith(cmd.input.Prefix!)).map((Key) => ({ Key })), IsTruncated: false }; }
-      if (cmd instanceof GetObjectCommand) { calls.push(`GET ${cmd.input.Key}`); const v = objects.get(cmd.input.Key!)!; return { Body: { transformToString: async () => v } }; }
-      throw new Error("unexpected command");
-    },
-  } as unknown as S3Client;
-  return { client, objects, calls };
-}
 
 describe("E48 daily digest store, job and tamper detection", () => {
   const stamp = Date.now();
@@ -68,22 +50,6 @@ describe("E48 daily digest store, job and tamper detection", () => {
       assert.deepEqual(await s.list("t2"), []);
       assert.throws(() => digestKey("../x", "2026-01-01")); assert.throws(() => digestKey("t1", "../../etc"));
       assert.equal(digestKey("t1", "2026-01-01"), "audit-digests/t1/2026-01-01.json");
-    });
-    it("S3 adapter: one object per day under audit-digests/ in the named bucket, write-once with If-None-Match, list reads them back", async () => {
-      const f = fakeS3(); const s = new S3AuditDigestStore("my-private-bucket", "eu-central-1", f.client);
-      const rec = { tenantId: "t1", day: "2026-01-02", digest: "c".repeat(64), rows: 2, dayCount: 2, computedAt: "x" };
-      assert.equal(await s.put(rec), "WRITTEN");
-      assert.equal(await s.put({ ...rec, digest: "d".repeat(64) }), "EXISTS");
-      assert.deepEqual([...f.objects.keys()], ["audit-digests/t1/2026-01-02.json"]);
-      assert.ok(f.calls[0]!.startsWith("PUT my-private-bucket/audit-digests/"));
-      assert.deepEqual(await s.list("t1"), [{ day: "2026-01-02", digest: "c".repeat(64) }]);
-      assert.deepEqual(await s.list("t2"), []);
-      assert.ok(!JSON.stringify([...f.objects.values()]).includes("UPDATE_PATIENT"), "no audit row content is stored");
-    });
-    it("S3 adapter: AccessDenied becomes DigestStoreUnauthorized for put and list", async () => {
-      const s = new S3AuditDigestStore("b", "r", fakeS3({ deny: () => true }).client);
-      await assert.rejects(s.put({ tenantId: "t1", day: "2026-01-01", digest: "a".repeat(64), rows: 1, dayCount: 1, computedAt: "x" }), DigestStoreUnauthorized);
-      await assert.rejects(s.list("t1"), DigestStoreUnauthorized);
     });
     it("factory: AUDIT_DIGEST_DIR wins, then S3_UPLOAD_BUCKET, else none", () => {
       assert.equal(createAuditDigestStore({}), null);
