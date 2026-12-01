@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
+  Logger,
   Inject,
   Injectable,
   NotFoundException,
@@ -54,6 +56,8 @@ import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { applyPrescriberGate, type ErxWarning } from "../clinical/erx-prescriber-gate";
 import { assertRxTrust, erxTrustEnforced } from "../clinical/erx-policy";
 import { loadSnapshotSource, supersedeOnAmend, writeSnapshot } from "../clinical/rx-snapshot";
+import { writeErxNotice } from "../clinical/erx-notices.service";
+import { ErxSigningError, getRxSigner, rxRetentionHold, signSnapshot } from "../clinical/rx-signing";
 import { enqueueRxLifecycleEvent, prescriptionSupersededData, rxPrescriptionId } from "../clinical/rx-lifecycle-events";
 import { PatientsService } from "../patients/patients.service";
 import { assertPatientProfileComplete } from "../patients/patient-profile.guard";
@@ -120,6 +124,7 @@ function assertPhysicianEncounterAccess(viewer: JwtUser | undefined, encounter: 
 
 @Injectable()
 export class EncountersService {
+  private readonly logger = new Logger(EncountersService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly patients: PatientsService,
@@ -663,10 +668,12 @@ export class EncountersService {
     });
     const amendedAt = new Date();
     let revokedRxTokens = 0;
+    let supersededRx: { id: string; version: number }[] = [];
     const row = await this.prisma.$transaction(async (tx) => {
       // ERX P0-1: the issued Rx is being replaced; every QR/PDF token for it stops verifying (public view: "superseded").
       const sup = await supersedeOnAmend(tx, tenantId, encounterId, "AMENDED");
       revokedRxTokens = sup.revokedTokens;
+      supersededRx = sup.superseded;
       // ERX P2-6: tell Kiorex and Pharmacy the old version is replaced, in this same transaction (once per version; nothing is sent for a Rx that never left the Clinic).
       // The new version is the next snapshot number; the re-sign writes exactly that one.
       if (sup.superseded.length) {
@@ -714,6 +721,10 @@ export class EncountersService {
       resourceId: encounterId,
       metadata: { reason: trimmed, wasLocked, previousSignedAt: enc.signedAt?.toISOString() ?? null, revokedRxTokens },
     });
+    // The prescribing doctor is told when somebody else amended (replaced) their issued prescription. Flagged (ERX_DOCTOR_NOTICES), never throws.
+    for (const old of supersededRx) {
+      await writeErxNotice(this.prisma, { tenantId, clinicId: enc.clinicId, encounterId, version: old.version, kind: "RX_SUPERSEDED", recipientUserId: enc.clinicianId, actorUserId: viewer.userId, dedupeKey: `supersede:${old.id}` });
+    }
     const moneyVis = await this.moneyOverrides(tenantId, viewer);
     return this.mapEncounter(row, { viewer, overrides: moneyVis });
   }
@@ -1211,6 +1222,15 @@ export class EncountersService {
         assertRxTrust({ clinicalConfig: t?.market?.clinicalConfig, market: t?.market?.code ?? null, drugClass: "STANDARD" });
       }
     }
+    // ADR-066: resolved before the transaction (it may open a cloud client); a configuration error is a signing failure, not a crash. Null while ERX_SIGNER is off.
+    let rxSigner: Awaited<ReturnType<typeof getRxSigner>> = null;
+    if (hasManualMeds) {
+      try { rxSigner = await getRxSigner(); }
+      catch (e) {
+        if (erxTrustEnforced()) throw new ConflictException({ code: "ERX_SIGNING_FAILED", message: "The prescription could not be electronically signed, so it was not issued. You can print the unsigned paper form." });
+        this.logger.warn(`eRx signer unavailable: ${e instanceof Error ? e.message.slice(0, 120) : "error"}`);
+      }
+    }
     const finalizedAt = new Date();
 
     const followPatch =
@@ -1253,7 +1273,7 @@ export class EncountersService {
       if (hasManualMeds) {
         const source = await loadSnapshotSource(tx, tenantId, encounterId);
         if (source) {
-          await writeSnapshot(tx, {
+          const snap = await writeSnapshot(tx, {
             tenantId,
             encounterId,
             source,
@@ -1261,6 +1281,19 @@ export class EncountersService {
             prescriberVerification: gate.verification,
             provenance: RxSnapshotProvenance.SIGNED_AT_ISSUE,
           });
+          // ADR-066: sign the digest with the managed key. Off unless ERX_SIGNER is set (rxSigner is then null and nothing happens). When ERX_TRUST_ENFORCE is on a
+          // failure refuses the sign-off (the transaction rolls back, nothing is half signed, the doctor can still print the unsigned paper form); when it is off the
+          // prescription stays level L1 (digest and token only) and the failure is logged without PHI.
+          if (rxSigner) {
+            try {
+              await signSnapshot(tx, rxSigner, snap, enc.clinicId, { prescriberId: enc.clinicianId });
+            } catch (e) {
+              if (erxTrustEnforced()) {
+                throw new ConflictException({ code: "ERX_SIGNING_FAILED", message: "The prescription could not be electronically signed, so it was not issued. You can print the unsigned paper form." });
+              }
+              this.logger.warn(`eRx signing failed for encounter ${encounterId}: ${e instanceof ErxSigningError ? e.reason : "error"}`);
+            }
+          }
         }
       }
       if (aptId) {
@@ -1319,6 +1352,10 @@ export class EncountersService {
     });
     if (!enc) throw new NotFoundException("Encounter not found");
     await this.ensureEditableEncounter(enc);
+    // Retention floor (10 years): a visit that issued a prescription is part of the record and is not hard deleted inside the floor.
+    if (await rxRetentionHold(this.prisma, tenantId, id)) {
+      throw new ConflictException({ code: "RX_RETENTION_HOLD", message: "This visit issued a prescription and must be kept for 10 years, so it cannot be deleted." });
+    }
 
     const documentPaths = enc.documents.map((d) => d.relativePath);
     const appointmentId = enc.appointmentId;

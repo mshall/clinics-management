@@ -11,6 +11,7 @@ import { ApiError, apiGet, apiPost } from "@/lib/http";
 import { generatePrescriptionPng } from "@/lib/prescription-image";
 import { loadPrescriptionBranding } from "@/lib/prescription-branding";
 import { printedItemLabel, type PrintedRxResponse } from "@/lib/prescription-print";
+import { ErxNoticesList } from "./erx-notices-list";
 import { cancelBody, cancelFormValid, RX_CANCEL_REASON_CODES, rxCanAct, rxPanelState, type RxCancelReasonCode, type RxStateDto } from "./rx-state";
 
 function errorCode(e: unknown): string | null {
@@ -185,6 +186,7 @@ export function SignedPrescriptionActions({ encounterId, clinicId, stamp }: Prop
           ) : null}
         </div>
       </div>
+      <ErxNoticesList encounterId={encounterId} />
       {stateQuery.data && stateQuery.data.versions.length > 0 ? (
         <div className="w-full">
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

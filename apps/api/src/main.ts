@@ -65,7 +65,7 @@ async function bootstrap() {
   app.enableCors(corsOptionsDelegate(corsPolicy) as never);
   app.use(webBuildIdMiddleware);
   app.setGlobalPrefix("api/v1", {
-    exclude: [{ path: "marketplace/v1/(.*)", method: RequestMethod.ALL }],
+    exclude: [{ path: "marketplace/v1/(.*)", method: RequestMethod.ALL }, { path: ".well-known/kiorex-erx/(.*)", method: RequestMethod.GET }],
   });
   app.useGlobalPipes(
     new RejectNulBytesPipe(),
