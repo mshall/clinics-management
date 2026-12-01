@@ -1,15 +1,19 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../../auth/current-user.decorator";
+import { EntitlementGuard } from "../../entitlements/entitlement.guard";
+import { RequiresEntitlement } from "../../entitlements/requires-entitlement.decorator";
 import { JwtAuthGuard } from "../../auth/jwt-auth.guard";
 import type { JwtUser } from "../../auth/jwt-user";
+import { StartCarePathwayDto } from "./care-pathway.dto";
 import { CarePathwayService, carePathwayEnabled, type PathwayInput } from "./care-pathway.service";
 
 /** E21 care pathways. Off (404) unless CARE_PATHWAY_ENABLED=true; tenant comes from the token only. */
 @ApiTags("care-pathways")
 @ApiBearerAuth("bearer")
 @Controller("care-pathways")
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, EntitlementGuard)
+@RequiresEntitlement("mod_clinical")
 export class CarePathwayController {
   constructor(private readonly svc: CarePathwayService) {}
   private gate() {
@@ -32,7 +36,7 @@ export class CarePathwayController {
 
   @Post("instances")
   @ApiOperation({ summary: "E21: put a patient on the latest version of a pathway" })
-  start(@CurrentUser() user: JwtUser, @Body() body: { patientId: string; code: string }) {
+  start(@CurrentUser() user: JwtUser, @Body() body: StartCarePathwayDto) {
     this.gate();
     return this.svc.startInstance(user, String(body?.patientId ?? ""), String(body?.code ?? ""));
   }

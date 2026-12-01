@@ -1,3 +1,5 @@
+import { HOST_DEFAULTS } from "../config/host-config";
+
 /**
  * E12 Clinical Records: pure mapping of Clinic records to HL7 FHIR R4 resources (read-only export). No database access here.
  *
@@ -8,7 +10,7 @@
  *  - Only FINALIZED or AMENDED encounters are exported; drafts are work in progress.
  * Not validated against the official HL7 validator in this repository; tests check the structural rules these resources must satisfy.
  */
-export const FHIR_BASE = "https://kiorly.com/fhir";
+export const FHIR_BASE = HOST_DEFAULTS.fhirNamespaceBase;
 export const SYS = {
   mrn: `${FHIR_BASE}/identifier/mrn`,
   allergy: `${FHIR_BASE}/CodeSystem/allergy`,
