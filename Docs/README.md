@@ -23,6 +23,7 @@ See **[Documentation_Portal.md](./Documentation_Portal.md)** for module layout, 
 
 | Document | Purpose |
 |----------|---------|
+| [**PROJECT_OVERVIEW.md**](./PROJECT_OVERVIEW.md) | Full project overview (moved from the root README, 1 Dec 2026): modules, architecture, data model, editions, plans, screens, environment variables |
 | [**Documentation_Portal.md**](./Documentation_Portal.md) | Docs workspace (`apps/docs`), PiggyMetrics sync, how to view locally |
 | [**Test_Data_Users.md**](./Test_Data_Users.md) | Demo logins, passwords, roles, QA scenarios, org user counts |
 | [**QA_STAGING.md**](./QA_STAGING.md) | Staging, WhatsApp sandbox, pilot tenants, `demo:reset` |
