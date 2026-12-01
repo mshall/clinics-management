@@ -111,7 +111,7 @@ describe("order PDF", () => {
     assert.notEqual(labPdfToken("snapA", secret), labPdfToken("snapB", secret));
     assert.notEqual(labPdfToken("snapA", secret), labPdfToken("snapA", `${secret}x`));
     assert.match(labPdfToken("snapA", secret)!, /^[A-Za-z0-9_-]{32}$/, "fits the public verify route token shape");
-    assert.equal(labPdfToken("snapA", undefined), null);
+    assert.equal(labPdfToken("snapA", ""), null); // not `undefined`: that selects the env default (JWT_SECRET is set in CI)
     assert.equal(labPdfToken("snapA", "short"), null);
   });
 });
