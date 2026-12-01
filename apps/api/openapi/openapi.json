@@ -65,6 +65,16 @@
       "post": {
         "operationId": "AuditIntegrityController_verify",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditIntegrityVerifyDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -34229,6 +34239,10 @@
       }
     },
     "schemas": {
+      "AuditIntegrityVerifyDto": {
+        "type": "object",
+        "properties": {}
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
