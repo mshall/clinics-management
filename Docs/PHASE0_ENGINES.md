@@ -9,7 +9,7 @@ Plan and scores: `kiorex-v2/_docs/phase0/ENGINE_INTEGRATION_PLAN.md`.
 | Env var | Engine | Effect when ON | When OFF |
 |---|---|---|---|
 | `INBOUND_DLQ_ENABLED` | E46 | Unexpectedly failed inbound lab events are recorded FAILED, then DEAD after 5 attempts, with their envelope; `GET /admin/inbound-events`, `POST /admin/inbound-events/:id/replay` (organisation administrators, audited) | Identical to before; both endpoints answer 404 |
-| `AUDIT_INTEGRITY_ENABLED` | E48 | `GET /admin/audit-integrity`, `POST /admin/audit-integrity/verify` (read-only, organisation administrators) | 404. The job script `npm run audit:verify -w api` needs no flag (it only reads) |
+| `AUDIT_INTEGRITY_ENABLED` | E48 | `GET /admin/audit-integrity`, `GET /admin/audit-integrity/stored`, `POST /admin/audit-integrity/verify` (read-only, organisation administrators) and the daily 02:00 UTC digest job (below) | 404. The job script `npm run audit:verify -w api` needs no flag (it only reads) |
 | `SLO_STATS_ENABLED` | E50 | Request statistics middleware and a one-minute burn-rate check; `GET /platform/observability/slo` and `/metrics` (platform operators) | No middleware, no timer, 404 |
 
 E03, E31, E19 and E02 add tests only.
@@ -42,3 +42,18 @@ E03, E31, E19 and E02 add tests only.
 * **E48** scheduled run of the job and a place to keep baselines (founder decision); write-time chain; other products.
 * **E19 / E02** the engines are not the decision point (by instruction); adoption for new sharing paths only.
 * **E50** alert delivery: transitions are logged as `SloBurn`; routing to Slack / on-call needs an alert-catalogue entry with a runbook. Statistics are per process and cleared on restart; targets are proposals, never validated by load. OpenTelemetry on the real stack is a separate decision.
+
+## Follow-ups (1 Dec 2026, later)
+
+### E31-G1 fixed: idempotent split payment
+
+`POST /billing/split-payments` accepts the same optional `Idempotency-Key` header as `POST /patients`. With a key, a retry returns the FIRST result (plus `idempotentReplay: true`) and posts nothing; two parallel retries post once (unique index); the same key with a different request is `409 IDEMPOTENCY_KEY_REUSED`; keys are per organisation and per user (only a hash is stored). Without the header nothing changed. Additive migration `20270318100000_split_payment_idempotency`: three nullable columns on `BillingPayment` and a unique index; no backfill, every existing row stays NULL. Tests: the last block of `e31-ledger-invariants.integration.test.ts` (they fail without the fix and pass with it). Clients that retry (offline desk, mobile) must now send the header to benefit; nothing sends it yet.
+
+### E48 daily digest store and job
+
+* **Port and adapters** (`src/audit/audit-digest-store.ts`): `S3AuditDigestStore` writes one small JSON object per organisation and day, `audit-digests/<tenantId>/<YYYY-MM-DD>.json`, to the EXISTING private bucket named by `S3_UPLOAD_BUCKET` (region `AWS_REGION`), write-once (`If-None-Match: *`, the first digest is the evidence), server-side encrypted; contents are ids, counts and hashes only. `FileAuditDigestStore` (`AUDIT_DIGEST_DIR`) is the local adapter for tests and development and wins when set. No new bucket, no infrastructure change.
+* **IAM permission an operator must add** to the API task role (nothing was changed in infra): `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::<bucket>/audit-digests/*`, and `s3:ListBucket` on `arn:aws:s3:::<bucket>` with condition `StringLike s3:prefix audit-digests/*`. Without it the job logs `audit digest job skipped: audit digest store: not authorised ...`, writes nothing and never affects requests.
+* **Job** (`AuditDigestScheduler`, the same in-process timer pattern as the other schedulers): once per UTC day at 02:00, only while `AUDIT_INTEGRITY_ENABLED=true`. For each organisation with audit rows it (1) compares the database with every stored day digest and logs each mismatch (`AuditIntegrity` logger, `TAMPERING_SUSPECTED tenant=... firstSuspectDay=...`), (2) stores the digest of each CLOSED day not stored yet, but never while verification of that organisation already fails. A restart or a second instance repeating the run is harmless (write-once).
+* **Endpoint**: `GET /admin/audit-integrity/stored` (read-only, organisation administrators, own organisation) compares the database with the store right now and returns the last job summary; `storeStatus` is `COMPARED`, `STORE_EMPTY`, `NO_STORE` or `STORE_UNAUTHORIZED`.
+* **Tests** (`e48-audit-digest.integration.test.ts`, 11): both adapters (the S3 one against a fake client: key, bucket, write-once, no row content), the unauthorised path for put and list, no store configured, the schedule (02:00 only, once per day, OFF by default), and a tampered row (edit, delete, back-dated insert) detected with the first suspect day named and no new evidence stored on top.
+* **Not verified**: the S3 adapter has never talked to real S3 (fake client only); the job cost on a very large audit table (it re-reads every organisation's rows daily); kx-test. Whoever turns the flag on should first add the IAM permission and watch the first run's log line.
