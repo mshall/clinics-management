@@ -2726,13 +2726,23 @@ model LabCriticalAlert {
 
 /// De-duplication of inbound lab events (idempotent re-delivery).
 model LabInboundEvent {
-  id         String   @id @default(cuid())
-  tenantId   String
-  eventKey   String
-  type       String
-  receivedAt DateTime @default(now())
+  id           String    @id @default(cuid())
+  tenantId     String
+  eventKey     String
+  type         String
+  receivedAt   DateTime  @default(now())
+  /// E46 (additive): PROCESSED (default, the only state before this change) | FAILED | DEAD. Written only while INBOUND_DLQ_ENABLED=true.
+  state        String    @default("PROCESSED")
+  attempts     Int       @default(0)
+  lastError    String?
+  lastFailedAt DateTime?
+  /// The inbound envelope {type, eventId, data}, kept only for a FAILED/DEAD row so an operator can replay it; cleared on a successful replay.
+  envelope     Json?
+  replayedAt   DateTime?
+  replayedBy   String?
 
   @@unique([tenantId, eventKey])
+  @@index([tenantId, state])
 }
 
 model Diagnosis {

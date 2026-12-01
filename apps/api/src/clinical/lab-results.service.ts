@@ -7,6 +7,7 @@ import { OutboxEventService } from "../messaging/outbox-event.service";
 import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { InboundDeadLetterService, noteInboundClaim } from "./inbound-dead-letter.service";
 import { analyteKeyOf, buildTrend, normMethod, normUnit, unitFamily } from "./lab-trend";
 
 /** Inbound events from Kiorex (contracts 1.17.0 and earlier lab events). Anything else is rejected. */
@@ -33,6 +34,7 @@ export class LabResultsService {
     private readonly recordShare: RecordShareService,
     private readonly outbox: OutboxEventService,
     @Optional() private readonly push?: MobilePushService,
+    @Optional() private readonly dlq?: InboundDeadLetterService,
   ) {}
 
   // ── inbound ─────────────────────────────────────────────────────────────────────
@@ -54,6 +56,7 @@ export class LabResultsService {
   private async dedupe(tenantId: string, eventKey: string, type: string): Promise<boolean> {
     try {
       await this.prisma.labInboundEvent.create({ data: { tenantId, eventKey: eventKey.slice(0, 300), type } });
+      noteInboundClaim(tenantId, eventKey.slice(0, 300)); // E46: lets a later failure of this delivery be dead-lettered (no-op unless INBOUND_DLQ_ENABLED)
       return false;
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return true;
@@ -61,7 +64,12 @@ export class LabResultsService {
     }
   }
 
+  /** E46: with INBOUND_DLQ_ENABLED unset this is exactly the previous behaviour (`capture` calls straight through). */
   async handleInbound(body: LabInboundBody): Promise<{ applied: boolean; duplicate?: boolean; type: string }> {
+    return this.dlq ? this.dlq.capture(body, () => this.handleInboundCore(body)) : this.handleInboundCore(body);
+  }
+
+  private async handleInboundCore(body: LabInboundBody): Promise<{ applied: boolean; duplicate?: boolean; type: string }> {
     if (!body || typeof body !== "object" || !body.data || typeof body.data !== "object") throw new BadRequestException({ message: "type and data are required", errorCode: "LAB_EVENT_INVALID" });
     const type = body.type as LabInboundType;
     if (!LAB_INBOUND_TYPES.includes(type)) throw new BadRequestException({ message: `Unsupported event type; expected one of ${LAB_INBOUND_TYPES.join(", ")}`, errorCode: "LAB_EVENT_TYPE" });
