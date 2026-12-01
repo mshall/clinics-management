@@ -21,6 +21,7 @@ import { assertProviderEnv } from "./common/provider-env";
 import { warnIfLeadSigningMissing } from "./common/lead-signing-status";
 import { corsOptionsDelegate, resolveCorsPolicy } from "./common/cors-policy";
 import { kiorexOidcProblems } from "./auth/kiorex-oidc.port";
+import { sloStatsEnabled, sloStatsMiddleware } from "./observability/slo/slo-stats.middleware";
 import { applyHttpHardening, assertProductionSecrets, swaggerEnabled } from "./common/http-hardening";
 
 async function bootstrap() {
@@ -35,6 +36,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   // Amazon SNS (SES bounce / complaint events) posts Content-Type text/plain; the controller needs the body as text
   (app as unknown as { useBodyParser?: (t: string, o: object) => void }).useBodyParser?.("text", { type: "text/plain", limit: "1mb" });
+  if (sloStatsEnabled()) app.use(sloStatsMiddleware); // E50 (off by default): process-local SLO statistics
   applyHttpHardening(app); // security headers, no X-Powered-By, trust-proxy hops (TRUSTED_PROXY_HOPS)
   // Org-onboarding import chunks carry base64 documents: a larger JSON limit on that HMAC path only (the signature is verified over the raw bytes).
   // The parser is wrapped on purpose: Nest decides whether to install its own global JSON parser by looking for a router layer named
