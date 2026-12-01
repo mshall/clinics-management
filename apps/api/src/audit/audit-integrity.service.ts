@@ -64,6 +64,13 @@ export class AuditIntegrityService {
     return user.tenantId;
   }
 
+  /** Same gate as verifyForUser (administrator of the caller's own organisation, flag on) for endpoints that run their own query. */
+  async verifyForUserTenant(user: JwtUser): Promise<string> {
+    const tenantId = this.assertAdmin(user);
+    if (!auditIntegrityEnabled()) throw new NotFoundException();
+    return tenantId;
+  }
+
   /** Endpoint entry: off (404) unless AUDIT_INTEGRITY_ENABLED=true; the organisation comes from the caller's token, never from the request. */
   async verifyForUser(user: JwtUser, baseline?: Baseline) {
     const tenantId = this.assertAdmin(user);

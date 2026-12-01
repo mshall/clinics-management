@@ -1,5 +1,6 @@
 import { Global, Module } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
+import { AuditDigestScheduler, AuditDigestService } from "./audit-digest.service";
 import { AuditIntegrityController } from "./audit-integrity.controller";
 import { AuditIntegrityService } from "./audit-integrity.service";
 import { AuditInterceptor } from "./audit.interceptor";
@@ -12,6 +13,8 @@ import { PlatformMoneyAuditService } from "./platform-money-audit.service";
   providers: [
     AuditService,
     AuditIntegrityService,
+    AuditDigestService,
+    AuditDigestScheduler,
     PlatformMoneyAuditService,
     {
       provide: APP_INTERCEPTOR,

@@ -61,6 +61,26 @@
         ]
       }
     },
+    "/admin/audit-integrity/stored": {
+      "get": {
+        "operationId": "AuditIntegrityController_stored",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E48: compare the audit log with the daily digests in the external store (S3 or file); also returns the last scheduled run. Read-only.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/audit-integrity/verify": {
       "post": {
         "operationId": "AuditIntegrityController_verify",

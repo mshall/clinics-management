@@ -7,6 +7,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsString, Matches, ValidateNested 
 import { Type } from "class-transformer";
 import { Lenient } from "../common/lenient-dto";
 import type { Baseline } from "./audit-integrity";
+import { AuditDigestService } from "./audit-digest.service";
 import { AuditIntegrityService } from "./audit-integrity.service";
 
 class BaselineDayDto {
@@ -25,12 +26,19 @@ export class AuditIntegrityVerifyDto {
 @Controller("admin/audit-integrity")
 @UseGuards(JwtAuthGuard)
 export class AuditIntegrityController {
-  constructor(private readonly svc: AuditIntegrityService) {}
+  constructor(private readonly svc: AuditIntegrityService, private readonly digests: AuditDigestService) {}
 
   @Get()
   @ApiOperation({ summary: "E48: hash-chain fingerprint of this organisation's audit log (day digests to store outside the database)" })
   fingerprint(@CurrentUser() user: JwtUser) {
     return this.svc.verifyForUser(user);
+  }
+
+  @Get("stored")
+  @ApiOperation({ summary: "E48: compare the audit log with the daily digests in the external store (S3 or file); also returns the last scheduled run. Read-only." })
+  async stored(@CurrentUser() user: JwtUser) {
+    const tenantId = await this.svc.verifyForUserTenant(user);
+    return this.digests.verifyAgainstStore(tenantId);
   }
 
   @Post("verify")
