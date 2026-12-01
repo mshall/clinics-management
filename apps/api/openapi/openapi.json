@@ -1,6 +1,46 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/admin/audit-integrity": {
+      "get": {
+        "operationId": "AuditIntegrityController_fingerprint",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E48: hash-chain fingerprint of this organisation's audit log (day digests to store outside the database)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/audit-integrity/verify": {
+      "post": {
+        "operationId": "AuditIntegrityController_verify",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E48: compare the audit log with day digests stored earlier; read-only (POST only to carry the baseline in the body)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "AuthController_login",
