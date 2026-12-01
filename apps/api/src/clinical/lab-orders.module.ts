@@ -8,14 +8,16 @@ import { LabIntakeGuard } from "./lab-intake.guard";
 import { LabPolicyAdminService } from "./lab-policy-admin.service";
 import { LabOrdersService } from "./lab-orders.service";
 import { KiorexLabOrderSync } from "./kiorex-lab-order-sync";
+import { InboundDeadLetterService } from "./inbound-dead-letter.service";
+import { InboundEventsController } from "./inbound-events.controller";
 import { LabResultsService } from "./lab-results.service";
 import { RxVerifyRateLimitGuard, RxVerifyThrottle } from "./rx-verify-throttle";
 
 /** L-P1-1 electronic laboratory orders. A separate module (like RxShareModule) so MarketplaceModule can import it for the inbound lab events without a cycle. */
 @Module({
   imports: [AuditModule, MessagingModule, RecordShareModule],
-  controllers: [ExternalLabOrdersController, LabOrdersController, LabOrderIntakeController, PublicLabOrderVerifyController],
-  providers: [LabOrdersService, KiorexLabOrderSync, LabResultsService, LabExternalOrdersService, LabPolicyAdminService, LabIntakeGuard, RxVerifyThrottle, RxVerifyRateLimitGuard],
-  exports: [LabOrdersService, LabResultsService, LabExternalOrdersService],
+  controllers: [ExternalLabOrdersController, LabOrdersController, LabOrderIntakeController, PublicLabOrderVerifyController, InboundEventsController],
+  providers: [InboundDeadLetterService, LabOrdersService, KiorexLabOrderSync, LabResultsService, LabExternalOrdersService, LabPolicyAdminService, LabIntakeGuard, RxVerifyThrottle, RxVerifyRateLimitGuard],
+  exports: [InboundDeadLetterService, LabOrdersService, LabResultsService, LabExternalOrdersService],
 })
 export class LabOrdersModule {}

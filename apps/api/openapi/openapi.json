@@ -2347,7 +2347,16 @@
       },
       "post": {
         "operationId": "PatientsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2375,7 +2384,7 @@
             "bearer": []
           }
         ],
-        "summary": "Register a new patient",
+        "summary": "Register a new patient. Optional Idempotency-Key header: a replay with the same key (same staff member) returns the first patient instead of creating another (offline drafts).",
         "tags": [
           "patients"
         ]
@@ -4545,6 +4554,86 @@
         ]
       }
     },
+    "/patients/onboarding/draft/voice-upload": {
+      "post": {
+        "operationId": "IdentityController_voiceUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceUploadBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DRAFT from a short voice recording (multipart: file, locale). Audio is recognised in memory and never stored. Same unconfirmed draft as voice-text, plus recogniser status; when the recogniser is unavailable the draft is empty (continue manually).",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/draft/id-upload": {
+      "post": {
+        "operationId": "IdentityController_idUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/IdUploadBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DRAFT from a photo of an Egyptian ID card side (multipart: file, side). JPEG, PNG or WEBP only. The image is recognised in memory and never stored. Source OCR_UNCONFIRMED; retake or unavailable gives an empty draft plus recogniser status.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
+    "/patients/onboarding/draft/insurance-upload": {
+      "post": {
+        "operationId": "IdentityController_insuranceUpload",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "DRAFT from a photo of an insurance card (multipart: file). JPEG, PNG or WEBP only, recognised in memory and never stored. Source SCANNED_NOT_VERIFIED: nothing is checked with an insurer.",
+        "tags": [
+          "patient-identity"
+        ]
+      }
+    },
     "/registration/links": {
       "post": {
         "operationId": "RegistrationController_createLink",
@@ -5212,6 +5301,468 @@
         "summary": "Revoke a delegation: it stops working immediately",
         "tags": [
           "patient-identity"
+        ]
+      }
+    },
+    "/patients/passport/redeem": {
+      "post": {
+        "operationId": "PassportController_redeem",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassportRedeemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Scan a Kiorex Health Passport QR: redeem the token. 200 RELEASED with match candidates and a draft, or 200 PENDING_PATIENT_APPROVAL (poll). Nothing is created or linked.",
+        "tags": [
+          "patient-passport"
+        ]
+      }
+    },
+    "/patients/passport/approvals/{id}": {
+      "get": {
+        "operationId": "PassportController_poll",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Poll a pending scan (id = the approvalRef returned by redeem)",
+        "tags": [
+          "patient-passport"
+        ]
+      }
+    },
+    "/patients/passport/confirm": {
+      "post": {
+        "operationId": "PassportController_confirm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassportConfirmDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Staff decision on a released scan: create a patient (normal create path, MRN generated) or link the Kiorex reference to an existing patient. Never automatic, never a merge.",
+        "tags": [
+          "patient-passport"
+        ]
+      }
+    },
+    "/kiosk/sessions": {
+      "post": {
+        "operationId": "KioskController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKioskSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enable a kiosk session on a branch. The response carries the session secret ONCE and the kiosk URL (secret in the fragment).",
+        "tags": [
+          "patient-kiosk"
+        ]
+      },
+      "get": {
+        "operationId": "KioskController_list",
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kiosk sessions of the branches in your scope (no secrets)",
+        "tags": [
+          "patient-kiosk"
+        ]
+      }
+    },
+    "/kiosk/sessions/{id}/revoke": {
+      "post": {
+        "operationId": "KioskController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a kiosk session (the tablet stops working at once)",
+        "tags": [
+          "patient-kiosk"
+        ]
+      }
+    },
+    "/kiosk/pending": {
+      "get": {
+        "operationId": "KioskController_pending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pending kiosk requests (badge): counts, queue numbers and intent only. Review them in the registration requests inbox.",
+        "tags": [
+          "patient-kiosk"
+        ]
+      }
+    },
+    "/public/kiosk/session": {
+      "get": {
+        "operationId": "KioskPublicController_info",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: branch display name, locales and the idle timeout for a valid kiosk session; the same 404 for any invalid one",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/kiosk/new-patient": {
+      "post": {
+        "operationId": "KioskPublicController_newPatient",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KioskNewPatientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: new patient (minimal fields and consent). Creates a request for reception (channel KIOSK) and a queue number. No patient is created or read. Idempotent on idempotencyKey.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/kiosk/check-in": {
+      "post": {
+        "operationId": "KioskPublicController_checkIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KioskCheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: returning patient check-in. Needs two agreeing identifiers (phone+date of birth, phone+national id, national id+date of birth, or booking reference+date of birth). Answer: FOUND with a queue number, or SEE_RECEPTION.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/kiosk/appointment": {
+      "post": {
+        "operationId": "KioskPublicController_appointment",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KioskIdentifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: appointment lookup, same two-identifier rule as check-in. Answer: FOUND (today's time) or SEE_RECEPTION. Nothing is written.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/kiosk/passport/redeem": {
+      "post": {
+        "operationId": "KioskPublicController_passportRedeem",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KioskPassportRedeemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: scan a Kiorex Health Passport at the kiosk. The released details become a request for reception; no candidate is shown here.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/kiosk/passport/approvals/{id}": {
+      "get": {
+        "operationId": "KioskPublicController_passportPoll",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: poll a pending kiosk passport scan",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/patients/offline-drafts/sync": {
+      "post": {
+        "operationId": "OfflineDraftsController_sync",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfflineDraftSyncDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sync one provisional registration made offline. Requires an Idempotency-Key header (one per draft). 200 CREATED | REPLAYED | NEEDS_REVIEW; a possible match or conflict is NEVER merged, the draft goes to needs review.",
+        "tags": [
+          "patient-offline-drafts"
+        ]
+      }
+    },
+    "/patients/emergency": {
+      "post": {
+        "operationId": "EmergencyController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyRegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Emergency registration: sex and an age estimate, or nothing. Flagged isEmergency, profileComplete=false; never blocks check-in or an encounter.",
+        "tags": [
+          "patient-emergency"
+        ]
+      }
+    },
+    "/patients/emergency/reconciliation": {
+      "get": {
+        "operationId": "EmergencyController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Emergency registrations still waiting to be matched with a full record",
+        "tags": [
+          "patient-emergency"
+        ]
+      }
+    },
+    "/patients/emergency/{id}/link": {
+      "post": {
+        "operationId": "EmergencyController_link",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Staff action: merge an emergency chart into the full record they identified. Never automatic.",
+        "tags": [
+          "patient-emergency"
         ]
       }
     },
@@ -20804,6 +21355,79 @@
         ]
       }
     },
+    "/.well-known/kiorex-erx/jwks.json": {
+      "get": {
+        "operationId": "RxJwksController_jwks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "eRx signature public key set (JWKS; public keys only; cacheable; 404 while eRx signing is off)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/erx-notices": {
+      "get": {
+        "operationId": "ErxNoticesController_list",
+        "parameters": [
+          {
+            "name": "unread",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "eRx notices for the signed in doctor (closed kinds, ids and a pharmacy business name; no patient data)",
+        "tags": [
+          "encounters"
+        ]
+      }
+    },
+    "/erx-notices/{id}/read": {
+      "post": {
+        "operationId": "ErxNoticesController_read",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark one of the signed in doctor's eRx notices as read",
+        "tags": [
+          "encounters"
+        ]
+      }
+    },
     "/clinical/external-lab-orders/claim-codes": {
       "post": {
         "operationId": "ExternalLabOrdersController_claim",
@@ -21784,6 +22408,72 @@
         "summary": "Public verification of an issued lab order version (no auth; throttled; uniform 404; no more PHI than initials and test names)",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/admin/inbound-events": {
+      "get": {
+        "operationId": "InboundEventsController_list",
+        "parameters": [
+          {
+            "name": "state",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E46: failed and dead-lettered inbound events of this organisation (state FAILED | DEAD)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/inbound-events/{id}/replay": {
+      "post": {
+        "operationId": "InboundEventsController_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E46: replay one FAILED or DEAD inbound event through the normal handler (administrators only, audited)",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -29310,6 +30000,62 @@
         ]
       }
     },
+    "/marketplace/v1/erx/events": {
+      "post": {
+        "operationId": "MarketplaceErxEventsController_event",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kiorex relays PrescriptionPharmacyChosen about a prescription this Clinic issued (envelope: {type, eventId?, data}); acknowledged and ignored while ERX_DOCTOR_NOTICES is off",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
     "/marketplace/v1/referral-links": {
       "get": {
         "operationId": "MarketplaceReferralLinksController_list",
@@ -35234,6 +35980,33 @@
           "lines"
         ]
       },
+      "VoiceUploadBodyDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          }
+        }
+      },
+      "IdUploadBodyDto": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "front",
+              "back"
+            ]
+          }
+        },
+        "required": [
+          "side"
+        ]
+      },
       "CreateRegistrationLinkDto": {
         "type": "object",
         "properties": {
@@ -35604,6 +36377,281 @@
         "required": [
           "actorPatientId",
           "scope"
+        ]
+      },
+      "PassportRedeemDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "The text of the scanned QR code. Used once, never stored, never logged."
+          },
+          "workflow": {
+            "type": "string",
+            "enum": [
+              "registration",
+              "check_in",
+              "lookup"
+            ]
+          },
+          "clinicId": {
+            "type": "string",
+            "description": "Branch the scan happens at (home branch of a patient created from it)."
+          }
+        },
+        "required": [
+          "token",
+          "workflow"
+        ]
+      },
+      "PassportCreateOverridesDto": {
+        "type": "object",
+        "properties": {
+          "firstNameEn": {
+            "type": "string"
+          },
+          "lastNameEn": {
+            "type": "string"
+          },
+          "firstNameAr": {
+            "type": "string"
+          },
+          "lastNameAr": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "M",
+              "F",
+              "OTHER",
+              "UNKNOWN"
+            ]
+          },
+          "homeBranchId": {
+            "type": "string"
+          },
+          "acquisitionChannel": {
+            "type": "string",
+            "enum": [
+              "SOCIAL_FACEBOOK",
+              "SOCIAL_INSTAGRAM",
+              "SOCIAL_TIKTOK",
+              "WEBSITE_GOOGLE",
+              "DOCTOR_REFERRAL",
+              "ANOTHER_PATIENT",
+              "KIOREX",
+              "OTHER",
+              "IMPORT"
+            ]
+          }
+        }
+      },
+      "PassportConfirmDto": {
+        "type": "object",
+        "properties": {
+          "approvalRef": {
+            "type": "string",
+            "description": "The approvalRef of a released scan (this Clinic's id, not the Kiorex one)."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "link"
+            ]
+          },
+          "patientId": {
+            "type": "string",
+            "description": "Required for action=link: the existing patient staff picked."
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/PassportCreateOverridesDto"
+          }
+        },
+        "required": [
+          "approvalRef",
+          "action"
+        ]
+      },
+      "CreateKioskSessionDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "hours": {
+            "type": "number",
+            "description": "Hours the session stays valid (default 12, max 24)"
+          }
+        },
+        "required": [
+          "clinicId"
+        ]
+      },
+      "KioskNewPatientDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/RegistrationFieldsDto"
+          },
+          "consentAccepted": {
+            "type": "boolean",
+            "description": "Must be true: the patient accepted the privacy notice shown on the kiosk"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "fields",
+          "consentAccepted",
+          "idempotencyKey"
+        ]
+      },
+      "KioskCheckInDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "dob": {
+            "type": "string",
+            "example": "1990-01-31"
+          },
+          "nationalId": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "bookingRef": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Booking reference (only together with the date of birth)"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "idempotencyKey"
+        ]
+      },
+      "KioskIdentifyDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "dob": {
+            "type": "string",
+            "example": "1990-01-31"
+          },
+          "nationalId": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "bookingRef": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Booking reference (only together with the date of birth)"
+          }
+        }
+      },
+      "KioskPassportRedeemDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "consentAccepted": {
+            "type": "boolean",
+            "description": "Must be true: the patient accepted the privacy notice shown on the kiosk"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "token",
+          "consentAccepted",
+          "idempotencyKey"
+        ]
+      },
+      "OfflineDraftSyncDto": {
+        "type": "object",
+        "properties": {
+          "clientDraftId": {
+            "type": "string",
+            "description": "Temporary client id of the provisional registration (never a patient id)"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/CreatePatientDto"
+          },
+          "registerAsNew": {
+            "type": "boolean",
+            "description": "Staff reviewed the possible matches and say this is a different person: skip the possible-match stop (the phone, national id and identity checks of the normal create path still apply)."
+          },
+          "clientCreatedAt": {
+            "type": "string",
+            "maxLength": 30
+          }
+        },
+        "required": [
+          "clientDraftId",
+          "patient"
+        ]
+      },
+      "EmergencyRegisterDto": {
+        "type": "object",
+        "properties": {
+          "gender": {
+            "type": "string",
+            "enum": [
+              "M",
+              "F",
+              "OTHER",
+              "UNKNOWN"
+            ]
+          },
+          "approxAgeYears": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "An estimate. It is stored as an age estimate and is never turned into a date of birth."
+          },
+          "homeBranchId": {
+            "type": "string",
+            "description": "Branch the person arrived at"
+          }
+        }
+      },
+      "EmergencyLinkDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "description": "The full record staff identified this person as (this emergency chart is merged INTO it by the existing merge, on this explicit request)."
+          }
+        },
+        "required": [
+          "patientId"
         ]
       },
       "ClinicDto": {
