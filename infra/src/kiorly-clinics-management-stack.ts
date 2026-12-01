@@ -188,6 +188,8 @@ export class KiorlyClinicsManagementStack extends cdk.Stack {
       allocatedStorage: 20,
       maxAllocatedStorage: 100,
       publiclyAccessible: false,
+      // NOTE 1 Dec 2026: the LIVE instance was switched to single-AZ out of band (ModifyDBInstance, KX_TEST_COST_RIGHTSIZING_PLAN Step A, founder-approved). This value is deliberately left
+      // unchanged so a deploy never touches the database resource; CloudFormation only applies properties that change in the template. Set false here in a separate, reviewed change.
       multiAz: true,
       credentials: rds.Credentials.fromGeneratedSecret("clinicapp"),
       databaseName: "clinic",
@@ -213,7 +215,8 @@ export class KiorlyClinicsManagementStack extends cdk.Stack {
     // App Runner VPC egress has no NAT; connector ENIs do not use a stable public path to reach
     // regional AWS APIs on the public internet. Private interface endpoints keep SDK traffic
     // (Secrets Manager for DATABASE_URL, KMS decrypt, STS for SigV4) inside the VPC.
-    const awsApiEndpointSubnets = { subnetType: ec2.SubnetType.PRIVATE_ISOLATED };
+    // Step B option 1 (1 Dec 2026): one zone only (about half the cost). The seed Lambda is pinned to the same zone below.
+    const awsApiEndpointSubnets = { subnetType: ec2.SubnetType.PRIVATE_ISOLATED, availabilityZones: ["eu-central-1a"] };
     const secretsManagerEndpoint = vpc.addInterfaceEndpoint("SecretsManagerEndpoint", {
       service: ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       subnets: awsApiEndpointSubnets,
@@ -272,7 +275,7 @@ export class KiorlyClinicsManagementStack extends cdk.Stack {
       timeout: cdk.Duration.minutes(15),
       memorySize: 3008,
       vpc,
-      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      vpcSubnets: awsApiEndpointSubnets,
       securityGroups: [dbSeedLambdaSg],
       environment: {
         DB_SECRET_ARN: db.secret!.secretArn,
