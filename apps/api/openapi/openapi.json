@@ -1,6 +1,46 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/platform/observability/slo": {
+      "get": {
+        "operationId": "SloController_report",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E50: per-route-class availability and latency objectives with multi-window burn-rate alerts (process-local, last hour)",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/observability/slo/metrics": {
+      "get": {
+        "operationId": "SloController_metrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E50: the same objectives as Prometheus text",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/admin/audit-integrity": {
       "get": {
         "operationId": "AuditIntegrityController_fingerprint",
