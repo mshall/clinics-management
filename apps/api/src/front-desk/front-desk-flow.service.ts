@@ -15,6 +15,11 @@ export class FrontDeskFlowService {
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(dayStart);
     dayEnd.setDate(dayEnd.getDate() + 1);
+    // E14-G1: MAX+1 without a lock handed the same ticket to every simultaneous check-in. The lock is transaction-scoped, so it is released when the
+    // caller commits the appointment update that stores the ticket. Kill switch: QUEUE_TICKET_LOCK=off restores the previous behaviour.
+    if ((process.env.QUEUE_TICKET_LOCK ?? "").trim().toLowerCase() !== "off") {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`queue-ticket:${tenantId}:${clinicId}`}))`;
+    }
     const maxTicket = await tx.appointment.aggregate({
       where: {
         tenantId,
