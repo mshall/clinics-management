@@ -216,6 +216,21 @@ async function bootWorker(internalPort) {
 
   const mainJs = resolveNestMainJs(__dirname);
   const nestEnv = { ...process.env, PORT: String(internalPort), LISTEN_HOST: "127.0.0.1" };
+  // Opt-in database TLS verification (DB_SSL_VERIFY=true): the app (node-postgres) verifies the server certificate chain and host name
+  // against the bundled RDS CA bundle. Off by default so a deploy never changes the live connection by itself. `prisma migrate deploy`
+  // above keeps the encrypted-but-unverified URL: the Prisma CLI did not enforce a CA in a local test (see Phase 0 checkpoint, Update 9).
+  if (process.env.DB_SSL_VERIFY === "true" && process.env.DATABASE_URL) {
+    const ca = process.env.DB_SSL_CA ?? path.join(__dirname, "certs", "rds-global-bundle.pem");
+    if (!existsSync(ca)) {
+      failBoot(`DB_SSL_VERIFY=true but the CA bundle is missing at ${ca}`);
+      return;
+    }
+    const u = new URL(process.env.DATABASE_URL);
+    u.searchParams.set("sslmode", "verify-full");
+    u.searchParams.set("sslrootcert", ca);
+    nestEnv.DATABASE_URL = u.toString();
+    console.error("[boot] database TLS verification ON (verify-full) using", ca);
+  }
   let nestRestarts = 0;
 
   function spawnNest() {
