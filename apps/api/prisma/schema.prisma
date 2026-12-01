@@ -7241,3 +7241,37 @@ model ImportRowOutcome {
   @@index([tenantId, jobId, status])
   @@index([tenantId, idempotencyKey])
 }
+
+/// E21 Care Pathway (additive; used only while CARE_PATHWAY_ENABLED=true). A versioned pathway definition per organisation; steps are the E21 engine contract's Step[].
+model CarePathway {
+  id        String                @id @default(cuid())
+  tenantId  String
+  code      String
+  version   Int
+  name      String
+  steps     Json
+  createdBy String
+  createdAt DateTime              @default(now())
+  instances CarePathwayInstance[]
+
+  @@unique([tenantId, code, version])
+  @@index([tenantId])
+}
+
+/// E21: one patient on one pathway version. `done` maps stepId -> completion time (epoch ms). Status ACTIVE | COMPLETED | CANCELLED.
+model CarePathwayInstance {
+  id          String      @id @default(cuid())
+  tenantId    String
+  pathwayId   String
+  pathway     CarePathway @relation(fields: [pathwayId], references: [id], onDelete: Restrict)
+  patientId   String
+  version     Int
+  status      String      @default("ACTIVE")
+  startedAt   DateTime    @default(now())
+  startedBy   String
+  done        Json        @default("{}")
+  completedAt DateTime?
+
+  @@index([tenantId, patientId])
+  @@index([tenantId, status])
+}
