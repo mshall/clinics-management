@@ -49,3 +49,20 @@ describe("E48 audit chain (pure)", () => {
     assert.equal(cuidTime("not-a-cuid"), null);
   });
 });
+
+import { plainToInstance } from "class-transformer";
+import { validateSync } from "class-validator";
+import { AuditIntegrityVerifyDto } from "./audit-integrity.controller";
+
+describe("E48 verify request body (DTO)", () => {
+  const check = (o: unknown) => validateSync(plainToInstance(AuditIntegrityVerifyDto, o) as object, { whitelist: true }).length;
+  it("accepts a list of {day, digest} and refuses malformed, empty or oversized baselines", () => {
+    const ok = { baseline: [{ day: "2026-01-02", digest: "a".repeat(64) }] };
+    assert.equal(check(ok), 0);
+    assert.ok(check({ baseline: [] }) > 0);
+    assert.ok(check({}) > 0);
+    assert.ok(check({ baseline: [{ day: "02/01/2026", digest: "a".repeat(64) }] }) > 0);
+    assert.ok(check({ baseline: [{ day: "2026-01-02", digest: "xyz" }] }) > 0);
+    assert.ok(check({ baseline: Array.from({ length: 4001 }, () => ok.baseline[0]) }) > 0);
+  });
+});
