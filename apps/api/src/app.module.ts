@@ -32,6 +32,7 @@ import { UsersModule } from "./users/users.module";
 import { AssistantModule } from "./assistant/assistant.module";
 import { ClinicalModule } from "./clinical/clinical.module";
 import { RxShareModule } from "./clinical/rx-share.module";
+import { CarePathwayModule } from "./clinical/care-pathway/care-pathway.module";
 import { LabOrdersModule } from "./clinical/lab-orders.module";
 import { RadiologyReferralsModule } from "./clinical/radiology-referrals.module";
 import { DevInboxModule } from "./dev-inbox/dev-inbox.module";
@@ -104,6 +105,7 @@ import { PushModule } from "./push/push.module";
     AssistantModule,
     ClinicalModule,
     RxShareModule,
+    CarePathwayModule,
     LabOrdersModule,
     RadiologyReferralsModule,
     DevInboxModule,
