@@ -26,6 +26,8 @@ COPY packages/field-visit/package.json packages/field-visit/
 COPY apps/api/prisma ./apps/api/prisma
 COPY apps/api/prisma.config.ts ./apps/api/prisma.config.ts
 COPY apps/api/docker-entrypoint.mjs ./apps/api/docker-entrypoint.mjs
+# Public RDS CA bundle (https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem); used only when DB_SSL_VERIFY=true.
+COPY apps/api/certs ./apps/api/certs
 COPY apps/api/assets ./apps/api/assets
 # Runtime market/residency registries (SC-01 + MS-05). Nest resolves these from repo root via __dirname walk.
 COPY platform/data-cells.json platform/pdpc-egypt-filings.json platform/email-domain-auth.json ./platform/
