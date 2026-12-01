@@ -67,7 +67,21 @@ Migration `20270314090000_patient_identity_registration` (additive): enums `Regi
 
 ## Events
 
-The Clinic outbox carries only types that exist in `kiorex-contracts`; `PatientRegistration*` and `PatientIdentity*` do not. The events (`PatientRegistrationStarted`, `...Completed`, `...Failed`, `PatientIdentityCreated`) are built with the package builders, checked with `assertNoPii`, and stored in the audit trail (`PATIENT_IDENTITY_EVENT`, `metadata.event`) so they can be forwarded once contracts add them.
+All events go through `IdentityEventsService.emit` (package builders, `assertNoPii`, ids and closed codes only, never throws into the caller). The audit-trail copy (`PATIENT_IDENTITY_EVENT`, `metadata.event`) is always written; the transactional outbox row is added only when `PATIENT_IDENTITY_EVENTS_OUTBOX=on` (default off until the Kiorex consumer vendors contracts 1.21.0).
+
+| Event | Emitted at | Payload |
+|---|---|---|
+| `PatientRegistrationStarted` | QR link opened (`registration-links.service`) | registration id, branch, channel |
+| `PatientRegistrationCompleted` / `PatientRegistrationFailed` | staff accept / reject (`registration-submissions.service`) | registration id, patient id or `REJECTED_BY_STAFF` |
+| `PatientIdentityCreated` | accept in create mode | patient id, level |
+| `PatientIdentityMatched` | accept: each VERIFIED_EXISTING or POSSIBLE_MATCH candidate, one per patient and candidate pair, never the patient itself | patient id, candidate id, outcome, score rounded to 2 decimals |
+| `PatientIdentityConflictDetected` | accept: each CONFLICT candidate | patient id, other id, closed codes (`NATIONAL_ID_DISAGREE`, `PASSPORT_DISAGREE`, `EXTERNAL_ID_DISAGREE`, `MRN_DISAGREE`, `NAME_DOB_AGREE_NO_STRONG_IDENTIFIER`) |
+| `PatientIdentityMerged` | `Patient360Service.mergePatients` (manual and safe-duplicate merges) | survivor id, merged id, merge id (the `patient.merge` audit row) |
+| `PatientProfileUpdated` | `PatientsService.update`, only when a stored value changed | patient id, field NAMES only |
+| `PatientRelationshipCreated` | `PatientRelationshipsService.create`, one per role | patient id, related person id, role |
+| `PatientConsentGranted` | accept in create mode, when the public form recorded the registration notice acceptance (aggregate `PatientConsent`, consent id = registration id) | patient id, consent id, `REGISTRATION_NOTICE`, `REGISTRATION` |
+
+Not emitted: `PatientConsentRevoked` (the identity flow has no revocation), messaging consents (separate service, not identity), and match events from draft/OCR/voice searches or the review screen (no patient exists yet to be the subject).
 
 ## Limitations (read before relying on this)
 

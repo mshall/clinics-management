@@ -51,6 +51,8 @@ import { useAuthStore } from "@/stores/auth-store";
 import { isFlagOn, useEffectiveFlags } from "@/features/flags/use-effective-flags";
 import { decodeEgyptianNationalId, nationalIdDigits } from "./identity/eg-national-id";
 import { FillFromTextDialog, type DraftFill } from "./identity/fill-from-text-dialog";
+import { InsuranceCardField } from "./identity/insurance-card-field";
+import { EMPTY_INSURANCE, type InsuranceCardValues } from "./identity/insurance-card";
 import { FLAG_ID_OCR_DRAFT, FLAG_IDENTITY_MATCH, FLAG_VOICE_DRAFT, type MatchCandidate } from "./identity/identity-api";
 import { IdentityMatchPanel } from "./identity/identity-match-panel";
 import "./identity/identity-i18n";
@@ -146,6 +148,7 @@ export function PatientRegisterWizard({
   const [identityAck, setIdentityAck] = useState(false);
   const [nidServerIssue, setNidServerIssue] = useState<"NATIONAL_ID_DOB_MISMATCH" | "NATIONAL_ID_SEX_MISMATCH" | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
+  const [insurance, setInsurance] = useState<InsuranceCardValues>(EMPTY_INSURANCE);
   const [draft, setDraft] = useState<{ filled: Set<string>; uncertain: Set<string>; reviewed: boolean } | null>(null);
   const [approxAge, setApproxAge] = useState<number | null>(null);
   const [dobApplied, setDobApplied] = useState(false);
@@ -179,6 +182,7 @@ export function PatientRegisterWizard({
     setNationalIdDocFile(null);
     setHomeBranchId(defaultHomeBranchId);
     setDocRows([]);
+    setInsurance(EMPTY_INSURANCE);
     setAllergyItems([]);
     setAcquisition(emptyPatientAcquisitionFormValues());
     setDocInvalidRowIds(new Set());
@@ -848,6 +852,12 @@ export function PatientRegisterWizard({
                   </p>
                   <PatientAcquisitionFields required values={acquisition} onChange={setAcquisition} />
                 </section>
+
+                {idOcrOn ? (
+                  <section className="rounded-xl border border-border bg-muted/20 p-3.5 sm:p-4">
+                    <InsuranceCardField value={insurance} onChange={setInsurance} />
+                  </section>
+                ) : null}
               </div>
             ) : null}
           </CreateWizardBody>

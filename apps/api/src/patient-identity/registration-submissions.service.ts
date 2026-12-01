@@ -11,6 +11,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { AcceptSubmissionDto, RegistrationFieldsDto } from "./dto/registration.dto";
 import { newQueueRef, REGISTRATION_CONSENT_NOTICE_VERSION, submissionRetentionDays } from "./identity-config";
 import { IdentityEventsService } from "./identity-events.service";
+import { emitMatchEvents } from "./identity-event-hooks";
 import { IdentityMatchService } from "./identity-match.service";
 import { OnboardingEventsService } from "./onboarding-events.service";
 import { RegistrationInvitesService } from "./registration-invites.service";
@@ -182,7 +183,7 @@ export class RegistrationSubmissionsService {
       });
       if (!existing) throw new NotFoundException("Patient not found");
     }
-    const matchOutcome = await this.outcomeFor(tenantId, user, row.payload as Record<string, string>);
+    const matchRes = await this.outcomeFor(tenantId, user, row.payload as Record<string, string>);
     // Claim first so two staff cannot both accept the same request.
     const claimed = await this.prisma.registrationSubmission.updateMany({
       where: { id, tenantId, status: RegistrationSubmissionStatus.PENDING_REVIEW },
@@ -210,6 +211,7 @@ export class RegistrationSubmissionsService {
       where: { id },
       data: { ...(created ? { createdPatientId: patientId } : { matchedPatientId: patientId }), payload: SCRUBBED as Prisma.InputJsonValue },
     });
+    const matchOutcome = matchRes?.outcome ?? null;
     const flagged = matchOutcome === "VERIFIED_EXISTING" || matchOutcome === "POSSIBLE_MATCH" || matchOutcome === "CONFLICT";
     await this.onboarding.annotateCompleted(tenantId, id, {
       matchOutcome, created,
@@ -218,14 +220,18 @@ export class RegistrationSubmissionsService {
     });
     await this.events.emit("PatientRegistrationCompleted", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: id }, { registrationId: id, patientId, level: "L1", channel: "QR_LINK" });
     if (created) await this.events.emit("PatientIdentityCreated", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: patientId }, { patientId, identityLevel: "L1" });
+    // The match ran before the patient existed, so the patient is never its own candidate. One Matched per candidate pair; hard conflicts as ConflictDetected.
+    await emitMatchEvents(this.events, { tenantId, clinicId: row.clinicId, actorId: user.userId }, patientId, matchRes);
+    // The public form recorded the patient's acceptance of the registration notice (version + time); that is the only consent the identity flow stores.
+    if (created && row.consentAcceptedAt) await this.events.emit("PatientConsentGranted", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: id }, { patientId, consentId: id, purposeCode: "REGISTRATION_NOTICE", scopeCode: "REGISTRATION" });
     return { id, status: "ACCEPTED" as const, patientId, created };
   }
 
   /** The engine outcome for the submitted details, for the analytics funnel only. Never blocks the accept. */
-  private async outcomeFor(tenantId: string, user: JwtUser, f: Record<string, string>): Promise<string | null> {
+  private async outcomeFor(tenantId: string, user: JwtUser, f: Record<string, string>) {
     try {
       const r = await this.match.search(tenantId, user, { nationalId: f.nationalId, phone: f.phone, nameAr: f.nameAr, nameEn: f.nameEn, dob: f.dob, sex: f.sex as "male" | "female" | undefined });
-      return r.outcome;
+      return r;
     } catch { return null; }
   }
 

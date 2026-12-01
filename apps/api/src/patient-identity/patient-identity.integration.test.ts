@@ -9,7 +9,10 @@ import type { JwtUser } from "../auth/jwt-user";
 import { FeatureDisabledException } from "../feature-flags/feature-disabled.exception";
 import { FeatureGuard } from "../feature-flags/feature.guard";
 import { MarketplacePatientIntakeService } from "../marketplace/marketplace-patient-intake.service";
+import { OutboxEventService } from "../messaging/outbox-event.service";
+import { Patient360Service } from "../patients/patient-360.service";
 import { PatientsService } from "../patients/patients.service";
+import { PatientRelationshipsService } from "./patient-relationships.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { IdentityController } from "./identity.controller";
@@ -474,5 +477,102 @@ describe("photo / voice upload drafts (mock recogniser, SYNTHETIC bytes only)", 
     const rows = await prisma.auditLog.findMany({ where: { tenantId: A.tenantId, action: "PATIENT_DRAFT_EXTRACTED" } });
     const json = JSON.stringify(rows);
     assert.ok(!json.includes(png.toString("base64")) && !json.includes(png.toString("latin1")));
+  });
+});
+
+describe("more identity events (match, conflict, merge, profile, relationship, consent)", () => {
+  const evAudit = async (w: World, type: string, resourceId?: string) =>
+    (await prisma.auditLog.findMany({ where: { tenantId: w.tenantId, action: "PATIENT_IDENTITY_EVENT", ...(resourceId ? { resourceId } : {}) } })).filter((r) => (r.metadata as { eventType?: string }).eventType === type);
+  const outboxOf = (w: World, type: string) => prisma.outboxEvent.findMany({ where: { tenantId: w.tenantId, type } });
+  const wire = () => {
+    const ev = new IdentityEventsService(audit, new OutboxEventService(p));
+    const patients = new PatientsService(p, {} as never, navTabs, {} as never, audit, ev);
+    const subs = new RegistrationSubmissionsService(p, links, flags, ev, patients, match, inviteStub, onboardingEvents);
+    return { ev, patients, subs, p360: new Patient360Service(p, {} as never, ev), rel: new PatientRelationshipsService(p, patients, match, audit, ev) };
+  };
+  const pend = async (w: World, fields: Record<string, string>, key: string) => {
+    const l = await links.create(w.tenantId, w.user, { clinicId: w.clinicId, kind: "BRANCH_PERMANENT" });
+    await publicCtl.submit(l.token, { fields: fields as never, consentAccepted: true, idempotencyKey: key }, req(`10.9.7.${Math.floor(Math.random() * 200) + 1}`), res());
+    return prisma.registrationSubmission.findFirstOrThrow({ where: { linkId: l.id } });
+  };
+
+  it("match, conflict and consent events: audit copy always, outbox rows only when the flag is on, no PII", async () => {
+    const W = await world("EV1");
+    tenantIds.push(W.tenantId);
+    const x = await mkPatient(W, { first: "Dina", last: "Adel", firstAr: "دينا", lastAr: "عادل", phone: "+201555000111", nid: NID_A });
+    const y = await mkPatient(W, { first: "Omar", last: "Zaki", firstAr: "عمر", lastAr: "زكي", phone: "+201555000222", nid: null });
+    const { subs } = wire();
+    const fields = { nameAr: "دينا عادل", nameEn: "Dina Adel", phone: "01555000111", nationalId: NID_A };
+    try {
+      delete process.env.PATIENT_IDENTITY_EVENTS_OUTBOX;
+      const s1 = await pend(W, fields, "ev-off-0001");
+      await subs.accept(W.tenantId, W.user, s1.id, { mode: "link", patientId: y.id });
+      const matched = await evAudit(W, "PatientIdentityMatched", y.id);
+      assert.equal(matched.length, 1, "one Matched for the (patient, candidate) pair");
+      const ev = (matched[0]!.metadata as { event: Record<string, unknown> }).event;
+      assert.equal(ev.candidatePatientId, x.id);
+      assert.ok(typeof ev.score === "number" && Math.round((ev.score as number) * 100) / 100 === ev.score);
+      assert.equal((await outboxOf(W, "PatientIdentityMatched")).length, 0, "outbox stays empty while the flag is off");
+      assert.equal((await evAudit(W, "PatientConsentGranted")).length, 0, "no consent event on a link (no new patient)");
+
+      process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = "on";
+      const z = await mkPatient(W, { first: "Dina", last: "Adel", firstAr: "دينا", lastAr: "عادل", phone: "+201555000333", nid: null });
+      await prisma.patient.update({ where: { id: x.id }, data: { dob: new Date("1990-01-01") } });
+      const s2 = await pend(W, { ...fields, dob: "1990-01-01", nationalId: "29001011234999" }, "ev-on-00001");
+      await subs.accept(W.tenantId, W.user, s2.id, { mode: "link", patientId: z.id });
+      const rows = await outboxOf(W, "PatientIdentityMatched");
+      const conflicts = await outboxOf(W, "PatientIdentityConflictDetected");
+      assert.equal(conflicts.length, 1, "agreeing name + dob with a different national id is a hard conflict");
+      assert.deepEqual((conflicts[0]!.payload as { conflictCodes: string[] }).conflictCodes, ["NATIONAL_ID_DISAGREE"]);
+      const all = JSON.stringify([...rows, ...conflicts].map((r) => r.payload));
+      assert.ok(!all.includes(NID_A) && !all.includes("Dina") && !all.includes("01555000111"));
+      for (const r of conflicts) assert.ok(((r.payload as { conflictCodes: string[] }).conflictCodes).every((c) => /^[A-Z_]+$/.test(c)));
+    } finally { delete process.env.PATIENT_IDENTITY_EVENTS_OUTBOX; }
+  });
+
+  it("registering a new patient records the consent notice acceptance as PatientConsentGranted (aggregate PatientConsent)", async () => {
+    const W = await world("EV2");
+    tenantIds.push(W.tenantId);
+    const { subs } = wire();
+    try {
+      process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = "on";
+      const s = await pend(W, { nameEn: "Laila Nour", phone: "01666000111" }, "ev-cons-0001");
+      const r = await subs.accept(W.tenantId, W.user, s.id, { mode: "create", patient: { acquisitionChannel: PatientAcquisitionChannel.OTHER, acquisitionOtherDetail: "QR", firstNameEn: "Laila", lastNameEn: "Nour", firstNameAr: "ليلى", lastNameAr: "نور", gender: Gender.F, phone: "+201666000111", homeBranchId: W.clinicId } as never });
+      assert.equal((await evAudit(W, "PatientConsentGranted", s.id)).length, 1);
+      const ob = await outboxOf(W, "PatientConsentGranted");
+      assert.equal(ob.length, 1);
+      assert.equal(ob[0]!.aggregateType, "PatientConsent");
+      assert.equal((ob[0]!.payload as { patientId: string }).patientId, r.patientId);
+    } finally { delete process.env.PATIENT_IDENTITY_EVENTS_OUTBOX; }
+  });
+
+  it("profile update, relationship and merge emit id/field-name only events", async () => {
+    const W = await world("EV3");
+    tenantIds.push(W.tenantId);
+    const a = await mkPatient(W, { first: "Sara", last: "Lotfy", phone: "+201777000111" });
+    const b = await mkPatient(W, { first: "Sami", last: "Lotfy", phone: "+201777000222", gender: Gender.M });
+    const { patients, p360, rel } = wire();
+    try {
+      process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = "on";
+      await patients.update(W.tenantId, a.id, { email: "sara.l@example.com", firstNameEn: "Sara" } as never, W.user);
+      const upd = await evAudit(W, "PatientProfileUpdated", a.id);
+      assert.equal(upd.length, 1);
+      assert.deepEqual((upd[0]!.metadata as { event: { changedFields: string[] } }).event.changedFields, ["email"]);
+      assert.ok(!JSON.stringify(await outboxOf(W, "PatientProfileUpdated")).includes("sara.l@example.com"));
+
+      await rel.create(W.tenantId, W.user, a.id, { relatedPatientId: b.id, roles: ["CAREGIVER"], grants: [{ scope: "BOOK_APPOINTMENTS" }] } as never);
+      const rr = await outboxOf(W, "PatientRelationshipCreated");
+      assert.equal(rr.length, 1);
+      assert.deepEqual({ ...(rr[0]!.payload as object) } , { ...(rr[0]!.payload as object), patientId: a.id, relatedPersonId: b.id, relationshipType: "CAREGIVER" });
+
+      const m = await p360.mergePatients(W.tenantId, W.user, a.id, b.id);
+      const merged = await outboxOf(W, "PatientIdentityMerged");
+      assert.equal(merged.length, 1);
+      const pl = merged[0]!.payload as { survivorPatientId: string; mergedPatientId: string; mergeId: string };
+      assert.equal(pl.survivorPatientId, m.targetPatientId);
+      assert.equal(pl.mergedPatientId, m.mergedPatientId);
+      assert.ok(await prisma.auditLog.findUnique({ where: { id: pl.mergeId } }), "mergeId is the patient.merge audit row");
+      assert.equal((await evAudit(W, "PatientIdentityMerged")).length, 1);
+    } finally { delete process.env.PATIENT_IDENTITY_EVENTS_OUTBOX; }
   });
 });

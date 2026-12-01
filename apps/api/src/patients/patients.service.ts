@@ -7,6 +7,8 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
+import { IdentityEventsService } from "../patient-identity/identity-events.service";
+import { changedProfileFields } from "../patient-identity/identity-event-hooks";
 import { Gender, EncounterDocumentKind, PatientAcquisitionChannel, PatientAllergyCode, Prisma, UserRole } from "@prisma/client";
 import { randomUUID } from "crypto";
 import * as path from "node:path";
@@ -95,6 +97,7 @@ export class PatientsService {
     private readonly navTabAccess: NavTabAccessService,
     private readonly documentProcessing: DocumentProcessingService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly identityEvents?: IdentityEventsService,
   ) {}
 
   /** Market code of the organisation (null when it has none). Drives the Egyptian National ID format guard. */
@@ -772,6 +775,10 @@ export class PatientsService {
     });
     if (dto.allergies !== undefined) {
       await this.mergePatientAllergies(tenantId, id, user, dto.allergies);
+    }
+    const changedFields = changedProfileFields(dto as unknown as Record<string, unknown>, existing as unknown as Record<string, unknown>);
+    if (changedFields.length) {
+      await this.identityEvents?.emit("PatientProfileUpdated", { tenantId, clinicId: existing.homeBranchId, actorId: user.userId, resourceId: id }, { patientId: id, changedFields });
     }
     const updated = this.map(row);
     if (nationalIdDecoded) updated.nationalIdDecoded = nationalIdDecoded;

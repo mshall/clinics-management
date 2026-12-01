@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { dependentTransitionDue, isMinorForCountry, type DelegationScope } from "@kiorex/patient-identity";
 import { AuditService } from "../audit/audit.service";
@@ -6,6 +6,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { PatientsService } from "../patients/patients.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { CanActDto, CreateRelationshipDto } from "./dto/relationship.dto";
+import { IdentityEventsService } from "./identity-events.service";
 import { IdentityMatchService } from "./identity-match.service";
 import { actorMay, grantsOf, linkStatus, ROLE_TO_FAMILY_RELATION, validateDelegation } from "./relationship-policy";
 import type { RelationshipType } from "@kiorex/patient-identity";
@@ -24,6 +25,7 @@ export class PatientRelationshipsService {
     private readonly patients: PatientsService,
     private readonly match: IdentityMatchService,
     private readonly audit: AuditService,
+    @Optional() private readonly events?: IdentityEventsService,
   ) {}
 
   private async person(tenantId: string, id: string) {
@@ -85,6 +87,7 @@ export class PatientRelationshipsService {
       ? await this.prisma.patientFamilyLink.update({ where: { id: existing.id }, data })
       : await this.prisma.patientFamilyLink.create({ data: { tenantId, fromPatientId: actor.id, toPatientId: patient.id, relation, ...data } });
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "PATIENT_RELATIONSHIP_GRANTED", resource: "PatientFamilyLink", resourceId: row.id, metadata: { roles, scopes: grants.map((g) => g.scope), expiring: grants.some((g) => "expiresAt" in g), reactivated: Boolean(existing) } });
+    for (const role of roles) await this.events?.emit("PatientRelationshipCreated", { tenantId, actorId: user.userId, resourceId: patientId }, { patientId, relatedPersonId: actor.id, relationshipType: role });
     return (await this.list(tenantId, user, patientId, now)).items.find((i) => i.id === row.id)!;
   }
 

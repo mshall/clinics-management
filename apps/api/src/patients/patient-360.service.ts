@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { IdentityEventsService } from "../patient-identity/identity-events.service";
 import {
   AppointmentStatus,
   ClinicalPhotoKind,
@@ -41,6 +42,7 @@ export class Patient360Service {
   constructor(
     private readonly prisma: PrismaService,
     private readonly documentProcessing: DocumentProcessingService,
+    @Optional() private readonly identityEvents?: IdentityEventsService,
   ) {}
 
   async getSummary(tenantId: string, patientId: string) {
@@ -442,7 +444,7 @@ export class Patient360Service {
     const takingPhone = effectiveChoices.phone === "source";
     const takingNationalId = effectiveChoices.nationalId === "source" && Boolean(source.nationalId);
 
-    await this.prisma.$transaction(async (tx) => {
+    const mergeId = await this.prisma.$transaction(async (tx) => {
       // Free unique / soft-unique fields on source before copying onto target.
       if (takingPhone || takingNationalId) {
         await tx.patient.update({
@@ -481,7 +483,7 @@ export class Patient360Service {
           nationalId: null,
         },
       });
-      await tx.auditLog.create({
+      const mergeAudit = await tx.auditLog.create({
         data: {
           tenantId,
           actorId: user.userId,
@@ -496,7 +498,10 @@ export class Patient360Service {
           } as Prisma.InputJsonValue,
         },
       });
+      return mergeAudit.id;
     });
+    // The patient.merge audit row written above is the merge record; its id is the mergeId. Ids only, never an automatic merge.
+    await this.identityEvents?.emit("PatientIdentityMerged", { tenantId, actorId: user.userId, resourceId: targetId }, { survivorPatientId: targetId, mergedPatientId: sourcePatientId, mergeId });
     return { ok: true, targetPatientId: targetId, mergedPatientId: sourcePatientId };
   }
 
