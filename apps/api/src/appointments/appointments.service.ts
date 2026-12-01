@@ -501,13 +501,14 @@ export class AppointmentsService {
     start: Date,
     end: Date,
     excludeId?: string,
+    db: Pick<PrismaService, "appointment"> = this.prisma,
   ): Promise<AppointmentRow[]> {
     const dayStart = new Date(start);
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(start);
     dayEnd.setHours(23, 59, 59, 999);
 
-    const candidates = await this.prisma.appointment.findMany({
+    const candidates = await db.appointment.findMany({
       where: {
         tenantId,
         clinicianId,
@@ -818,6 +819,15 @@ export class AppointmentsService {
     }
 
     const row = await this.prisma.$transaction(async (tx) => {
+      // E13-G1: the conflict check above runs outside this transaction, so parallel requests for one clinician all passed it and double-booked.
+      // Serialise bookings per clinician and look again under the lock. Kill switch: APPOINTMENT_BOOKING_LOCK=off restores the previous behaviour.
+      if (!dto.allowDoubleBook && (process.env.APPOINTMENT_BOOKING_LOCK ?? "").trim().toLowerCase() !== "off") {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`appt-book:${tenantId}:${dto.clinicianId.trim()}`}))`;
+        const again = await this.findSchedulingConflicts(tenantId, dto.clinicianId.trim(), blockStart, blockEnd, undefined, tx as unknown as PrismaService);
+        if (again.length > 0 && !dto.confirmOverlap) {
+          throw new ConflictException({ message: "This clinician already has an appointment during this time.", conflicts: again.map((c) => this.mapRow(c)) });
+        }
+      }
       const created = await tx.appointment.create({
       data: {
         ...(wantsVideo ? { serviceLocation: ServiceLocation.VIDEO } : {}),

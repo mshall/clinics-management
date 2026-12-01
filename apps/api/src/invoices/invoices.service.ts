@@ -312,7 +312,6 @@ export class InvoicesService {
     }
 
     const issueDate = new Date();
-    const invoiceNumber = await this.nextInvoiceNumber(clinicId, issueDate);
     const backgroundColor = clinic.invoiceBackgroundColor || "white";
     const sections = normalizeInvoiceSections(clinic.invoiceSections);
     const vatPercentSnapshot =
@@ -322,7 +321,11 @@ export class InvoicesService {
 
     const lineTotal = lines.reduce((sum, l) => sum + Number(l.amountPaid), 0);
 
-    const row = await this.prisma.$transaction(async (tx) => {
+    // E29-G1: the number is read then inserted, so parallel requests for one clinic raced to the same number and all but one failed on the
+    // (clinicId, invoiceNumber) unique index. The index still guarantees uniqueness; a lost race now takes the next number and tries again.
+    const createOnce = async () => {
+      const invoiceNumber = await this.nextInvoiceNumber(clinicId, issueDate);
+      return this.prisma.$transaction(async (tx) => {
       const created = await tx.invoice.create({
         data: {
           tenantId,
@@ -353,7 +356,18 @@ export class InvoicesService {
       });
       // Invoices are printouts from the clinic's own config; nothing is filed on anyone's behalf (ADR-011).
       return created;
-    });
+      });
+    };
+    let row: Awaited<ReturnType<typeof createOnce>> | undefined;
+    for (let attempt = 1; !row; attempt++) {
+      try {
+        row = await createOnce();
+      } catch (e) {
+        const raced = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        if (!raced || attempt >= 12) throw e;
+        await new Promise((r) => setTimeout(r, Math.floor(Math.random() * 15 * attempt)));
+      }
+    }
 
     return this.withMarketTaxLabels(tenantId, this.mapInvoice(row));
   }
