@@ -13012,7 +13012,16 @@
     "/billing/split-payments": {
       "post": {
         "operationId": "SplitPaymentsController_record",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": ""
@@ -13023,7 +13032,7 @@
             "bearer": []
           }
         ],
-        "summary": "Pay a visit balance, an operation (installments) or a service across several methods; one revenue row per method",
+        "summary": "Pay a visit balance, an operation (installments) or a service across several methods; one revenue row per method. Optional Idempotency-Key header: a retry returns the first result and posts nothing; the same key with a different request is a 409.",
         "tags": [
           "billing"
         ]

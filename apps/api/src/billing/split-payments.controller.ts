@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -19,9 +19,9 @@ export class SplitPaymentsController {
   constructor(private readonly split: SplitPaymentService) {}
 
   @Post("split-payments")
-  @ApiOperation({ summary: "Pay a visit balance, an operation (installments) or a service across several methods; one revenue row per method" })
-  record(@CurrentUser() user: JwtUser, @Body() body: SplitPaymentBody) {
-    return this.split.record(requireTenantId(user), user, body);
+  @ApiOperation({ summary: "Pay a visit balance, an operation (installments) or a service across several methods; one revenue row per method. Optional Idempotency-Key header: a retry returns the first result and posts nothing; the same key with a different request is a 409." })
+  record(@CurrentUser() user: JwtUser, @Body() body: SplitPaymentBody, @Headers("idempotency-key") idem?: string) {
+    return this.split.record(requireTenantId(user), user, body, idem);
   }
 
   @Get("installments")

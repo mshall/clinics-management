@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
+import { canonical } from "../audit/audit-integrity";
 import type { JwtUser } from "../auth/jwt-user";
+import { normalizeIdempotencyKey } from "../patients/patient-create-idempotency.service";
 import { applyVisitBalancePayment } from "../common/visit-fee-ledger";
 import { postRevenue } from "../compliance/post-revenue";
 import { resolveMarketForTenant } from "../markets/market-resolver";
@@ -46,7 +49,41 @@ export class SplitPaymentService {
     if (!canHandlePatientMoney(user)) throw new ForbiddenException("Your role cannot record patient money");
   }
 
-  async record(tenantId: string, user: JwtUser, body: SplitPaymentBody) {
+  /**
+   * E31-G1: with an `Idempotency-Key` (same header as POST /patients) a retry returns the FIRST result and posts nothing; the same key with a different request is a 409.
+   * Without the header nothing changes. Only a hash of tenant, user and key is stored, on the payment row, and the unique index makes two parallel retries post once.
+   */
+  async record(tenantId: string, user: JwtUser, body: SplitPaymentBody, idempotencyKey?: string | null) {
+    const key = normalizeIdempotencyKey(idempotencyKey);
+    if (!key) return this.recordCore(tenantId, user, body);
+    this.assertDesk(user);
+    const idem = {
+      keyHash: createHash("sha256").update(`${tenantId}|${user.userId}|${key}`).digest("hex"),
+      bodyHash: createHash("sha256").update(canonical({ c: body?.clinicId, p: body?.patientId, a: body?.allocations, t: body?.target })).digest("hex"),
+    };
+    const replay = await this.findReplay(tenantId, idem);
+    if (replay) return replay;
+    try {
+      return await this.recordCore(tenantId, user, body, idem);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+        const raced = await this.findReplay(tenantId, idem); // the first of two parallel retries committed: answer with ITS result
+        if (raced) return raced;
+      }
+      throw e;
+    }
+  }
+
+  private async findReplay(tenantId: string, idem: { keyHash: string; bodyHash: string }) {
+    const prior = await this.prisma.billingPayment.findUnique({ where: { tenantId_idempotencyKeyHash: { tenantId, idempotencyKeyHash: idem.keyHash } }, select: { idempotencyBodyHash: true, idempotencyResult: true } });
+    if (!prior) return null;
+    if (prior.idempotencyBodyHash !== idem.bodyHash || !prior.idempotencyResult) {
+      throw new ConflictException({ message: "This Idempotency-Key was already used for a different payment", code: "IDEMPOTENCY_KEY_REUSED" });
+    }
+    return { ...(prior.idempotencyResult as Record<string, unknown>), idempotentReplay: true } as Awaited<ReturnType<SplitPaymentService["recordCore"]>> & { idempotentReplay: true };
+  }
+
+  private async recordCore(tenantId: string, user: JwtUser, body: SplitPaymentBody, idem?: { keyHash: string; bodyHash: string }) {
     this.assertDesk(user);
     let parsed: ReturnType<typeof normalizeAllocations>;
     try {
@@ -78,6 +115,7 @@ export class SplitPaymentService {
           totalAmount: new Prisma.Decimal(String(total)),
           currency: ctx.currency,
           cashierUserId: user.userId,
+          ...(idem ? { idempotencyKeyHash: idem.keyHash, idempotencyBodyHash: idem.bodyHash } : {}),
         },
       });
       const parts: { id: string; method: string; amount: number; revenueEntryId: string }[] = [];
@@ -129,7 +167,7 @@ export class SplitPaymentService {
           } as Prisma.InputJsonValue,
         },
       });
-      return {
+      const result = {
         paymentId: payment.id,
         total,
         currency: ctx.currency,
@@ -138,6 +176,8 @@ export class SplitPaymentService {
         remainingBalance: ctx.remaining,
         installmentsPaid: ctx.installmentIds,
       };
+      if (idem) await tx.billingPayment.update({ where: { id: payment.id }, data: { idempotencyResult: result as unknown as Prisma.InputJsonValue } });
+      return result;
     });
   }
 
