@@ -1,24 +1,18 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, it } from "node:test";
 import { carePathwayEnabled, stepShapeErrors } from "./care-pathway.service";
-import { complete, next, overdue, start, validatePathway, type Pathway } from "./pathway.engine";
+import { pathway as engine } from "@kiorex/engines";
 
-const SHA = "c93e86e086c91a22cb19a2e3464084b4323f99cf0677b828f72491b7cf5a01a6";
-const sibling = join(__dirname, "../../../../../../../../kiorex-v2/platform/engines/pathway.ts");
+const { complete, next, overdue, start, validatePathway } = engine;
+type Pathway = engine.Pathway;
+
 const P: Pathway = { id: "post-op", version: 1, steps: [
   { id: "wound", title: "Wound check", owner: "NURSE", dueAfterHours: 48, requires: [] },
   { id: "review", title: "Surgeon review", owner: "DOCTOR", dueAfterHours: 168, requires: ["wound"] },
   { id: "survey", title: "Survey", owner: "PATIENT", dueAfterHours: 200, requires: [], optional: true },
 ] };
 
-describe("E21 care pathway (product copy of the engine contract)", () => {
-  it("the engine copy is byte-identical to the platform contract (pinned hash; sibling checkout compared when present)", () => {
-    assert.equal(createHash("sha256").update(readFileSync(join(__dirname, "pathway.engine.ts"))).digest("hex"), SHA);
-    if (existsSync(sibling)) assert.equal(createHash("sha256").update(readFileSync(sibling)).digest("hex"), SHA, "platform contract changed: review the copy");
-  });
+describe("E21 care pathway (shared @kiorex/engines runtime)", () => {
   it("is OFF unless the flag is exactly true", () => {
     assert.equal(carePathwayEnabled({}), false);
     assert.equal(carePathwayEnabled({ CARE_PATHWAY_ENABLED: "1" }), false);
