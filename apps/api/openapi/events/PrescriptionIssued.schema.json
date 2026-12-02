@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.kiorex.com/events/PrescriptionIssued.schema.json",
   "title": "PrescriptionIssued",
-  "description": "Kiorly Clinic issued an e-prescription for hand-off to Kiorly Pharmacy via Kiorex. A patient consent token is required (KPRX01). Emitted by Kiorly Clinic (KCV203, clinic.eprescription_handoff) when staff hand off a signed Rx; one event per encounter (prescriptionId = encounterId). Until 1.15.0 Kiorly had no pack count, so item quantity was the placeholder 1; from 1.15.0 the optional quantitySource says whether the quantity is the prescriber's, derived, or that legacy placeholder, and validUntil, validityDays and prescriber (name, licence, facility) are additive optional fields.",
+  "description": "Kiorly Clinic issued an e-prescription for hand-off to Kiorly Pharmacy via Kiorex. A patient consent token is required (KPRX01). Emitted by Kiorly Clinic (KCV203, clinic.eprescription_handoff) when staff hand off a signed Rx; one event per encounter (prescriptionId = encounterId). Until 1.15.0 Kiorly had no pack count, so item quantity was the placeholder 1; from 1.15.0 the optional quantitySource says whether the quantity is the prescriber's, derived, or that legacy placeholder, and validUntil, validityDays and prescriber (name, licence, facility) are additive optional fields. From 1.22.0 an optional `signature` carries the detached ES256 JWS of the snapshot digest.",
   "x-producer": "kiorly-clinic",
   "x-status": "emitted",
   "allOf": [
@@ -115,6 +115,69 @@
               }
             }
           }
+        },
+        "signature": {
+          "type": "object",
+          "description": "Optional (1.22.0, additive; eRx signing, ADR-066): the issuer's detached ES256 JWS over a statement of ids and the snapshot digest (never prescription content). The receiver rebuilds the statement from its own copy, verifies against the issuer's published key set (jwksUrl) and fails closed on any mismatch. Absent = L1 (token only). A signature is an integrity control, not a statement of legal validity.",
+          "properties": {
+            "jws": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 2048,
+              "description": "Detached compact JWS `header..signature` (RFC 7515 appendix F)."
+            },
+            "kid": {
+              "type": "string",
+              "minLength": 1
+            },
+            "alg": {
+              "const": "ES256"
+            },
+            "digestSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 of the canonical snapshot the Clinic signed."
+            },
+            "contentSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 of the canonical JSON of the hand-off content (prescriptionId, clinicId, issuedAt, validUntil, validityDays, prescriber, items). The receiver recomputes it from what it RECEIVED; any change to drugs, quantities, validity or prescriber then fails verification. Added in 1.24.0."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "issuer": {
+              "type": "string"
+            },
+            "signedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "jwksUrl": {
+              "type": "string",
+              "format": "uri",
+              "description": "Where the issuer publishes its public keys (JWKS, public keys only)."
+            },
+            "trustLevel": {
+              "enum": [
+                "L1",
+                "L2",
+                "L3",
+                "L4"
+              ],
+              "description": "Level the issuer claims; the receiver recomputes it from the key, never trusts this field."
+            }
+          },
+          "required": [
+            "jws",
+            "kid",
+            "alg",
+            "digestSha256",
+            "version",
+            "issuer",
+            "signedAt"
+          ]
         },
         "items": {
           "type": "array",

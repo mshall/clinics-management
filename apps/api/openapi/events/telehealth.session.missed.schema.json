@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/telehealth.session.missed.schema.json",
+  "title": "telehealth.session.missed",
+  "description": "Nobody, or one party, joined before the window closed. Doctor absent: needsStaffReview true, the appointment stays open and the patient is never charged; patient absent: the usual NO_SHOW follows. Kiorly Clinic telehealth (ADR-039), additive 1.29.0. Ids, times and closed codes only; never a name, phone, note or clinical content.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "telehealth.session.missed"
+    },
+    "aggregateType": {
+      "const": "TelehealthSession"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "appointmentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "externalReference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "serviceLocation": {
+          "const": "VIDEO"
+        },
+        "visitType": {
+          "const": "TELEHEALTH"
+        },
+        "status": {
+          "const": "MISSED"
+        },
+        "missedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "absentParty": {
+          "enum": [
+            "PATIENT",
+            "CLINICIAN"
+          ]
+        },
+        "patientCharged": {
+          "const": false
+        },
+        "needsStaffReview": {
+          "type": "boolean"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "sessionId",
+        "appointmentId",
+        "clinicId",
+        "serviceLocation",
+        "visitType",
+        "status",
+        "missedAt",
+        "absentParty",
+        "patientCharged",
+        "needsStaffReview"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}

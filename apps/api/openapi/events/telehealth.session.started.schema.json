@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.kiorex.com/events/telehealth.session.started.schema.json",
+  "title": "telehealth.session.started",
+  "description": "Both parties joined and the session became ACTIVE. Kiorly Clinic telehealth (ADR-039), additive 1.29.0. Ids, times and closed codes only; never a name, phone, note or clinical content.",
+  "x-producer": "kiorly-clinic",
+  "x-status": "v2-draft",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "telehealth.session.started"
+    },
+    "aggregateType": {
+      "const": "TelehealthSession"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "appointmentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinicId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "externalReference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "serviceLocation": {
+          "const": "VIDEO"
+        },
+        "visitType": {
+          "const": "TELEHEALTH"
+        },
+        "status": {
+          "const": "ACTIVE"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "aggregateType": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "aggregateId": {
+          "type": "string",
+          "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        }
+      },
+      "required": [
+        "sessionId",
+        "appointmentId",
+        "clinicId",
+        "serviceLocation",
+        "visitType",
+        "status",
+        "startedAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "aggregateType",
+    "data"
+  ]
+}
