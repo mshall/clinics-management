@@ -266,7 +266,7 @@ export class PlansService {
       cohortKey,
     };
 
-    const activeRows = await this.prisma.planPrice.findMany({
+    const activeRowsBefore = await this.prisma.planPrice.findMany({
       where: { ...segmentWhere, ...ACTIVE_PRICE_WHERE(validFrom) },
     });
 
@@ -276,8 +276,8 @@ export class PlansService {
         _max: { priceVersion: true },
       }))._max.priceVersion ?? 0;
 
-    const priceVersion = body.newVersion !== false && activeRows.length > 0 ? nextVersion + 1 : nextVersion || 1;
-    const supersedes = body.newVersion !== false && activeRows.length > 0;
+    const priceVersionBefore = body.newVersion !== false && activeRowsBefore.length > 0 ? nextVersion + 1 : nextVersion || 1;
+    const supersedesBefore = body.newVersion !== false && activeRowsBefore.length > 0;
 
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(String(body.amount).trim())) throw new BadRequestException("amount invalid");
     const amount = new Prisma.Decimal(String(body.amount).trim());
@@ -301,10 +301,22 @@ export class PlansService {
         },
         { notBefore: validFrom },
       );
-      return { preview: true as const, priceVersion, supersedes, impact };
+      return { preview: true as const, priceVersion: priceVersionBefore, supersedes: supersedesBefore, impact };
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // E24-G1: the active row and the next version were read before this transaction, so parallel publications for one segment all saw the same state and
+      // produced duplicate versions with several active rows. Serialise per segment and read again under the lock.
+      let activeRows = activeRowsBefore;
+      let priceVersion = priceVersionBefore;
+      let supersedes = supersedesBefore;
+      if ((process.env.PRICE_PUBLISH_LOCK ?? "").trim().toLowerCase() !== "off") {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plan-price:${planId}:${body.marketId}:${body.interval}:${body.unit}:${cohortKey ?? ""}`}))`;
+        activeRows = await tx.planPrice.findMany({ where: { ...segmentWhere, ...ACTIVE_PRICE_WHERE(validFrom) } });
+        const maxV = (await tx.planPrice.aggregate({ where: segmentWhere, _max: { priceVersion: true } }))._max.priceVersion ?? 0;
+        priceVersion = body.newVersion !== false && activeRows.length > 0 ? maxV + 1 : maxV || 1;
+        supersedes = body.newVersion !== false && activeRows.length > 0;
+      }
       if (body.newVersion !== false && activeRows.length > 0) {
         for (const row of activeRows) {
           if (!row.validTo || row.validTo > validFrom) {
