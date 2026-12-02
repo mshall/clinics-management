@@ -1,4 +1,7 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { providers } from "@kiorex/engines";
+import { ClinicProviderHost, providerFamilyEnabled } from "../provider-host/provider-host.service";
+import { createHash } from "node:crypto";
 import { UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { PushSender, pushConfigFromEnv, pushProblems } from "../common/vendors/push";
@@ -27,7 +30,10 @@ const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w
 @Injectable()
 export class MobilePushService {
   private readonly log = new Logger(MobilePushService.name);
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly providerHost?: ClinicProviderHost) {}
+
+  /** E38: with PROVIDER_PUSH_ENABLED=true real-mode sends go through the shared provider host (idempotency, breaker, retry, audit per call); otherwise the sender below, unchanged. */
+  private viaHost(): boolean { return !!this.providerHost && providerFamilyEnabled("push"); }
 
   /** Android channel id (created by the app, see kiorly src/lib/notificationChannels.ts). */
   static channelFor(kind: MobileKind): string { return kind === "SAFETY" ? "safety" : kind === "CLINICAL" ? "clinical" : kind === "OPS" ? "ops" : "default"; }
@@ -56,7 +62,16 @@ export class MobilePushService {
       const sender = new PushSender(pushConfigFromEnv(process.env), MobilePushService.fetchImpl ?? fetch);
       let ok = 0; const dead: string[] = [];
       for (const token of tokens) {
-        const r = await sender.send({ token, title: row.title, body: row.body, data: { ...(input.data ?? {}), pushId: row.id }, channelId: MobilePushService.channelFor(tpl.kind) });
+        const data = { ...(input.data ?? {}), pushId: row.id };
+        if (this.viaHost()) {
+          try {
+            const key = `push-${row.id}-${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
+            const h = await this.providerHost!.host.call(providers.push.pushFamily, { orgId: input.tenantId }, "send", (pt) => pt.send({ idempotencyKey: key, token, title: row.title, body: row.body, data }), { idempotencyKey: key });
+            if (h.value.accepted) ok++; else if (h.value.invalidToken) dead.push(token);
+          } catch (e) { this.log.warn(`push via provider host failed for inbox ${row.id}: ${(e as Error).message}`); }
+          continue;
+        }
+        const r = await sender.send({ token, title: row.title, body: row.body, data, channelId: MobilePushService.channelFor(tpl.kind) });
         if (r.ok) ok++; else if (r.invalidToken) dead.push(token);
       }
       if (dead.length) await this.prisma.mobileDevice.updateMany({ where: { tenantId: input.tenantId, pushToken: { in: dead } }, data: { pushToken: null, pushProvider: null } }); // uninstalled: stop pushing
