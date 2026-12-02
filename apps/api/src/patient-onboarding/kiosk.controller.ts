@@ -7,7 +7,7 @@ import { requireTenantId } from "../auth/require-tenant";
 import { FeatureGuard } from "../feature-flags/feature.guard";
 import { RequiresFeature } from "../feature-flags/requires-feature.decorator";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { CreateKioskSessionDto } from "./kiosk.dto";
 import { KioskService } from "./kiosk.service";
 

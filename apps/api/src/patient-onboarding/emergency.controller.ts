@@ -7,7 +7,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { hasAnyRole } from "../common/effective-roles";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { EmergencyLinkDto, EmergencyRegisterDto } from "./emergency.dto";
 import { EmergencyService } from "./emergency.service";
 

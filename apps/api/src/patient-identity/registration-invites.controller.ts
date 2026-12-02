@@ -9,7 +9,7 @@ import { hasAnyRole, isTenantOwnerPrincipal } from "../common/effective-roles";
 import { FeatureGuard } from "../feature-flags/feature.guard";
 import { RequiresFeature } from "../feature-flags/requires-feature.decorator";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { CreateRegistrationInviteDto, ListInvitesQueryDto, PutInviteTemplateDto } from "./dto/invite.dto";
 import { RegistrationInvitesService } from "./registration-invites.service";
 

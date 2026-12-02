@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { signEvidenceRequest } from "../kiorex/attribution-evidence.service";
-import { statementSigningSecret } from "../kiorex/commission-statement-signing";
+import { statementSigningSecret } from "../kiorex/commission-statement-signing.contract";
 import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
 
 /**

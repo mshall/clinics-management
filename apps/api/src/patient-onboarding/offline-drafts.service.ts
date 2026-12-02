@@ -4,7 +4,7 @@ import { PatientCreateIdempotencyService } from "../patients/patient-create-idem
 import type { JwtUser } from "../auth/jwt-user";
 import { AuditService } from "../audit/audit.service";
 import { IdentityMatchService } from "../patient-identity/identity-match.service";
-import { PATIENT_IDENTITY_CONFLICT } from "../patient-identity/identity-core";
+import { PATIENT_IDENTITY_CONFLICT } from "../patient-identity/identity-core.contract";
 import type { OfflineDraftSyncDto } from "./offline-drafts.dto";
 
 export type DraftSyncResult =

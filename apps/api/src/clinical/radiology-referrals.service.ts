@@ -6,7 +6,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { effectiveRoles, isTenantOwnerPrincipal } from "../common/effective-roles";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
+import { OUTBOX_EVENT } from "../messaging/outbox-event-types.contract";
 import { PrismaService } from "../prisma/prisma.service";
 import { assessPrescriber, PRACTITIONER_NOT_VERIFIED, prescriberEligibility, type PrescriberIneligibleReason } from "./erx-prescriber-gate";
 import {

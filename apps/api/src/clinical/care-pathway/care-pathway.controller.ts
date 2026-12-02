@@ -1,8 +1,8 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../../auth/current-user.decorator";
-import { EntitlementGuard } from "../../entitlements/entitlement.guard";
-import { RequiresEntitlement } from "../../entitlements/requires-entitlement.decorator";
+import { EntitlementGuard } from "../../entitlements/entitlement.guard.contract";
+import { RequiresEntitlement } from "../../entitlements/requires-entitlement.decorator.contract";
 import { JwtAuthGuard } from "../../auth/jwt-auth.guard";
 import type { JwtUser } from "../../auth/jwt-user";
 import { StartCarePathwayDto } from "./care-pathway.dto";

@@ -3,7 +3,7 @@ import {
   type ColumnSuggestion, type ImportPlan, type ImportPlanRow, type PatientRecord,
 } from "@kiorex/patient-identity";
 import { Gender } from "@prisma/client";
-import { toIdentityRecord } from "../../patient-identity/identity-core";
+import { toIdentityRecord } from "../../patient-identity/identity-core.contract";
 import type { PrismaService } from "../../prisma/prisma.service";
 import type { SheetRows } from "./import-parse";
 import type { ImportRowError, PatientImportRow } from "./import-validate";

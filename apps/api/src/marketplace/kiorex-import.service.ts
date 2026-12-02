@@ -7,7 +7,7 @@ import { AuditService } from "../audit/audit.service";
 import { normalizePhoneToE164 } from "../common/phone-e164";
 import { tenantCreateDefaultsFromMarket } from "../markets/market-tax-pack";
 import { PrismaService } from "../prisma/prisma.service";
-import { givenNamesAgree, isSamePersonOnSharedPhone, sexConflict } from "../patient-identity/identity-core";
+import { givenNamesAgree, isSamePersonOnSharedPhone, sexConflict } from "../patient-identity/identity-core.contract";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
 import { ensureTenantSubscription } from "../subscriptions/subscription-provision";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";

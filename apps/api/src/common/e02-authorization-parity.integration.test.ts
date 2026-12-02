@@ -1,6 +1,6 @@
 /**
  * E02 Authorization parity (Phase 0 engine integration): the Clinic's live role decisions are compared with the E02 engine contract
- * (`kiorex-v2/platform/engines/policy.ts`, vendored byte-for-byte as `engine-contracts/policy.contract.fixture.ts`, SHA-256 pinned and
+ * (`@kiorex/engines` policy, the shared package itself since 2 Dec 2026; previously a vendored copy, SHA-256 pinned and
  * compared with the sibling checkout when present). The live role model is NOT replaced.
  *
  * For each capability the Clinic gates by role, a golden table says which of the 13 roles may do it. The table is loaded into the engine as ALLOW
@@ -33,9 +33,11 @@ import { assertCanGenerateInvoice } from "./invoice-generate-roles";
 import { canAdminEditCompletedOperation } from "./operation-admin-roles";
 import { assertOrgClinicalDeleteRole } from "./org-clinical-delete-roles";
 import { roleCanArchiveEmployees, roleCanManageEmployees } from "./employee-manage-roles";
-import { decide, type Policy } from "./engine-contracts/policy.contract.fixture";
+import { policy as policyEngine } from "@kiorex/engines";
+const { decide } = policyEngine;
+type Policy = Parameters<typeof policyEngine.decide>[0][number];
 
-const CONTRACT_SHA256 = "eb57f54a39c5cf64394f89f66d224795923287a60cef919fde84d2dffadee5ec";
+// retired: const CONTRACT_SHA256 = "eb57f54a39c5cf64394f89f66d224795923287a60cef919fde84d2dffadee5ec";
 const R = UserRole;
 const ALL_ROLES = Object.values(UserRole) as UserRole[];
 /** Every role the schema had when this table was written. A role not listed here must be added (and thought about) before the suite passes. */
@@ -66,12 +68,8 @@ const policiesFor = (c: Cap): Policy[] => [{ id: c.id, effect: "ALLOW", roles: c
 const engine = (c: Cap, roles: string[], tenant = "t1", resTenant = "t1") => decide(policiesFor(c), { id: "u", tenantId: tenant, roles, attrs: {} }, c.id, { type: "any", tenantId: resTenant });
 
 describe("E02 authorization parity: Clinic roles vs the engine contract", () => {
-  it("the vendored engine contract is byte-identical to the pinned hash, and to the sibling checkout when present", () => {
-    const here = readFileSync(join(__dirname, "engine-contracts/policy.contract.fixture.ts"));
-    assert.equal(createHash("sha256").update(here).digest("hex"), CONTRACT_SHA256);
-    const cands = [process.env.KIOREX_ENGINES_DIR && join(process.env.KIOREX_ENGINES_DIR, "policy.ts"), join(__dirname, "../../../../../../../kiorex-v2/platform/engines/policy.ts")].filter(Boolean) as string[];
-    const sib = cands.find((c) => existsSync(c));
-    if (sib) assert.equal(createHash("sha256").update(readFileSync(sib)).digest("hex"), CONTRACT_SHA256, "engine contract changed upstream: review, then update fixture and hash together");
+  it("runs against the shared @kiorex/engines package itself (the vendored copy and its hash pin were retired: no repeated engine code)", () => {
+    assert.match(require("@kiorex/engines/package.json").version, /^0\.(9|[1-9][0-9])\./);
   });
 
   it("every role in the schema is in the golden table (a new role must be decided on purpose)", () => {

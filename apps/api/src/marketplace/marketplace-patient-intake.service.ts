@@ -11,7 +11,7 @@ import {
   KIOREX_INTAKE_SHARED_PHONE,
   PATIENT_IDENTITY_CONFLICT,
   toIdentityRecord,
-} from "../patient-identity/identity-core";
+} from "../patient-identity/identity-core.contract";
 
 /** Never let an unrecognised gender string reach Prisma (it threw a 500, which Kiorex reads as "clinic busy"). */
 export function normalizeMarketplaceGender(raw: unknown): Gender {

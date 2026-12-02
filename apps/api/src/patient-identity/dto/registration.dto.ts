@@ -16,7 +16,7 @@ import {
   MinLength,
   ValidateNested,
 } from "class-validator";
-import { CreatePatientDto } from "../../patients/dto/create-patient.dto";
+import { CreatePatientDto } from "../../patients/create-patient.dto.contract";
 
 export class CreateRegistrationLinkDto {
   @ApiProperty({ description: "Branch (clinic) the link registers patients for" }) @IsString() @IsNotEmpty() @MaxLength(60) clinicId!: string;
