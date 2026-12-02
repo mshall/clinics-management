@@ -29,6 +29,7 @@ import {
   requirePatientAcquisition,
   validatePatientAcquisition,
 } from "../common/patient-acquisition";
+import { NidVerificationService } from "../provider-host/nid-verification.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
 import { DocumentProcessingService } from "../storage/processing/document-processing.service";
 import { adjustTenantStorageBytes } from "../storage/processing/storage-usage";
@@ -98,6 +99,7 @@ export class PatientsService {
     private readonly documentProcessing: DocumentProcessingService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly identityEvents?: IdentityEventsService,
+    @Optional() private readonly nidCheck?: NidVerificationService,
   ) {}
 
   /** Market code of the organisation (null when it has none). Drives the Egyptian National ID format guard. */
@@ -578,6 +580,8 @@ export class PatientsService {
     if (overridden.id) await this.recordSharedPhoneReview(tenantId, user, row.id, dto.homeBranchId ?? null, overridden.id);
     const dtoOut = this.map(row);
     if (nationalIdDecoded) dtoOut.nationalIdDecoded = nationalIdDecoded;
+    // E10 (advisory, off unless PROVIDER_NID_ENABLED): partner check of the national id; never blocks or alters the registration.
+    if (nationalId && this.nidCheck) void this.nidCheck.checkAtRegistration(tenantId, row.id, user.userId, nationalId).catch(() => undefined);
     return dtoOut;
   }
 
