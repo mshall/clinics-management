@@ -98,6 +98,10 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       user: null,
       setSession: (accessToken, raw, refreshToken) => {
+        // a sign-out wipe of offline drafts that never finished (reload, closed tab) completes before the next user can queue anything
+        try {
+          if (localStorage.getItem("kiorly-offline-purge-pending") === "1") void import("@/features/patients/onboarding/offline/offline-store").then((m) => m.resumePendingOfflinePurge()).catch(() => undefined);
+        } catch { /* storage unavailable */ }
         // the next visit to the login page asks the API for THIS organisation's default sign-in method
         rememberSignInOrg(raw.tenantId);
         set({
@@ -134,6 +138,8 @@ export const useAuthStore = create<AuthState>()(
         revokeServerSession(get().accessToken);
         set({ accessToken: null, refreshToken: null, user: null });
         // Offline registration drafts are encrypted on this device for the signed-in user only: they go with the session.
+        // The marker is written synchronously first: if a reload or a closed tab cuts the wipe short, the next app start finishes it.
+        try { localStorage.setItem("kiorly-offline-purge-pending", "1"); } catch { /* storage unavailable */ }
         void import("@/features/patients/onboarding/offline/offline-store").then((m) => m.purgeOfflineDraftsOnSignOut()).catch(() => undefined);
         // A session that started at Kiorex Passport also ends the Passport session (RP-initiated logout with id_token_hint),
         // otherwise "Sign in with Kiorex Passport" would sign the user straight back in and every other Passport app stays signed in.

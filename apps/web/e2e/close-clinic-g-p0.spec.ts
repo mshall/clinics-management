@@ -70,6 +70,19 @@ test.describe("Clinic closure: lab correction and consent revocation end to end"
     expect(imps.map((i) => [i.reportVersion, i.status])).toEqual([[1, "SUPERSEDED"], [2, "ACTIVE"]]);
   });
 
+  test("the Lab's direct path (LAB_CLINIC_EVENTS=on): a full envelope signed with @kiorex/contracts signKiorlyRequest is accepted and de-duplicated", async ({ request }) => {
+    const { signKiorlyRequest } = await import("@kiorex/contracts");
+    const path = "/marketplace/v1/lab-order-documents/events";
+    const body = JSON.stringify({ eventId: `evt_labcorr_${LAB_REF}_rv3`, type: "LabReportCorrected", aggregateType: "LabReport", aggregateId: `${LAB_REF}_rv3`, target: "KIORLY_CLINIC", occurredAt: new Date().toISOString(), data: { reportId: `${LAB_REF}_rv3`, orderId: LAB_REF, reportVersion: 3 } });
+    const send = () => { const s = signKiorlyRequest({ clientKey: KX_KEY, clientSecret: KX_SECRET, method: "POST", path, body }); return request.post(`${ORIGIN}${path}`, { data: body, headers: { ...s.headers, "content-type": "application/json", "X-Kiorly-Event-Id": `evt_labcorr_${LAB_REF}_rv3` } }); };
+    const first = await send();
+    expect(first.ok(), await first.text()).toBeTruthy();
+    expect((await first.json()).applied).toBe(true);
+    expect((await (await send()).json()).duplicate).toBe(true);
+    const imps = await prisma.labResultImport.findMany({ where: { tenantId: org.tenantId, orderId }, orderBy: { reportVersion: "asc" } });
+    expect(imps.map((i) => [i.reportVersion, i.status])).toEqual([[1, "SUPERSEDED"], [2, "SUPERSEDED"], [3, "ACTIVE"]]);
+  });
+
   for (const lang of ["en", "ar"] as const) {
     test(`order page shows v1 superseded and v2 current (${lang})`, async ({ page }) => {
       await setLang(page, lang);
@@ -82,8 +95,8 @@ test.describe("Clinic closure: lab correction and consent revocation end to end"
       await expect(v1.getByTestId("lab-superseded-badge")).toContainText(lang === "ar" ? "استُبدل بالنسخة 2" : "Superseded by version 2");
       await expect(v1.getByTestId("lab-superseded-note")).toBeVisible();
       await expect(v1.getByRole("link")).toHaveCount(0); // no "open report" link on the superseded version
-      await expect(v2).toHaveAttribute("data-status", "ACTIVE");
-      await expect(v2.getByRole("link")).toHaveCount(1);
+      await expect(v2).toHaveAttribute("data-status", "SUPERSEDED"); // the Lab's direct-path v3 replaced it
+      await expect(page.getByTestId(`lab-result-${LAB_REF}_rv3`)).toHaveAttribute("data-status", "ACTIVE");
     });
   }
 

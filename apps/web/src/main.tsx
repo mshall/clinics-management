@@ -17,6 +17,12 @@ export const APP_TIME_ZONE = "Europe/Berlin";
 
 applyThemeFromPersistedStorage();
 startDeployVersionWatch();
+// Finish an offline-draft wipe that a sign-out started but a reload or closed tab interrupted (no-op without the sign-out marker).
+try {
+  if (localStorage.getItem("kiorly-offline-purge-pending") === "1") {
+    void import("@/features/patients/onboarding/offline/offline-store").then((m) => m.resumePendingOfflinePurge()).catch(() => undefined);
+  }
+} catch { /* storage unavailable */ }
 
 const queryClient = new QueryClient({
   defaultOptions: {

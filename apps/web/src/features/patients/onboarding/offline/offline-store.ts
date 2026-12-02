@@ -92,12 +92,25 @@ export async function registerDraftAsNew(id: string): Promise<void> {
   void syncNow();
 }
 
+/** Set synchronously at sign-out; survives a reload or a closed tab, so an interrupted wipe is finished at the next app start. */
+export const OFFLINE_PURGE_PENDING_KEY = "kiorly-offline-purge-pending";
+
+/** App start: finish a sign-out wipe that a reload or a closed tab interrupted. Never wipes without the marker (a 401 must not lose unsynced drafts). */
+export async function resumePendingOfflinePurge(): Promise<boolean> {
+  let pending = false;
+  try { pending = localStorage.getItem(OFFLINE_PURGE_PENDING_KEY) === "1"; } catch { /* storage unavailable */ }
+  if (!pending) return false;
+  await purgeOfflineDraftsOnSignOut();
+  return true;
+}
+
 /** Sign-out: every draft and every key on this device goes. */
 export async function purgeOfflineDraftsOnSignOut(): Promise<void> {
   enabledFor = null; // stops a sync in flight before its next draft
   for (let i = 0; i < 50 && running; i += 1) await new Promise((r) => setTimeout(r, 100)); // let it finish so it cannot write a record back after the wipe
   service = null; serviceUser = null;
   try { await be().clearAll(); } catch { /* nothing to clear */ }
+  try { localStorage.removeItem(OFFLINE_PURGE_PENDING_KEY); } catch { /* storage unavailable */ }
   set({ enabled: false, drafts: [], chip: { kind: "hidden" } });
 }
 
