@@ -6,7 +6,7 @@ import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
 import { MESSAGING_CONSENT_MARKETING } from "../patients/messaging-consent.types";
-import { outboundIdFromKey, requestForOutbound } from "./comms-hub.mapping";
+import { outboundIdFromKey, purposeForTemplate, requestForOutbound, type BuiltRequest } from "./comms-hub.mapping";
 import { PrismaCommsOutboxStore } from "./prisma-comms-outbox.store";
 
 export type CommsHubMode = "OFF" | "SHADOW" | "PRIMARY";
@@ -102,11 +102,73 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
     return t?.commsHubMode === "PRIMARY" ? "PRIMARY" : "SHADOW";
   }
 
-  /** PRIMARY: queue the row for the hub and mark it HANDED_OFF, in one transaction. Returns false when the row cannot be mapped (it then stays legacy). */
-  async handOff(row: Parameters<typeof requestForOutbound>[0]): Promise<boolean> {
-    if (!this.dispatcher) return false;
-    const req = requestForOutbound(row);
-    if (!req) return false;
+  /**
+   * The catalogue variables (contracts 1.33.0) for a row, built from the domain, never copied from the legacy row variables:
+   * org = public clinic name (appointment clinic, else the organisation's first clinic), clinician = display name, date and time in the
+   * clinic's timezone, money = formatted amount with the organisation currency, count, at = when the row was created. Only keys the
+   * template declares are sent (the hub refuses undeclared ones); no patient name, no internal id.
+   */
+  async variablesFor(row: { tenantId: string; appointmentId?: string | null; templateKey: string | null; variablesJson: unknown; createdAt?: Date }, locale: "ar" | "en" = "ar"): Promise<Record<string, string | number>> {
+    const purpose = purposeForTemplate(row.templateKey);
+    const legacy = row.variablesJson && typeof row.variablesJson === "object" && !Array.isArray(row.variablesJson) ? (row.variablesJson as Record<string, unknown>) : {};
+    const appt = row.appointmentId
+      ? await this.prisma.appointment.findFirst({ where: { id: row.appointmentId, tenantId: row.tenantId }, select: { startsAt: true, clinic: { select: { nameEn: true, nameAr: true, timezone: true } }, clinician: { select: { displayName: true } } } })
+      : null;
+    const clinic = appt?.clinic ?? (await this.prisma.clinic.findFirst({ where: { tenantId: row.tenantId }, orderBy: { createdAt: "asc" }, select: { nameEn: true, nameAr: true, timezone: true } }));
+    const tz = clinic?.timezone || "Africa/Cairo";
+    const loc = locale === "ar" ? "ar-EG" : "en-GB";
+    const fmtDate = (d: Date) => new Intl.DateTimeFormat(loc, { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(d);
+    const fmtTime = (d: Date) => new Intl.DateTimeFormat(loc, { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+    const v: Record<string, string | number> = {};
+    const org = (locale === "ar" ? clinic?.nameAr || clinic?.nameEn : clinic?.nameEn || clinic?.nameAr)?.trim();
+    if (org) v.org = org.slice(0, 120);
+    if (appt) {
+      if (appt.clinician?.displayName?.trim()) v.clinician = appt.clinician.displayName.trim().slice(0, 120);
+      v.date = fmtDate(appt.startsAt);
+      v.time = fmtTime(appt.startsAt);
+    }
+    if (purpose === "PAYMENT_REMINDER" || purpose === "RECEIPT") {
+      const amount = Number(legacy.amount);
+      if (Number.isFinite(amount) && amount > 0) {
+        const t = await this.prisma.tenant.findUnique({ where: { id: row.tenantId }, select: { baseCurrency: true } });
+        v.money = `${t?.baseCurrency ?? "EGP"} ${amount.toFixed(2)}`;
+      }
+      if (!v.date && typeof legacy.date === "string" && legacy.date.trim()) v.date = legacy.date.trim().slice(0, 40);
+    }
+    if ((purpose === "STAFF_ALERT" || purpose === "SAFETY_ALERT") && /^[0-9]{1,6}$/.test(String(legacy.count ?? ""))) v.count = Number(legacy.count);
+    if (purpose === "ACCOUNT_SECURITY") v.at = new Intl.DateTimeFormat(loc, { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(row.createdAt ?? new Date());
+    if (purpose === "REPORT_DELIVERY" && !v.date) v.date = fmtDate(row.createdAt ?? new Date());
+    // keep only what the template declares (the hub refuses undeclared keys)
+    const allowed: Record<string, string[]> = {
+      APPOINTMENT_CONFIRMATION: ["org", "clinician", "date", "time"], APPOINTMENT_REMINDER: ["org", "clinician", "date", "time"],
+      APPOINTMENT_CHANGE: ["org", "date", "time"], WAITLIST_OFFER: ["org", "date", "time"], FAMILY_UPDATE: ["org", "date", "time"],
+      PAYMENT_REMINDER: ["org", "money", "date"], RECEIPT: ["org", "money", "date"], REPORT_DELIVERY: ["org", "date"],
+      STAFF_ALERT: ["org", "count"], SAFETY_ALERT: ["org", "count"], ACCOUNT_SECURITY: ["at"], RECALL_REMINDER: ["org"],
+      PRESCRIPTION_UPDATE: ["org"], RESULT_READY: ["org"], REVIEW_INVITATION: ["org"],
+    };
+    const keep = purpose ? allowed[purpose] : undefined;
+    return keep ? Object.fromEntries(Object.entries(v).filter(([k]) => keep.includes(k))) : {};
+  }
+
+  async buildRequest(row: Parameters<typeof requestForOutbound>[0] & { variablesJson: unknown; createdAt?: Date }, opts: { dryRun?: boolean; locale?: "ar" | "en" } = {}): Promise<BuiltRequest | null> {
+    if (!purposeForTemplate(row.templateKey)) return null;
+    const locale = opts.locale ?? "ar";
+    return requestForOutbound(row, { variables: await this.variablesFor(row, locale), locale, dryRun: opts.dryRun });
+  }
+
+  /**
+   * PRIMARY: queue the row for the hub and mark it HANDED_OFF, in one transaction. "LEGACY" = not a hub row (it stays on the legacy sender);
+   * a template/variable problem fails the row locally with the hub's own code (TEMPLATE_VARIABLE_MISSING, ...) and queues nothing.
+   */
+  async handOff(row: Parameters<CommsHubService["buildRequest"]>[0]): Promise<"QUEUED" | "LEGACY" | "FAILED"> {
+    if (!this.dispatcher) return "LEGACY";
+    const built = await this.buildRequest(row);
+    if (!built) return "LEGACY";
+    if (!built.ok) {
+      await this.prisma.outboundMessage.update({ where: { id: row.id }, data: { status: "FAILED", failureClass: "TEMPLATE", error: `${built.code}${built.paths.length ? ` ${built.paths.join(",")}` : ""}`.slice(0, 200) } });
+      return "FAILED";
+    }
+    const req = built.req;
     const now = Date.now();
     const ttl = (commsClient.PURPOSE_RUNTIME[req.purpose]?.ttlSeconds ?? 86_400) * 1000;
     await this.prisma.$transaction(async (tx) => {
@@ -114,16 +176,17 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
       await store.enqueue({ id: crypto.randomUUID(), orgId: req.orgId, idempotencyKey: req.idempotencyKey, purpose: req.purpose, request: { ...req, expiresAt: new Date(now + ttl).toISOString() }, state: "PENDING", attempts: 0, nextAttemptAt: now, expiresAt: now + ttl, leaseUntil: 0, createdAt: now });
       await tx.outboundMessage.update({ where: { id: row.id }, data: { status: "HANDED_OFF", error: null, failureClass: null } });
     });
-    return true;
+    return "QUEUED";
   }
 
   /** SHADOW: what the hub would decide (dryRun, nothing sent) vs what the legacy sender just did. Never throws, never sends. */
-  async shadow(row: Parameters<typeof requestForOutbound>[0], legacy: { channel: MessageChannel | null; suppressed: boolean }): Promise<void> {
+  async shadow(row: Parameters<CommsHubService["buildRequest"]>[0], legacy: { channel: MessageChannel | null; suppressed: boolean }): Promise<void> {
     if (!this.client) return;
     try {
-      const req = requestForOutbound(row, { dryRun: true });
-      if (!req) return;
-      const out = await this.client.send(req);
+      const built = await this.buildRequest(row, { dryRun: true });
+      if (!built) return;
+      // a row the hub would refuse is recorded with the hub's own code without calling the hub
+      const out: commsClient.CommsOutcome = built.ok ? await this.client.send(built.req) : { kind: "rejected", code: built.code, httpStatus: 0 };
       const diff = commsClient.shadowDiff({ channel: legacy.channel as commsClient.CommsChannel | null, suppressed: legacy.suppressed }, out);
       if (diff.match) this.shadowMatches++; else this.shadowMismatches++;
       const cur = await this.prisma.outboundMessage.findUnique({ where: { id: row.id }, select: { metadata: true } });

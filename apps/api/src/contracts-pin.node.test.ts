@@ -26,7 +26,7 @@ const minor = (v: string) => Number(v.split(".")[1]);
 
 describe("contracts pin (G-P1-01)", () => {
   it("one version: package.json pin = installed package = CONTRACTS_VERSION stamp", () => {
-    const pin = JSON.parse(readFileSync(join(api, "package.json"), "utf8")).devDependencies["@kiorex/contracts"] as string;
+    const pin = JSON.parse(readFileSync(join(api, "package.json"), "utf8")).dependencies["@kiorex/contracts"] as string;
     assert.equal(pin, `file:../../vendor/kiorex-contracts-${installed}.tgz`);
     assert.ok(existsSync(join(api, "../../vendor", `kiorex-contracts-${installed}.tgz`)));
     assert.equal(readFileSync(join(api, "openapi/events/CONTRACTS_VERSION"), "utf8").trim(), installed);
