@@ -21768,6 +21768,66 @@
         ]
       }
     },
+    "/insurance-provider/eligibility": {
+      "post": {
+        "operationId": "InsuranceProviderController_eligibility",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceEligibilityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E34: member eligibility through the insurance port (advisory, audited)",
+        "tags": [
+          "insurance-provider"
+        ]
+      }
+    },
+    "/insurance-provider/claims/submit": {
+      "post": {
+        "operationId": "InsuranceProviderController_submit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceSubmitClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E34: submit a claim through the insurance port (idempotent on claimRef; does not touch MN-05 claim batches)",
+        "tags": [
+          "insurance-provider"
+        ]
+      }
+    },
     "/clinical/external-lab-orders/claim-codes": {
       "post": {
         "operationId": "ExternalLabOrdersController_claim",
@@ -43301,6 +43361,73 @@
         "required": [
           "patientId",
           "code"
+        ]
+      },
+      "InsuranceEligibilityDto": {
+        "type": "object",
+        "properties": {
+          "payerCompanyId": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "serviceDate": {
+            "type": "string",
+            "example": "2026-12-01"
+          }
+        },
+        "required": [
+          "payerCompanyId",
+          "memberId",
+          "serviceDate"
+        ]
+      },
+      "InsuranceClaimLineDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "number",
+            "description": "whole minor units (piastres)"
+          }
+        },
+        "required": [
+          "code",
+          "amountMinor"
+        ]
+      },
+      "InsuranceSubmitClaimDto": {
+        "type": "object",
+        "properties": {
+          "payerCompanyId": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "serviceDate": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "claimRef": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsuranceClaimLineDto"
+            }
+          }
+        },
+        "required": [
+          "payerCompanyId",
+          "memberId",
+          "serviceDate",
+          "claimRef",
+          "items"
         ]
       },
       "ClaimCodeDto": {
