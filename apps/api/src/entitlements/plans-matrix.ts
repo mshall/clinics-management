@@ -89,6 +89,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "feature-flags/feature-flags.controller.ts": { kind: "open" },
   "scope-of-practice/scope-of-practice.controller.ts": { kind: "open" },
   "feature-flags/kiorex-flag-webhook.controller.ts": { kind: "webhook" },
+  "comms-hub/comms-hub.controller.ts": { kind: "webhook" }, // ADR-101: signed Kiorex hub status callbacks (fails closed without a configured secret)
   "growth/growth-referral.controller.ts": { kind: "open" },
   /** GRW-P1-D1: links work standalone (no Kiorex entitlement); plan limits are applied in the service (growth-plan-limits.ts). */
   "growth/provider-links/provider-links.controller.ts": { kind: "open" },

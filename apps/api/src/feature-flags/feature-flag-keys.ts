@@ -176,6 +176,18 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffAr: "تذهب الرسائل الواردة إلى صندوق الوارد البشري",
   }),
   clinic({
+    key: "clinic.comms_via_hub",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: ["kiorex.comms_ingress"],
+    launchLocked: true,
+    gate: "ADR-101 cut-over: shadow-mode parity report, provider go-live of the routed channels in the hub, founder approval (NEEDS_HUMAN)",
+    descriptionEn: "Send patient and staff messages through the Kiorex communication hub (ADR-101)",
+    descriptionAr: "إرسال رسائل المرضى والفريق عبر مركز الاتصالات في كيوريكس",
+    whenOffEn: "The Clinic sends through its own messaging module (unchanged); nothing goes to the hub",
+    whenOffAr: "ترسل العيادة عبر وحدة الرسائل الخاصة بها كما هي؛ لا يُرسل شيء إلى المركز",
+  }),
+  clinic({
     key: "clinic.no_show_risk",
     scopes: GMO,
     class: "AI",
@@ -626,6 +638,7 @@ export const EXTERNAL_PARENT_FLAG_KEYS = [
   "lab.module",
   "account.provider_sso",
   "kiorex.home_visits",
+  "kiorex.comms_ingress",
 ] as const;
 
 /** Concrete (non-pattern) keys owned by Kiorly Clinic. */
