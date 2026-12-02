@@ -4,13 +4,18 @@ import { AuditService } from "../../audit/audit.service";
 import type { JwtUser } from "../../auth/jwt-user";
 import { hasAnyRoleInSet } from "../../common/effective-roles";
 import { PrismaService } from "../../prisma/prisma.service";
-import { complete, next, overdue, start, validatePathway, type Instance, type Pathway, type Step } from "./pathway.engine";
+import { pathway as engine } from "@kiorex/engines";
+
+type Instance = engine.Instance;
+type Pathway = engine.Pathway;
+type Step = engine.Step;
+const { complete, next, overdue, validatePathway } = engine;
 
 /**
  * E21 Care Pathway (Phase 0 engine integration). Versioned pathways (post-op, chronic care) with guarded steps, due offsets and owners, run per patient.
  * OFF by default: `CARE_PATHWAY_ENABLED` unset means the endpoints answer 404 and nothing is written. Purely additive: no existing table,
  * route or workflow reads these rows, and completing a step creates no order, invoice, message or clinical record.
- * Pathway decisions come from the E21 engine contract copy (`pathway.engine.ts`, SHA-pinned by a test), not from reimplemented rules.
+ * Pathway decisions come from the shared `@kiorex/engines` pathway runtime, not from local rules.
  */
 export const carePathwayEnabled = (env: NodeJS.ProcessEnv = process.env): boolean => env.CARE_PATHWAY_ENABLED === "true";
 
