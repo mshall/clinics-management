@@ -58,6 +58,7 @@ import { EntitlementsService } from "../entitlements/entitlements.service";
 import { assertTelehealthBookable } from "../telehealth/telehealth-availability";
 import { telehealthBlock } from "../telehealth/telehealth-events";
 import { ensureTelehealthSession, syncTelehealthWithAppointment } from "../telehealth/telehealth-sync";
+import { writeMessagingConsent } from "../patients/messaging-consent-write";
 
 export type MarketplaceBookingBody = {
   clinicId: string;
@@ -204,24 +205,7 @@ export class MarketplaceBookingService {
     await this.consent.require(tenantId, patientId, CONSENT_PURPOSE_MARKETPLACE);
 
     if (body.remindersConsentGranted) {
-      await this.prisma.messagingConsent.upsert({
-        where: {
-          patientId_channel_purpose: {
-            patientId,
-            channel: MessageChannel.WHATSAPP,
-            purpose: MESSAGING_CONSENT_TRANSACTIONAL,
-          },
-        },
-        create: {
-          tenantId,
-          patientId,
-          channel: MessageChannel.WHATSAPP,
-          purpose: MESSAGING_CONSENT_TRANSACTIONAL,
-          granted: true,
-          source: "kiorex_booking",
-        },
-        update: { granted: true, source: "kiorex_booking" },
-      });
+      await writeMessagingConsent(this.prisma, { tenantId, patientId, channel: MessageChannel.WHATSAPP, purpose: MESSAGING_CONSENT_TRANSACTIONAL, granted: true, source: "kiorex_booking" });
     }
 
     // ADR-039: a telehealth type needs flag + entitlement + a doctor who offers it; the Appointment and its session are created in ONE transaction.

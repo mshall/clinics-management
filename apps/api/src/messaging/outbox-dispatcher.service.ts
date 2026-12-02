@@ -8,6 +8,7 @@ import {
 } from "./outbox-event-types";
 import { notifyOnCall } from "../observability/notify-on-call";
 import { outboxPendingLagExceedsAlert } from "./outbox-lag";
+import { shareStillConsented } from "../compliance/consent-share-guard";
 
 const BATCH_SIZE = 50;
 const OUTBOX_CLAIM_LEASE_MS = 120_000;
@@ -54,6 +55,8 @@ export class OutboxDispatcherService {
   async retryEvent(eventId: string): Promise<{ ok: boolean }> {
     const row = await this.prisma.outboxEvent.findUnique({ where: { id: eventId } });
     if (!row) return { ok: false };
+    // G-P0-02: a share cancelled because consent was revoked is terminal; replay would send revoked data
+    if (row.status === OUTBOX_STATUS.CANCELLED) return { ok: false };
     await this.prisma.outboxEvent.update({
       where: { id: eventId },
       data: {
@@ -101,6 +104,13 @@ export class OutboxDispatcherService {
       data: leaseOff ? { status: OUTBOX_STATUS.PENDING } : { status: OUTBOX_STATUS.PENDING, nextAttemptAt: new Date(Date.now() + OUTBOX_CLAIM_LEASE_MS) },
     });
     if (claim.count === 0) return "skipped";
+
+    // G-P0-02 guard 2: a governed share is sent only while the patient's grant for its scope is still active (revocation is immediate)
+    if (!(await shareStillConsented(this.prisma, row))) {
+      await this.prisma.outboxEvent.update({ where: { id: row.id }, data: { status: OUTBOX_STATUS.CANCELLED } });
+      this.log.log(`Outbox CANCELLED ${row.id} ${row.type}: consent no longer active`);
+      return "skipped";
+    }
 
     const result = await this.delivery.deliver(row);
     if (result.ok) {
