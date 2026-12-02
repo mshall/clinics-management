@@ -19,7 +19,7 @@ import { PatientsService } from "./patients.service";
 const prisma = createPrismaClient();
 const p = prisma as unknown as PrismaService;
 const audit = new AuditService(p);
-const navTabs = { assertMutateTab: async () => undefined, assertViewTab: async () => undefined } as never;
+const navTabs = { assertMutateTab: async () => undefined, assertDeleteTab: async () => undefined, assertViewTab: async () => undefined } as never;
 const patients = new PatientsService(p, {} as never, navTabs, {} as never, audit);
 const encounters = new EncountersService(p, {} as never, {} as never, {} as never, new DrugCatalogService(p), new RxSafetyCheckService(p), audit, { put: async () => undefined, deleteObject: async () => undefined } as never, {} as never, { shareAfterSignOff: async () => null } as never, { emitStatusChange: async () => undefined } as never, { enqueueProcessDocument: async () => undefined } as never);
 const stamp = Date.now();

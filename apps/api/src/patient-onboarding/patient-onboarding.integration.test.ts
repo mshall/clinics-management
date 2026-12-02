@@ -32,7 +32,7 @@ const flags = { evaluate: async () => ({ effective: state.flagOn, source: "globa
 const audit = new AuditService(p);
 const match = new IdentityMatchService(p);
 const limiter = new IdentityRateLimiter(p);
-const navTabs = { assertMutateTab: async () => undefined, assertViewTab: async () => undefined } as never;
+const navTabs = { assertMutateTab: async () => undefined, assertDeleteTab: async () => undefined, assertViewTab: async () => undefined } as never;
 const patientsSvc = new PatientsService(p, {} as never, navTabs, {} as never, audit);
 const idem = new PatientCreateIdempotencyService(p);
 const passportClient = new MockKiorexPassportClient();

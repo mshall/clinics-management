@@ -35,7 +35,7 @@ export function buildThKit(prisma: PrismaClient) {
   const scheduling = new SchedulingService(p, {} as never, slots);
   (scheduling as unknown as { recordFreedSlot: () => Promise<null> }).recordFreedSlot = async () => null;
   const appointments = new AppointmentsService(p, scheduling, new FrontDeskFlowService(p), flags, new NewPatientService(p), new ProvisionalPatientService(p), charges, slots, new AppointmentOutboxService(outbox), entitlements, settlement);
-  const navTabs = { assertMutateTab: async () => undefined, assertViewTab: async () => undefined } as never;
+  const navTabs = { assertMutateTab: async () => undefined, assertDeleteTab: async () => undefined, assertViewTab: async () => undefined } as never;
   const audit = new AuditService(p);
   const turn = new StunOnlyTurnProvider();
   const telehealth = new TelehealthService(p, audit, appointments, navTabs, flags, entitlements, new P2PWebRtcProvider(turn), new HttpPollingSignaling(p));
