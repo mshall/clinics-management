@@ -10,6 +10,7 @@ import { notifyOnCall } from "../observability/notify-on-call";
 import { outboxPendingLagExceedsAlert } from "./outbox-lag";
 
 const BATCH_SIZE = 50;
+const OUTBOX_CLAIM_LEASE_MS = 120_000;
 
 function backoffMs(attempts: number): number {
   return Math.min(300_000, 1_000 * 2 ** Math.max(0, attempts));
@@ -87,12 +88,17 @@ export class OutboxDispatcherService {
     attempts: number;
     status: string;
   }): Promise<"sent" | "failed" | "skipped"> {
+    // E39-G1: the claim used to set PENDING on a PENDING row, so every parallel dispatcher "won" it and delivered the same event (up to 4x in the test). It is now a
+    // lease: only the dispatcher that moves a due nextAttemptAt forward wins; a crash simply lets the lease expire and the event is retried. No new status value.
+    // OUTBOX_CLAIM_LEASE=off restores the old behaviour.
+    const leaseOff = (process.env.OUTBOX_CLAIM_LEASE ?? "").trim().toLowerCase() === "off";
     const claim = await this.prisma.outboxEvent.updateMany({
       where: {
         id: row.id,
         status: { in: [OUTBOX_STATUS.PENDING, OUTBOX_STATUS.FAILED] },
+        ...(leaseOff ? {} : { nextAttemptAt: { lte: new Date() } }),
       },
-      data: { status: OUTBOX_STATUS.PENDING },
+      data: leaseOff ? { status: OUTBOX_STATUS.PENDING } : { status: OUTBOX_STATUS.PENDING, nextAttemptAt: new Date(Date.now() + OUTBOX_CLAIM_LEASE_MS) },
     });
     if (claim.count === 0) return "skipped";
 
