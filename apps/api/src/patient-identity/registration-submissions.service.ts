@@ -222,6 +222,8 @@ export class RegistrationSubmissionsService {
     if (created) await this.events.emit("PatientIdentityCreated", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: patientId }, { patientId, identityLevel: "L1" });
     // The match ran before the patient existed, so the patient is never its own candidate. One Matched per candidate pair; hard conflicts as ConflictDetected.
     await emitMatchEvents(this.events, { tenantId, clinicId: row.clinicId, actorId: user.userId }, patientId, matchRes);
+    // G-P1-02: staff linked the self-registration to an EXISTING patient they picked (never automatic): the submission record is now linked to that identity.
+    if (!created) await this.events.emit("PatientRecordLinked", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: patientId }, { patientId, linkedRecordType: "REGISTRATION_SUBMISSION", linkedRecordId: id });
     // The public form recorded the patient's acceptance of the registration notice (version + time); that is the only consent the identity flow stores.
     if (created && row.consentAcceptedAt) await this.events.emit("PatientConsentGranted", { tenantId, clinicId: row.clinicId, actorId: user.userId, resourceId: id }, { patientId, consentId: id, purposeCode: "REGISTRATION_NOTICE", scopeCode: "REGISTRATION" });
     return { id, status: "ACCEPTED" as const, patientId, created };

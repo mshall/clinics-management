@@ -42,6 +42,20 @@ describe("E10 national-id check at registration", () => {
     assert.ok(!blob.includes(NID), "the national id must never be written to an audit row");
   });
 
+  it("G-P1-02: only a LIVE partner MATCH publishes PatientIdentityVerified; a SIMULATED match never does", async () => {
+    process.env.PROVIDER_NID_ENABLED = "true";
+    const emitted: { type: string; payload: Record<string, unknown> }[] = [];
+    const events = { emit: async (type: string, _ctx: unknown, payload: Record<string, unknown>) => { emitted.push({ type, payload }); } };
+    const fake = (provenance: string, result: string) => ({ enabled: () => true, host: { call: async () => ({ value: { result }, provenance, adapterId: "fake" }) } }) as unknown as ClinicProviderHost;
+    await new NidVerificationService(fake("SIMULATED", "MATCH"), new AuditService(p), events as never).checkAtRegistration(tenantId, patientId, null, NID);
+    await new NidVerificationService(fake("SANDBOX", "MATCH"), new AuditService(p), events as never).checkAtRegistration(tenantId, patientId, null, NID);
+    await new NidVerificationService(fake("LIVE", "NO_MATCH"), new AuditService(p), events as never).checkAtRegistration(tenantId, patientId, null, NID);
+    assert.equal(emitted.length, 0);
+    await new NidVerificationService(fake("LIVE", "MATCH"), new AuditService(p), events as never).checkAtRegistration(tenantId, patientId, "actor", NID);
+    assert.deepEqual(emitted, [{ type: "PatientIdentityVerified", payload: { patientId, method: "NATIONAL_ID_PARTNER_CHECK", identityLevel: "L2" } }]);
+    assert.ok(!JSON.stringify(emitted).includes(NID));
+  });
+
   it("a provider failure never throws", async () => {
     process.env.PROVIDER_NID_ENABLED = "true";
     const broken = new NidVerificationService({ enabled: () => true, host: { call: async () => { throw new Error("down"); } } } as unknown as ClinicProviderHost, new AuditService(p));
