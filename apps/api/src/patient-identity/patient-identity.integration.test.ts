@@ -514,6 +514,11 @@ describe("more identity events (match, conflict, merge, profile, relationship, c
       assert.ok(typeof ev.score === "number" && Math.round((ev.score as number) * 100) / 100 === ev.score);
       assert.equal((await outboxOf(W, "PatientIdentityMatched")).length, 0, "outbox stays empty while the flag is off");
       assert.equal((await evAudit(W, "PatientConsentGranted")).length, 0, "no consent event on a link (no new patient)");
+      // G-P1-02: the link itself is published (submission id -> existing patient), ids only
+      const linked = await evAudit(W, "PatientRecordLinked", y.id);
+      assert.equal(linked.length, 1);
+      assert.deepEqual(((linked[0]!.metadata as { event: Record<string, unknown> }).event as Record<string, unknown>).linkedRecordType, "REGISTRATION_SUBMISSION");
+      assert.equal(((linked[0]!.metadata as { event: Record<string, unknown> }).event as Record<string, unknown>).linkedRecordId, s1.id);
 
       process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = "on";
       const z = await mkPatient(W, { first: "Dina", last: "Adel", firstAr: "دينا", lastAr: "عادل", phone: "+201555000333", nid: null });
