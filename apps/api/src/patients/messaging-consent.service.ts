@@ -12,6 +12,7 @@ import {
 } from "./messaging-consent.constants";
 import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import { CONSENT_PURPOSE_MESSAGING_MARKETING } from "../compliance/consent-policy.constants";
+import { writeMessagingConsent } from "./messaging-consent-write";
 
 export type MessagingConsentDto = {
   channel: MessageChannel;
@@ -63,20 +64,7 @@ export class MessagingConsentService {
       if (purposeRaw !== MESSAGING_CONSENT_TRANSACTIONAL && purposeRaw !== MESSAGING_CONSENT_MARKETING) continue;
       if (c.channel !== MessageChannel.WHATSAPP && c.channel !== MessageChannel.SMS) continue;
       const purpose = purposeRaw as MessagingConsentPurpose;
-      await this.prisma.messagingConsent.upsert({
-        where: {
-          patientId_channel_purpose: { patientId, channel: c.channel, purpose },
-        },
-        create: {
-          tenantId,
-          patientId,
-          channel: c.channel,
-          purpose,
-          granted: Boolean(c.granted),
-          source: "staff_ui",
-        },
-        update: { granted: Boolean(c.granted), source: "staff_ui" },
-      });
+      await writeMessagingConsent(this.prisma, { tenantId, patientId, channel: c.channel, purpose, granted: Boolean(c.granted), source: "staff_ui" });
       await this.audit.recordEvent({
         tenantId,
         actorId,
@@ -155,24 +143,7 @@ export class MessagingConsentService {
     let count = 0;
     for (const p of patients) {
       for (const purpose of [MESSAGING_CONSENT_TRANSACTIONAL, MESSAGING_CONSENT_MARKETING] as const) {
-        await this.prisma.messagingConsent.upsert({
-          where: {
-            patientId_channel_purpose: {
-              patientId: p.id,
-              channel: MessageChannel.WHATSAPP,
-              purpose,
-            },
-          },
-          create: {
-            tenantId: p.tenantId,
-            patientId: p.id,
-            channel: MessageChannel.WHATSAPP,
-            purpose,
-            granted: false,
-            source,
-          },
-          update: { granted: false, source },
-        });
+        await writeMessagingConsent(this.prisma, { tenantId: p.tenantId, patientId: p.id, channel: MessageChannel.WHATSAPP, purpose, granted: false, source });
       }
       await this.audit.recordEvent({
         tenantId: p.tenantId,

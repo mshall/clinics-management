@@ -72,6 +72,8 @@ export const OUTBOX_STATUS = {
   SENT: "SENT",
   FAILED: "FAILED",
   DEAD: "DEAD",
+  /** G-P0-02: terminal; a governed share whose consent was revoked before delivery. Never dispatched, never retried. */
+  CANCELLED: "CANCELLED",
 } as const;
 
 export const OUTBOX_TARGET_KIOREX = "KIOREX";

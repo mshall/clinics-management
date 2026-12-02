@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { MessageChannel } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { CONSENT_SCOPE_ALL, publishConsentChange } from "./consent-events";
 import {
   CONSENT_ERROR_MESSAGES,
   CONSENT_PURPOSE_AI,
@@ -115,24 +116,38 @@ export class ConsentPolicyService {
     actorId?: string | null,
   ) {
     await this.assertPatient(tenantId, patientId);
-    const row = await this.prisma.patientConsent.upsert({
-      where: { patientId_purpose: { patientId, purpose } },
-      create: {
+    // G-P0-02: the consent row and its PatientConsentGranted/Revoked outbox event are one transaction (event only on a state change)
+    const row = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.patientConsent.findUnique({ where: { patientId_purpose: { patientId, purpose } }, select: { granted: true, tenantId: true } });
+      const saved = await tx.patientConsent.upsert({
+        where: { patientId_purpose: { patientId, purpose } },
+        create: {
+          tenantId,
+          patientId,
+          purpose,
+          granted: input.granted,
+          source: input.source,
+          signerName: input.signerName?.trim() || null,
+          signedOnTablet: input.signedOnTablet ?? null,
+        },
+        update: {
+          granted: input.granted,
+          source: input.source,
+          signerName: input.signerName?.trim() || null,
+          signedOnTablet: input.signedOnTablet ?? null,
+          capturedAt: new Date(),
+        },
+      });
+      await publishConsentChange(tx, {
         tenantId,
         patientId,
-        purpose,
+        consentId: saved.id,
+        purposeCode: purpose,
+        scopeCode: CONSENT_SCOPE_ALL,
+        wasGranted: Boolean(before && before.tenantId === tenantId && before.granted),
         granted: input.granted,
-        source: input.source,
-        signerName: input.signerName?.trim() || null,
-        signedOnTablet: input.signedOnTablet ?? null,
-      },
-      update: {
-        granted: input.granted,
-        source: input.source,
-        signerName: input.signerName?.trim() || null,
-        signedOnTablet: input.signedOnTablet ?? null,
-        capturedAt: new Date(),
-      },
+      });
+      return saved;
     });
     if (actorId) {
       await this.audit.recordEvent({

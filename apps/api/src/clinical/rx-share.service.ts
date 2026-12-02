@@ -6,7 +6,7 @@ import { effectiveRoles, isTenantOwnerPrincipal } from "../common/effective-role
 import { buildBilingualPdf } from "../billing-platform/bilingual-pdf";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
+import { OUTBOX_EVENT, OUTBOX_STATUS } from "../messaging/outbox-event-types";
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtlDays, rxWebBase } from "./rx-verification-token";
@@ -208,7 +208,7 @@ export class RxShareService {
     // One hand-off per snapshot VERSION: an amend + re-sign is a new version and re-issues the event (v1 keeps prescriptionId = encounterId for backward compatibility).
     const prescriptionId = snap.version === 1 ? enc.id : `${enc.id}:v${snap.version}`;
     const existing = await this.prisma.outboxEvent.findFirst({
-      where: { tenantId, type: OUTBOX_EVENT.PRESCRIPTION_ISSUED, aggregateType: "Prescription", aggregateId: prescriptionId },
+      where: { tenantId, type: OUTBOX_EVENT.PRESCRIPTION_ISSUED, aggregateType: "Prescription", aggregateId: prescriptionId, status: { not: OUTBOX_STATUS.CANCELLED } }, // G-P0-02: a hand-off cancelled by a consent revocation may be redone after re-consent
       select: { id: true, status: true, createdAt: true },
     });
     if (existing) {

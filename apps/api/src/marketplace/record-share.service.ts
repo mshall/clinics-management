@@ -12,6 +12,8 @@ import {
   isRecordShareScope,
   RECORD_SHARE_SCOPES,
 } from "./record-share.scopes";
+import { publishConsentChange, recordSharePurposeCode } from "../compliance/consent-events";
+import { cancelQueuedSharesOnRevoke } from "../compliance/consent-share-guard";
 
 export type RecordShareConsentInput = {
   scope: string;
@@ -75,57 +77,53 @@ export class RecordShareService {
         throw new BadRequestException(`Unknown record-share scope: ${item.scope}`);
       }
       const scope = item.scope as RecordShareScope;
-      const existing = await this.prisma.patientRecordShareConsent.findUnique({
-        where: { patientId_scope: { patientId, scope } },
-      });
-      const wasActive = isActiveShareGrant(existing);
-      const now = new Date();
-
-      if (item.granted) {
-        await this.prisma.patientRecordShareConsent.upsert({
+      // G-P0-02: the consent row, the PatientConsentGranted/Revoked event, the KX-11 deletion request and the cancellation of queued
+      // shares are ONE transaction: either the revocation and its effects all happen, or none does.
+      await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.patientRecordShareConsent.findUnique({
           where: { patientId_scope: { patientId, scope } },
-          create: {
-            tenantId,
-            patientId,
-            scope,
-            granted: true,
-            source,
-            capturedAt: now,
-            revokedAt: null,
-          },
-          update: {
-            granted: true,
-            source,
-            capturedAt: now,
-            revokedAt: null,
-          },
         });
-      } else {
-        await this.prisma.patientRecordShareConsent.upsert({
-          where: { patientId_scope: { patientId, scope } },
-          create: {
-            tenantId,
-            patientId,
-            scope,
-            granted: false,
-            source,
-            capturedAt: now,
-            revokedAt: now,
-          },
-          update: {
-            granted: false,
-            source,
-            revokedAt: wasActive || !existing ? now : existing!.revokedAt ?? now,
-          },
-        });
-        if (wasActive) {
-          await this.enqueueKiorex(tenantId, OUTBOX_EVENT.RECORD_SHARE_REVOKED, "Patient", patientId, {
-            patientId,
-            scope,
-            action: "DELETE_REQUESTED",
+        const wasActive = isActiveShareGrant(existing);
+        const now = new Date();
+        let row: { id: string };
+        if (item.granted) {
+          row = await tx.patientRecordShareConsent.upsert({
+            where: { patientId_scope: { patientId, scope } },
+            create: { tenantId, patientId, scope, granted: true, source, capturedAt: now, revokedAt: null },
+            update: { granted: true, source, capturedAt: now, revokedAt: null },
+            select: { id: true },
           });
+        } else {
+          row = await tx.patientRecordShareConsent.upsert({
+            where: { patientId_scope: { patientId, scope } },
+            create: { tenantId, patientId, scope, granted: false, source, capturedAt: now, revokedAt: now },
+            update: {
+              granted: false,
+              source,
+              revokedAt: wasActive || !existing ? now : existing!.revokedAt ?? now,
+            },
+            select: { id: true },
+          });
+          if (wasActive) {
+            await this.enqueueKiorex(tenantId, OUTBOX_EVENT.RECORD_SHARE_REVOKED, "Patient", patientId, {
+              patientId,
+              scope,
+              action: "DELETE_REQUESTED",
+            }, tx);
+          }
+          // guard 1: queued shares for this patient and scope never leave once consent is withdrawn (also when it was never active)
+          await cancelQueuedSharesOnRevoke(tx, tenantId, patientId, scope);
         }
-      }
+        await publishConsentChange(tx, {
+          tenantId,
+          patientId,
+          consentId: row.id,
+          purposeCode: recordSharePurposeCode(scope),
+          scopeCode: scope,
+          wasGranted: wasActive,
+          granted: item.granted,
+        });
+      });
     }
 
     await this.prisma.auditLog.create({
@@ -279,8 +277,9 @@ export class RecordShareService {
     aggregateType: string,
     aggregateId: string,
     payload: Record<string, unknown>,
+    tx?: Pick<Prisma.TransactionClient, "outboxEvent">,
   ) {
-    await this.prisma.outboxEvent.create({
+    await (tx ?? this.prisma).outboxEvent.create({
       data: {
         tenantId,
         type,

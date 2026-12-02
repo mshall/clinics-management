@@ -12,7 +12,7 @@ import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-b
 import { RecordShareService } from "../marketplace/record-share.service";
 import { MessagingService } from "../messaging/messaging.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
+import { OUTBOX_EVENT, OUTBOX_STATUS } from "../messaging/outbox-event-types";
 
 export const RESULTS_READY_TEMPLATE = "results_ready";
 const RESULTS_PDF_MAX_BYTES = 15 * 1024 * 1024;
@@ -183,7 +183,7 @@ export class ClinicalOrdersService {
       throw new ConflictException({ message: "Place the order before handing it off", errorCode: "LAB_HANDOFF_NOT_PLACED" });
     }
     const existing = await this.prisma.outboxEvent.findFirst({
-      where: { tenantId, type: OUTBOX_EVENT.LAB_ORDER_PLACED, aggregateType: "LabOrder", aggregateId: order.id },
+      where: { tenantId, type: OUTBOX_EVENT.LAB_ORDER_PLACED, aggregateType: "LabOrder", aggregateId: order.id, status: { not: OUTBOX_STATUS.CANCELLED } }, // G-P0-02: a hand-off cancelled by a consent revocation may be redone after re-consent
       select: { id: true, status: true },
     });
     if (existing) return { handedOff: true, alreadyHandedOff: true, eventId: existing.id, status: existing.status };
