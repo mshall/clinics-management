@@ -80,7 +80,7 @@ export class LinkFollowUpDto {
 /** Kiorex envelope for an inbound lab event. Lenient: envelope fields we do not use (aggregateType, occurredAt, target ...) are dropped, never a 400. */
 @Lenient()
 export class LabInboundEventDto {
-  @ApiProperty({ enum: ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked"] }) @IsString() @MaxLength(60) type!: string;
+  @ApiProperty({ enum: ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked", "LabReportCorrected"] }) @IsString() @MaxLength(60) type!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) eventId?: string;
   @ApiProperty({ type: Object, description: "The event data exactly as in kiorex-contracts 1.17.0" }) @IsDefined() @IsObject() data!: Record<string, unknown>;
 }
