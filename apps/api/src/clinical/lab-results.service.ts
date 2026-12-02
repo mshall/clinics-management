@@ -10,8 +10,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { InboundDeadLetterService, noteInboundClaim } from "./inbound-dead-letter.service";
 import { analyteKeyOf, buildTrend, normMethod, normUnit, unitFamily } from "./lab-trend";
 
-/** Inbound events from Kiorex (contracts 1.17.0 and earlier lab events). Anything else is rejected. */
-export const LAB_INBOUND_TYPES = ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked"] as const;
+/** Inbound events from Kiorex (contracts 1.17.0 and earlier lab events; LabReportCorrected since G-P0-01). Anything else is rejected. */
+export const LAB_INBOUND_TYPES = ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked", "LabReportCorrected"] as const;
 export type LabInboundType = (typeof LAB_INBOUND_TYPES)[number];
 export type LabInboundBody = { type: string; eventId?: string; data: Record<string, unknown> };
 
@@ -81,6 +81,7 @@ export class LabResultsService {
       case "LabStructuredResultsShared": return this.onStructured(d, clinicId);
       case "LabCriticalEscalated": return this.onCritical(d, clinicId);
       case "LabReportRevoked": return this.onRevoked(d, clinicId);
+      case "LabReportCorrected": return this.onCorrected(d, clinicId);
     }
   }
 
@@ -116,15 +117,28 @@ export class LabResultsService {
     if (!order) this.notFound();
     if (await this.dedupe(order.tenantId, `released:${reportId}:${version}`, "LabResultReleased")) return { applied: false, duplicate: true, type: "LabResultReleased" };
     const link = str(d.secureLink, 2000);
-    await this.prisma.$transaction(async (tx) => {
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await this.lockOrder(tx, order.id);
+      // G-P0-01: the Lab gives every report version its own reportId, so versions are compared per ORDER. A release older than an active
+      // version already held is stored as SUPERSEDED (out-of-order delivery); a newer one supersedes the older active versions.
+      const newer = await tx.labResultImport.findFirst({ where: { tenantId: order.tenantId, orderId: order.id, reportVersion: { gt: version }, status: { not: LabResultImportStatus.WITHDRAWN } }, orderBy: { reportVersion: "desc" }, select: { reportVersion: true } });
+      const existing = await tx.labResultImport.findUnique({ where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } }, select: { status: true } });
+      const late = Boolean(newer) && existing?.status !== LabResultImportStatus.WITHDRAWN;
       await tx.labResultImport.upsert({
         where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } },
-        create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(d.labId), secureLink: link, signedAt: date(d.signedAt) },
+        create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(d.labId), secureLink: link, signedAt: date(d.signedAt), ...(late ? { status: LabResultImportStatus.SUPERSEDED, supersededAt: new Date(), supersededByVersion: newer!.reportVersion } : {}) },
         update: { secureLink: link, signedAt: date(d.signedAt), labId: str(d.labId) },
       });
+      if (late) return { superseded: 0, late: true, created: !existing };
+      const superseded = await this.supersedeOlder(tx, order, reportId, version);
       await tx.clinicalOrder.update({ where: { id: order.id }, data: { status: ClinicalOrderStatus.RESULTS_READY, resultsReadyAt: new Date(), labStatus: "RELEASED", labStatusAt: new Date(), performingLabId: str(d.labId) ?? order.performingLabId } });
+      return { superseded, late: false, created: !existing };
     });
-    await this.notifyDoctor(order, "LAB_RESULT_READY", { orderId: order.id });
+    if (outcome.late) return { applied: false, type: "LabResultReleased" };
+    // one notice per event that changes what the doctor should rely on: a correction that superseded something, or a new result.
+    // A corrected version whose LabReportCorrected already arrived (and already told the doctor) is not announced twice.
+    if (outcome.superseded) await this.notifyDoctor(order, "LAB_REPORT_CORRECTED", { orderId: order.id, reportVersion: version });
+    else if (version === 1 || outcome.created) await this.notifyDoctor(order, "LAB_RESULT_READY", { orderId: order.id });
     return { applied: true, type: "LabResultReleased" };
   }
 
@@ -144,7 +158,7 @@ export class LabResultsService {
       create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(lab.labId), labName: str(lab.name), verifyRef: str(d.verifyRef, 40) },
       update: { labName: str(lab.name), labId: str(lab.labId), verifyRef: str(d.verifyRef, 40) },
     });
-    if (imp.status === LabResultImportStatus.WITHDRAWN) return { applied: false, type: "LabStructuredResultsShared" };
+    if (imp.status !== LabResultImportStatus.ACTIVE) return { applied: false, type: "LabStructuredResultsShared" }; // withdrawn or superseded: never stored as live values
     if (!consent) {
       await this.audit.recordEvent({ tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, action: "LAB_STRUCTURED_RESULTS_WITHHELD_NO_CONSENT", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version } });
       return { applied: false, type: "LabStructuredResultsShared" };
@@ -217,7 +231,59 @@ export class LabResultsService {
     return { applied: true, type: "LabReportRevoked" };
   }
 
-  private async notifyDoctor(order: { id: string; tenantId: string; createdByUserId: string | null; encounterId: string | null }, template: "LAB_RESULT_READY" | "LAB_CRITICAL_ESCALATED" | "LAB_REPORT_REVOKED", data: Record<string, unknown>) {
+  /**
+   * G-P0-01: LabReportCorrected (ids and version only; `reportId` is the corrected version's own id, `orderId` the lab's order id).
+   * Every older version of the order's report becomes SUPERSEDED in one transaction (values withdrawn from trends), the corrected version is
+   * held as the active one (created without a link when the correction arrives before its LabResultReleased), the ordering encounter's
+   * order stays RESULTS_READY, the correction is audited against the encounter, and the ordering clinician is notified. Idempotent per
+   * report id and version; tenant-scoped through the order.
+   */
+  private async onCorrected(d: Record<string, unknown>, clinicId: string | null) {
+    const reportId = str(d.reportId);
+    const version = Math.trunc(num(d.reportVersion) ?? 0);
+    if (!reportId || version < 2) throw new BadRequestException({ message: "reportId, orderId and a reportVersion of 2 or more are required", errorCode: "LAB_EVENT_INVALID" });
+    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    if (!order) this.notFound();
+    if (await this.dedupe(order.tenantId, `corrected:${reportId}:${version}`, "LabReportCorrected")) return { applied: false, duplicate: true, type: "LabReportCorrected" };
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await this.lockOrder(tx, order.id);
+      const current = await tx.labResultImport.findUnique({ where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } }, select: { status: true } });
+      if (current?.status === LabResultImportStatus.WITHDRAWN) return { applied: false, superseded: 0, created: false }; // the corrected version itself was already revoked
+      const newer = await tx.labResultImport.findFirst({ where: { tenantId: order.tenantId, orderId: order.id, reportVersion: { gt: version }, status: LabResultImportStatus.ACTIVE }, select: { reportVersion: true } });
+      if (newer) return { applied: false, superseded: 0, created: false }; // an even newer correction is already active
+      const created = !current;
+      if (!current) await tx.labResultImport.create({ data: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(d.labId) } });
+      const superseded = await this.supersedeOlder(tx, order, reportId, version);
+      await tx.clinicalOrder.update({ where: { id: order.id }, data: { status: ClinicalOrderStatus.RESULTS_READY, resultsReadyAt: new Date(), labStatus: "RELEASED", labStatusAt: new Date() } });
+      await tx.auditLog.create({ data: { tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, patientId: order.patientId, action: "LAB_REPORT_CORRECTED", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version, superseded, encounterId: order.encounterId } } });
+      return { applied: true, superseded, created };
+    });
+    if (outcome.applied && (outcome.superseded || outcome.created)) await this.notifyDoctor(order, "LAB_REPORT_CORRECTED", { orderId: order.id, reportVersion: version });
+    return { applied: outcome.applied, type: "LabReportCorrected" };
+  }
+
+  /**
+   * Mark the older ACTIVE versions SUPERSEDED and withdraw their values from trends. Returns how many.
+   * Two report-id models exist: the contract reads as one reportId across versions; Kiorly Lab mints a new reportId per version (one report
+   * lineage per order). So: older versions with the SAME reportId when there are any, otherwise older versions of the same ORDER.
+   */
+  private async supersedeOlder(tx: Prisma.TransactionClient, order: { id: string; tenantId: string }, reportId: string, version: number): Promise<number> {
+    const base = { tenantId: order.tenantId, orderId: order.id, reportVersion: { lt: version }, status: LabResultImportStatus.ACTIVE };
+    const same = await tx.labResultImport.findMany({ where: { ...base, reportId }, select: { id: true } });
+    const older = same.length ? same : await tx.labResultImport.findMany({ where: { ...base, reportId: { not: reportId } }, select: { id: true } });
+    if (!older.length) return 0;
+    const ids = older.map((o) => o.id);
+    await tx.labResultImport.updateMany({ where: { id: { in: ids } }, data: { status: LabResultImportStatus.SUPERSEDED, supersededAt: new Date(), supersededByVersion: version } });
+    await tx.labResultValue.updateMany({ where: { importId: { in: ids } }, data: { withdrawn: true } });
+    return ids.length;
+  }
+
+  /** Serialise inbound report events per Clinic order (a correction and its release may arrive together). */
+  private async lockOrder(tx: Prisma.TransactionClient, orderId: string) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"lab-report:" + orderId}))`;
+  }
+
+  private async notifyDoctor(order: { id: string; tenantId: string; createdByUserId: string | null; encounterId: string | null }, template: "LAB_RESULT_READY" | "LAB_CRITICAL_ESCALATED" | "LAB_REPORT_REVOKED" | "LAB_REPORT_CORRECTED", data: Record<string, unknown>) {
     if (!this.push) return;
     try {
       const doc = order.createdByUserId ?? (order.encounterId ? (await this.prisma.encounter.findFirst({ where: { id: order.encounterId }, select: { clinicianId: true } }))?.clinicianId : undefined);

@@ -2525,6 +2525,8 @@ enum LabPolicyEffect {
 enum LabResultImportStatus {
   ACTIVE
   WITHDRAWN
+  /// G-P0-01: a later corrected version of the same order's report replaced this one; kept for the record, never used for decisions or trends.
+  SUPERSEDED
 }
 
 enum LabCriticalAckStatus {
@@ -2658,6 +2660,9 @@ model LabResultImport {
   status                LabResultImportStatus @default(ACTIVE)
   withdrawnAt           DateTime?
   withdrawReasonCode    String?
+  /// G-P0-01: set when a corrected version replaced this report (LabReportCorrected or a LabResultReleased with a higher version).
+  supersededAt          DateTime?
+  supersededByVersion   Int?
   structuredReceivedAt  DateTime?
   followUpAppointmentId String?
   acknowledgedAt        DateTime?

@@ -19,21 +19,26 @@ const STEPS = ["AWAITING_COLLECTION", "COLLECTED", "IN_LAB", "AWAITING_VALIDATIO
 function ResultBlock({ r, onFollowUp, followUpDisabled }: { r: LabImport; onFollowUp: (r: LabImport) => void; followUpDisabled: boolean }) {
   const { t } = useTranslation();
   const withdrawn = r.status === "WITHDRAWN";
+  // G-P0-01: a corrected version replaced this one; same "not for decisions" treatment as withdrawn, with its own wording
+  const superseded = r.status === "SUPERSEDED";
+  const inactive = withdrawn || superseded;
   return (
-    <div className={`space-y-2 rounded-md border p-3 ${withdrawn ? "border-destructive/50 bg-muted" : "border-border bg-card"}`} data-testid={`lab-result-${r.reportId}`} data-status={r.status}>
+    <div className={`space-y-2 rounded-md border p-3 ${inactive ? "border-destructive/50 bg-muted" : "border-border bg-card"}`} data-testid={`lab-result-${r.reportId}`} data-status={r.status}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium" dir="ltr">{r.reportId} · v{r.reportVersion}</span>
         {r.labName ? <span className="text-muted-foreground">{r.labName}</span> : null}
         {withdrawn ? <Badge variant="muted" className="text-destructive">{t("labOrders.detail.withdrawn")}</Badge> : null}
-        {r.secureLink && !withdrawn ? <a className="underline" href={r.secureLink} target="_blank" rel="noopener noreferrer">{t("labOrders.detail.openReport")}</a> : null}
-        {!withdrawn ? <Button size="sm" variant="outline" disabled={followUpDisabled} onClick={() => onFollowUp(r)} data-testid="lab-followup-open">{r.followUpAppointmentId ? t("labOrders.detail.followUpLinked") : t("labOrders.detail.followUp")}</Button> : null}
+        {superseded ? <Badge variant="muted" className="text-destructive" data-testid="lab-superseded-badge">{t("labOrders.detail.superseded", { version: r.supersededByVersion ?? "" })}</Badge> : null}
+        {r.secureLink && !inactive ? <a className="underline" href={r.secureLink} target="_blank" rel="noopener noreferrer">{t("labOrders.detail.openReport")}</a> : null}
+        {!inactive ? <Button size="sm" variant="outline" disabled={followUpDisabled} onClick={() => onFollowUp(r)} data-testid="lab-followup-open">{r.followUpAppointmentId ? t("labOrders.detail.followUpLinked") : t("labOrders.detail.followUp")}</Button> : null}
       </div>
       {withdrawn ? <p role="alert" className="text-sm" data-testid="lab-withdrawn-note">{t("labOrders.detail.withdrawnNote", { reason: t(`labOrders.reason.${r.withdrawReasonCode ?? "OTHER"}`, { defaultValue: r.withdrawReasonCode ?? "" }) })}</p> : null}
+      {superseded ? <p role="alert" className="text-sm" data-testid="lab-superseded-note">{t("labOrders.detail.supersededNote", { version: r.supersededByVersion ?? "" })}</p> : null}
       {r.values.length ? (
         <table className="w-full text-sm" dir="ltr">
           <tbody>
             {r.values.map((v) => (
-              <tr key={v.id} className={withdrawn ? "text-muted-foreground line-through" : ""}>
+              <tr key={v.id} className={inactive ? "text-muted-foreground line-through" : ""}>
                 <td className="py-1 pe-3">{v.analyteName}</td>
                 <td className="py-1 pe-3 font-medium">{v.valueNum ?? v.valueText} {v.unit ?? ""}</td>
                 <td className="py-1 pe-3 text-muted-foreground">{v.refLow !== null || v.refHigh !== null ? `${v.refLow ?? ""} - ${v.refHigh ?? ""}` : v.refText ?? ""}</td>
@@ -43,7 +48,7 @@ function ResultBlock({ r, onFollowUp, followUpDisabled }: { r: LabImport; onFoll
             ))}
           </tbody>
         </table>
-      ) : !withdrawn ? <p className="text-sm text-muted-foreground">{t("labOrders.detail.noValues")}</p> : null}
+      ) : !inactive ? <p className="text-sm text-muted-foreground">{t("labOrders.detail.noValues")}</p> : null}
     </div>
   );
 }
