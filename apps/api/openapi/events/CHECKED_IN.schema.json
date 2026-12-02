@@ -83,6 +83,14 @@
           "type": "integer",
           "minimum": 0
         },
+        "acquisitionOrigin": {
+          "enum": [
+            "PROVIDER_LED",
+            "MARKETPLACE",
+            "UNATTRIBUTED"
+          ],
+          "description": "Commission-relevant acquisition origin decided by the Kiorex attribution function (additive in 1.10.0). Absent = UNATTRIBUTED and today's rules apply."
+        },
         "aggregateType": {
           "type": "string",
           "description": "Injected by the Kiorly outbox; mirrors the envelope field."
@@ -90,6 +98,11 @@
         "aggregateId": {
           "type": "string",
           "description": "Injected by the Kiorly outbox; mirrors the envelope field."
+        },
+        "checkedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional (1.13.0): when the front desk checked the patient in. A time only; used by Kiorex fraud rules (short visit), never for a fee."
         }
       },
       "required": [

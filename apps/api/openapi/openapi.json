@@ -45177,7 +45177,8 @@
               "LabResultReleased",
               "LabStructuredResultsShared",
               "LabCriticalEscalated",
-              "LabReportRevoked"
+              "LabReportRevoked",
+              "LabReportCorrected"
             ]
           },
           "eventId": {
