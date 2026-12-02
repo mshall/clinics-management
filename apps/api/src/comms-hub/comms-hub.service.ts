@@ -12,6 +12,9 @@ import { PrismaCommsOutboxStore } from "./prisma-comms-outbox.store";
 export type CommsHubMode = "OFF" | "SHADOW" | "PRIMARY";
 export const COMMS_FLAG = "clinic.comms_via_hub";
 const TICK_MS = 5_000;
+const PURGE_MS = 60 * 60_000;
+/** ADR-101 retention: contact data in a final outbox row is kept 7 days after the row became final. */
+export const COMMS_CONTACT_RETENTION_DAYS = 7;
 
 /**
  * Hub connection from the environment (secrets by reference: the deploy injects them; nothing in code). Absent => the hub path is OFF everywhere,
@@ -49,6 +52,7 @@ const fetchHttp: commsClient.CommsHttp = async (r) => {
 export class CommsHubService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(CommsHubService.name);
   private timer: ReturnType<typeof setInterval> | null = null;
+  private purgeTimer: ReturnType<typeof setInterval> | null = null;
   readonly config = commsHubConfig();
   readonly client: commsClient.CommsClient | null;
   readonly dispatcher: commsClient.CommsDispatcher | null;
@@ -66,10 +70,28 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    if (!this.dispatcher || process.env.NODE_ENV === "test") return;
+    if (process.env.NODE_ENV === "test") return;
+    // retention runs whether or not the hub is configured now: rows queued under an earlier configuration still get purged
+    this.purgeTimer = setInterval(() => { void this.purgeContactData().catch((e) => this.log.warn(e instanceof Error ? e.message : String(e))); }, PURGE_MS);
+    if (!this.dispatcher) return;
     this.timer = setInterval(() => { void this.tick().catch((e) => this.log.warn(e instanceof Error ? e.message : String(e))); }, TICK_MS);
   }
-  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); if (this.purgeTimer) clearInterval(this.purgeTimer); }
+
+  /**
+   * ADR-101 retention (hourly): on CommsOutbox rows that became final (SENT, FAILED, EXPIRED) more than 7 days ago, request.recipient keeps only
+   * ref, kind and subjectRef, and request.variables is dropped. Rows already reduced are not touched, so a second run changes nothing.
+   * updatedAt is left as it was (the final time stays the retention anchor). Returns the number of rows purged.
+   */
+  async purgeContactData(now: Date = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - COMMS_CONTACT_RETENTION_DAYS * 86_400_000);
+    return this.prisma.$executeRaw`
+      UPDATE "CommsOutbox"
+      SET "request" = jsonb_set("request" - 'variables', '{recipient}',
+            jsonb_strip_nulls(jsonb_build_object('ref', "request"->'recipient'->'ref', 'kind', "request"->'recipient'->'kind', 'subjectRef', "request"->'recipient'->'subjectRef')))
+      WHERE "state" IN ('SENT', 'FAILED', 'EXPIRED') AND "updatedAt" < ${cutoff}
+        AND ("request" ? 'variables' OR ((COALESCE("request"->'recipient', '{}'::jsonb) - 'ref' - 'kind' - 'subjectRef') <> '{}'::jsonb))`;
+  }
 
   tick() { return this.dispatcher ? this.dispatcher.tick() : Promise.resolve(null); }
 

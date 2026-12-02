@@ -205,6 +205,35 @@ describe("ADR-101 Clinic migration onto the communication hub", () => {
     assert.equal(await prisma.outboxEvent.count({ where: { tenantId, type: "PatientConsentRevoked" } }), 1);
   });
 
+  it("7-day retention: final rows older than 7 days keep only recipient ref/kind/subjectRef and lose variables; pending and recent rows untouched; a second run does nothing", async () => {
+    const hub = service(true, fakeHub().http);
+    const req = (k: string) => ({ idempotencyKey: k, orgId: tenantId, purpose: "APPOINTMENT_REMINDER", templateKey: "clinic.appointment_reminder_whatsapp", recipient: { ref: patientId, kind: "PATIENT", subjectRef: "sub_1", phone: "+201055512345", email: "x@example.test", firstName: "Hub" }, variables: { time: "10:00" }, consent: { basis: "TRANSACTIONAL" } });
+    const old = new Date(Date.now() - 8 * 86_400_000);
+    const mk = async (k: string, state: string, updatedAt: Date) => {
+      const id = `purge-${k}-${stamp}`;
+      await prisma.commsOutbox.create({ data: { id, tenantId, idempotencyKey: `clinic.om.${id}`, purpose: "APPOINTMENT_REMINDER", request: req(`clinic.om.${id}`), state, expiresAt: new Date(Date.now() + 86_400_000) } });
+      await prisma.$executeRaw`UPDATE "CommsOutbox" SET "updatedAt" = ${updatedAt} WHERE "id" = ${id}`;
+      return id;
+    };
+    const sentOld = await mk("sent", "SENT", old);
+    const failedOld = await mk("failed", "FAILED", old);
+    const expiredOld = await mk("expired", "EXPIRED", old);
+    const sentRecent = await mk("recent", "SENT", new Date(Date.now() - 2 * 86_400_000));
+    const pendingOld = await mk("pending", "PENDING", old);
+    assert.equal(await hub.purgeContactData(), 3);
+    for (const id of [sentOld, failedOld, expiredOld]) {
+      const r = await prisma.commsOutbox.findUniqueOrThrow({ where: { id } });
+      const body = r.request as Record<string, unknown>;
+      assert.deepEqual(body.recipient, { ref: patientId, kind: "PATIENT", subjectRef: "sub_1" });
+      assert.equal("variables" in body, false);
+      assert.equal(body.idempotencyKey, `clinic.om.${id}`, "the rest of the request is kept");
+      assert.ok(!JSON.stringify(body).includes("+201055512345") && !JSON.stringify(body).includes("x@example.test"));
+      assert.equal(r.updatedAt.getTime(), old.getTime(), "the retention anchor is not moved");
+    }
+    for (const id of [sentRecent, pendingOld]) assert.ok(JSON.stringify((await prisma.commsOutbox.findUniqueOrThrow({ where: { id } })).request).includes("+201055512345"));
+    assert.equal(await hub.purgeContactData(), 0, "second run changes nothing");
+  });
+
   it("the receiver fails closed when no callback secret is configured", async () => {
     const ctl = new CommsHubController(service(true, fakeHub().http, false));
     await assert.rejects(() => ctl.status({ rawBody: Buffer.from("{}"), headers: {} } as never, {}), /Not Found/);
