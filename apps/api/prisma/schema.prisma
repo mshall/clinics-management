@@ -2199,6 +2199,8 @@ model DrugProduct {
   defaultSigAr         String?
   instructionPhrases   Json                        @default("[]")
   isActive             Boolean                     @default(true)
+  /// E16: controlled schedule text from the dataset when it states one ("II", "narcotic", ...). Null = the dataset says nothing. Any value other than a "not scheduled" word blocks eRx issuance.
+  controlledSchedule   String?
   ingredients          DrugProductIngredient[]
   encounterMedications EncounterMedication[]
   clinicianUsage       ClinicianDrugProductUsage[]

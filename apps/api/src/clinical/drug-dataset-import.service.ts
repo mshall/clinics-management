@@ -13,6 +13,8 @@ export type DrugImportProduct = {
   registrationNo?: string;
   defaultSigEn?: string;
   defaultSigAr?: string;
+  /** E16: controlled schedule/class text when the source dataset states one; anything but a "not scheduled" word blocks eRx issuance. */
+  controlledSchedule?: string;
   instructionPhrases?: { en: string; ar?: string }[];
   ingredients: { nameEn: string; nameAr?: string; atcCode?: string; strength?: string }[];
 };
@@ -107,6 +109,7 @@ export class DrugDatasetImportService {
             registrationNo: p.registrationNo?.trim() || null,
             defaultSigEn: p.defaultSigEn?.trim() || null,
             defaultSigAr: p.defaultSigAr?.trim() || null,
+            controlledSchedule: p.controlledSchedule?.trim() || null,
             instructionPhrases: p.instructionPhrases ?? [],
             isActive: true,
           },
