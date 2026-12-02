@@ -46,10 +46,10 @@ export class AuthSessionService {
     const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
 
     const created = await this.prisma.$transaction(async (tx) => {
-      await tx.userSession.update({
-        where: { id: existing.id },
-        data: { revokedAt: new Date() },
-      });
+      // E01-G1: a refresh token is single-use. The revoke is conditional, so of several parallel uses of one token only the one that flips revokedAt wins;
+      // the others get 401 and create no session (before, every parallel use passed the lookup and each minted a new live session).
+      const flipped = await tx.userSession.updateMany({ where: { id: existing.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (flipped.count !== 1) throw new UnauthorizedException("Invalid or expired session");
       return tx.userSession.create({
         data: {
           userId: existing.userId,
