@@ -12,8 +12,8 @@ import {
   isRecordShareScope,
   RECORD_SHARE_SCOPES,
 } from "./record-share.scopes";
-import { publishConsentChange, recordSharePurposeCode } from "../compliance/consent-events";
-import { cancelQueuedSharesOnRevoke } from "../compliance/consent-share-guard";
+import { publishConsentChange, recordSharePurposeCode } from "../compliance/consent-events.service";
+import { cancelQueuedSharesOnRevoke } from "../compliance/consent-share-guard.service";
 
 export type RecordShareConsentInput = {
   scope: string;

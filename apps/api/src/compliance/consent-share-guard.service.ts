@@ -1,6 +1,6 @@
 import { Prisma, RecordShareScope } from "@prisma/client";
-import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event-types";
-import { isActiveShareGrant } from "../marketplace/record-share.scopes";
+import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event.types";
+import { isActiveShareGrant } from "../marketplace/record-share.types";
 
 /**
  * G-P0-02: revocation takes effect immediately for downstream sharing.

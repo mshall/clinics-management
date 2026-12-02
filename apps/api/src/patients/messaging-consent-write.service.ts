@@ -1,6 +1,6 @@
 import { MessageChannel } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
-import { messagingPurposeCode, publishConsentChange } from "../compliance/consent-events";
+import { messagingPurposeCode, publishConsentChange } from "../compliance/consent-events.service";
 import { defaultConsentGranted, MESSAGING_CONSENT_MARKETING, MESSAGING_CONSENT_TRANSACTIONAL } from "./messaging-consent.constants";
 
 /**

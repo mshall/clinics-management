@@ -4,8 +4,8 @@ import { commsClient } from "@kiorex/engines";
 import { AuditService } from "../audit/audit.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { writeMessagingConsent } from "../patients/messaging-consent-write";
-import { MESSAGING_CONSENT_MARKETING } from "../patients/messaging-consent.constants";
+import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
+import { MESSAGING_CONSENT_MARKETING } from "../patients/messaging-consent.types";
 import { outboundIdFromKey, requestForOutbound } from "./comms-hub.mapping";
 import { PrismaCommsOutboxStore } from "./prisma-comms-outbox.store";
 

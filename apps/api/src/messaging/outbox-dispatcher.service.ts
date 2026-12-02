@@ -8,7 +8,7 @@ import {
 } from "./outbox-event-types";
 import { notifyOnCall } from "../observability/notify-on-call";
 import { outboxPendingLagExceedsAlert } from "./outbox-lag";
-import { shareStillConsented } from "../compliance/consent-share-guard";
+import { shareStillConsented } from "../compliance/consent-share-guard.service";
 
 const BATCH_SIZE = 50;
 const OUTBOX_CLAIM_LEASE_MS = 120_000;

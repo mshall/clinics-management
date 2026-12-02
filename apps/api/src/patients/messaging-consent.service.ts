@@ -12,7 +12,7 @@ import {
 } from "./messaging-consent.constants";
 import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import { CONSENT_PURPOSE_MESSAGING_MARKETING } from "../compliance/consent-policy.constants";
-import { writeMessagingConsent } from "./messaging-consent-write";
+import { writeMessagingConsent } from "./messaging-consent-write.service";
 
 export type MessagingConsentDto = {
   channel: MessageChannel;

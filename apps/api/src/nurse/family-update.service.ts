@@ -5,7 +5,7 @@ import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-fl
 import { WhatsAppSendService } from "../messaging/whatsapp-send.service";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { writeMessagingConsent } from "../patients/messaging-consent-write";
+import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
 
 export const FAMILY_UPDATES_CONSENT_PURPOSE = "FAMILY_UPDATES";
 export const FAMILY_UPDATE_TEMPLATE_KEY = "nurse_family_update";
