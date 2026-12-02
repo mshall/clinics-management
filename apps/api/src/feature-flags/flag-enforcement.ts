@@ -23,6 +23,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   ai_assistant: { kind: "controller", files: ["assistant/assistant.controller.ts"] },
   "clinic.ai_scribe": { kind: "controller", files: ["clinic-ai/clinic-ai.controller.ts"] },
   "clinic.whatsapp_ai_receptionist": { kind: "service", files: ["messaging/whatsapp-ai-receptionist.service.ts"] },
+  "clinic.comms_via_hub": { kind: "service", files: ["comms-hub/comms-hub.service.ts"] },
   "clinic.no_show_risk": { kind: "controller", files: ["clinic-ai/clinic-ai.controller.ts"] },
   "clinic.waitlist_autofill": { kind: "service", files: ["messaging/waitlist-autofill.service.ts"] },
   "clinic.record_share_patient_app": {

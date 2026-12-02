@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import { MessageChannel, Prisma } from "@prisma/client";
 import { isMock } from "../common/provider-mode";
 import { PrismaService } from "../prisma/prisma.service";
@@ -12,6 +12,7 @@ import { SmsService } from "./providers/sms.service";
 import { MessagingConsentService } from "../patients/messaging-consent.service";
 import { UsageMeterService } from "../usage/usage-meter.service";
 import { UsageMetric } from "@prisma/client";
+import { CommsHubService } from "../comms-hub/comms-hub.service";
 
 const POLL_MS = 15_000;
 const BATCH = 25;
@@ -27,6 +28,7 @@ export class OutboundMessageWorker implements OnModuleInit, OnModuleDestroy {
     private readonly consent: MessagingConsentService,
     private readonly usage: UsageMeterService,
     private readonly sms: SmsService,
+    @Optional() private readonly hub?: CommsHubService,
   ) {}
 
   onModuleInit() {
@@ -57,6 +59,31 @@ export class OutboundMessageWorker implements OnModuleInit, OnModuleDestroy {
         });
         continue;
       }
+      // ADR-101: OFF unless the hub is configured AND clinic.comms_via_hub is effective for the organisation (launch-locked).
+      const hubMode = this.hub ? await this.hub.modeFor(row.tenantId) : "OFF";
+      if (hubMode === "PRIMARY") {
+        // the consent and sample rules above and below stay with the Clinic (consent owner, E19); the hub applies its own suppression on top
+        if (row.patientId && row.channel !== MessageChannel.EMAIL) {
+          try {
+            await this.consent.assertCanSend(row.tenantId, row.patientId, row.channel, row.templateKey);
+          } catch {
+            await this.prisma.outboundMessage.update({ where: { id: row.id }, data: { status: "FAILED", failureClass: "CONSENT", error: "Patient messaging consent not granted" } });
+            continue;
+          }
+        }
+        if (await this.hub!.handOff(row)) continue; // queued for the hub; the legacy provider is not called
+      }
+      await this.processLegacy(row);
+      if (hubMode === "SHADOW") {
+        const after = await this.prisma.outboundMessage.findUnique({ where: { id: row.id }, select: { status: true, failureClass: true } });
+        void this.hub!.shadow(row, { channel: after?.status === "SENT" ? row.channel : null, suppressed: after?.failureClass === "CONSENT" });
+      }
+    }
+  }
+
+  /** The Clinic's own senders (unchanged behaviour). */
+  private async processLegacy(row: Awaited<ReturnType<PrismaService["outboundMessage"]["findMany"]>>[number]): Promise<void> {
+    {
       if (row.channel === MessageChannel.WHATSAPP) {
         await this.processWhatsApp(row);
       } else if (row.channel === MessageChannel.SMS) {

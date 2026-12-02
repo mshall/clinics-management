@@ -33,6 +33,7 @@ import { AssistantModule } from "./assistant/assistant.module";
 import { ClinicalModule } from "./clinical/clinical.module";
 import { RxShareModule } from "./clinical/rx-share.module";
 import { ProviderHostModule } from "./provider-host/provider-host.module";
+import { CommsHubModule } from "./comms-hub/comms-hub.module";
 import { FhirModule } from "./fhir/fhir.module";
 import { CarePathwayModule } from "./clinical/care-pathway/care-pathway.module";
 import { LabOrdersModule } from "./clinical/lab-orders.module";
@@ -110,6 +111,7 @@ import { PushModule } from "./push/push.module";
     CarePathwayModule,
     FhirModule,
     ProviderHostModule,
+    CommsHubModule,
     LabOrdersModule,
     RadiologyReferralsModule,
     DevInboxModule,

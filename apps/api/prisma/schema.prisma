@@ -1272,6 +1272,8 @@ model FiscalPosChain {
 }
 
 model Tenant {
+  /// ADR-101: per-organisation mode under the launch-locked flag clinic.comms_via_hub. null = SHADOW (legacy sends, hub dry run); PRIMARY = the hub sends.
+  commsHubMode                    String?
   cashierShifts                      CashierShift[]
   patientExternalRefs                PatientExternalRef[]
   passportScans                      PassportScan[]
@@ -7279,4 +7281,35 @@ model CarePathwayInstance {
 
   @@index([tenantId, patientId])
   @@index([tenantId, status])
+}
+
+/// ADR-101 durable product outbox for the Kiorex communication hub (mirrors @kiorex/engines COMMS_OUTBOX_DDL; tenantId is the hub orgId).
+/// The Clinic keeps working while Kiorex is unreachable: rows stay PENDING and the dispatcher retries with the same idempotency key.
+model CommsOutbox {
+  id              String   @id
+  tenantId        String
+  idempotencyKey  String
+  purpose         String
+  request         Json
+  state           String   @default("PENDING")
+  attempts        Int      @default(0)
+  nextAttemptAt   DateTime @default(now())
+  expiresAt       DateTime
+  leaseUntil      DateTime @default(dbgenerated("'epoch'::timestamp"))
+  communicationId String?
+  acceptStatus    String?
+  lastError       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([state, nextAttemptAt])
+}
+
+/// ADR-101: hub status callbacks already applied (inbox de-duplication on the hub's event id).
+model CommsInboundEvent {
+  eventId    String   @id
+  tenantId   String?
+  type       String
+  receivedAt DateTime @default(now())
 }
