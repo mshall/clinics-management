@@ -71,7 +71,7 @@ export class OutboundMessageWorker implements OnModuleInit, OnModuleDestroy {
             continue;
           }
         }
-        if (await this.hub!.handOff(row)) continue; // queued for the hub; the legacy provider is not called
+        if ((await this.hub!.handOff(row)) !== "LEGACY") continue; // queued for the hub, or failed locally with the hub's code; the legacy provider is not called
       }
       await this.processLegacy(row);
       if (hubMode === "SHADOW") {

@@ -1,4 +1,7 @@
+import { checkTemplateVariables, templateKeyFor } from "@kiorex/contracts";
 import { commsClient } from "@kiorex/engines";
+
+export const CLINIC_PRODUCT = "kiorly-clinic";
 
 /**
  * ADR-101 brief B: how a Clinic OutboundMessage row becomes a hub CommunicationRequest. Pure, unit-tested.
@@ -47,11 +50,21 @@ export function e164(raw: string | null | undefined): string | null {
 export const hubIdempotencyKey = (outboundId: string) => `clinic.om.${outboundId}`;
 export const outboundIdFromKey = (key: string | undefined | null): string | null => (key && key.startsWith("clinic.om.") ? key.slice("clinic.om.".length) : null);
 
+export type BuiltRequest = { ok: true; req: HubRequest } | { ok: false; code: string; paths: string[] };
+
+/**
+ * contracts 1.33.0: ONE template per purpose (`templateKeyFor('kiorly-clinic', purpose)`, e.g. clinic.appointment_reminder, never a channel
+ * suffix) and the catalogue's typed variables only (org, clinician, date, time, money, count, at), built by the caller from the domain.
+ * Checked with checkTemplateVariables before anything is queued, so a row the hub would refuse fails here with the hub's own code.
+ * Internal ids travel only in deepLink.ref, never in variables. null = not a hub row (stays on the legacy sender).
+ */
 export function requestForOutbound(row: {
-  id: string; tenantId: string; patientId: string | null; channel: string; templateKey: string | null; variablesJson: unknown; toPhone: string; appointmentId?: string | null;
-}, opts: { locale?: "ar" | "en"; dryRun?: boolean } = {}): HubRequest | null {
+  id: string; tenantId: string; patientId: string | null; channel: string; templateKey: string | null; toPhone: string; appointmentId?: string | null;
+}, opts: { variables?: Record<string, string | number>; locale?: "ar" | "en"; dryRun?: boolean } = {}): BuiltRequest | null {
   const purpose = purposeForTemplate(row.templateKey);
-  if (!purpose || !row.templateKey) return null;
+  if (!purpose) return null;
+  const templateKey = templateKeyFor(CLINIC_PRODUCT, purpose);
+  if (!templateKey) return null;
   if (row.channel !== "WHATSAPP" && row.channel !== "SMS" && row.channel !== "EMAIL") return null;
   const recipient: HubRequest["recipient"] = {
     ref: row.patientId ?? `om:${row.id}`,
@@ -65,24 +78,22 @@ export function requestForOutbound(row: {
     if (!phone) return null;
     recipient.phone = phone;
   }
-  const variables: Record<string, string | number> = {};
-  if (row.variablesJson && typeof row.variablesJson === "object" && !Array.isArray(row.variablesJson)) {
-    for (const [k, v] of Object.entries(row.variablesJson as Record<string, unknown>)) {
-      if ((typeof v === "string" && v.length <= 500) || (typeof v === "number" && Number.isFinite(v))) variables[k.slice(0, 64)] = v;
-    }
-  }
+  const variables = opts.variables ?? {};
+  const bad = checkTemplateVariables(templateKey, purpose, variables);
+  if (bad) return { ok: false, code: bad.code, paths: bad.paths };
   const req: HubRequest = {
     idempotencyKey: hubIdempotencyKey(row.id),
     orgId: row.tenantId,
     purpose,
-    templateKey: `clinic.${row.templateKey}`,
+    templateKey,
     ...(opts.locale ? { locale: opts.locale } : {}),
     recipient,
     variables,
     consent: { basis: BASIS[purpose] ?? "TRANSACTIONAL" },
     channels: [row.channel as "WHATSAPP" | "SMS" | "EMAIL"],
-    ...(row.appointmentId ? { deepLink: { kind: "APPOINTMENT", ref: row.appointmentId } } : {}),
+    deepLink: row.appointmentId ? { kind: "APPOINTMENT", ref: row.appointmentId } : { kind: "NONE" },
     ...(opts.dryRun ? { dryRun: true, idempotencyKey: `${hubIdempotencyKey(row.id)}.shadow` } : {}),
   };
-  return commsClient.localProblem(req) ? null : req;
+  const problem = commsClient.localProblem(req);
+  return problem ? { ok: false, code: problem, paths: [] } : { ok: true, req };
 }

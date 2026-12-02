@@ -68,9 +68,10 @@ describe("ADR-101 Clinic migration onto the communication hub", () => {
   let tenantId = "";
   let otherTenant = "";
   let patientId = "";
+  let appointmentId = "";
   let n = 0;
   const msg = (extra: Record<string, unknown> = {}) =>
-    prisma.outboundMessage.create({ data: { tenantId, patientId, channel: MessageChannel.WHATSAPP, templateKey: "appointment_reminder_whatsapp", toPhone: "+201055512345", body: "synthetic", variablesJson: { time: "10:00" }, ...extra } });
+    prisma.outboundMessage.create({ data: { tenantId, patientId, appointmentId, channel: MessageChannel.WHATSAPP, templateKey: "appointment_reminder_whatsapp", toPhone: "+201055512345", body: "synthetic", variablesJson: { name: "Hub", time: "10:00" }, ...extra } });
 
   before(async () => {
     await prisma.$connect();
@@ -78,6 +79,9 @@ describe("ADR-101 Clinic migration onto the communication hub", () => {
     tenantId = (await prisma.tenant.create({ data: { name: `ADR101 ${stamp}`, deploymentCell: base.tenant.deploymentCell, marketId: base.tenant.marketId } })).id;
     otherTenant = (await prisma.tenant.create({ data: { name: `ADR101 B ${stamp}`, deploymentCell: base.tenant.deploymentCell, marketId: base.tenant.marketId } })).id;
     patientId = (await prisma.patient.create({ data: { tenantId, mrn: `ADR101-${stamp}`, firstNameEn: "Hub", lastNameEn: "Synthetic", gender: "F", phone: "+201055512345" } })).id;
+    const clinicId = (await prisma.clinic.create({ data: { tenantId, nameEn: "Synthetic Heliopolis Clinic", nameAr: "عيادة مصر الجديدة التجريبية", addressEn: "x", addressAr: "ا", country: "EG", city: "Cairo", locationUrl: "https://maps.example/x", timezone: "Africa/Cairo", phone: `2019${stamp % 10000000}`, email: `adr101.${stamp}@example.com`, licenseNumber: `EG-ADR101-${stamp}`, defaultCurrency: "EGP" } })).id;
+    const doc = await prisma.user.create({ data: { tenantId, email: `adr101-doc-${stamp}@example.test`, passwordHash: "x", displayName: "Dr Synthetic Hub", role: "PHYSICIAN", profession: "PHYSICIAN" } });
+    appointmentId = (await prisma.appointment.create({ data: { tenantId, clinicId, patientId, clinicianId: doc.id, startsAt: new Date("2027-03-04T08:30:00.000Z"), endsAt: new Date("2027-03-04T09:00:00.000Z"), status: "CONFIRMED" } as never })).id;
   });
   beforeEach(async () => {
     // other suites leave due rows in the private DB: park them so each worker pass only sees this test's rows
@@ -88,7 +92,7 @@ describe("ADR-101 Clinic migration onto the communication hub", () => {
   });
   after(async () => {
     for (const t of [tenantId, otherTenant]) {
-      for (const m of ["commsOutbox", "outboundMessage", "messagingConsent", "outboxEvent", "auditLog"] as const) await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: t } }).catch(() => undefined);
+      for (const m of ["commsOutbox", "outboundMessage", "messagingConsent", "outboxEvent", "auditLog", "appointment", "patient", "user", "clinic"] as const) await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: t } }).catch(() => undefined);
       await prisma.tenant.delete({ where: { id: t } }).catch(() => undefined);
     }
     await prisma.$disconnect();
@@ -101,10 +105,30 @@ describe("ADR-101 Clinic migration onto the communication hub", () => {
     assert.equal(e164("+201055512345"), "+201055512345");
     assert.equal(e164("00201055512345"), "+201055512345");
     assert.equal(e164("01055512345"), null, "a local number is never guessed");
-    const r = requestForOutbound({ id: "om1", tenantId: "t1", patientId: "p1", channel: "WHATSAPP", templateKey: "recall_birthday", variablesJson: { name: "x", obj: { a: 1 } }, toPhone: "+201055512345" })!;
-    assert.deepEqual([r.purpose, r.templateKey, r.consent.basis, r.idempotencyKey, r.recipient.kind], ["RECALL_REMINDER", "clinic.recall_birthday", "OPTED_IN", "clinic.om.om1", "PATIENT"]);
-    assert.ok(!("body" in r) && !("obj" in (r.variables ?? {})));
-    assert.equal(requestForOutbound({ id: "om2", tenantId: "t1", patientId: null, channel: "WHATSAPP", templateKey: "appointment_confirm", variablesJson: null, toPhone: "01055512345" }), null);
+    // contracts 1.33.0: one key per purpose, no channel suffix; catalogue variables only; ids only in deepLink
+    const built = requestForOutbound({ id: "om1", tenantId: "t1", patientId: "p1", channel: "WHATSAPP", templateKey: "recall_birthday", toPhone: "+201055512345" }, { variables: { org: "Synthetic Clinic" } })!;
+    assert.ok(built.ok);
+    const r = built.req;
+    assert.deepEqual([r.purpose, r.templateKey, r.consent.basis, r.idempotencyKey, r.recipient.kind], ["RECALL_REMINDER", "clinic.recall_reminder", "OPTED_IN", "clinic.om.om1", "PATIENT"]);
+    assert.ok(!("body" in r));
+    const rem = requestForOutbound({ id: "om3", tenantId: "t1", patientId: "p1", channel: "SMS", templateKey: "appointment_reminder_whatsapp", toPhone: "+201055512345", appointmentId: "apt9" }, { variables: { org: "C", date: "4 March 2027", time: "10:30" } })!;
+    assert.ok(rem.ok && rem.req.templateKey === "clinic.appointment_reminder" && rem.req.deepLink?.ref === "apt9", "the SMS and WhatsApp rows use the same key; the id is only in deepLink");
+    assert.deepEqual(requestForOutbound({ id: "om4", tenantId: "t1", patientId: "p1", channel: "WHATSAPP", templateKey: "appointment_reminder_whatsapp", toPhone: "+201055512345" }, { variables: { org: "C" } }), { ok: false, code: "TEMPLATE_VARIABLE_MISSING", paths: ["/variables/date", "/variables/time"] });
+    assert.deepEqual(requestForOutbound({ id: "om5", tenantId: "t1", patientId: "p1", channel: "WHATSAPP", templateKey: "recall_birthday", toPhone: "+201055512345" }, { variables: { org: "C", name: "Patient" } }), { ok: false, code: "TEMPLATE_VARIABLE_NOT_ALLOWED", paths: ["/variables/name"] });
+    assert.equal(requestForOutbound({ id: "om2", tenantId: "t1", patientId: null, channel: "WHATSAPP", templateKey: "appointment_confirm", toPhone: "01055512345" }, { variables: { org: "C", date: "d", time: "t" } }), null);
+  });
+
+  it("domain variables: org (clinic name, by locale), clinician, date and time in the clinic timezone; legacy row variables (patient name) never sent", async () => {
+    const hub = service(true, fakeHub().http);
+    const row = await msg();
+    const en = await hub.variablesFor({ ...row, appointmentId }, "en");
+    assert.deepEqual(en, { org: "Synthetic Heliopolis Clinic", clinician: "Dr Synthetic Hub", date: "4 March 2027", time: "10:30" });
+    const ar = await hub.variablesFor({ ...row, appointmentId }, "ar");
+    assert.equal(ar.org, "عيادة مصر الجديدة التجريبية");
+    const built = await hub.buildRequest(row);
+    assert.ok(built?.ok);
+    assert.ok(!Object.values(built.req.variables ?? {}).includes("Hub") && !("name" in (built.req.variables ?? {})), "the legacy row's patient name is never sent");
+    assert.equal(built.req.templateKey, "clinic.appointment_reminder");
   });
 
   it("flag OFF (or no hub configuration): legacy sends, the hub is never called, nothing queued", async () => {
@@ -164,7 +188,25 @@ describe("ADR-101 Clinic migration onto the communication hub", () => {
     assert.deepEqual([after.state, after.communicationId], ["SENT", "cm_1"]);
     assert.equal(hubFake.calls.length, 1, "sent exactly once");
     assert.equal(hubFake.calls[0]!.headers["Idempotency-Key"], `clinic.om.${m.id}`);
+    assert.equal(hubFake.calls[0]!.body.templateKey, "clinic.appointment_reminder");
+    assert.deepEqual(Object.keys(hubFake.calls[0]!.body.variables as object).sort(), ["clinician", "date", "org", "time"]);
+    assert.deepEqual(hubFake.calls[0]!.body.deepLink, { kind: "APPOINTMENT", ref: appointmentId });
     assert.equal(hubFake.calls[0]!.body.dryRun, undefined);
+  });
+
+  it("PRIMARY: a row the hub would refuse (reminder without an appointment) fails locally with the hub's code; nothing queued, legacy not called", async () => {
+    await prisma.tenant.update({ where: { id: tenantId }, data: { commsHubMode: "PRIMARY" } });
+    const hubFake = fakeHub();
+    const hub = service(true, hubFake.http);
+    const m = await msg({ appointmentId: null });
+    const { w, legacy } = worker(hub);
+    await w.processBatch();
+    const row = await prisma.outboundMessage.findUniqueOrThrow({ where: { id: m.id } });
+    assert.deepEqual([row.status, row.failureClass], ["FAILED", "TEMPLATE"]);
+    assert.match(row.error ?? "", /^TEMPLATE_VARIABLE_MISSING \/variables\/date,\/variables\/time$/);
+    assert.equal(legacy.whatsapp, 0);
+    assert.equal(await prisma.commsOutbox.count({ where: { tenantId } }), 0);
+    assert.equal(hubFake.calls.length, 0);
   });
 
   it("PRIMARY keeps the Clinic's consent rule: a marketing recall without opt-in is refused before anything is queued", async () => {
