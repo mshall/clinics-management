@@ -58,7 +58,7 @@ import { EntitlementsService } from "../entitlements/entitlements.service";
 import { assertTelehealthBookable } from "../telehealth/telehealth-availability";
 import { telehealthBlock } from "../telehealth/telehealth-events";
 import { ensureTelehealthSession, syncTelehealthWithAppointment } from "../telehealth/telehealth-sync";
-import { writeMessagingConsent } from "../patients/messaging-consent-write";
+import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
 
 export type MarketplaceBookingBody = {
   clinicId: string;

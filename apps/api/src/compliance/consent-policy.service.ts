@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { MessageChannel } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { CONSENT_SCOPE_ALL, publishConsentChange } from "./consent-events";
+import { CONSENT_SCOPE_ALL, publishConsentChange } from "./consent-events.service";
 import {
   CONSENT_ERROR_MESSAGES,
   CONSENT_PURPOSE_AI,

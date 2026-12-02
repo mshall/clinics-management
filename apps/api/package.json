@@ -73,7 +73,7 @@
     "@kiorex/engines": "file:../../vendor/kiorex-engines-0.9.0.tgz"
   },
   "devDependencies": {
-    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.29.0.tgz",
+    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.31.0.tgz",
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.16",
     "@types/archiver": "^8.0.0",

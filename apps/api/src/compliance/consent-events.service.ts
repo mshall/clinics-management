@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, RecordShareScope } from "@prisma/client";
 import { assertNoPii } from "@kiorex/patient-identity";
-import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event-types";
+import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event.types";
 
 /**
  * G-P0-02: every consent change in the Clinic is published to Kiorex as `PatientConsentGranted` / `PatientConsentRevoked`
