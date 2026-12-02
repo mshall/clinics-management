@@ -12,7 +12,14 @@ import {
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPut } from "@/lib/http";
-import type { NavTabAccessMode } from "@/lib/nav-tab-access-policy";
+import type { NavTabAccessLevel } from "@/lib/nav-tab-access-policy";
+import {
+  accessModesPayload,
+  grantFingerprint,
+  seedAccessLevels,
+  type AccessLevelChoice,
+  type UserNavTabGrantView,
+} from "@/lib/access-level-draft";
 import type { NavItemKey } from "@/lib/nav-policy";
 import {
   canCustomizeOrgRoleNavTabs,
@@ -99,7 +106,7 @@ export function OrgUserPermissionsEditor({
   const organizationTabSet = useMemo(() => organizationNavKeySet(), []);
 
   const [userDraft, setUserDraft] = useState<Set<NavItemKey>>(() => new Set());
-  const [tabAccessModesDraft, setTabAccessModesDraft] = useState<Record<string, NavTabAccessMode>>({});
+  const [tabLevelsDraft, setTabLevelsDraft] = useState<Record<string, AccessLevelChoice>>({});
   const [userErr, setUserErr] = useState<string | null>(null);
   const [moneyDraft, setMoneyDraft] = useState<MoneyVisibilityOverrides>({
     operations: "ROLE_DEFAULT",
@@ -132,11 +139,7 @@ export function OrgUserPermissionsEditor({
   const userGrantQ = useQuery({
     queryKey: ["user-nav-tabs", userId],
     queryFn: () =>
-      apiGet<{
-        tabKeys: string[] | null;
-        tabAccessModes?: Record<string, NavTabAccessMode> | null;
-        roleTabKeys?: string[];
-      }>(`/api/v1/user-nav-tabs/${userId}`),
+      apiGet<UserNavTabGrantView & { roleTabKeys?: string[] }>(`/api/v1/user-nav-tabs/${userId}`),
     enabled: Boolean(userId),
   });
 
@@ -264,7 +267,7 @@ export function OrgUserPermissionsEditor({
     return roleNavKeysForRole(effectiveRoleForNav, roleTabs);
   }, [canCustomizeRoles, effectiveRoleForNav, effectiveRoleGrantQ.data?.tabKeys, userGrantQ.data?.roleTabKeys]);
 
-  const userGrantFingerprint = userGrantQ.data ? JSON.stringify(userGrantQ.data.tabKeys ?? null) : "";
+  const userGrantFingerprint = grantFingerprint(userGrantQ.data);
 
   useSyncOnChange([userId, userRole, userGrantFingerprint, userGrantQ.isSuccess, userGrantQ.data?.tabKeys, canCustomizeRoles, userRoleGrantQ.isSuccess, userRoleGrantQ.data?.tabKeys, organizationTabSet, rolePreviewActive], () => {
     if (!userId) {
@@ -286,7 +289,10 @@ export function OrgUserPermissionsEditor({
       : roleNavKeysForRole(userRole, userGrantQ.data?.roleTabKeys);
     const raw = userGrantQ.data?.tabKeys;
     if (raw == null || raw.length === 0) {
-      setUserDraft(new Set(roleEffective));
+      const roleDraftKeys = new Set(roleEffective);
+      setUserDraft(roleDraftKeys);
+      // Role defaults: show "Not set" for every tab, never a pretend level (and never the previous user's).
+      setTabLevelsDraft(seedAccessLevels(userGrantQ.data, roleDraftKeys));
       return;
     }
     const next = new Set<NavItemKey>();
@@ -295,7 +301,7 @@ export function OrgUserPermissionsEditor({
     }
     next.add("profile");
     setUserDraft(next);
-    setTabAccessModesDraft(userGrantQ.data?.tabAccessModes ?? {});
+    setTabLevelsDraft(seedAccessLevels(userGrantQ.data, next));
   });
 
   const saveMoneyMut = useMutation({
@@ -324,7 +330,7 @@ export function OrgUserPermissionsEditor({
     mutationFn: (payload: {
       tabKeys: string[];
       hrClinicId?: string;
-      tabAccessModes?: Record<string, NavTabAccessMode>;
+      tabAccessModes?: Record<string, string>;
     }) => apiPut<{ tabKeys: string[] | null }>(`/api/v1/user-nav-tabs/${userId}`, payload),
     onSuccess: async () => {
       setUserErr(null);
@@ -437,7 +443,7 @@ export function OrgUserPermissionsEditor({
     });
   };
 
-  const saveUserNavTabs = (tabKeys: string[]) => {
+  const saveUserNavTabs = (tabKeys: string[], opts?: { roleDefaults?: boolean }) => {
     const sorted = [...tabKeys].sort((a, b) => a.localeCompare(b));
     if (
       sorted.includes("hr") &&
@@ -451,12 +457,21 @@ export function OrgUserPermissionsEditor({
       return;
     }
     setUserErr(null);
-    const tabAccessModes: Record<string, NavTabAccessMode> = {};
-    for (const k of sorted) {
-      if (k === "profile") continue;
-      tabAccessModes[k] = tabAccessModesDraft[k] ?? "write";
+    if (opts?.roleDefaults) {
+      // Back to role defaults: no per-user levels are stored.
+      saveUserMut.mutate({ tabKeys: sorted });
+      return;
     }
-    saveUserMut.mutate({ tabKeys: sorted, tabAccessModes });
+    const payload = accessModesPayload(sorted, tabLevelsDraft);
+    if (!payload.ok) {
+      setUserErr(
+        t("admin.accessLevelMissing", "Choose an access level for: {{tabs}}", {
+          tabs: payload.missing.map((k) => t(NAV_TAB_I18N[k as NavItemKey] ?? k)).join(", "),
+        }),
+      );
+      return;
+    }
+    saveUserMut.mutate({ tabKeys: sorted, tabAccessModes: payload.tabAccessModes });
   };
 
   const toggleUser = (key: NavItemKey) => {
@@ -495,10 +510,10 @@ export function OrgUserPermissionsEditor({
       if (removing) n.delete(key);
       else n.add(key);
       n.add("profile");
-      setTabAccessModesDraft((modes) => {
-        const next = { ...modes };
+      setTabLevelsDraft((levels) => {
+        const next = { ...levels };
         if (removing) delete next[key];
-        else next[key] = modes[key] ?? "write";
+        else next[key] = levels[key] ?? "unset";
         return next;
       });
       return n;
@@ -640,16 +655,30 @@ export function OrgUserPermissionsEditor({
                 <span>{t(NAV_TAB_I18N[key])}</span>
                 <select
                   className={nativeSelectClassName}
-                  value={tabAccessModesDraft[key] ?? "write"}
-                  onChange={(e) =>
-                    setTabAccessModesDraft((prev) => ({
-                      ...prev,
-                      [key]: e.target.value === "read" ? "read" : "write",
-                    }))
-                  }
+                  data-testid={`access-level-${key}`}
+                  aria-label={t("admin.accessLevelFor", "Access level for {{tab}}", { tab: t(NAV_TAB_I18N[key]) })}
+                  value={tabLevelsDraft[key] ?? "unset"}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "none") {
+                      toggleUser(key);
+                      return;
+                    }
+                    if (v === "full" || v === "edit" || v === "view") {
+                      const level: NavTabAccessLevel = v;
+                      setTabLevelsDraft((prev) => ({ ...prev, [key]: level }));
+                    }
+                  }}
                 >
-                  <option value="write">{t("admin.navTabAccessWrite", "Full access (view and edit)")}</option>
-                  <option value="read">{t("admin.navTabAccessRead", "View only")}</option>
+                  {(tabLevelsDraft[key] ?? "unset") === "unset" ? (
+                    <option value="unset" disabled>
+                      {t("admin.accessLevelNotSet", "Not set (role default)")}
+                    </option>
+                  ) : null}
+                  <option value="full">{t("admin.accessLevelFull", "Full Access (View, Edit & Delete)")}</option>
+                  <option value="edit">{t("admin.accessLevelEdit", "Edit Access (View & Edit only)")}</option>
+                  <option value="view">{t("admin.accessLevelView", "View Access (View only)")}</option>
+                  <option value="none">{t("admin.accessLevelNone", "No access")}</option>
                 </select>
               </div>
             ))}
@@ -677,7 +706,9 @@ export function OrgUserPermissionsEditor({
           variant="outline"
           disabled={!userId || saveUserMut.isPending || userGrantQ.isPending}
           onClick={() =>
-            saveUserNavTabs(fullRoleTabKeysSorted(effectiveRoleForNav, effectiveRoleGrantQ.data?.tabKeys))
+            saveUserNavTabs(fullRoleTabKeysSorted(effectiveRoleForNav, effectiveRoleGrantQ.data?.tabKeys), {
+              roleDefaults: true,
+            })
           }
         >
           {t("admin.navTabsReset", "Use role defaults")}

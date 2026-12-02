@@ -64,6 +64,15 @@ export class AppointmentsController {
     );
   }
 
+  private async assertDelete(user: JwtUser): Promise<void> {
+    await this.navTabAccess.assertDeleteTab(
+      user,
+      "appointments",
+      APPOINTMENTS_MUTATE_ROLES,
+      "Your access level for appointments does not include delete",
+    );
+  }
+
   @Get()
   @ApiOperation({ summary: "List appointments" })
   @ApiOkResponse({ description: "{ items, total, page, pageSize, totalPages }" })
@@ -161,7 +170,7 @@ export class AppointmentsController {
   @ApiOperation({ summary: "Delete appointment (group admin, supervisor, call center)" })
   @ApiOkResponse({ description: "{ ok: true, id }" })
   async remove(@CurrentUser() user: JwtUser, @Param("id") id: string) {
-    await this.assertMutate(user);
+    await this.assertDelete(user);
     return this.appointments.delete(requireTenantId(user), id, user);
   }
 }

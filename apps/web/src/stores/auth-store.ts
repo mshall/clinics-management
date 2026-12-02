@@ -23,7 +23,7 @@ export interface AuthUser {
   navTabKeys?: string[] | null;
   /** Organization override for this user's role; undefined/null = platform role defaults */
   roleNavTabKeys?: string[] | null;
-  navTabAccessModes?: Record<string, "read" | "write"> | null;
+  navTabAccessModes?: Record<string, "read" | "edit" | "write"> | null;
   /** Clinic-scoped privileges mirrored from template employees */
   employeePrivilegeGrants?: import("@/lib/employee-manage-policy").EmployeePrivilegeGrantSummary[];
   /** Legacy email gate: data explorer on Admin, not platform routes */

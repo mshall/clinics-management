@@ -74,11 +74,11 @@ export class AuthUserDto {
   roleNavTabKeys?: string[] | null;
 
   @ApiPropertyOptional({
-    description: "Per-tab read or write access from user nav grant",
+    description: "Per-tab access from the user nav grant: read (view), edit (view & edit, no delete), write (full)",
     type: "object",
-    additionalProperties: { type: "string", enum: ["read", "write"] },
+    additionalProperties: { type: "string", enum: ["read", "edit", "write"] },
   })
-  navTabAccessModes?: Record<string, "read" | "write">;
+  navTabAccessModes?: Record<string, "read" | "edit" | "write">;
 
   @ApiPropertyOptional({
     type: String,

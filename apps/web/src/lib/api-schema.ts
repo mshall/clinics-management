@@ -51,7 +51,7 @@ export type LoginResponseDto = components["schemas"]["LoginResponseDto"];
 export type AuthUserDto = components["schemas"]["AuthUserDto"] & {
   navTabKeys?: string[] | null;
   roleNavTabKeys?: string[] | null;
-  navTabAccessModes?: Record<string, "read" | "write"> | null;
+  navTabAccessModes?: Record<string, "read" | "edit" | "write"> | null;
   platformSuperAdmin?: boolean;
   hasAvatar?: boolean;
   mfaEnabled?: boolean;

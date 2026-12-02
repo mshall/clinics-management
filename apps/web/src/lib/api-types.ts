@@ -555,6 +555,12 @@ export interface InvoiceListItemDto {
   createdAt: string;
 }
 
+export interface AdminAuditFieldChangeDto {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
 export interface AdminAuditLogItemDto {
   id: string;
   action: string;
@@ -563,11 +569,27 @@ export interface AdminAuditLogItemDto {
   patientId: string | null;
   patientMrn: string | null;
   clinicId: string | null;
+  clinicNameEn?: string | null;
+  clinicNameAr?: string | null;
   createdAt: string;
+  actorId?: string | null;
   actorDisplayName: string | null;
   actorEmail: string | null;
   actorRole?: string | null;
+  /** SUCCESS, or DENIED when the API refused the action (403). */
+  outcome?: "SUCCESS" | "DENIED" | "FAILED";
+  /** Field-level changes from the masked metadata (clinical and secret values are hidden server-side). */
+  changes?: AdminAuditFieldChangeDto[];
+  client?: { userAgent: string | null; ipHash: string | null } | null;
+  /** Masked metadata (secrets and clinical free text replaced server-side). */
   metadata: Record<string, unknown> | null;
+}
+
+export interface AdminAuditActorDto {
+  id: string;
+  displayName: string;
+  email: string;
+  role: string;
 }
 
 export interface IntegrationFailureResolutionDto {

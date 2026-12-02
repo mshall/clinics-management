@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FileText, Lock } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -61,6 +61,7 @@ import {
   canEditOperationStage1,
   canEditOperationStage2,
 } from "@/lib/operation-stage-policy";
+import { canDeleteOperation } from "@/lib/operation-delete-policy";
 import { OperationWizardSteps, type OperationWizardStage } from "@/features/operations/operation-wizard-steps";
 import { OperationDuplicateDialog } from "@/features/operations/operation-duplicate-dialog";
 import {
@@ -186,6 +187,12 @@ export function OperationsPage() {
   const showMoneyColumns = showOperationMoneyColumns(authUser?.role, moneyOverrides);
   const canAdminEditCompleted = canAdminEditCompletedOperation(authUser?.role);
   const canInvoice = canGenerateInvoice(authUser?.role);
+  const canDeleteOps = canDeleteOperation(
+    authUser?.role,
+    authUser?.navTabKeys,
+    authUser?.navTabAccessModes,
+    authUser?.additionalRoles,
+  );
   const isPhysician = authUser?.role === "physician";
 
   const initialRange = useMemo(() => defaultMonthRange(), []);
@@ -420,6 +427,7 @@ export function OperationsPage() {
   const [completeFormErr, setCompleteFormErr] = useState<string | null>(null);
   const [completePromptOp, setCompletePromptOp] = useState<OperationDto | null>(null);
   const [cancelConfirmOp, setCancelConfirmOp] = useState<OperationDto | null>(null);
+  const [deleteConfirmOp, setDeleteConfirmOp] = useState<OperationDto | null>(null);
   const [editCompleteConfirmOpen, setEditCompleteConfirmOpen] = useState(false);
   const [editInvoiceOpen, setEditInvoiceOpen] = useState(false);
   const [invoiceOperation, setInvoiceOperation] = useState<OperationDto | null>(null);
@@ -584,6 +592,16 @@ export function OperationsPage() {
             : t("encounters.docsUploaded", "{{count}} documents uploaded.", { count: variables.files.length }),
       );
       invalidateEditOperation();
+    },
+    onError: (e: unknown) => toast.error(apiErrorMessage(e)),
+  });
+
+  const deleteOperationMut = useMutation({
+    mutationFn: (id: string) => apiDelete<{ ok: true; id: string }>(`/api/v1/operations/${id}`),
+    onSuccess: async () => {
+      setDeleteConfirmOp(null);
+      toast.success(t("operations.deletedToast", "Operation deleted."));
+      await qc.invalidateQueries({ queryKey: ["operations"] });
     },
     onError: (e: unknown) => toast.error(apiErrorMessage(e)),
   });
@@ -1520,6 +1538,32 @@ export function OperationsPage() {
             ? operationSummaryDetails(
                 completePromptOp,
                 completePromptOp.feeCurrency ?? resolveClinicCurrency(completePromptOp.clinicId),
+              )
+            : null
+        }
+      />
+
+      <ConfirmDialog
+        open={deleteConfirmOp != null}
+        onOpenChange={(open) => !deleteOperationMut.isPending && !open && setDeleteConfirmOp(null)}
+        title={t("operations.confirmDeleteTitle", "Delete this operation?")}
+        description={t(
+          "operations.confirmDeleteBody",
+          "The operation and its documents will be removed. Posted revenue for it is voided; invoices are kept. This is recorded in the audit log and cannot be undone.",
+        )}
+        confirmLabel={t("operations.delete", "Delete")}
+        cancelLabel={t("common.back", "Go back")}
+        pending={deleteOperationMut.isPending}
+        variant="destructive"
+        onConfirm={() => {
+          if (!deleteConfirmOp) return;
+          deleteOperationMut.mutate(deleteConfirmOp.id);
+        }}
+        details={
+          deleteConfirmOp
+            ? operationSummaryDetails(
+                deleteConfirmOp,
+                deleteConfirmOp.feeCurrency ?? resolveClinicCurrency(deleteConfirmOp.clinicId),
               )
             : null
         }
@@ -2824,9 +2868,25 @@ export function OperationsPage() {
                                   </Button>
                                 ) : null}
                               </div>
-                            ) : (
+                            ) : !canDeleteOps ? (
                               <span className="text-xs text-muted-foreground">—</span>
-                            )}
+                            ) : null}
+                            {canDeleteOps ? (
+                              <div className="mt-1 flex justify-end">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-destructive hover:text-destructive"
+                                  data-testid="operation-delete"
+                                  disabled={deleteOperationMut.isPending}
+                                  onClick={() => setDeleteConfirmOp(o)}
+                                >
+                                  <Trash2 className="me-1 h-3.5 w-3.5" />
+                                  {t("operations.delete", "Delete")}
+                                </Button>
+                              </div>
+                            ) : null}
                           </td>
                         </tr>
                       );

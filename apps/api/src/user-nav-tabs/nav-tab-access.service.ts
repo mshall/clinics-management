@@ -4,7 +4,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { hasAnyRoleInSet } from "../common/effective-roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseStoredNavTabKeys } from "./nav-tab-keys";
-import { parseTabAccessModes, tabAccessModeForTab } from "./nav-tab-access-modes";
+import { modeAllowsDelete, parseTabAccessModes, tabAccessModeForTab } from "./nav-tab-access-modes";
 import { TenantRoleNavTabsService } from "./tenant-role-nav-tabs.service";
 
 @Injectable()
@@ -54,6 +54,21 @@ export class NavTabAccessService {
     const userKeys = grant ? parseStoredNavTabKeys(grant.tabKeys) : null;
     if (!userKeys?.includes(tab)) return false;
     return true;
+  }
+
+  /**
+   * Delete needs Full Access on the tab (View and Edit levels never delete) on top of the mutate rules.
+   * The caller still applies its own role rule for who may delete that record type.
+   */
+  async canDeleteTab(user: JwtUser, tab: string, mutateRoles: ReadonlySet<UserRole>): Promise<boolean> {
+    if (!modeAllowsDelete(await this.modeForTabResolved(user, tab))) return false;
+    return this.canMutateTab(user, tab, mutateRoles);
+  }
+
+  async assertDeleteTab(user: JwtUser, tab: string, mutateRoles: ReadonlySet<UserRole>, message: string): Promise<void> {
+    if (!(await this.canDeleteTab(user, tab, mutateRoles))) {
+      throw new ForbiddenException(message);
+    }
   }
 
   async assertViewTab(user: JwtUser, tab: string, viewRoles: ReadonlySet<UserRole>, message: string): Promise<void> {

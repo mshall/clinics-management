@@ -47,6 +47,7 @@ import {
 } from "./dto/operation-clinical.dto";
 import { UpdateOperationDto } from "./dto/update-operation.dto";
 import { assertCanCompleteOperation } from "./operation-complete-roles";
+import { OPERATION_DELETE_ROLES, assertCanDeleteOperation } from "./operation-delete-roles";
 import {
   OPERATION_INITIATE_ROLES,
   OPERATION_STAGE2_ROLES,
@@ -148,6 +149,17 @@ export class OperationsController {
       "operations",
       OPERATIONS_STATUS_ROLES,
       "You do not have permission to update operation status",
+    );
+  }
+
+  /** Delete needs a delete role, the Operations tab, and Full Access (not Edit or View) on that tab. */
+  private async assertDeleteAccess(user: JwtUser): Promise<void> {
+    assertCanDeleteOperation(user);
+    await this.navTabAccess.assertDeleteTab(
+      user,
+      "operations",
+      OPERATION_DELETE_ROLES,
+      "Your access level for operations does not include delete",
     );
   }
 
@@ -326,6 +338,16 @@ export class OperationsController {
     return this.operations.uploadDocument(requireTenantId(user), id, kind, description, file, user, {
       replaceDocumentId,
     });
+  }
+
+  @Delete(":id")
+  @ApiOperation({
+    summary: "Delete an operation (group admin or group supervisor, own clinic scope, Full Access level; audited)",
+  })
+  @ApiOkResponse({ description: "{ ok: true, id }" })
+  async remove(@CurrentUser() user: JwtUser, @Param("id") id: string): Promise<{ ok: true; id: string }> {
+    await this.assertDeleteAccess(user);
+    return this.operations.delete(requireTenantId(user), id, user);
   }
 
   @Delete(":id/documents/:docId")

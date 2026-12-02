@@ -19,10 +19,12 @@ export class SetUserNavTabsDto {
   hrClinicId?: string;
 
   @ApiPropertyOptional({
-    description: "Per-tab access: read (view only) or write (full CRUD). Omitted tabs default to write.",
-    example: { operations: "read", expenses: "write" },
+    description:
+      "Per-tab access level: view (View only), edit (View & Edit, no delete) or full (View, Edit & Delete). " +
+      "The stored tokens read / edit / write are accepted too. Omitted tabs default to full.",
+    example: { operations: "view", expenses: "edit", patients: "full" },
   })
   @IsOptional()
   @IsObject()
-  tabAccessModes?: Record<string, "read" | "write">;
+  tabAccessModes?: Record<string, string>;
 }

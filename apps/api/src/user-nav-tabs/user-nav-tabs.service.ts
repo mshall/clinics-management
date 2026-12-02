@@ -5,7 +5,13 @@ import { loadResolvedEmployeePrivilegeGrants } from "../common/employee-privileg
 import { PrismaService } from "../prisma/prisma.service";
 import { UserClinicPrivilegeGrantsService } from "../user-clinic-privilege-grants/user-clinic-privilege-grants.service";
 import { isFullRoleNav, sanitizeUserNavTabGrant } from "./nav-tab-keys";
-import { parseTabAccessModes, sanitizeTabAccessModes } from "./nav-tab-access-modes";
+import {
+  parseTabAccessModes,
+  sanitizeTabAccessModes,
+  tabAccessLevelsForGrant,
+  type NavTabAccessLevel,
+  type NavTabAccessMode,
+} from "./nav-tab-access-modes";
 import {
   assertClinicAdminCanManageUserNavTabs,
   loadNavTabTargetUser,
@@ -45,7 +51,9 @@ export class UserNavTabsService {
     actor: JwtUser,
   ): Promise<{
     tabKeys: string[] | null;
-    tabAccessModes: Record<string, "read" | "write"> | null;
+    tabAccessModes: Record<string, NavTabAccessMode> | null;
+    tabAccessLevels: Record<string, NavTabAccessLevel> | null;
+    accessSource: "user" | "role";
     roleTabKeys: string[];
   }> {
     await this.assertCanManageAsync(actor, tenantId, targetUserId);
@@ -54,11 +62,18 @@ export class UserNavTabsService {
     const row = await this.prisma.userNavTabGrant.findUnique({
       where: { tenantId_userId: { tenantId, userId: targetUserId } },
     });
-    if (!row) return { tabKeys: null, tabAccessModes: null, roleTabKeys };
+    if (!row) return { tabKeys: null, tabAccessModes: null, tabAccessLevels: null, accessSource: "role", roleTabKeys };
     const arr = Array.isArray(row.tabKeys) ? (row.tabKeys as unknown[]).map((x) => String(x)) : [];
     const modes = parseTabAccessModes(row.tabAccessModes);
     const modesOrNull = Object.keys(modes).length ? modes : null;
-    return { tabKeys: arr.length ? arr : null, tabAccessModes: modesOrNull, roleTabKeys };
+    const tabKeys = arr.length ? arr : null;
+    return {
+      tabKeys,
+      tabAccessModes: modesOrNull,
+      tabAccessLevels: tabAccessLevelsForGrant(tabKeys, modesOrNull),
+      accessSource: tabKeys ? "user" : "role",
+      roleTabKeys,
+    };
   }
 
   async setForUser(
@@ -67,8 +82,12 @@ export class UserNavTabsService {
     tabKeys: string[],
     actor: JwtUser,
     hrClinicId?: string,
-    tabAccessModes?: Record<string, "read" | "write"> | null,
-  ): Promise<{ tabKeys: string[] | null; tabAccessModes: Record<string, "read" | "write"> | null }> {
+    tabAccessModes?: Record<string, string> | null,
+  ): Promise<{
+    tabKeys: string[] | null;
+    tabAccessModes: Record<string, NavTabAccessMode> | null;
+    tabAccessLevels: Record<string, NavTabAccessLevel> | null;
+  }> {
     const target = await loadNavTabTargetUser(this.prisma, tenantId, targetUserId);
     await this.assertCanManageAsync(actor, tenantId, targetUserId);
 
@@ -80,32 +99,82 @@ export class UserNavTabsService {
     });
     const sanitizedModes = sanitizeTabAccessModes(sanitized, tabAccessModes ?? undefined);
 
+    const previous = await this.prisma.userNavTabGrant.findUnique({
+      where: { tenantId_userId: { tenantId, userId: targetUserId } },
+    });
+    const prevKeys = previous && Array.isArray(previous.tabKeys) ? (previous.tabKeys as unknown[]).map(String) : null;
+    const before = {
+      source: prevKeys?.length ? "user" : "role",
+      tabKeys: prevKeys?.length ? prevKeys : null,
+      accessLevels: tabAccessLevelsForGrant(prevKeys?.length ? prevKeys : null, previous ? parseTabAccessModes(previous.tabAccessModes) : null),
+    };
+
     if (isFullRoleNav(target.role, sanitized, roleBase) && sanitizedModes == null) {
-      await this.prisma.userNavTabGrant.deleteMany({ where: { tenantId, userId: targetUserId } });
-      return { tabKeys: null, tabAccessModes: null };
+      await this.prisma.$transaction(async (tx) => {
+        await tx.userNavTabGrant.deleteMany({ where: { tenantId, userId: targetUserId } });
+        await this.writeAccessAudit(tx, tenantId, actor, target, before, { source: "role", tabKeys: null, accessLevels: null });
+      });
+      return { tabKeys: null, tabAccessModes: null, tabAccessLevels: null };
     }
 
     const modesData =
       sanitizedModes === null ? Prisma.DbNull : (sanitizedModes as Prisma.InputJsonValue);
-    await this.prisma.userNavTabGrant.upsert({
-      where: { tenantId_userId: { tenantId, userId: targetUserId } },
-      create: {
-        tenantId,
-        userId: targetUserId,
+    const modesOut = sanitizedModes ? parseTabAccessModes(sanitizedModes) : null;
+    const levelsOut = tabAccessLevelsForGrant(sanitized, modesOut);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userNavTabGrant.upsert({
+        where: { tenantId_userId: { tenantId, userId: targetUserId } },
+        create: {
+          tenantId,
+          userId: targetUserId,
+          tabKeys: sanitized,
+          tabAccessModes: modesData,
+          updatedByUserId: actor.userId,
+        },
+        update: {
+          tabKeys: sanitized,
+          tabAccessModes: modesData,
+          updatedByUserId: actor.userId,
+        },
+      });
+      await this.writeAccessAudit(tx, tenantId, actor, target, before, {
+        source: "user",
         tabKeys: sanitized,
-        tabAccessModes: modesData,
-        updatedByUserId: actor.userId,
-      },
-      update: {
-        tabKeys: sanitized,
-        tabAccessModes: modesData,
-        updatedByUserId: actor.userId,
-      },
+        accessLevels: levelsOut,
+      });
     });
 
     await this.ensureHrTabHasClinicAssignment(tenantId, targetUserId, target.role, actor, sanitized, hrClinicId);
-    const modesOut = sanitizedModes ? parseTabAccessModes(sanitizedModes) : null;
-    return { tabKeys: sanitized, tabAccessModes: modesOut };
+    return { tabKeys: sanitized, tabAccessModes: modesOut, tabAccessLevels: levelsOut };
+  }
+
+  /** One audit row per save, with the access before and after, in the same transaction as the change. */
+  private async writeAccessAudit(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    actor: JwtUser,
+    target: { id: string; role: UserRole },
+    before: { source: string; tabKeys: string[] | null; accessLevels: Record<string, NavTabAccessLevel> | null },
+    after: { source: string; tabKeys: string[] | null; accessLevels: Record<string, NavTabAccessLevel> | null },
+  ): Promise<void> {
+    await tx.auditLog.create({
+      data: {
+        tenantId,
+        actorId: actor.userId,
+        clinicId: null,
+        action: "USER_ACCESS_LEVELS_CHANGED",
+        resource: "UserNavTab",
+        resourceId: target.id,
+        metadata: {
+          method: "PUT",
+          path: `user-nav-tabs/${target.id}`,
+          outcome: "SUCCESS",
+          targetRole: target.role,
+          before,
+          after,
+        } as Prisma.InputJsonValue,
+      },
+    });
   }
 
   private async ensureHrTabHasClinicAssignment(

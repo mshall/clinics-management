@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ClinicDto, GroupOverviewKpisDto, PatientDto } from "@/lib/api-schema";
 import type {
   AdminAuditLogItemDto,
+  AdminAuditActorDto,
   AdminIntegrationFailureGroupDto,
   AdminIntegrationFailureItemDto,
   AdminIntegrationFailureSummaryDto,
@@ -636,15 +637,44 @@ export function useClinicRevenueBreakdownQuery(enabled = true) {
   });
 }
 
-export function useAdminAuditLogsQuery(params: { page: number; pageSize: number; q: string; enabled?: boolean }) {
+export type AdminAuditLogFilters = {
+  page: number;
+  pageSize: number;
+  q: string;
+  actorId?: string;
+  actionType?: string;
+  from?: string;
+  to?: string;
+  enabled?: boolean;
+};
+
+export function adminAuditLogsSearchParams(params: AdminAuditLogFilters): URLSearchParams {
   const q = new URLSearchParams();
   q.set("page", String(params.page));
   q.set("pageSize", String(params.pageSize));
   if (params.q.trim()) q.set("q", params.q.trim());
+  if (params.actorId?.trim()) q.set("actorId", params.actorId.trim());
+  if (params.actionType?.trim()) q.set("actionType", params.actionType.trim());
+  if (params.from?.trim()) q.set("from", params.from.trim());
+  if (params.to?.trim()) q.set("to", params.to.trim());
+  return q;
+}
+
+export function useAdminAuditLogsQuery(params: AdminAuditLogFilters) {
+  const q = adminAuditLogsSearchParams(params);
   return useQuery({
-    queryKey: ["admin", "audit-logs", params.page, params.pageSize, params.q.trim()],
+    queryKey: ["admin", "audit-logs", q.toString()],
     queryFn: () => apiGet<Paginated<AdminAuditLogItemDto>>(`/api/v1/admin/audit-logs?${q.toString()}`),
     enabled: params.enabled ?? true,
+  });
+}
+
+export function useAdminAuditActorsQuery(enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "audit-logs", "actors"],
+    queryFn: () => apiGet<AdminAuditActorDto[]>(`/api/v1/admin/audit-logs/actors`),
+    enabled,
+    staleTime: 60_000,
   });
 }
 

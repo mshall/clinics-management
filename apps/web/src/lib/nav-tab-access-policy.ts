@@ -1,7 +1,26 @@
 import type { NavItemKey } from "@/lib/nav-policy";
 import type { DemoRole } from "@/lib/roles";
 
-export type NavTabAccessMode = "read" | "write";
+/**
+ * Stored per-tab token: read = View Access, edit = Edit Access (view & edit, no delete),
+ * write = Full Access (view, edit & delete). A tab without a token is Full Access.
+ */
+export type NavTabAccessMode = "read" | "edit" | "write";
+
+/** Admin-facing level. */
+export type NavTabAccessLevel = "view" | "edit" | "full";
+
+export function accessLevelFromMode(mode: NavTabAccessMode | null | undefined): NavTabAccessLevel {
+  if (mode === "read") return "view";
+  if (mode === "edit") return "edit";
+  return "full";
+}
+
+export function modeFromAccessLevel(level: NavTabAccessLevel): NavTabAccessMode {
+  if (level === "view") return "read";
+  if (level === "edit") return "edit";
+  return "write";
+}
 
 const OPERATIONS_MUTATE_ROLES = new Set<DemoRole>([
   "group_admin",
@@ -84,7 +103,8 @@ function modeForTab(
   tab: NavItemKey,
   modes?: Record<string, NavTabAccessMode> | null,
 ): NavTabAccessMode {
-  return modes?.[tab] === "read" ? "read" : "write";
+  const m = modes?.[tab];
+  return m === "read" || m === "edit" ? m : "write";
 }
 
 function grantedWriteTab(
@@ -92,7 +112,7 @@ function grantedWriteTab(
   navTabKeys: string[] | null | undefined,
   modes?: Record<string, NavTabAccessMode> | null,
 ): boolean {
-  return Boolean(navTabKeys?.includes(tab) && modeForTab(tab, modes) === "write");
+  return Boolean(navTabKeys?.includes(tab) && modeForTab(tab, modes) !== "read");
 }
 
 /** Whether the user may create/update in a module granted via admin tab permissions. */
@@ -181,4 +201,14 @@ export function canMutateSupportNav(
   navTabAccessModes?: Record<string, NavTabAccessMode> | null,
 ): boolean {
   return canMutateNavTab("customer_support", role, navTabKeys, navTabAccessModes);
+}
+/** Delete needs Full Access on the tab (Edit and View levels never delete) plus the usual mutate rules. */
+export function canDeleteInNavTab(
+  tab: NavItemKey,
+  role: DemoRole | undefined,
+  navTabKeys: string[] | null | undefined,
+  navTabAccessModes?: Record<string, NavTabAccessMode> | null,
+): boolean {
+  if (modeForTab(tab, navTabAccessModes) !== "write") return false;
+  return canMutateNavTab(tab, role, navTabKeys, navTabAccessModes);
 }
