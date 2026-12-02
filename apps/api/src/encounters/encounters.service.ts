@@ -54,7 +54,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { FrontDeskFlowService } from "../front-desk/front-desk-flow.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { applyPrescriberGate, type ErxWarning } from "../clinical/erx-prescriber-gate";
-import { assertRxTrust, erxTrustEnforced } from "../clinical/erx-policy";
+import { assertNoControlledMedication, assertRxTrust, erxTrustEnforced } from "../clinical/erx-policy";
 import { loadSnapshotSource, supersedeOnAmend, writeSnapshot } from "../clinical/rx-snapshot";
 import { writeErxNotice } from "../clinical/erx-notices.service";
 import { ErxSigningError, getRxSigner, rxRetentionHold, signSnapshot } from "../clinical/rx-signing";
@@ -1212,6 +1212,15 @@ export class EncountersService {
     // ERX P0-2: signing a visit that carries a prescription needs a verified prescriber (setting erx.require_verified_prescriber).
     let gate: { verification: string; warnings: ErxWarning[] } = { verification: "NOT_CHECKED", warnings: [] };
     if (hasManualMeds) {
+      // E16 safety P0: a controlled medicine is never issued electronically (always on, before any other gate).
+      const [ctlMeds, ctlTenant] = await Promise.all([
+        this.prisma.encounterMedication.findMany({ where: { encounterId, tenantId }, select: { drugName: true, drugProduct: { select: { controlledSchedule: true, ingredients: { select: { ingredient: { select: { nameEn: true } } } } } } } }),
+        this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { market: { select: { clinicalConfig: true } } } }),
+      ]);
+      assertNoControlledMedication(
+        ctlMeds.map((m) => ({ drugName: m.drugName, product: m.drugProduct ? { controlledSchedule: m.drugProduct.controlledSchedule, ingredientNames: m.drugProduct.ingredients.map((i) => i.ingredient.nameEn) } : null })),
+        ctlTenant?.market?.clinicalConfig,
+      );
       gate = await applyPrescriberGate(
         { prisma: this.prisma, audit: this.audit },
         { tenantId, clinicId: enc.clinicId, encounterId, prescriberUserId: viewer.userId, actorId: viewer.userId, action: "SIGN" },

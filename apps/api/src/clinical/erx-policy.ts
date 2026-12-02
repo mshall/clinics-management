@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
+import { assessControlled } from "@kiorex/erx-core";
 import {
   SETTING_MAX_VALIDITY_DAYS, SETTING_MIN_VALIDITY_DAYS, achievedTrust, evaluateTrust, isDrugClass, isValiditySetting, parseTrustPolicy, resolveValidityDays,
   type DrugClass, type TrustDecision,
@@ -31,6 +32,9 @@ export function validateErxMarketSettings(clinicalConfig: unknown): string[] {
   const errors: string[] = [];
   if (cfg.rxValidityDays !== undefined && cfg.rxValidityDays !== null && !isValiditySetting(cfg.rxValidityDays)) {
     errors.push(`rxValidityDays must be a whole number from ${SETTING_MIN_VALIDITY_DAYS} to ${SETTING_MAX_VALIDITY_DAYS}`);
+  }
+  if (cfg.erxControlledIngredients !== undefined && cfg.erxControlledIngredients !== null && (!Array.isArray(cfg.erxControlledIngredients) || cfg.erxControlledIngredients.some((x) => typeof x !== "string"))) {
+    errors.push("erxControlledIngredients must be a list of text entries (a deny list: it can only add medicines to the block)");
   }
   if (cfg.erxTrustPolicy !== undefined && cfg.erxTrustPolicy !== null) {
     const r = parseTrustPolicy(cfg.erxTrustPolicy);
@@ -69,4 +73,32 @@ export function assertRxTrust(o: Parameters<typeof decideRxTrust>[0]): void {
   const { enforced, decision } = decideRxTrust(o);
   if (!enforced || decision.allowed) return;
   throw new ConflictException({ code: "ERX_TRUST_LEVEL_TOO_LOW", reason: decision.code, required: decision.required, achieved: decision.achieved, message: "This prescription cannot be issued: the signature trust level required by policy is not met" });
+}
+
+/**
+ * E16 safety P0: controlled medicines are never issued as an electronic prescription. Always on: no flag, no setting, no market row can lift it.
+ * A medication is controlled when its catalogue product states a controlled schedule (anything but a "not scheduled" word), or when its name or one of its
+ * ingredients contains an entry of the market pack list `clinicalConfig.erxControlledIngredients` (a deny list: it can only add to the block).
+ * Unclassified free text is not assumed controlled; the Pharmacy re-checks against its own catalogue at intake and dispense.
+ */
+export function erxControlledIngredients(clinicalConfig: unknown): string[] {
+  const cfg = clinicalConfig && typeof clinicalConfig === "object" && !Array.isArray(clinicalConfig) ? (clinicalConfig as Record<string, unknown>) : {};
+  const raw = cfg.erxControlledIngredients;
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase()).filter((x) => x.length >= 3) : [];
+}
+
+export type ControlledCheckMedication = { drugName: string; product?: { controlledSchedule?: string | null; ingredientNames?: string[] } | null };
+
+export function controlledMedicationBlockers(meds: readonly ControlledCheckMedication[], clinicalConfig: unknown): ControlledCheckMedication[] {
+  const deny = erxControlledIngredients(clinicalConfig);
+  return meds.filter((m) => {
+    if (assessControlled({ schedule: m.product?.controlledSchedule ?? undefined }).blocked) return true;
+    const hay = [m.drugName, ...(m.product?.ingredientNames ?? [])].map((x) => x.toLowerCase());
+    return deny.some((d) => hay.some((h) => h.includes(d)));
+  });
+}
+
+export function assertNoControlledMedication(meds: readonly ControlledCheckMedication[], clinicalConfig: unknown): void {
+  const hit = controlledMedicationBlockers(meds, clinicalConfig);
+  if (hit.length) throw new ConflictException({ code: "CONTROLLED_NOT_PERMITTED", message: "Controlled medicines cannot be prescribed electronically. Use the paper prescription path for this visit.", count: hit.length });
 }

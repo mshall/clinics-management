@@ -59,3 +59,23 @@ describe("E16 fail-safe defaults", () => {
     }
   });
 });
+
+import { assertNoControlledMedication, controlledMedicationBlockers, erxControlledIngredients, validateErxMarketSettings } from "./erx-policy";
+describe("E16 controlled medication guard (pure)", () => {
+  it("blocks by catalogue schedule, by ingredient and by deny-list name; 'not scheduled' words and absence do not block", () => {
+    const m = (drugName: string, product?: { controlledSchedule?: string | null; ingredientNames?: string[] } | null) => ({ drugName, product });
+    assert.equal(controlledMedicationBlockers([m("A", { controlledSchedule: "II" })], {}).length, 1);
+    assert.equal(controlledMedicationBlockers([m("A", { controlledSchedule: "Narcotic" })], {}).length, 1);
+    for (const none of ["none", "OTC", "Unscheduled", "", "false"]) assert.equal(controlledMedicationBlockers([m("A", { controlledSchedule: none })], {}).length, 0, none);
+    assert.equal(controlledMedicationBlockers([m("Brand", { ingredientNames: ["Morphine Sulfate"] })], { erxControlledIngredients: ["morphine"] }).length, 1);
+    assert.equal(controlledMedicationBlockers([m("Panadol"), m("Tramadol 50")], { erxControlledIngredients: ["TRAMADOL"] }).length, 1);
+    assert.throws(() => assertNoControlledMedication([m("x", { controlledSchedule: "IV" })], undefined), /CONTROLLED_NOT_PERMITTED|Controlled/);
+  });
+  it("the list is a deny list only: junk, short entries and non-lists are ignored and nothing can switch the block off", () => {
+    assert.deepEqual(erxControlledIngredients({ erxControlledIngredients: ["ab", "  Codeine ", 5, null] }), ["codeine"]);
+    assert.deepEqual(erxControlledIngredients({ erxControlledIngredients: "codeine" }), []);
+    assert.equal(controlledMedicationBlockers([{ drugName: "x", product: { controlledSchedule: "II" } }], { erxControlledIngredients: [], allowControlled: true, erxAllowControlled: true }).length, 1);
+    assert.ok(validateErxMarketSettings({ erxControlledIngredients: "codeine" }).length);
+    assert.deepEqual(validateErxMarketSettings({ erxControlledIngredients: ["codeine"] }), []);
+  });
+});
