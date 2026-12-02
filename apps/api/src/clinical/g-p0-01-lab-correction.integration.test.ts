@@ -164,6 +164,22 @@ describe("G-P0-01 LabReportCorrected reaches the ordering Clinic", () => {
     assert.equal((await corrected(o.labRef, "rv2d", 2)).applied, false);
   });
 
+  it("Kiorex relay shape: events carry labOrderId = the Clinic's own order id; release, correction and revocation are placed even when no status event taught the Clinic the lab's order id", async () => {
+    const k = ++n;
+    const o = await orders.createDraft(tenantId, doc, { clinicId, patientId, tests: [{ nameEn: `Glucose relay ${k}` }] } as never);
+    await orders.issue(tenantId, doc, o.id);
+    const labRef = `lab_ord_relay_${stamp}_${k}`; // never announced to the Clinic by a status event
+    const relay = (type: string, data: Record<string, unknown>) => results.handleInbound({ type, eventId: `kx-${type}-${k}-${String(data.reportId ?? "")}`, data: { ...data, orderId: labRef, labOrderId: o.id, clinicId } });
+    assert.equal((await relay("LabResultReleased", { reportId: "rlv1", labId: "lab_01", reportVersion: 1, signedAt: "2027-02-10T12:00:00.000Z", secureLink: "https://lab.example/r/rlv1" })).applied, true);
+    assert.equal((await relay("LabReportCorrected", { reportId: "rlv2", reportVersion: 2 })).applied, true);
+    assert.equal((await relay("LabReportCorrected", { reportId: "rlv2", reportVersion: 2 })).duplicate, true, "exactly once");
+    assert.equal((await relay("LabReportRevoked", { reportId: "rlv2", labId: "lab_01", reportVersion: 2, reasonCode: "CLERICAL_ERROR", revokedAt: "2027-02-12T09:00:00.000Z" })).applied, true);
+    const [v1, v2] = await imports(o.id);
+    assert.deepEqual([v1!.status, v2!.status], ["SUPERSEDED", "WITHDRAWN"]);
+    // a labOrderId that names another clinic's order never resolves (tenant-scoped)
+    await assert.rejects(() => results.handleInbound({ type: "LabReportCorrected", data: { reportId: "rlv3", orderId: labRef, labOrderId: o.id, clinicId: "another-clinic", reportVersion: 3 } }), NotFoundException);
+  });
+
   it("refuses version < 2, an unknown order and another clinic (tenant-scoped through the order)", async () => {
     const o = await newOrder();
     await assert.rejects(() => corrected(o.labRef, "rvx", 1), BadRequestException);
