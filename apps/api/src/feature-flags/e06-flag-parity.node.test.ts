@@ -6,6 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { flagGate } from "@kiorex/engines";
 import { FeatureFlagsService } from "./feature-flags.service";
 import type { FlagSnapshot, SnapshotFlag } from "./kiorex-flag-snapshot";
 import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
@@ -62,10 +63,13 @@ describe("E06 Clinic flag gate equals the reference model on every combination",
       const parentOff = offByValues(pv, market, "t1", exp);
       const childOff = offByValues(cv, market, "t1", exp);
       const expected = { [PARENT]: !parentOff, [CHILD]: !childOff && gate && !parentOff } as Record<string, boolean>;
+      // item 5 (G-P1-04): the SHARED engine gate (@kiorex/engines flagGate, the one Lab uses) is a second oracle over the same snapshot
+      const defs = snapshot.flags.map((f) => ({ key: f.key, dependsOn: f.dependsOn ?? [], launchLocked: Boolean(f.launchLocked) }));
       for (const key of [PARENT, CHILD]) {
         const got = await svc.isEnabled("t1", key);
+        const shared = flagGate.evaluate(snapshot as never, defs, key, { orgId: "t1", market }).enabled;
         n++;
-        if (got !== expected[key]) diffs.push(`${key} :: parent ${pn} | child ${cn} | gate ${gate} | exp ${exp ? (exp === PAST ? "past" : "future") : "-"} | market ${market} :: clinic=${got} model=${expected[key]}`);
+        if (got !== expected[key] || shared !== expected[key]) diffs.push(`${key} :: parent ${pn} | child ${cn} | gate ${gate} | exp ${exp ? (exp === PAST ? "past" : "future") : "-"} | market ${market} :: clinic=${got} shared=${shared} model=${expected[key]}`);
       }
     }
     assert.ok(n > 1500, `matrix too small: ${n}`);
