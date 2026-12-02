@@ -21547,6 +21547,227 @@
         ]
       }
     },
+    "/care-pathways/definitions": {
+      "post": {
+        "operationId": "CarePathwayController_define",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: define a pathway (new version of the code); organisation administrators",
+        "tags": [
+          "care-pathways"
+        ]
+      },
+      "get": {
+        "operationId": "CarePathwayController_definitions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: pathway definitions of this organisation",
+        "tags": [
+          "care-pathways"
+        ]
+      }
+    },
+    "/care-pathways/instances": {
+      "post": {
+        "operationId": "CarePathwayController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCarePathwayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: put a patient on the latest version of a pathway",
+        "tags": [
+          "care-pathways"
+        ]
+      }
+    },
+    "/care-pathways/instances/{id}": {
+      "get": {
+        "operationId": "CarePathwayController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: instance with next and overdue steps",
+        "tags": [
+          "care-pathways"
+        ]
+      }
+    },
+    "/care-pathways/instances/{id}/steps/{stepId}/complete": {
+      "post": {
+        "operationId": "CarePathwayController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stepId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: complete one step (refused while a required step is open)",
+        "tags": [
+          "care-pathways"
+        ]
+      }
+    },
+    "/care-pathways/instances/{id}/cancel": {
+      "post": {
+        "operationId": "CarePathwayController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: cancel an active instance",
+        "tags": [
+          "care-pathways"
+        ]
+      }
+    },
+    "/care-pathways/patients/{patientId}": {
+      "get": {
+        "operationId": "CarePathwayController_forPatient",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E21: all pathway instances of one patient",
+        "tags": [
+          "care-pathways"
+        ]
+      }
+    },
+    "/fhir/r4/patients/{patientId}/bundle": {
+      "get": {
+        "operationId": "FhirController_bundle",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E12: one patient as a FHIR R4 collection Bundle (read-only; finalized encounters only; audited)",
+        "tags": [
+          "fhir"
+        ]
+      }
+    },
     "/clinical/external-lab-orders/claim-codes": {
       "post": {
         "operationId": "ExternalLabOrdersController_claim",
@@ -43065,6 +43286,21 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "StartCarePathwayDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "patientId",
+          "code"
         ]
       },
       "ClaimCodeDto": {
