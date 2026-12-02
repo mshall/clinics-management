@@ -5,7 +5,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { BoundedObjectPipe } from "../common/bounded-json";
-import { MarketplaceAuthGuard } from "../marketplace/marketplace-auth.guard";
+import { MarketplaceAuthGuard } from "../marketplace/marketplace-auth.guard.contract";
 import { ErxNoticeService } from "./erx-notices.service";
 
 /** The signed in doctor's own eRx notices (cancel, supersede, pharmacy chosen). Own rows only. */

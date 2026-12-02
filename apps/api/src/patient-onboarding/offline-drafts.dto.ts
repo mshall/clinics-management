@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsBoolean, IsOptional, IsString, Matches, MaxLength, ValidateNested } from "class-validator";
-import { CreatePatientDto } from "../patients/dto/create-patient.dto";
+import { CreatePatientDto } from "../patients/create-patient.dto.contract";
 
 export class OfflineDraftSyncDto {
   @ApiProperty({ description: "Temporary client id of the provisional registration (never a patient id)" })

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { assertNoPii, eventBuilders, type EventPayloads, type EventType } from "@kiorex/patient-identity";
 import { AuditService } from "../audit/audit.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
+import { OUTBOX_EVENT } from "../messaging/outbox-event-types.contract";
 
 /** The Patient* event types the Clinic produces (contracts 1.21.0). HealthPassportRedeemed is produced by Kiorex, never by the Clinic. */
 export type ClinicIdentityEventType = Exclude<EventType, "HealthPassportRedeemed">;

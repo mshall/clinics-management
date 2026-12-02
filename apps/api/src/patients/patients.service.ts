@@ -8,7 +8,7 @@ import {
   Optional,
 } from "@nestjs/common";
 import { IdentityEventsService } from "../patient-identity/identity-events.service";
-import { changedProfileFields } from "../patient-identity/identity-event-hooks";
+import { changedProfileFields } from "../patient-identity/identity-event-hooks.contract";
 import { Gender, EncounterDocumentKind, PatientAcquisitionChannel, PatientAllergyCode, Prisma, UserRole } from "@prisma/client";
 import { randomUUID } from "crypto";
 import * as path from "node:path";
@@ -61,9 +61,9 @@ import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
 import { assertEncounterWritable } from "../common/encounter-lock";
 import { AuditService } from "../audit/audit.service";
-import { STAFF_SHARED_PHONE_CONFIRMED } from "../patient-identity/identity-core";
-import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-override";
-import { guardNationalId, type NationalIdDecoded } from "../patient-identity/national-id.guard";
+import { STAFF_SHARED_PHONE_CONFIRMED } from "../patient-identity/identity-core.contract";
+import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-override.contract";
+import { guardNationalId, type NationalIdDecoded } from "../patient-identity/national-id.guard.contract";
 
 const MAX_PATIENT_DOC_BYTES = MAX_UPLOAD_BYTES;
 const ALLOWED_PATIENT_DOC_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"]);

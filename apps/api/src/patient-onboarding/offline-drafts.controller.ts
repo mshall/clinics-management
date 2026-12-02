@@ -9,7 +9,7 @@ import { RequiresFeature } from "../feature-flags/requires-feature.decorator";
 import { IdentityRateLimiter } from "../patient-identity/identity-rate-limiter.service";
 import { normalizeIdempotencyKey } from "../patients/patient-create-idempotency.service";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { OfflineDraftSyncDto } from "./offline-drafts.dto";
 import { OfflineDraftsService } from "./offline-drafts.service";
 

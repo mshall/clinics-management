@@ -11,7 +11,7 @@ import { fetchPatientListClinicScopeIds } from "../common/clinic-scope";
 import { FeatureGuard } from "../feature-flags/feature.guard";
 import { RequiresFeature } from "../feature-flags/requires-feature.decorator";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { PatientsService } from "../patients/patients.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CompletenessQueryDto, IdentityMatchBodyDto, IdOcrDraftBodyDto, IdUploadBodyDto, InsuranceOcrDraftBodyDto, VoiceDraftBodyDto, VoiceUploadBodyDto } from "./dto/identity.dto";

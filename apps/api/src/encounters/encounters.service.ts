@@ -57,7 +57,7 @@ import { applyPrescriberGate, type ErxWarning } from "../clinical/erx-prescriber
 import { assertNoControlledMedication, assertRxTrust, erxTrustEnforced } from "../clinical/erx-policy";
 import { loadSnapshotSource, supersedeOnAmend, writeSnapshot } from "../clinical/rx-snapshot";
 import { writeErxNotice } from "../clinical/erx-notices.service";
-import { ErxSigningError, getRxSigner, rxRetentionHold, signSnapshot } from "../clinical/rx-signing";
+import { ErxSigningError, getRxSigner, rxRetentionHold, signSnapshot } from "../clinical/rx-signing.contract";
 import { enqueueRxLifecycleEvent, prescriptionSupersededData, rxPrescriptionId } from "../clinical/rx-lifecycle-events";
 import { PatientsService } from "../patients/patients.service";
 import { assertPatientProfileComplete } from "../patients/patient-profile.guard";

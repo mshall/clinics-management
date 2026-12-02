@@ -1,5 +1,5 @@
 import type { PrismaService } from "../prisma/prisma.service";
-import { MIN_PHONE_DIGITS, normalizePhoneDigits } from "../patients/patient-phone";
+import { MIN_PHONE_DIGITS, normalizePhoneDigits } from "../patients/patient-phone.contract";
 import { canonicalPhone, isSamePersonOnSharedPhone, type NamedPerson } from "./identity-core";
 
 /**

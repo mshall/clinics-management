@@ -36,7 +36,7 @@ import { NurseModule } from "../nurse/nurse.module";
 import { RecordShareModule } from "./record-share.module";
 import { LabOrdersModule } from "../clinical/lab-orders.module";
 import { ErxNoticesModule } from "../clinical/erx-notices.module";
-import { MarketplaceErxEventsController } from "../clinical/erx-notices.controller";
+import { MarketplaceErxEventsController } from "../clinical/erx-notices.controller.contract";
 import { MarketplaceLabEventsController } from "./marketplace-lab-events.controller";
 import { SlotCapacityService } from "./slot-capacity.service";
 import { MarketplaceWaitlistService } from "./marketplace-waitlist.service";

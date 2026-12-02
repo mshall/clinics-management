@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { Equals, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
-import { RegistrationFieldsDto } from "../patient-identity/dto/registration.dto";
+import { RegistrationFieldsDto } from "../patient-identity/registration.dto.contract";
 
 export class CreateKioskSessionDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(60) clinicId!: string;
