@@ -1,4 +1,6 @@
-import { awsRegionFromHost, signV4 } from "./sigv4";
+import { providers } from "@kiorex/engines";
+
+const { awsRegionFromHost, signV4 } = providers.sigv4;
 
 /**
  * Amazon Location Service Routes v2, CalculateRouteMatrix (same family as the platform's Places v2 geocode in kiorex-platform vendors/maps-amazon.ts).
