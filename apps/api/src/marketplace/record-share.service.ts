@@ -41,6 +41,14 @@ export class RecordShareService {
     return this.upsertConsents(patient.tenantId, patient.id, consents, "KIOREX");
   }
 
+  /** Staff UI: the flag gates new grants only; revocations always pass (ADR-025). */
+  async upsertFromClinic(tenantId: string, patientId: string, consents: RecordShareConsentInput[]) {
+    if (this.flags && Array.isArray(consents) && consents.some((c) => c?.granted)) {
+      await requireFeature(this.flags, tenantId, "clinic.record_share_patient_app");
+    }
+    return this.upsertConsents(tenantId, patientId, consents, "CLINIC");
+  }
+
   async listForPatient(tenantId: string, patientId: string) {
     await this.assertPatient(tenantId, patientId);
     const rows = await this.prisma.patientRecordShareConsent.findMany({
