@@ -243,7 +243,15 @@ export class DunningService {
           ? order[Math.min(curIdx + 1, order.length - 1)]
           : SubscriptionStatus.ACTIVE;
       if (next === current) break;
-      await this.subscriptions.transitionStatus(tenantId, next, null, "dunning_timeline");
+      try {
+        await this.subscriptions.transitionStatus(tenantId, next, null, "dunning_timeline");
+      } catch (e) {
+        // E33-G1: a parallel dunning run (scheduler overlap, a payment reconcile) may already have moved the subscription; look at the real state instead of failing the run.
+        const now = await this.prisma.subscription.findUnique({ where: { tenantId }, select: { status: true } });
+        const nowIdx = now ? order.indexOf(now.status) : -1;
+        if (now && (now.status === target || (nowIdx >= 0 && nowIdx >= targetIdx && targetIdx > curIdx))) return;
+        throw e;
+      }
       current = next;
     }
   }
