@@ -4,7 +4,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
-import { FeatureGuard, RequiresFeature } from "../feature-flags/feature-flags-public";
+import { FeatureGuard } from "../feature-flags/feature-flags-public";
 import { RecordShareService } from "./record-share.service";
 import { RecordShareClinicPutRecordShareConsentBodyDto } from "./record-share-clinic.controller.dto";
 
@@ -22,7 +22,8 @@ export class RecordShareClinicController {
     return this.recordShare.listForPatient(requireTenantId(user), id);
   }
 
-  @RequiresFeature("clinic.record_share_patient_app")
+  // clinic.record_share_patient_app OFF blocks only NEW grants (checked in the service). A revocation always passes: consent withdrawal is a safety
+  // control, never a flag (ADR-025). The route-level @RequiresFeature used to refuse revocations too (403 with the flag off).
   @Put(":id/record-share-consent")
   @ApiOperation({ summary: "KX-11 — update record-share consent scopes" })
   putRecordShareConsent(
@@ -30,6 +31,6 @@ export class RecordShareClinicController {
     @Param("id") id: string,
     @Body() body: RecordShareClinicPutRecordShareConsentBodyDto,
   ) {
-    return this.recordShare.upsertConsents(requireTenantId(user), id, body?.consents ?? [], "CLINIC");
+    return this.recordShare.upsertFromClinic(requireTenantId(user), id, body?.consents ?? []);
   }
 }
