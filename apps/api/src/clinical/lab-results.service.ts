@@ -38,7 +38,11 @@ export class LabResultsService {
   ) {}
 
   // ── inbound ─────────────────────────────────────────────────────────────────────
-  /** Find the Clinic order an event is about: our own order id (sourceRef / `<id>:vN`), or the lab's order id learned from LabOrderStatusChanged. */
+  /**
+   * Find the Clinic order an event is about: our own order id (Kiorex relays it as `labOrderId` on every event, and as sourceRef / `<id>:vN` on status),
+   * or the lab's order id learned from LabOrderStatusChanged. Before G-P0-01 closure the report events looked only at the lab's id, so a release, correction
+   * or revocation relayed before any status event was refused as an unknown order.
+   */
   private async resolveOrder(candidates: (string | null)[], clinicId?: string | null) {
     const ids = candidates.filter((c): c is string => Boolean(c)).map(baseId);
     if (!ids.length) return null;
@@ -113,7 +117,7 @@ export class LabResultsService {
     const reportId = str(d.reportId);
     const version = Math.trunc(num(d.reportVersion) ?? 0);
     if (!reportId || version < 1) throw new BadRequestException({ message: "reportId and reportVersion are required", errorCode: "LAB_EVENT_INVALID" });
-    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.orderId)], clinicId);
     if (!order) this.notFound();
     if (await this.dedupe(order.tenantId, `released:${reportId}:${version}`, "LabResultReleased")) return { applied: false, duplicate: true, type: "LabResultReleased" };
     const link = str(d.secureLink, 2000);
@@ -147,7 +151,7 @@ export class LabResultsService {
     const version = Math.trunc(num(d.reportVersion) ?? 0);
     const items = Array.isArray(d.items) ? (d.items as Record<string, unknown>[]) : [];
     if (!reportId || version < 1 || !items.length) throw new BadRequestException({ message: "reportId, reportVersion and items are required", errorCode: "LAB_EVENT_INVALID" });
-    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.orderId)], clinicId);
     if (!order) this.notFound();
     if (await this.dedupe(order.tenantId, `structured:${reportId}:${version}`, "LabStructuredResultsShared")) return { applied: false, duplicate: true, type: "LabStructuredResultsShared" };
     // values are stored only while the patient's LAB_RESULTS consent is active (the doctor still sees the released report link)
@@ -193,7 +197,7 @@ export class LabResultsService {
     const alertId = str(d.alertId);
     const level = Math.trunc(num(d.level) ?? 0);
     if (!alertId || level < 1) throw new BadRequestException({ message: "alertId and level are required", errorCode: "LAB_EVENT_INVALID" });
-    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.orderId)], clinicId);
     if (!order) this.notFound(); // the event carries no values; without an order we cannot place it with a doctor
     if (await this.dedupe(order.tenantId, `critical:${alertId}:${level}`, "LabCriticalEscalated")) return { applied: false, duplicate: true, type: "LabCriticalEscalated" };
     const existing = await this.prisma.labCriticalAlert.findUnique({ where: { tenantId_alertId: { tenantId: order.tenantId, alertId } } });
@@ -210,7 +214,7 @@ export class LabResultsService {
     const reportId = str(d.reportId);
     const version = Math.trunc(num(d.reportVersion) ?? 0);
     if (!reportId || version < 1 || !str(d.revokedAt)) throw new BadRequestException({ message: "reportId, reportVersion and revokedAt are required", errorCode: "LAB_EVENT_INVALID" });
-    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.orderId)], clinicId);
     if (!order) this.notFound();
     if (await this.dedupe(order.tenantId, `revoked:${reportId}:${version}`, "LabReportRevoked")) return { applied: false, duplicate: true, type: "LabReportRevoked" };
     const revokedAt = date(d.revokedAt) ?? new Date();
@@ -242,7 +246,7 @@ export class LabResultsService {
     const reportId = str(d.reportId);
     const version = Math.trunc(num(d.reportVersion) ?? 0);
     if (!reportId || version < 2) throw new BadRequestException({ message: "reportId, orderId and a reportVersion of 2 or more are required", errorCode: "LAB_EVENT_INVALID" });
-    const order = await this.resolveOrder([str(d.orderId)], clinicId);
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.orderId)], clinicId);
     if (!order) this.notFound();
     if (await this.dedupe(order.tenantId, `corrected:${reportId}:${version}`, "LabReportCorrected")) return { applied: false, duplicate: true, type: "LabReportCorrected" };
     const outcome = await this.prisma.$transaction(async (tx) => {

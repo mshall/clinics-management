@@ -83,6 +83,22 @@ test.describe("Clinic closure: lab correction and consent revocation end to end"
     expect(imps.map((i) => [i.reportVersion, i.status])).toEqual([[1, "SUPERSEDED"], [2, "SUPERSEDED"], [3, "ACTIVE"]]);
   });
 
+  test("Kiorex relay shape (labOrderId = the Clinic's order id, no earlier status event): release, correction exactly once, revocation", async ({ request }) => {
+    const draft = await request.post(`${API}/clinical/lab-orders`, { headers: auth(), data: { clinicId: org.clinicId, patientId, tests: [{ nameEn: "Urea relay" }] } });
+    expect(draft.ok(), await draft.text()).toBeTruthy();
+    const relayOrder = (await draft.json()).id as string;
+    expect((await request.post(`${API}/clinical/lab-orders/${relayOrder}/issue`, { headers: auth(), data: {} })).ok()).toBeTruthy();
+    const labRef = `${LAB_REF}_relay`;
+    const send = async (type: string, data: Record<string, unknown>) => { const r = await kiorex(request, type, { ...data, orderId: labRef, labOrderId: relayOrder, clinicId: org.clinicId }); expect(r.ok(), await r.text()).toBeTruthy(); return r.json(); };
+    await send("LabResultReleased", { reportId: `${labRef}_v1`, labId: "lab_01", reportVersion: 1, signedAt: new Date().toISOString(), secureLink: "https://lab.example/r/rv1" });
+    expect((await send("LabReportCorrected", { reportId: `${labRef}_v2`, reportVersion: 2 })).applied).toBe(true);
+    expect((await send("LabReportCorrected", { reportId: `${labRef}_v2`, reportVersion: 2 })).duplicate).toBe(true);
+    expect((await send("LabReportRevoked", { reportId: `${labRef}_v2`, labId: "lab_01", reportVersion: 2, reasonCode: "CLERICAL_ERROR", revokedAt: new Date().toISOString() })).applied).toBe(true);
+    const imps = await prisma.labResultImport.findMany({ where: { tenantId: org.tenantId, orderId: relayOrder }, orderBy: { reportVersion: "asc" } });
+    expect(imps.map((i) => [i.reportVersion, i.status])).toEqual([[1, "SUPERSEDED"], [2, "WITHDRAWN"]]);
+    expect(await prisma.mobilePush.count({ where: { tenantId: org.tenantId, templateId: "LAB_REPORT_CORRECTED" } })).toBeGreaterThan(0);
+  });
+
   for (const lang of ["en", "ar"] as const) {
     test(`order page shows v1 superseded and v2 current (${lang})`, async ({ page }) => {
       await setLang(page, lang);
