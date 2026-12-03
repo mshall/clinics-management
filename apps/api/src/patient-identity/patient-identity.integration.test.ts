@@ -139,7 +139,13 @@ describe("patients/identity/match", () => {
     const t = await world("T");
     tenantIds.push(t.tenantId);
     let last: unknown = null;
-    for (let i = 0; i < 62; i += 1) { try { await idCtl.matchPatients(t.user, { nationalId: NID_A }); } catch (e) { last = e; } }
+    // the limiter counts per minute-aligned window: under full-suite load the 62 calls could straddle a minute boundary and reset the count
+    // (flaky). The clock is pinned mid-window for the loop so all calls land in one window.
+    const realNow = Date.now; const pinned = Math.floor(realNow() / 60_000) * 60_000 + 30_000;
+    Date.now = () => pinned;
+    try {
+      for (let i = 0; i < 62; i += 1) { try { await idCtl.matchPatients(t.user, { nationalId: NID_A }); } catch (e) { last = e; } }
+    } finally { Date.now = realNow; }
     assert.equal((last as { getStatus?: () => number })?.getStatus?.(), 429);
   });
 

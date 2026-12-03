@@ -83,7 +83,8 @@ export class OutboxDispatcherService {
 
   async oldestPendingCreatedAt(): Promise<Date | null> {
     const row = await this.prisma.outboxEvent.findFirst({
-      where: { status: OUTBOX_STATUS.PENDING, ...heldWhere() },
+      // only rows the dispatcher would actually send: INTERNAL topics (front desk, billing) are never dispatched, so they are never "lag"
+      where: { status: OUTBOX_STATUS.PENDING, OR: [{ target: "KIOREX" }, { target: { startsWith: "TENANT_WEBHOOK:" } }], ...heldWhere() },
       orderBy: { createdAt: "asc" },
       select: { createdAt: true },
     });
