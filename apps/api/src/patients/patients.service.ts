@@ -23,6 +23,7 @@ import {
 import { pickSortField, parseSortOrder } from "../common/list-sort";
 import { paginate, parsePageParams } from "../common/pagination";
 import { PrismaService } from "../prisma/prisma.service";
+import { withdrawConsentsOnPatientRemoval } from "../compliance/consent-share-guard.service";
 import {
   hasPatientAcquisitionInput,
   patientAcquisitionUpdateData,
@@ -1211,9 +1212,10 @@ export class PatientsService {
   async softDelete(tenantId: string, id: string, user: JwtUser): Promise<{ ok: true }> {
     await this.assertCanDeletePatient(user);
     await this.getById(tenantId, id, user);
-    await this.prisma.patient.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    // G-P0-02: a deleted patient keeps no active consent; withdrawals and their PatientConsentRevoked events are in the same transaction
+    await this.prisma.$transaction(async (tx) => {
+      await tx.patient.update({ where: { id }, data: { deletedAt: new Date() } });
+      await withdrawConsentsOnPatientRemoval(tx, tenantId, id, "patient_deleted");
     });
     return { ok: true };
   }
@@ -1226,24 +1228,33 @@ export class PatientsService {
 
     if (dto.all) {
       const where = this.buildWhere(tenantId, { search: dto.search }, scopeIds);
-      const result = await this.prisma.patient.updateMany({
-        where: { ...where, deletedAt: null },
-        data: { deletedAt: now },
-      });
-      deleted = result.count;
+      const ids = (await this.prisma.patient.findMany({ where: { ...where, deletedAt: null }, select: { id: true } })).map((r) => r.id);
+      deleted = await this.deleteWithConsents(tenantId, ids, now);
     } else {
       const ids = [...new Set((dto.ids ?? []).map((id) => id.trim()).filter(Boolean))];
       if (!ids.length) throw new BadRequestException("ids required unless all=true");
       for (const id of ids) {
         await this.getById(tenantId, id, user);
       }
-      const result = await this.prisma.patient.updateMany({
-        where: { tenantId, id: { in: ids }, deletedAt: null },
-        data: { deletedAt: now },
-      });
-      deleted = result.count;
+      deleted = await this.deleteWithConsents(tenantId, ids, now);
     }
 
     return { ok: true, deleted };
+  }
+
+  /** Soft-delete in chunks; each chunk's consent withdrawals (G-P0-02) share its transaction. */
+  private async deleteWithConsents(tenantId: string, ids: string[], now: Date): Promise<number> {
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
+      deleted += await this.prisma.$transaction(async (tx) => {
+        const live = (await tx.patient.findMany({ where: { tenantId, id: { in: chunk }, deletedAt: null }, select: { id: true } })).map((r) => r.id);
+        if (!live.length) return 0;
+        const r = await tx.patient.updateMany({ where: { tenantId, id: { in: live }, deletedAt: null }, data: { deletedAt: now } });
+        for (const id of live) await withdrawConsentsOnPatientRemoval(tx, tenantId, id, "patient_deleted");
+        return r.count;
+      }, { timeout: 60_000 });
+    }
+    return deleted;
   }
 }

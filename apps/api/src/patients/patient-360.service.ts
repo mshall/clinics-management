@@ -17,6 +17,7 @@ import {
   loadUserMoneyVisibilityOverrides,
 } from "../common/user-money-visibility";
 import { PrismaService } from "../prisma/prisma.service";
+import { withdrawConsentsOnPatientRemoval } from "../compliance/consent-share-guard.service";
 import { DocumentProcessingService } from "../storage/processing/document-processing.service";
 import { adjustTenantStorageBytes } from "../storage/processing/storage-usage";
 import {
@@ -483,6 +484,8 @@ export class Patient360Service {
           nationalId: null,
         },
       });
+      // G-P0-02: the merged-away record keeps no active consent (consent is never moved to the survivor; it is asked for again there)
+      await withdrawConsentsOnPatientRemoval(tx, tenantId, sourcePatientId, "patient_merged");
       const mergeAudit = await tx.auditLog.create({
         data: {
           tenantId,
