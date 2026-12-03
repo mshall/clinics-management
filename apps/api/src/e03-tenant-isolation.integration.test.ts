@@ -115,7 +115,15 @@ describe("E03 tenant isolation (cross-tenant, real HTTP)", { skip: !MAY_MUTATE ?
     const build = spawnSync("npx", ["tsc", "-p", "tsconfig.build.json", "--outDir", "dist-isolation", "--incremental", "false", "--sourceMap", "false", "--declaration", "false"], { cwd: API_ROOT, encoding: "utf8" });
     assert.ok(existsSync(join(API_ROOT, "dist-isolation/src/main.js")), `build failed: ${build.stdout}\n${build.stderr}`);
 
-    const tenants = await prisma.$queryRawUnsafe<{ id: string; name: string }[]>(`select id, name from "Tenant" where name like 'Nile Care Medical Center (DEMO)%' or name like 'Delta Family Clinics (DEMO)%' order by name`);
+    const demoTenants = () => prisma.$queryRawUnsafe<{ id: string; name: string }[]>(`select id, name from "Tenant" where name like 'Nile Care Medical Center (DEMO)%' or name like 'Delta Family Clinics (DEMO)%' order by name`);
+    let tenants = await demoTenants();
+    if (tenants.length !== 2) {
+      // order independence: on a fresh test database nothing earlier in the run may have seeded the demo organisations, so seed them here
+      // (this suite only runs on a test_* database or in CI; the demo seed itself refuses production and touches demo tenants only)
+      const seed = spawnSync("npx", ["tsx", "prisma/demo/seed-demo.ts"], { cwd: API_ROOT, encoding: "utf8", env: { ...process.env, DEMO_SEED_ALLOWED: "true" } });
+      assert.equal(seed.status, 0, `demo seed failed: ${seed.stdout?.slice(-800)}\n${seed.stderr?.slice(-800)}`);
+      tenants = await demoTenants();
+    }
     assert.equal(tenants.length, 2, "the demo seed (db:seed:demo) must provide the two organisations 'Nile Care' and 'Delta Family'");
     const [tB, tA] = [tenants.find((t) => t.name.startsWith("Delta"))!, tenants.find((t) => t.name.startsWith("Nile"))!];
     tenantA = tA.id; tenantB = tB.id;

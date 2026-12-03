@@ -142,7 +142,13 @@ describe("HV* home visits (integration)", () => {
     const ev = await prisma.outboxEvent.findFirst({ where: { tenantId: w.tenantId, type: "HOME_VISIT_EN_ROUTE", aggregateId: appt.id } });
     assert.ok(ev);
     const text = JSON.stringify(ev!.payload);
-    assert.ok(!/Example|30\.05|31\.33|lat|lng|line1/.test(text), text);
+    // checked per key and per value: a substring test over the JSON text matched "lng" inside a random booking reference (flaky)
+    const keys: string[] = []; const values: unknown[] = [];
+    const walk = (v: unknown): void => { if (v && typeof v === "object") for (const [k, x] of Object.entries(v as Record<string, unknown>)) { keys.push(k); walk(x); } else values.push(v); };
+    walk(ev!.payload);
+    assert.ok(!keys.some((k) => /^(lat|lng|latitude|longitude|address|line1|line2|geo|coords?)$/i.test(k)), text);
+    assert.ok(!values.some((v) => typeof v === "number" && (Math.abs(v - 30.05) < 0.1 || Math.abs(v - 31.33) < 0.1)), text);
+    assert.ok(!values.some((v) => typeof v === "string" && /Example|30\.0[0-9]|31\.3[0-9]/.test(v)), text);
   });
 
   it("HVSAF04 (BR61): unsafe abort is never a no-show; the deposit is held for review, the incident is logged and the safety contact is alerted", async () => {

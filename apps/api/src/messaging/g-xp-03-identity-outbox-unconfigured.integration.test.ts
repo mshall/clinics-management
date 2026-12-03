@@ -91,6 +91,16 @@ describe("G-XP-03 identity events on by default, Kiorex target not configured", 
     assert.deepEqual(r, { ok: false, message: "Kiorex outbox target not configured", retryable: true });
   });
 
+  it("the backlog alert ignores INTERNAL rows (never dispatched) and still fires for a dispatchable row", async () => {
+    const OLD2 = new Date("2001-03-04T05:06:07.000Z");
+    const internal = await prisma.outboxEvent.create({ data: { tenantId, type: "billing.monthly_statement_ready", aggregateType: "Billing", aggregateId: "int-1", payload: {}, target: "INTERNAL", status: "PENDING", attempts: 0, nextAttemptAt: OLD2, createdAt: OLD2 } });
+    const d = dispatcher();
+    assert.notEqual((await d.oldestPendingCreatedAt())?.getTime(), OLD2.getTime(), "an INTERNAL row is not outbox lag");
+    await prisma.outboxEvent.update({ where: { id: internal.id }, data: { target: "TENANT_WEBHOOK:none", nextAttemptAt: new Date(Date.now() + 3_600_000) } });
+    assert.equal((await d.oldestPendingCreatedAt())?.getTime(), OLD2.getTime(), "a dispatchable PENDING row still counts");
+    await prisma.outboxEvent.delete({ where: { id: internal.id } });
+  });
+
   it("a manual retry does not release a held row", async () => {
     const row = (await mine({ type: "PatientConsentRevoked" }))[0]!;
     assert.deepEqual(await dispatcher().retryEvent(row.id), { ok: false });
