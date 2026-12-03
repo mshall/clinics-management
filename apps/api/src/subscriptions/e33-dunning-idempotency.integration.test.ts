@@ -74,6 +74,16 @@ describe("E33 dunning is idempotent and tenant-scoped", () => {
     assert.equal(await prisma.outboxEvent.count({ where: { tenantId: a } }), o1, "second wave queued more outbox events");
   });
 
+  it("deterministic CI race (run 47158917137): a run that read ACTIVE while another moved the tenant to GRACE continues from GRACE, never GRACE -> PAST_DUE", async () => {
+    const a = await overdueTenant("stale");
+    await prisma.subscription.update({ where: { tenantId: a }, data: { status: SubscriptionStatus.GRACE } });
+    const before = await events(a);
+    // the stale run's view: it read ACTIVE and wants READ_ONLY (ACTIVE -> PAST_DUE -> GRACE -> READ_ONLY)
+    await (dunning as unknown as { applyDunningStatusSteps: (t: string, f: SubscriptionStatus, to: SubscriptionStatus) => Promise<void> }).applyDunningStatusSteps(a, SubscriptionStatus.ACTIVE, SubscriptionStatus.READ_ONLY);
+    assert.equal(await status(a), SubscriptionStatus.READ_ONLY);
+    assert.equal(await events(a), before + 1, "exactly one status change (GRACE -> READ_ONLY)");
+  });
+
   it("payment reconciliation run in parallel reactivates once and stays ACTIVE", async () => {
     const a = await overdueTenant("pay");
     await dunning.runForTenant(a, new Date());
