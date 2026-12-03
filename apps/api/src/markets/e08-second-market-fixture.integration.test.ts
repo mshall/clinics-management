@@ -40,9 +40,9 @@ describe("E08 a second (fixture) market drives currency and labels", () => {
     const o = await org(marketId, "SAR", "zq");
     const inv = await invoices.create(o.t, { encounterId: o.enc, lines: [{ purpose: "Consultation", amountPaid: 100 }] } as never, o.admin);
     assert.equal(inv.currency, "SAR");
-    assert.equal((inv as Record<string, unknown>).clinicTaxRegistrationLabelEn, "Fixture VAT number");
-    assert.equal((inv as Record<string, unknown>).clinicTaxRegistrationLabelAr, "الرقم الضريبي التجريبي");
-    assert.equal((inv as Record<string, unknown>).clinicLicenseLabelEn, "Fixture facility licence");
+    assert.equal((inv as unknown as Record<string, unknown>).clinicTaxRegistrationLabelEn, "Fixture VAT number");
+    assert.equal((inv as unknown as Record<string, unknown>).clinicTaxRegistrationLabelAr, "الرقم الضريبي التجريبي");
+    assert.equal((inv as unknown as Record<string, unknown>).clinicLicenseLabelEn, "Fixture facility licence");
   });
 
   it("an Egyptian organisation keeps Egyptian labels and an unknown market falls back to neutral labels, never Egypt's", async () => {
@@ -50,7 +50,7 @@ describe("E08 a second (fixture) market drives currency and labels", () => {
     const o = await org(eg.id, "EGP", "eg");
     const inv = await invoices.create(o.t, { encounterId: o.enc, lines: [{ purpose: "Consultation", amountPaid: 100 }] } as never, o.admin);
     assert.equal(inv.currency, "EGP");
-    assert.notEqual((inv as Record<string, unknown>).clinicTaxRegistrationLabelEn, "Fixture VAT number");
+    assert.notEqual((inv as unknown as Record<string, unknown>).clinicTaxRegistrationLabelEn, "Fixture VAT number");
     const neutral = resolveMarketTaxLabels(null, "XX");
     assert.ok(!/Egypt|مصر/.test(JSON.stringify(neutral)), "unknown market inherited Egyptian labels");
   });
