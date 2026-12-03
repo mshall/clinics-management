@@ -1,0 +1,173 @@
+{
+ "at": "2026-12-03T20:49:11.137Z",
+ "platformApi": "http://127.0.0.1:4467",
+ "callbacks": [
+  {
+   "type": "PaymentIntentStatusChanged",
+   "status": "REQUIRES_ACTION",
+   "sequence": 1,
+   "subject": {
+    "id": "cmx812gt800015ss3i4j1vsmn",
+    "type": "SAAS_INVOICE"
+   },
+   "result": {
+    "ok": true,
+    "ignored": true,
+    "reason": "NOT_FINAL"
+   }
+  },
+  {
+   "type": "PaymentIntentStatusChanged",
+   "status": "SUCCEEDED",
+   "sequence": 2,
+   "subject": {
+    "id": "cmx812gt800015ss3i4j1vsmn",
+    "type": "SAAS_INVOICE"
+   },
+   "result": {
+    "ok": true,
+    "duplicate": false,
+    "paymentId": "cmx812gw900035ss3yjsgg7zz"
+   }
+  },
+  {
+   "type": "PaymentIntentStatusChanged",
+   "status": "REFUNDED",
+   "sequence": 4,
+   "subject": {
+    "id": "cmx812gt800015ss3i4j1vsmn",
+    "type": "SAAS_INVOICE"
+   },
+   "result": {
+    "ok": true,
+    "ignored": true,
+    "reason": "NOT_FINAL"
+   }
+  },
+  {
+   "type": "PaymentRefundStatusChanged",
+   "status": "SUCCEEDED",
+   "sequence": 3,
+   "subject": {
+    "id": "cmx812gt800015ss3i4j1vsmn",
+    "type": "SAAS_INVOICE"
+   },
+   "result": {
+    "ok": true,
+    "duplicate": false,
+    "refund": true,
+    "paymentId": "cmx812gw900035ss3yjsgg7zz"
+   }
+  },
+  {
+   "type": "PaymentIntentStatusChanged",
+   "status": "SUCCEEDED",
+   "sequence": 1,
+   "subject": {
+    "id": "cmx812hmd00085ss3b20ijgqm",
+    "type": "SAAS_INVOICE"
+   },
+   "result": {
+    "ok": true,
+    "duplicate": false,
+    "paymentId": "cmx812hnn000a5ss3hzpf40gh"
+   }
+  },
+  {
+   "type": "PaymentIntentStatusChanged",
+   "status": "REQUIRES_ACTION",
+   "sequence": 1,
+   "subject": {
+    "id": "cmx812i56000h5ss3b6ogfgc0",
+    "type": "CLINIC_PAY_LINK"
+   },
+   "result": {
+    "ok": true,
+    "ignored": true,
+    "reason": "NOT_FINAL"
+   }
+  },
+  {
+   "type": "PaymentIntentStatusChanged",
+   "status": "SUCCEEDED",
+   "sequence": 2,
+   "subject": {
+    "id": "cmx812i56000h5ss3b6ogfgc0",
+    "type": "CLINIC_PAY_LINK"
+   },
+   "result": {
+    "ok": true,
+    "applied": true,
+    "paymentId": "cmx812i9i000k5ss3i1qsrtw4",
+    "matchId": "cmx812i9d000j5ss31sxnjrq5"
+   }
+  }
+ ],
+ "checkout": {
+  "provider": "kiorly_pay",
+  "intentId": "pay_mx812gunfcdc0f159293071d",
+  "hasRedirect": true
+ },
+ "checkoutPaid": true,
+ "refund": {
+  "status": "PENDING",
+  "refundRef": "rf_mx812h51979f5968efe8371d"
+ },
+ "renewal": {
+  "intentId": "pay_mx812hmy05a566c347afef7d",
+  "statusBeforeCallback": "PENDING"
+ },
+ "link": {
+  "checkoutUrl": true
+ },
+ "received": [
+  {
+   "status": 200,
+   "type": "PaymentIntentStatusChanged",
+   "status2": "REQUIRES_ACTION",
+   "subject": "SAAS_INVOICE:cmx812gt800015ss3i4j1vsmn"
+  },
+  {
+   "status": 200,
+   "type": "PaymentIntentStatusChanged",
+   "status2": "SUCCEEDED",
+   "subject": "SAAS_INVOICE:cmx812gt800015ss3i4j1vsmn"
+  },
+  {
+   "status": 200,
+   "type": "PaymentIntentStatusChanged",
+   "status2": "REFUNDED",
+   "subject": "SAAS_INVOICE:cmx812gt800015ss3i4j1vsmn"
+  },
+  {
+   "status": 200,
+   "type": "PaymentRefundStatusChanged",
+   "status2": "SUCCEEDED",
+   "subject": "SAAS_INVOICE:cmx812gt800015ss3i4j1vsmn"
+  },
+  {
+   "status": 200,
+   "type": "PaymentIntentStatusChanged",
+   "status2": "SUCCEEDED",
+   "subject": "SAAS_INVOICE:cmx812hmd00085ss3b20ijgqm"
+  },
+  {
+   "status": 200,
+   "type": "PaymentIntentStatusChanged",
+   "status2": "REQUIRES_ACTION",
+   "subject": "CLINIC_PAY_LINK:cmx812i56000h5ss3b6ogfgc0"
+  },
+  {
+   "status": 200,
+   "type": "PaymentIntentStatusChanged",
+   "status2": "SUCCEEDED",
+   "subject": "CLINIC_PAY_LINK:cmx812i56000h5ss3b6ogfgc0"
+  },
+  {
+   "status": 401,
+   "type": "?",
+   "status2": "?",
+   "subject": "?"
+  }
+ ]
+}

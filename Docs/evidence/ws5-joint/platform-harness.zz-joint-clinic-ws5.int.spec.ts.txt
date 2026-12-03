@@ -1,0 +1,54 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import { createCtx, TestCtx } from './harness';
+import { OutboxService } from '../src/outbox/outbox-public';
+import { SyntheticPspAdapter } from '../src/pay/orchestration/adapter-registry';
+import { PayOrchestratorService } from '../src/pay/orchestration/pay-orchestrator.service';
+import { GrowthConfigService } from '../src/growth/growth-public';
+import { ALL_SANDBOX, activate, baseDoc } from './pay-orchestration-fixtures';
+
+/**
+ * JOINT TEST HARNESS (WS5, not committed to the platform): the REAL platform API on 127.0.0.1:4467 (private DB), SIMULATED synthetic provider, product callbacks to the
+ * Clinic's receiver. It plays the payer: every new Clinic intent waiting for the payer is captured through the synthetic provider's signed webhook. Stops when DONE file appears.
+ */
+const SAAS_ORG = process.env.JOINT_SAAS_ORG!; const ORG_A = process.env.JOINT_ORG_A!; const ORG_B = process.env.JOINT_ORG_B!; const DONE = process.env.JOINT_DONE!; const READY = process.env.JOINT_READY!;
+jest.setTimeout(600_000);
+describe('WS5 joint: platform side', () => {
+  let c: TestCtx;
+  beforeAll(async () => { process.env.KX_PAY_ORCHESTRATION = 'true'; process.env.GROWTH_CONFIG_DAILY_VERSION_BUDGET = '50'; c = await createCtx(); await c.reset(); SyntheticPspAdapter.reset(); c.get(GrowthConfigService).invalidate(); });
+  const orig = globalThis.fetch;
+  // the control plane requires an https callback URL: deliveries to the joint host are forwarded unchanged (same bytes, same signed headers) to the local Clinic receiver
+  beforeAll(() => { globalThis.fetch = ((u: unknown, init?: RequestInit) => { const url = String(u); return orig((url.startsWith('https://clinic-joint.example.org') ? url.replace('https://clinic-joint.example.org', 'http://127.0.0.1:3069') : u) as never, init); }) as typeof fetch; });
+  afterAll(async () => { globalThis.fetch = orig; await c.close(); });
+
+  it('serves the Clinic until it is done', async () => {
+    const d = baseDoc();
+    d.providerAccounts[1].capabilities.push({ capability: 'TOKEN_CHARGE', methods: ['card'], layers: { ...ALL_SANDBOX } });
+    d.merchants = [
+      { id: 'm_kiorly_saas', tenantRef: SAAS_ORG, product: 'kiorly-clinic', country: 'EG', operatingModel: 'SAAS', status: 'ACTIVE', kybStatus: 'PROVIDER_MANAGED_PENDING', accounts: [{ providerAccountId: 'acct_synth_eg', status: 'ACTIVE' }] },
+      { id: 'm_clinic_b', tenantRef: ORG_B, product: 'kiorly-clinic', country: 'EG', operatingModel: 'STANDALONE', status: 'ACTIVE', kybStatus: 'PROVIDER_MANAGED_PENDING', accounts: [{ providerAccountId: 'acct_synth_eg', status: 'ACTIVE' }] },
+    ] as never;
+    d.routing.rules = [{ id: 'joint', match: {}, order: ['acct_synth_eg'] }] as never;
+    (d as { productCallbacks?: unknown }).productCallbacks = [{ product: 'kiorly-clinic', url: 'https://clinic-joint.example.org/api/v1/webhooks/payments/kiorly-pay/events', secretRef: 'env:KX_TEST_PAY_CB_SECRET' }];
+    await activate(c, d);
+    await c.get(PayOrchestratorService).registerToken({ ownerKind: 'ORGANISATION', ownerRef: ORG_A, merchantId: 'm_kiorly_saas', providerAccountId: 'acct_synth_eg', providerTokenRef: 'syn_token_joint_org_a', brand: 'VISA', last4: '4242', mitConsentRef: `consent:${ORG_A}:joint` });
+    await new Promise<void>((r) => c.app.getHttpServer().listen(4467, '127.0.0.1', () => r()));
+    writeFileSync(READY, 'ready');
+    const captured = new Set<string>(); const log: string[] = [];
+    const started = Date.now();
+    while (!existsSync(DONE) && Date.now() - started < 540_000) {
+      const waiting = await c.prisma.paymentIntent.findMany({ where: { product: 'kiorly-clinic', status: { in: ['CREATED', 'REQUIRES_ACTION'] as never }, pspRef: { not: null } } });
+      for (const p of waiting) {
+        if (captured.has(p.id) || p.requestHash === 'CIT' || p.requestHash === 'MIT') continue; // saved-method charges are captured by the provider itself
+        captured.add(p.id);
+        const ev = JSON.stringify({ eventId: `cap_${p.id}`, type: 'payment.captured', pspRef: p.pspRef, paymentId: p.id, amountMinor: p.amountMinor, currency: p.currency, occurredAt: new Date().toISOString() });
+        const r = await c.http().post('/api/v1/pay/webhooks/synth').set('content-type', 'application/json').set('x-synthetic-signature', SyntheticPspAdapter.sign(ev)).send(ev);
+        log.push(`payer paid ${p.id} ${p.productRef}: synth webhook ${r.status}`);
+      }
+      await c.get(OutboxService).processBatch(200);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    const events = await c.prisma.outboxEvent.findMany({ where: { type: 'kiorly_pay.product_event' }, select: { status: true, attempts: true } as never });
+    writeFileSync(`${DONE}.platform.json`, JSON.stringify({ log, productEvents: events }, null, 1));
+    expect(existsSync(DONE)).toBe(true);
+  });
+});

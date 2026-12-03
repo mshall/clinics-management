@@ -77,6 +77,7 @@ describe("WS5 Clinic on the Kiorly Pay gateway", () => {
       const intentId = r.providerRef!;
       assert.equal(api.intents.get(intentId)!.amount.amountMinor, 50000);
       assert.deepEqual(api.intents.get(intentId)!.subject, { type: "SAAS_INVOICE", id: invoiceId });
+      assert.equal(api.intents.get(intentId)!.merchantRef?.orgId, gateway.cfg.saasOrgId, "model C: Kiorly is the merchant, the billed organisation is not");
 
       // the redirect return proves nothing; non-final states fulfil nothing
       for (const status of ["UNKNOWN", "PROCESSING", "AUTHORIZED", "REQUIRES_ACTION"]) {
@@ -106,7 +107,7 @@ describe("WS5 Clinic on the Kiorly Pay gateway", () => {
       const rf = await payments.refundPaymentInternal(p.id);
       assert.equal(rf.status, "PENDING");
       assert.equal((await prisma.kiorlyPayment.findUniqueOrThrow({ where: { id: p.id } })).status, KiorlyPaymentStatus.SUCCEEDED);
-      const refundEv = api.signedEvent("PaymentRefundStatusChanged", { refundId: rf.refundRef, intentId, status: "SUCCEEDED", amountMinor: 50000, currency: "EGP", merchantRef: { product: "CLINIC", orgId: tenantId }, subject: { type: "SAAS_INVOICE", id: invoiceId } });
+      const refundEv = api.signedEvent("PaymentRefundStatusChanged", { refundId: rf.refundRef, intentId, status: "SUCCEEDED", amountMinor: 50000, currency: "EGP", merchantRef: { product: "CLINIC", orgId: gateway.cfg.saasOrgId }, subject: { type: "SAAS_INVOICE", id: invoiceId } });
       await payments.handleKiorlyPayEvent(refundEv.body, refundEv.headers);
       await payments.handleKiorlyPayEvent(refundEv.body, refundEv.headers);
       assert.equal((await prisma.kiorlyPayment.findUniqueOrThrow({ where: { id: p.id } })).status, KiorlyPaymentStatus.REFUNDED);
@@ -119,6 +120,10 @@ describe("WS5 Clinic on the Kiorly Pay gateway", () => {
       const intentId = r.providerRef!;
       const forged = intentEvent(intentId, "SUCCEEDED", { merchantRef: { product: "CLINIC", orgId: "some-other-org" } });
       assert.equal(((await payments.handleKiorlyPayEvent(forged.body, forged.headers)) as { reason?: string }).reason, "UNKNOWN_INTENT");
+      const otherInvoice = intentEvent(intentId, "SUCCEEDED", { subject: { type: "SAAS_INVOICE", id: "another-invoice" } });
+      assert.equal(((await payments.handleKiorlyPayEvent(otherInvoice.body, otherInvoice.headers)) as { reason?: string }).reason, "UNKNOWN_INTENT");
+      const tenantAsMerchant = intentEvent(intentId, "SUCCEEDED", { merchantRef: { product: "CLINIC", orgId: tenantId } });
+      assert.equal(((await payments.handleKiorlyPayEvent(tenantAsMerchant.body, tenantAsMerchant.headers)) as { reason?: string }).reason, "UNKNOWN_INTENT");
       const unknown = api.signedEvent("PaymentIntentStatusChanged", { intentId: "pi_not_ours", status: "SUCCEEDED", merchantRef: { orgId: tenantId }, subject: { type: "SAAS_INVOICE", id: invoiceId }, amountMinor: 50000, currency: "EGP" });
       assert.equal(((await payments.handleKiorlyPayEvent(unknown.body, unknown.headers)) as { reason?: string }).reason, "UNKNOWN_INTENT");
       assert.equal((await prisma.kiorlyPayment.findFirstOrThrow({ where: { providerRef: intentId } })).status, KiorlyPaymentStatus.PENDING);
@@ -135,6 +140,50 @@ describe("WS5 Clinic on the Kiorly Pay gateway", () => {
       const row = await prisma.kiorlyPayment.findFirstOrThrow({ where: { providerRef: r.providerRef! } });
       assert.equal(row.provider, r.provider);
       assert.notEqual(row.provider, "kiorly_pay");
+    });
+  });
+
+  describe("Renewal auto-charge (saved method, merchant-initiated)", () => {
+    const seedMethod = (tenantId: string, mitAllowed = true) => { const id = `pmt_${tenantId.slice(-8)}_${mitAllowed}`; api.savedMethods.set(id, { id, ownerRef: tenantId, methodFamily: "card", brand: "visa", last4: "4242", mitAllowed, status: "ACTIVE", createdAt: new Date().toISOString() }); return id; };
+
+    it("flag ON with a Kiorly Pay saved method: one MIT charge, PENDING until the signed callback, never charged twice", async () => {
+      const { tenantId, invoiceId } = await saasInvoice("renew"); flagOn.add(tenantId); seedMethod(tenantId);
+      assert.equal(await payments.tryAutoChargeForInvoice(invoiceId), true);
+      assert.equal(await payments.tryAutoChargeForInvoice(invoiceId), true, "a second run while in flight charges nothing");
+      await prisma.kiorlyInvoice.update({ where: { id: invoiceId }, data: { nextAutoChargeAt: new Date(0) } });
+      await payments.runAutoChargeRetries();
+      const rows = await prisma.kiorlyPayment.findMany({ where: { invoiceId, provider: "kiorly_pay" } });
+      assert.equal(rows.length, 1); assert.equal(rows[0]!.status, KiorlyPaymentStatus.PENDING);
+      const intent = api.intents.get(rows[0]!.providerRef)!;
+      assert.deepEqual(intent.subject, { type: "SAAS_INVOICE", id: invoiceId });
+      const ev = intentEvent(intent.id, "SUCCEEDED");
+      await payments.handleKiorlyPayEvent(ev.body, ev.headers);
+      assert.equal((await prisma.kiorlyPayment.findUniqueOrThrow({ where: { id: rows[0]!.id } })).status, KiorlyPaymentStatus.SUCCEEDED);
+      assert.ok((await prisma.kiorlyInvoice.findUniqueOrThrow({ where: { id: invoiceId } })).amountPaid.eq(500));
+      assert.equal(await payments.tryAutoChargeForInvoice(invoiceId), false, "paid: nothing more to charge");
+    });
+
+    it("no Kiorly Pay saved method, or no MIT consent: Kiorly Pay charges nothing (the Clinic's pre-migration card path applies)", async () => {
+      const a = await saasInvoice("nomethod"); flagOn.add(a.tenantId);
+      assert.equal(await payments.tryAutoChargeForInvoice(a.invoiceId), false);
+      const b = await saasInvoice("noconsent"); flagOn.add(b.tenantId); seedMethod(b.tenantId, false);
+      assert.equal(await payments.tryAutoChargeForInvoice(b.invoiceId), false);
+      assert.equal(await prisma.kiorlyPayment.count({ where: { invoiceId: { in: [a.invoiceId, b.invoiceId] } } }), 0);
+    });
+
+    it("an unknown outcome (timeout) retries later with the SAME idempotency key, so Kiorly Pay returns the first charge", async () => {
+      const { tenantId, invoiceId } = await saasInvoice("indoubt"); flagOn.add(tenantId); seedMethod(tenantId);
+      const real = api.chargeSavedMethod.bind(api); const keys: string[] = [];
+      api.chargeSavedMethod = async (id, x, c) => { keys.push(c!.idempotencyKey!); if (keys.length === 1) { await real(id, x, c); throw Object.assign(new Error("timeout"), { name: "AbortError" }); } return real(id, x, c); };
+      try {
+        assert.equal(await payments.tryAutoChargeForInvoice(invoiceId), true);
+        assert.equal(await prisma.kiorlyPayment.count({ where: { invoiceId } }), 0);
+        assert.ok((await prisma.kiorlyInvoice.findUniqueOrThrow({ where: { id: invoiceId } })).nextAutoChargeAt! > new Date());
+        await payments.tryAutoChargeForInvoice(invoiceId);
+        assert.equal(keys[0], keys[1]);
+        assert.equal(new Set([...api.intents.values()].filter((v) => v.subject.id === invoiceId).map((v) => v.id)).size, 1, "one charge at Kiorly Pay");
+        assert.equal(await prisma.kiorlyPayment.count({ where: { invoiceId, provider: "kiorly_pay" } }), 1);
+      } finally { api.chargeSavedMethod = real; }
     });
   });
 

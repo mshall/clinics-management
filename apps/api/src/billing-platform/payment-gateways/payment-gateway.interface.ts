@@ -41,6 +41,8 @@ export type PaymentLinkRequest = {
   amount: string;
   currency: string;
   idempotencyKey: string;
+  /** Kiorly Pay method family for the hosted checkout (WS5): "card" (Paymob-style checkout) or "cash_reference" (Fawry-style). Other gateways ignore it. */
+  method?: "card" | "wallet" | "cash_reference";
 };
 
 export type PaymentLinkResult = {

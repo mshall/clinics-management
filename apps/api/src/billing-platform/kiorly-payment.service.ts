@@ -20,7 +20,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { KIORLY_AUTO_CHARGE_RETRY_DAYS } from "./kiorly-dunning";
 import { autoChargeRetryDaysWith, loadRateParams, savedMethodChargeAllowedWith } from "../kiorex/commission-rate-params";
 import { PaymentGatewayRegistry } from "./payment-gateways/payment-gateway.registry";
-import { KIORLY_PAY_PROVIDER, kiorlyPaySubjectHandler, lowerHeaders, type KiorlyPayGateway } from "./payment-gateways/kiorly-pay.gateway";
+import { decimalToMinor, KIORLY_PAY_PROVIDER, kiorlyPaySubjectHandler, lowerHeaders, type KiorlyPayGateway } from "./payment-gateways/kiorly-pay.gateway";
 import type { ParsedWebhookEvent } from "./payment-gateways/payment-gateway.interface";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 
@@ -104,6 +104,7 @@ export class KiorlyPaymentService {
       amount,
       currency: invoice.currency,
       idempotencyKey,
+      method: legacyProvider === "fawry" ? "cash_reference" : "card",
     });
 
     await this.prisma.kiorlyPayment.create({
@@ -264,9 +265,10 @@ export class KiorlyPaymentService {
     const other = kiorlyPaySubjectHandler(subjectType);
     if (other && subjectType !== "SAAS_INVOICE") return other({ eventId: String(payload.eventId ?? ""), type: payload.type, data: (payload as { data: Record<string, unknown> }).data });
     const event = gateway.parseWebhook(payload);
-    const orgId = (payload as { data?: { merchantRef?: { orgId?: string } } }).data?.merchantRef?.orgId;
-    const known = event.providerRef ? await this.prisma.kiorlyPayment.findFirst({ where: { providerRef: event.providerRef, provider: KIORLY_PAY_PROVIDER, ...(orgId ? { tenantId: orgId } : {}) }, select: { id: true } }) : null;
-    if (!known || !orgId) return { ok: true, ignored: true, reason: "UNKNOWN_INTENT" };
+    // model C: the merchant is the Kiorly SaaS org; the payment row says which organisation was billed, and the subject must be that row's invoice
+    const d = (payload as { data?: { merchantRef?: { orgId?: string }; subject?: { id?: string } } }).data;
+    const known = event.providerRef ? await this.prisma.kiorlyPayment.findFirst({ where: { providerRef: event.providerRef, provider: KIORLY_PAY_PROVIDER }, select: { id: true, invoiceId: true } }) : null;
+    if (!known || !d?.merchantRef?.orgId || d.merchantRef.orgId !== gateway.cfg.saasOrgId || (d.subject?.id !== undefined && d.subject.id !== known.invoiceId)) return { ok: true, ignored: true, reason: "UNKNOWN_INTENT" };
     if (event.status === "pending" && event.kind !== "refund") return { ok: true, ignored: true, reason: "NOT_FINAL" }; // UNKNOWN, PROCESSING, AUTHORIZED: never fulfil on them
     return this.applyProviderEvent(KIORLY_PAY_PROVIDER, rawBody, event);
   }
@@ -591,6 +593,13 @@ export class KiorlyPaymentService {
     // COM-3: when Kiorex says a saved-method charge is not permitted for this organisation, an invoice that collects Kiorex commission stays an invoice (the patient-visible listing is never touched: SB-05)
     if (!savedMethodChargeAllowedWith(await loadRateParams(this.prisma, invoice.tenantId)) && (await this.prisma.kiorexCommissionCharge.count({ where: { kiorlyInvoiceId: invoiceId } })) > 0) return false;
 
+    // WS5: a Kiorly Pay renewal already in flight for this invoice blocks every other charge (flag on or off) until its signed callback settles it
+    if (await this.prisma.kiorlyPayment.count({ where: { invoiceId, provider: KIORLY_PAY_PROVIDER, status: KiorlyPaymentStatus.PENDING, idempotencyKey: { startsWith: "clinic.renewal." } } })) return true;
+    if (await this.viaKiorlyPay(invoice.tenantId)) {
+      const r = await this.renewViaKiorlyPay(invoice, amountDue);
+      if (r !== "NO_SAVED_METHOD") return true;
+    }
+
     const token = await this.paymentMethods.getDefaultCardToken(invoice.tenantId);
     if (!token) return false;
 
@@ -611,6 +620,39 @@ export class KiorlyPaymentService {
     } catch (e) {
       this.log.warn(e instanceof Error ? e.message : String(e));
       return false;
+    }
+  }
+
+  /**
+   * WS5 renewal: a merchant-initiated charge of the billed organisation's Kiorly Pay saved method (merchant = the Kiorly SaaS org, customer.orgRef = the billed organisation,
+   * recorded MIT consent required by Kiorly Pay). Only while KIORLY_PAY_TOKEN_CHARGE is on (real mode default OFF until a provider token charge is SANDBOX_VERIFIED).
+   * The payment row is PENDING until the signed callback. A refusal before anything happened (4xx) falls back to a card saved in the Clinic before the migration;
+   * an uncertain outcome (timeout, 5xx) never does: the next try reuses the SAME idempotency key, so Kiorly Pay returns the first charge instead of making a second.
+   */
+  private async renewViaKiorlyPay(invoice: { id: string; tenantId: string; currency: string; autoChargeAttempts: number }, amountDue: Prisma.Decimal): Promise<"SUBMITTED" | "IN_DOUBT" | "NO_SAVED_METHOD"> {
+    const gateway = this.gateways.get(KIORLY_PAY_PROVIDER) as KiorlyPayGateway | null;
+    if (!gateway || !gateway.cfg.tokenCharge) return "NO_SAVED_METHOD";
+    const idempotencyKey = `clinic.renewal.${invoice.id}.${invoice.autoChargeAttempts}`;
+    try {
+      const { savedMethods } = await gateway.api.listSavedMethods(gateway.saasOrg(), { payerOrgRef: invoice.tenantId });
+      const method = savedMethods.find((m) => m.status === "ACTIVE" && m.mitAllowed);
+      if (!method) return "NO_SAVED_METHOD";
+      const intent = await gateway.api.chargeSavedMethod(method.id, { orgId: gateway.saasOrg(), customer: { orgRef: invoice.tenantId }, amount: { amountMinor: decimalToMinor(amountDue.toFixed(2)), currency: invoice.currency }, initiator: "MIT", subject: { type: "SAAS_INVOICE", id: invoice.id } }, { idempotencyKey });
+      const known = await this.prisma.kiorlyPayment.findUnique({ where: { providerRef: intent.id } });
+      if (!known) {
+        await this.prisma.kiorlyPayment.create({ data: { tenantId: invoice.tenantId, invoiceId: invoice.id, provider: KIORLY_PAY_PROVIDER, providerRef: intent.id, amount: new Prisma.Decimal(amountDue.toFixed(2)), currency: invoice.currency, status: KiorlyPaymentStatus.PENDING, idempotencyKey } });
+      }
+      await this.prisma.kiorlyInvoice.update({ where: { id: invoice.id }, data: { nextAutoChargeAt: null } });
+      return "SUBMITTED";
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (typeof status === "number" && status >= 400 && status < 500) {
+        this.log.warn(`Kiorly Pay renewal refused for invoice ${invoice.id} (${status} ${(e as { body?: { code?: string } }).body?.code ?? ""}); using the card saved in the Clinic, if any`);
+        return "NO_SAVED_METHOD";
+      }
+      this.log.warn(`Kiorly Pay renewal outcome unknown for invoice ${invoice.id}; retrying with the same key in 1 hour`);
+      await this.prisma.kiorlyInvoice.update({ where: { id: invoice.id }, data: { nextAutoChargeAt: new Date(Date.now() + 3_600_000) } });
+      return "IN_DOUBT";
     }
   }
 

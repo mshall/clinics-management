@@ -191,7 +191,7 @@ export class PayCollectionsService implements OnModuleInit {
   private async openKiorlyPayIntent(tenantId: string, linkId: string, clinicId: string, amountMinor: number, currency: string, returnUrl: string): Promise<string | null> {
     if (!(await this.kiorlyPayOn(tenantId))) return null;
     const g = kiorlyPayGateway();
-    const intent = await g.api.createIntent({ merchantRef: { orgId: tenantId, branchId: clinicId }, subject: { type: KIORLY_PAY_LINK_SUBJECT, id: linkId }, amount: { amountMinor, currency }, captureMode: "AUTO", context: "CLINIC_INVOICE", channel: "web", country: g.cfg.country, returnUrl }, { idempotencyKey: `clinic.link.${linkId}` });
+    const intent = await g.api.createIntent({ merchantRef: { orgId: tenantId, branchId: clinicId }, subject: { type: KIORLY_PAY_LINK_SUBJECT, id: linkId }, amount: { amountMinor, currency }, captureMode: "AUTO", method: "card", context: "CLINIC_INVOICE", channel: "web", country: g.cfg.country, returnUrl }, { idempotencyKey: `clinic.link.${linkId}` });
     await this.prisma.clinicPayLink.update({ where: { id: linkId }, data: { kiorlyPayIntentId: intent.id } });
     return intent.nextAction?.type === "redirect" ? intent.nextAction.url : null;
   }
