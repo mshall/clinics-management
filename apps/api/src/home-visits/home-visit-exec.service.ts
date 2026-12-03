@@ -81,11 +81,12 @@ export class HomeVisitExecService {
     const again = await this.replayed(tenantId, user, v, HomeVisitState.ON_MY_WAY);
     if (again) return again;
     const next = this.plan(v, { type: "DEPART", geostamp: this.geoOf(body, v.districtId) }, now);
-    // E28-G1: parallel taps all passed the replay check and each wrote a geostamp and a Kiorex event. The state change is now conditional on the state read;
-    // the losers fall through to the replay answer.
+    // E28-G1: parallel taps all passed the replay check and each wrote a geostamp and a Kiorex event. The visit row is now locked and the event is recorded only
+    // if its geostamp does not exist yet; the losers fall through to the replay answer.
     const departed = await this.prisma.$transaction(async (tx) => {
-      const won = await tx.homeVisit.updateMany({ where: { id: v.id, state: v.state }, data: { state: HomeVisitState.ON_MY_WAY, enRouteAt: now } });
-      if (won.count !== 1) return false;
+      await tx.$executeRaw`SELECT 1 FROM "HomeVisit" WHERE id = ${v.id} FOR UPDATE`;
+      if (await tx.homeVisitGeostamp.count({ where: { visitId: v.id, kind: "ON_MY_WAY" } })) return false; // a parallel duplicate already recorded it
+      await tx.homeVisit.update({ where: { id: v.id }, data: { state: HomeVisitState.ON_MY_WAY, enRouteAt: now } });
       await tx.homeVisitGeostamp.create({ data: this.stampData(tenantId, v.id, "ON_MY_WAY", next.history.at(-1), v.districtId, now) });
       if (v.appointment.platformIntegrationClientId) {
         await this.outbox.enqueueEvent(
@@ -118,8 +119,9 @@ export class HomeVisitExecService {
     // Non-blocking: poor GPS must never stop an arrival. The flag is for the dispatcher/owner only (no alert, nothing to the patient).
     const check = arrivalCheck(body, this.homeVisits.decryptFor(v));
     const arrived = await this.prisma.$transaction(async (tx) => {
-      const won = await tx.homeVisit.updateMany({ where: { id: v.id, state: v.state }, data: { state: HomeVisitState.ARRIVED, arrivedAt: now, safetyPromptSentAt: null, safetyAnsweredAt: null, arrivalDistanceM: check.arrivalDistanceM, arrivedOffSite: check.arrivedOffSite } });
-      if (won.count !== 1) return false;
+      await tx.$executeRaw`SELECT 1 FROM "HomeVisit" WHERE id = ${v.id} FOR UPDATE`;
+      if (await tx.homeVisitGeostamp.count({ where: { visitId: v.id, kind: "ARRIVED" } })) return false; // a parallel duplicate already recorded it
+      await tx.homeVisit.update({ where: { id: v.id }, data: { state: HomeVisitState.ARRIVED, arrivedAt: now, safetyPromptSentAt: null, safetyAnsweredAt: null, arrivalDistanceM: check.arrivalDistanceM, arrivedOffSite: check.arrivedOffSite } });
       await tx.homeVisitGeostamp.create({ data: this.stampData(tenantId, v.id, "ARRIVED", next.history.at(-1), v.districtId, now) });
       return true;
     });
@@ -138,8 +140,9 @@ export class HomeVisitExecService {
       await this.appointments.updateStatus(tenantId, v.appointmentId, AppointmentStatus.COMPLETED, user);
     }
     const finished = await this.prisma.$transaction(async (tx) => {
-      const won = await tx.homeVisit.updateMany({ where: { id: v.id, state: v.state }, data: { state: HomeVisitState.FINISHED, finishedAt: now, endedAt: now } });
-      if (won.count !== 1) return false;
+      await tx.$executeRaw`SELECT 1 FROM "HomeVisit" WHERE id = ${v.id} FOR UPDATE`;
+      if (await tx.homeVisitGeostamp.count({ where: { visitId: v.id, kind: "FINISHED" } })) return false; // a parallel duplicate already recorded it
+      await tx.homeVisit.update({ where: { id: v.id }, data: { state: HomeVisitState.FINISHED, finishedAt: now, endedAt: now } });
       await tx.homeVisitGeostamp.create({ data: this.stampData(tenantId, v.id, "FINISHED", next.history.at(-1), v.districtId, now) });
       return true;
     });
