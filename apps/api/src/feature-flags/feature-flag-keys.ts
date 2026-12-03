@@ -176,6 +176,18 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffAr: "تذهب الرسائل الواردة إلى صندوق الوارد البشري",
   }),
   clinic({
+    key: "clinic.kiorly_pay_gateway",
+    scopes: GMO,
+    dependsOn: [],
+    class: "Launch-locked",
+    launchLocked: true,
+    gate: "Kiorly Pay WS5 cut-over: product key and callback secret provisioned, the Clinic's callback registered in the Pay control plane, sandbox evidence, founder approval (NEEDS_HUMAN)",
+    descriptionEn: "Kiorly subscription invoices paid by hosted checkout go through the Kiorly Pay gateway (WS5)",
+    descriptionAr: "دفع فواتير اشتراك كيورلي عبر بوابة كيورلي باي",
+    whenOffEn: "Subscription invoices use the existing Paymob or Fawry checkout; payments already made through Kiorly Pay are still confirmed and refunded there",
+    whenOffAr: "تستخدم فواتير الاشتراك الدفع الحالي عبر باي موب أو فوري؛ والمدفوعات التي تمت عبر كيورلي باي تُؤكَّد وتُسترد من خلاله",
+  }),
+  clinic({
     key: "clinic.comms_via_hub",
     scopes: GMO,
     class: "Launch-locked",

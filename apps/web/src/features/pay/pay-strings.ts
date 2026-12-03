@@ -95,6 +95,8 @@ export const payEn = {
     notFound: "This payment link is not valid any more.",
     status: { ACTIVE: "Waiting for payment", USED: "Paid. Thank you.", EXPIRED: "This link has expired. Please ask the clinic for a new one.", CANCELLED: "This link was cancelled. Please ask the clinic for a new one." },
     amountLocked: "The amount is fixed by the clinic. A payment of a different amount is not matched automatically.",
+    payOnline: "Pay online",
+    payOnlineNote: "Secure checkout by Kiorly Pay. Your payment is confirmed when the payment provider confirms it, not when you return to this page.",
     contact: "Questions? Contact the clinic.",
   },
 };
@@ -194,6 +196,8 @@ export const payAr: typeof payEn = {
     notFound: "رابط الدفع هذا لم يعد صالحًا.",
     status: { ACTIVE: "بانتظار الدفع", USED: "تم الدفع. شكرًا لك.", EXPIRED: "انتهت صلاحية هذا الرابط. اطلب من العيادة رابطًا جديدًا.", CANCELLED: "أُلغي هذا الرابط. اطلب من العيادة رابطًا جديدًا." },
     amountLocked: "المبلغ محدد من العيادة. الدفعة بمبلغ مختلف لا تُطابق تلقائيًا.",
+    payOnline: "ادفع أونلاين",
+    payOnlineNote: "دفع آمن عبر Kiorly Pay. يتم تأكيد دفعتك عندما يؤكدها مزود الدفع، وليس عند عودتك إلى هذه الصفحة.",
     contact: "أي استفسار؟ تواصل مع العيادة.",
   },
 };

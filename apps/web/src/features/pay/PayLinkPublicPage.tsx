@@ -27,6 +27,12 @@ export function PayLinkPublicPage() {
           <p className="text-sm font-medium" role="status" data-testid="pay-link-status">{t(`pay.pub.status.${d.status}`)}</p>
           {d.status === "ACTIVE" ? (
             <>
+              {d.checkoutUrl ? (
+                <div className="space-y-2">
+                  <a href={d.checkoutUrl} rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="pay-link-checkout">{t("pay.pub.payOnline")}</a>
+                  <p className="text-xs text-muted-foreground">{t("pay.pub.payOnlineNote")}</p>
+                </div>
+              ) : null}
               {d.reference ? <div><p className="text-sm text-muted-foreground">{t("pay.pub.reference")}</p><p className="text-lg font-semibold ltr-nums" data-testid="pay-link-reference">{d.reference}</p></div> : null}
               <p className="text-sm">{t("pay.pub.expires")} <span className="font-medium ltr-nums">{new Date(d.expiresAt).toLocaleString(locale)}</span></p>
               {d.channels.length ? (

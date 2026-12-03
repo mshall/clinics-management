@@ -1,5 +1,5 @@
 import { payLinkBase } from "../../config/host-config";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from "@nestjs/common";
 import { PaymentMethod, Prisma } from "@prisma/client";
 import {
   clampMatchConfig, hmacHex, MATCH_FLOORS, matchSignal, qrPlan, readLink, reportCsv, rollup, rollupTable, signLink, type LinkClaim, type PayContext, type RollupLevel, type RollupRow,
@@ -9,6 +9,9 @@ import { effectiveRoles } from "../../common/effective-roles";
 import { PrismaService } from "../../prisma/prisma.service";
 import { BillingService } from "../billing.service";
 import { buildBilingualPdf } from "../../billing-platform/bilingual-pdf";
+import { FeatureFlagsService } from "../../feature-flags/feature-flags.service";
+import { KIORLY_PAY_FLAG } from "../../billing-platform/kiorly-payment.service";
+import { kiorlyPayGateway, registerKiorlyPaySubjectHandler, type KiorlyPayVerifiedEvent } from "../../billing-platform/payment-gateways/kiorly-pay.gateway";
 import { clinicIpnAdapter, fromMinor, invoiceTargets, outstandingMinor, PAY_FINANCE_ROLES, toMinor } from "./pay-collections";
 
 const linkSecret = (): string => {
@@ -17,6 +20,7 @@ const linkSecret = (): string => {
   if (process.env.NODE_ENV === "production") throw new Error("NEEDS_HUMAN: PAY_LINK_SECRET (32+ characters, Secrets Manager) is required in production");
   return "dev-only-clinic-pay-link-secret-000000000";
 };
+export const KIORLY_PAY_LINK_SUBJECT = "CLINIC_PAY_LINK";
 const INVOICE_INCLUDE = { lines: { select: { amountPaid: true } }, billingPayments: { select: { totalAmount: true } } } as const;
 
 /**
@@ -25,8 +29,12 @@ const INVOICE_INCLUDE = { lines: { select: { amountPaid: true } }, billingPaymen
  * licensed partner / the clinic's own account already received.
  */
 @Injectable()
-export class PayCollectionsService {
-  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService) {}
+export class PayCollectionsService implements OnModuleInit {
+  private readonly log = new Logger(PayCollectionsService.name);
+  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService, @Optional() private readonly flags?: FeatureFlagsService) {}
+
+  /** WS5: signed Kiorly Pay callbacks for a clinic pay link (subject CLINIC_PAY_LINK) come here from the single receiver in KiorlyPaymentService. */
+  onModuleInit() { registerKiorlyPaySubjectHandler(KIORLY_PAY_LINK_SUBJECT, (e) => this.applyKiorlyPayEvent(e)); }
 
   assertFinance(user: JwtUser): string {
     const tenantId = user.tenantId;
@@ -177,6 +185,68 @@ export class PayCollectionsService {
     return { rail, amountMinor: due, currency: inv.currency, reference: rail === "cash_desk" || rail === "card" ? null : inv.invoiceNumber, channels: channels.map((c) => ({ key: c.channelKey, name: c.name, mobileNumber: mask(c.mobileNumber), accountNumber: mask(c.accountNumber) })), matchedAutomatically: rail === "bank_ipn" || rail === "wallet" };
   }
 
+  // ───────── Kiorly Pay gateway (WS5, flag clinic.kiorly_pay_gateway, default OFF) ─────────
+  private async kiorlyPayOn(tenantId: string) { return this.flags ? this.flags.isEnabled(tenantId, KIORLY_PAY_FLAG).catch(() => false) : false; }
+  /** With the flag on, an invoice link also gets a Kiorly Pay intent (online checkout). Idempotent per link; nothing clinical leaves the Clinic: amount, currency, org, branch and the link id only. */
+  private async openKiorlyPayIntent(tenantId: string, linkId: string, clinicId: string, amountMinor: number, currency: string, returnUrl: string): Promise<string | null> {
+    if (!(await this.kiorlyPayOn(tenantId))) return null;
+    const g = kiorlyPayGateway();
+    const intent = await g.api.createIntent({ merchantRef: { orgId: tenantId, branchId: clinicId }, subject: { type: KIORLY_PAY_LINK_SUBJECT, id: linkId }, amount: { amountMinor, currency }, captureMode: "AUTO", context: "CLINIC_INVOICE", channel: "web", country: g.cfg.country, returnUrl }, { idempotencyKey: `clinic.link.${linkId}` });
+    await this.prisma.clinicPayLink.update({ where: { id: linkId }, data: { kiorlyPayIntentId: intent.id } });
+    return intent.nextAction?.type === "redirect" ? intent.nextAction.url : null;
+  }
+  private async kiorlyPayCheckout(intentId: string | null, orgId: string): Promise<string | null> {
+    if (!intentId) return null;
+    try { const v = await kiorlyPayGateway().api.getIntent(intentId, orgId); return v.nextAction?.type === "redirect" ? v.nextAction.url : null; } catch { return null; }
+  }
+  /**
+   * A VERIFIED Kiorly Pay callback for a pay link (the signature was checked by the receiver). Exactly once: the first delivery claims a match row keyed
+   * KPAY:<intentId>; any redelivery, parallel delivery or later status hits the unique key and changes nothing. Only SUCCEEDED records money, and only when the
+   * organisation, link, amount and currency all agree; anything else goes to the finance review queue, never applied automatically. The redirect never confirms.
+   */
+  async applyKiorlyPayEvent(e: KiorlyPayVerifiedEvent) {
+    const d = e.data ?? {};
+    const intentId = String(d.intentId ?? "");
+    const link = intentId ? await this.prisma.clinicPayLink.findUnique({ where: { kiorlyPayIntentId: intentId } }) : null;
+    if (!link || d.subject?.id !== link.id || d.merchantRef?.orgId !== link.tenantId) return { ok: true, ignored: true, reason: "UNKNOWN_INTENT" };
+    const tenantId = link.tenantId;
+    if (e.type === "PaymentRefundStatusChanged") {
+      if (d.status !== "SUCCEEDED") return { ok: true, ignored: true, reason: "NOT_FINAL" };
+      const m = await this.claimKiorlyPay(tenantId, link, `KPAY:${String(d.refundId ?? e.eventId)}:refund`, Number(d.amountMinor ?? 0), String(d.currency ?? link.currency), "refund.settled", "REVIEW", ["REFUND_NEEDS_HUMAN"], intentId);
+      return m ? { ok: true, review: true, matchId: m.id } : { ok: true, duplicate: true };
+    }
+    if (d.status !== "SUCCEEDED") return { ok: true, ignored: true, reason: d.status === "FAILED" || d.status === "CANCELED" ? "NOT_PAID" : "NOT_FINAL" };
+    const amountMinor = Number(d.amountMinor); const currency = String(d.currency ?? "");
+    const m = await this.claimKiorlyPay(tenantId, link, `KPAY:${intentId}`, amountMinor, currency, "payment.captured", "AUTO", ["KIORLY_PAY_SIGNED_CALLBACK"], intentId);
+    if (!m) return { ok: true, duplicate: true };
+    const review = async (note: string) => { await this.prisma.clinicPayMatch.update({ where: { id: m.id }, data: { decision: "REVIEW", note } }); return { ok: true, review: true, matchId: m.id, reason: note }; };
+    if (!Number.isInteger(amountMinor) || amountMinor !== toMinor(Number(link.amount)) || currency !== link.currency) return review("amount or currency differs from the link");
+    if (!link.invoiceId) return review("link has no invoice");
+    const inv = await this.prisma.invoice.findFirst({ where: { id: link.invoiceId, tenantId }, select: { id: true, clinicId: true, patientId: true, currency: true } });
+    const creator = await this.prisma.user.findFirst({ where: { id: link.createdBy, tenantId }, select: { id: true, email: true, role: true, additionalRoles: true } });
+    if (!inv || !creator) return review("invoice or link creator not found");
+    const cashier = { userId: creator.id, tenantId, email: creator.email, role: creator.role, additionalRoles: creator.additionalRoles ?? [] } as unknown as JwtUser;
+    const method = d.method === "card" ? PaymentMethod.CARD : d.method === "wallet" ? PaymentMethod.WALLET : PaymentMethod.OTHER;
+    try {
+      const p = await this.apply(tenantId, cashier, inv, amountMinor, method);
+      await this.prisma.clinicPayMatch.update({ where: { id: m.id }, data: { status: "APPLIED", paymentId: p.id, decidedBy: "kiorly_pay", decidedAt: new Date() } });
+      await this.prisma.auditLog.create({ data: { tenantId, actorId: creator.id, action: "PAY_LINK_PAID_KIORLY_PAY", resource: "clinic_pay_link", resourceId: link.id, metadata: { intentId, paymentId: p.id, amountMinor } } });
+      return { ok: true, applied: true, paymentId: p.id, matchId: m.id };
+    } catch (err) {
+      this.log.warn(`Kiorly Pay link ${link.id}: auto apply refused (${(err as Error).message?.slice(0, 80)}); sent to review`);
+      return review(`auto apply refused: ${(err as Error).message?.slice(0, 80)}`);
+    }
+  }
+  /** The exactly-once claim (unique tenantId + dedupeKey). Null = already claimed by an earlier or parallel delivery. */
+  private async claimKiorlyPay(tenantId: string, link: { id: string; clinicId: string; invoiceId: string | null; currency: string }, dedupeKey: string, amountMinor: number, currency: string, eventKind: string, decision: string, reasons: string[], intentId: string) {
+    try {
+      return await this.prisma.clinicPayMatch.create({ data: { tenantId, clinicId: link.clinicId, dedupeKey, source: "KIORLY_PAY", bankRef: intentId, reference: link.id, amount: new Prisma.Decimal(fromMinor(Number.isFinite(amountMinor) ? amountMinor : 0)), currency: currency || link.currency, paidAt: new Date(), eventKind, decision, status: "OPEN", targetInvoiceId: link.invoiceId, confidence: decision === "AUTO" ? 1 : 0, reasons: reasons as never, candidates: [] as never } });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return null;
+      throw err;
+    }
+  }
+
   // ───────── links and QR ─────────
   async createLink(user: JwtUser, i: { context: "CLINIC_INVOICE" | "HOME_VISIT" | "FRONT_DESK"; subjectId: string; invoiceId?: string; clinicId: string; amount?: number; ttlSec?: number; rail?: string }) {
     const tenantId = user.tenantId; if (!tenantId) throw new ForbiddenException("Organisation context required");
@@ -198,8 +268,9 @@ export class PayCollectionsService {
     const url = `${payLinkBase()}/pay/l/${token}`;
     const qr = qrPlan({ capabilities: { rails: [], capture: false, void: false, status: false, partialRefund: false, hostedCheckout: true, cardFacts: false, fileIngest: false, qr: "LINK" } }, { checkoutUrl: url });
     await this.prisma.clinicPayLink.update({ where: { id: row.id }, data: { qrKind: qr.kind } });
-    await this.prisma.auditLog.create({ data: { tenantId, actorId: user.userId, action: "PAY_LINK_CREATED", resource: "clinic_pay_link", resourceId: row.id, metadata: { context: i.context, amountMinor } } });
-    return { id: row.id, token, url, expiresAt: new Date(claim.exp * 1000).toISOString(), amountMinor, currency, qr: { kind: qr.kind, content: qr.content } };
+    const checkoutUrl = i.invoiceId ? await this.openKiorlyPayIntent(tenantId, row.id, i.clinicId, amountMinor, currency, url) : null;
+    await this.prisma.auditLog.create({ data: { tenantId, actorId: user.userId, action: "PAY_LINK_CREATED", resource: "clinic_pay_link", resourceId: row.id, metadata: { context: i.context, amountMinor, kiorlyPay: Boolean(checkoutUrl) } } });
+    return { id: row.id, token, url, expiresAt: new Date(claim.exp * 1000).toISOString(), amountMinor, currency, qr: { kind: qr.kind, content: qr.content }, checkoutUrl };
   }
   /** Public: what the payer sees (amount, who, how to pay, reference). Read-only and repeatable; the link is consumed by the payment itself. */
   async linkView(token: string) {
@@ -208,7 +279,7 @@ export class PayCollectionsService {
     const status = row.cancelledAt ? "CANCELLED" : row.usedAt ? "USED" : row.expiresAt < new Date() ? "EXPIRED" : "ACTIVE";
     const channels = status === "ACTIVE" ? await this.prisma.tenantPaymentChannel.findMany({ where: { tenantId: row.tenantId } }) : [];
     const inv = row.invoiceId ? await this.prisma.invoice.findFirst({ where: { id: row.invoiceId }, select: { invoiceNumber: true, clinicNameEn: true, clinicNameAr: true } }) : null;
-    return { status, amount: Number(row.amount), currency: row.currency, expiresAt: row.expiresAt.toISOString(), reference: inv?.invoiceNumber ?? null, clinicNameEn: inv?.clinicNameEn ?? null, clinicNameAr: inv?.clinicNameAr ?? null, channels: channels.map((x) => ({ name: x.name, mobileNumber: x.mobileNumber, accountNumber: x.accountNumber })) };
+    return { status, amount: Number(row.amount), currency: row.currency, expiresAt: row.expiresAt.toISOString(), reference: inv?.invoiceNumber ?? null, clinicNameEn: inv?.clinicNameEn ?? null, clinicNameAr: inv?.clinicNameAr ?? null, channels: channels.map((x) => ({ name: x.name, mobileNumber: x.mobileNumber, accountNumber: x.accountNumber })), checkoutUrl: status === "ACTIVE" ? await this.kiorlyPayCheckout(row.kiorlyPayIntentId, row.tenantId) : null };
   }
   async cancelLink(user: JwtUser, id: string) {
     const tenantId = user.tenantId; if (!tenantId) throw new ForbiddenException("Organisation context required");

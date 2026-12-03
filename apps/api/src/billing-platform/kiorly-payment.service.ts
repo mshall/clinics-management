@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
@@ -19,6 +20,12 @@ import type { JwtUser } from "../auth/jwt-user";
 import { KIORLY_AUTO_CHARGE_RETRY_DAYS } from "./kiorly-dunning";
 import { autoChargeRetryDaysWith, loadRateParams, savedMethodChargeAllowedWith } from "../kiorex/commission-rate-params";
 import { PaymentGatewayRegistry } from "./payment-gateways/payment-gateway.registry";
+import { KIORLY_PAY_PROVIDER, kiorlyPaySubjectHandler, lowerHeaders, type KiorlyPayGateway } from "./payment-gateways/kiorly-pay.gateway";
+import type { ParsedWebhookEvent } from "./payment-gateways/payment-gateway.interface";
+import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
+
+/** WS5 flag (launch-locked, OFF): new SaaS hosted-checkout payments through the Kiorly Pay product API. */
+export const KIORLY_PAY_FLAG = "clinic.kiorly_pay_gateway";
 import { KiorlyPaymentMethodsService } from "./kiorly-payment-methods.service";
 import { assertNoPanOrCvvInBody } from "./kiorly-payment-no-pan";
 import { DunningService } from "../subscriptions/dunning.service";
@@ -36,7 +43,14 @@ export class KiorlyPaymentService {
     private readonly paymentMethods: KiorlyPaymentMethodsService,
     private readonly dunning: DunningService,
     private readonly referralRewards: ReferralRewardService,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {}
+
+  /** WS5: new hosted-checkout payments go through Kiorly Pay only while clinic.kiorly_pay_gateway is on for the organisation (OFF by default). */
+  private async viaKiorlyPay(tenantId: string): Promise<boolean> {
+    if (!this.flags) return false;
+    return this.flags.isEnabled(tenantId, KIORLY_PAY_FLAG).catch(() => false);
+  }
 
   async payInvoice(
     tenantId: string,
@@ -67,7 +81,10 @@ export class KiorlyPaymentService {
       return this.payWithCard(tenantId, invoiceId, invoice.currency, amount, idempotencyKey, body.paymentMethodId);
     }
 
-    const provider = body.method === "paymob" ? "paymob" : body.method === "fawry" ? "fawry" : body.method === "instapay" ? "instapay" : "bank"; // "paymob" = hosted checkout, no stored card
+    const legacyProvider = body.method === "paymob" ? "paymob" : body.method === "fawry" ? "fawry" : body.method === "instapay" ? "instapay" : "bank"; // "paymob" = hosted checkout, no stored card
+    // WS5: hosted checkout (Paymob, Fawry) becomes a Kiorly Pay intent when the flag is on; manual transfers (InstaPay, bank) stay local reviews.
+    // Each payment is executed only by the path that created it (its row's provider), so a flag change never re-runs an operation.
+    const provider = (legacyProvider === "paymob" || legacyProvider === "fawry") && (await this.viaKiorlyPay(tenantId)) ? KIORLY_PAY_PROVIDER : legacyProvider;
     const gateway = this.gateways.get(provider);
     if (!gateway) throw new BadRequestException("Payment method not available");
 
@@ -227,8 +244,34 @@ export class KiorlyPaymentService {
     if (!gateway.verifyWebhookSignature(rawBody, signature)) {
       throw new UnauthorizedException("Invalid webhook signature");
     }
+    return this.applyProviderEvent(provider, rawBody, gateway.parseWebhook(payload));
+  }
 
+  /**
+   * WS5: the signed Kiorly Pay product callback (PaymentIntentStatusChanged / PaymentRefundStatusChanged), the ONLY way a kiorly_pay payment is
+   * confirmed or refunded. Verified with the callback secret (current or previous), deduplicated on the event id like every provider event, and
+   * applied through the same path (one invoice application, one refund finalisation). An event for a payment the Clinic does not know changes nothing.
+   */
+  async handleKiorlyPayEvent(rawBody: string, headers: Record<string, string | undefined>) {
+    const gateway = this.gateways.get(KIORLY_PAY_PROVIDER) as KiorlyPayGateway | null;
+    if (!gateway || !gateway.verifyProductCallback(rawBody, headers)) throw new UnauthorizedException("Invalid Kiorly Pay signature");
+    let payload: { eventId?: string; type?: string };
+    try { payload = JSON.parse(rawBody); } catch { throw new BadRequestException("Invalid event body"); }
+    if (payload.type !== "PaymentIntentStatusChanged" && payload.type !== "PaymentRefundStatusChanged") return { ok: true, ignored: true }; // forward compatible
+    const eventIdHeader = lowerHeaders(headers)["x-kiorly-event-id"];
+    if (!payload.eventId && eventIdHeader) payload.eventId = eventIdHeader;
+    const subjectType = (payload as { data?: { subject?: { type?: string } } }).data?.subject?.type;
+    const other = kiorlyPaySubjectHandler(subjectType);
+    if (other && subjectType !== "SAAS_INVOICE") return other({ eventId: String(payload.eventId ?? ""), type: payload.type, data: (payload as { data: Record<string, unknown> }).data });
     const event = gateway.parseWebhook(payload);
+    const orgId = (payload as { data?: { merchantRef?: { orgId?: string } } }).data?.merchantRef?.orgId;
+    const known = event.providerRef ? await this.prisma.kiorlyPayment.findFirst({ where: { providerRef: event.providerRef, provider: KIORLY_PAY_PROVIDER, ...(orgId ? { tenantId: orgId } : {}) }, select: { id: true } }) : null;
+    if (!known || !orgId) return { ok: true, ignored: true, reason: "UNKNOWN_INTENT" };
+    if (event.status === "pending" && event.kind !== "refund") return { ok: true, ignored: true, reason: "NOT_FINAL" }; // UNKNOWN, PROCESSING, AUTHORIZED: never fulfil on them
+    return this.applyProviderEvent(KIORLY_PAY_PROVIDER, rawBody, event);
+  }
+
+  private async applyProviderEvent(provider: string, rawBody: string, event: ParsedWebhookEvent) {
     const payloadHash = createHash("sha256").update(rawBody, "utf8").digest("hex");
 
     const duplicate = await this.prisma.kiorlyPaymentWebhookEvent.findUnique({
@@ -300,6 +343,9 @@ export class KiorlyPaymentService {
           where: { id: payment.id },
           data: { status: KiorlyPaymentStatus.SUCCEEDED },
         });
+      } else if (event.status === "failed" && provider === KIORLY_PAY_PROVIDER && payment.status === KiorlyPaymentStatus.PENDING) {
+        // WS5: a signed FAILED / CANCELED intent closes the pending attempt (legacy providers keep their historical behaviour)
+        payment = await tx.kiorlyPayment.update({ where: { id: payment.id }, data: { status: KiorlyPaymentStatus.FAILED } });
       }
 
       await tx.kiorlyPaymentWebhookEvent.update({
@@ -357,6 +403,7 @@ export class KiorlyPaymentService {
     const refundAmount = amount ? new Prisma.Decimal(amount) : payment.amount;
     if (refundAmount.lte(0) || refundAmount.gt(payment.amount)) throw new BadRequestException("Invalid refund amount");
     const result = await gateway.refund({
+      tenantId: payment.tenantId,
       providerRef: payment.providerRef,
       amount: refundAmount.toFixed(2),
       currency: payment.currency,

@@ -23,7 +23,7 @@ export type InvoiceStatus = {
 };
 export type RefundRow = { id: string; amount: number; currency: string; reason: string; status: string; paymentId: string | null; createdAt: string };
 export type CreatedLink = { id: string; token: string; url: string; expiresAt: string; amountMinor: number; currency: string; qr: { kind: string; content: string } };
-export type PublicLink = { status: "ACTIVE" | "USED" | "EXPIRED" | "CANCELLED"; amount: number; currency: string; expiresAt: string; reference: string | null; clinicNameEn: string | null; clinicNameAr: string | null; channels: { name: string; mobileNumber: string | null; accountNumber: string | null }[] };
+export type PublicLink = { status: "ACTIVE" | "USED" | "EXPIRED" | "CANCELLED"; amount: number; currency: string; expiresAt: string; reference: string | null; clinicNameEn: string | null; clinicNameAr: string | null; channels: { name: string; mobileNumber: string | null; accountNumber: string | null }[]; checkoutUrl?: string | null };
 
 export const PAY_FLAG = "clinic.pay_collections";
 const B = "/api/v1/billing/pay";
