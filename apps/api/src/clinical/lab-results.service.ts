@@ -8,6 +8,7 @@ import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { InboundDeadLetterService, noteInboundClaim } from "./inbound-dead-letter.service";
+import { InboundInboxService, inboxRunnerEnabled, LAB_EVENTS_CONSUMER } from "./inbound-inbox.service";
 import { analyteKeyOf, buildTrend, normMethod, normUnit, unitFamily } from "./lab-trend";
 
 /** Inbound events from Kiorex (contracts 1.17.0 and earlier lab events; LabReportCorrected since G-P0-01). Anything else is rejected. */
@@ -58,6 +59,7 @@ export class LabResultsService {
     private readonly outbox: OutboxEventService,
     @Optional() private readonly push?: MobilePushService,
     @Optional() private readonly dlq?: InboundDeadLetterService,
+    @Optional() private readonly inbox?: InboundInboxService,
   ) {}
 
   // ── inbound ─────────────────────────────────────────────────────────────────────
@@ -92,8 +94,23 @@ export class LabResultsService {
   }
 
   /** E46: with INBOUND_DLQ_ENABLED unset this is exactly the previous behaviour (`capture` calls straight through). */
-  async handleInbound(body: LabInboundBody): Promise<{ applied: boolean; duplicate?: boolean; type: string }> {
+  async handleInbound(body: LabInboundBody): Promise<{ applied: boolean; duplicate?: boolean; deadLettered?: boolean; type: string }> {
+    // G-P1-05: on the shared inbox runner when INBOUND_INBOX_RUNNER=true (OFF by default); otherwise E46 capture (INBOUND_DLQ_ENABLED) or plain
+    if (this.inbox && inboxRunnerEnabled()) return this.inbox.handle(LAB_EVENTS_CONSUMER, await this.tenantOfInbound(body), body, () => this.handleInboundCore(body));
     return this.dlq ? this.dlq.capture(body, () => this.handleInboundCore(body)) : this.handleInboundCore(body);
+  }
+
+  /** The organisation an inbound lab event belongs to (via the Clinic order it names), or null when it cannot be placed. */
+  private async tenantOfInbound(body: LabInboundBody): Promise<string | null> {
+    const d = body && typeof body === "object" && body.data && typeof body.data === "object" ? body.data : null;
+    if (!d) return null;
+    const order = await this.resolveOrder([str(d.labOrderId), str(d.sourceRef), str(d.orderId)], str(d.clinicId)).catch(() => null);
+    return order?.tenantId ?? null;
+  }
+
+  onModuleInit() {
+    // operator replay of a dead-lettered lab event re-applies the stored envelope through the normal handler (idempotent by natural key)
+    this.inbox?.register(LAB_EVENTS_CONSUMER, (_orgId, payload) => this.handleInboundCore(payload as LabInboundBody));
   }
 
   private async handleInboundCore(body: LabInboundBody): Promise<{ applied: boolean; duplicate?: boolean; type: string }> {

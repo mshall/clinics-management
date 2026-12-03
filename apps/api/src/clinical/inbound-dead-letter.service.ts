@@ -132,3 +132,19 @@ export class InboundDeadLetterService {
     }
   }
 }
+
+/**
+ * G-P1-05 (inbox runner mode): run `fn` while recording the natural-key claim rows it writes; if it throws, those claims are deleted so the
+ * runner's retry (or an operator replay) re-applies the event instead of being answered "duplicate". The error is rethrown unchanged.
+ */
+export async function releaseClaimsOnFailure<T>(prisma: Pick<PrismaService, "labInboundEvent">, fn: () => Promise<T>): Promise<T> {
+  const ctx: Ctx = { claims: [], priorAttempts: 0 };
+  return als.run(ctx, async () => {
+    try {
+      return await fn();
+    } catch (err) {
+      for (const c of ctx.claims) await prisma.labInboundEvent.deleteMany({ where: { tenantId: c.tenantId, eventKey: c.eventKey } }).catch(() => undefined);
+      throw err;
+    }
+  });
+}
