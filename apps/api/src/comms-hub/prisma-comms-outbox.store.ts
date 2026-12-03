@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { commsClient } from "@kiorex/engines";
 
-type Db = Pick<Prisma.TransactionClient, "commsOutbox" | "$queryRaw">;
+type Db = Pick<Prisma.TransactionClient, "commsOutbox" | "$queryRaw" | "$executeRaw">;
 type Row = commsClient.CommsOutboxRow;
 
 const toRow = (r: { id: string; tenantId: string; idempotencyKey: string; purpose: string; request: unknown; state: string; attempts: number; nextAttemptAt: Date; expiresAt: Date; leaseUntil: Date; communicationId: string | null; acceptStatus: string | null; lastError: string | null; createdAt: Date }): Row => ({
@@ -61,5 +61,14 @@ export class PrismaCommsOutboxStore implements commsClient.CommsOutboxStore {
         ...(patch.lastError !== undefined ? { lastError: patch.lastError?.slice(0, 200) } : {}),
       },
     });
+    // F4b: a final OTP row never keeps the code or the phone: only the opaque recipient ref and kind remain (other purposes: 7-day purge)
+    if (patch.state && patch.state !== "PENDING") {
+      await this.db.$executeRaw`UPDATE "CommsOutbox" SET "request" = ("request" - 'variables') || jsonb_build_object('recipient', jsonb_build_object('ref', "request"->'recipient'->'ref', 'kind', "request"->'recipient'->'kind')) WHERE "id" = ${id} AND "purpose" = 'OTP'`;
+    }
+  }
+
+  async get(id: string): Promise<Row | null> {
+    const r = await this.db.commsOutbox.findUnique({ where: { id } });
+    return r ? toRow(r) : null;
   }
 }

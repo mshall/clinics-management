@@ -1,5 +1,6 @@
 import { devAuthHelpersEnabled } from "../common/http-hardening";
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, Optional } from "@nestjs/common";
+import { CommsHubService } from "../comms-hub/comms-hub.service";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
@@ -32,6 +33,7 @@ export class SignupOtpService {
     private readonly markets: MarketsService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @Optional() private readonly comms?: CommsHubService,
   ) {}
 
   private devOtpCode(): string | null {
@@ -96,6 +98,13 @@ export class SignupOtpService {
       ipOtpTimestamps.set(key, list);
     }
 
+    // ADR-101 F4b: no organisation exists yet, so the flag's global value decides; a code the hub did not accept now goes out on the legacy sender
+    if (this.comms && (await this.comms.otpViaHub(null).catch(() => false))) {
+      if ((await this.comms.sendOtpNow({ challengeId: challenge.id, phone, code, kind: "PROSPECT", expiresAt })) === "SENT") {
+        return { ok: true as const, expiresAt: expiresAt.toISOString(), channel: "hub" as const, ...(devCode ? { devHint: "SIGNUP_OTP_DEV_CODE is set" } : {}) };
+      }
+      this.logger.warn(`signup OTP via hub not accepted for challenge ${challenge.id}; using the legacy sender`);
+    }
     const message = `Kiorly signup code: ${code}`;
     const wa = await sendWhatsAppOtp(phone, code, message);
     if (!wa.ok) {

@@ -1,11 +1,12 @@
 import { devAuthHelpersEnabled } from "../common/http-hardening";
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as bcrypt from "bcryptjs";
 import { createHash, randomInt } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { sendWhatsAppOtp } from "../messaging/whatsapp.provider";
 import { normalizePhoneDigits } from "../patients/patient-phone";
+import { CommsHubService } from "../comms-hub/comms-hub.service";
 
 const OTP_TTL_MS = 10 * 60_000;
 const MAX_OTP_PER_PHONE_HOUR = 5;
@@ -21,6 +22,7 @@ export class AuthOtpChallengeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    @Optional() private readonly comms?: CommsHubService,
   ) {}
 
   devOtpCode(): string | null {
@@ -69,7 +71,8 @@ export class AuthOtpChallengeService {
     }
   }
 
-  async sendOtp(phone: string, purpose: string, clientIp?: string): Promise<{ expiresAt: string }> {
+  /** `tenantId` when the organisation is known (MFA, physician phone login): its comms mode decides whether the code goes through the hub (F4b). */
+  async sendOtp(phone: string, purpose: string, clientIp?: string, tenantId: string | null = null): Promise<{ expiresAt: string }> {
     this.assertRateLimits(phone, purpose, clientIp);
     await this.assertPhoneRateLimit(phone, purpose);
 
@@ -78,7 +81,7 @@ export class AuthOtpChallengeService {
     const codeHash = await bcrypt.hash(code, 8);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
-    await this.prisma.otpChallenge.create({
+    const challenge = await this.prisma.otpChallenge.create({
       data: { phone, purpose, codeHash, expiresAt },
     });
 
@@ -89,6 +92,12 @@ export class AuthOtpChallengeService {
       ipOtpTimestamps.set(key, list);
     }
 
+    // ADR-101 F4b: through the Kiorex hub (signed request, sent at once) when the mode is PRIMARY; a code the hub did not accept now is
+    // closed there and goes out on the legacy sender instead (until cut-over)
+    if (this.comms && (await this.comms.otpViaHub(tenantId).catch(() => false))) {
+      if ((await this.comms.sendOtpNow({ challengeId: challenge.id, phone, code, kind: "STAFF", expiresAt })) === "SENT") return { expiresAt: expiresAt.toISOString() };
+      this.logger.warn(`OTP via hub not accepted for challenge ${challenge.id}; using the legacy sender`);
+    }
     const message = `Kiorly code: ${code}`;
     const wa = await sendWhatsAppOtp(phone, code, message);
     if (!wa.ok) {

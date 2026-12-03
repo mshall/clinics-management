@@ -33,3 +33,11 @@ Consent (E19) and the sample-patient rule run before anything is queued. Safety 
 - A user with no real device token gets the in-app row only (nothing for the hub to deliver).
 - Browser Web Push (contracts 1.40.0, engines 0.10.1): the new-Kiorex-booking notice (`push/push.service.ts`) follows the same mode. Purpose STAFF_ALERT restricted to `channels: ['WEB_PUSH']` (the phone gets its own PUSH request), recipient.webPush = the clinician's https PushSubscription rows (max 10; subscriptionRef = PushSubscription.id; endpoint and keys only in the signed request), deep link APPOINTMENT, key `clinic.webpush.booking.<appointmentId>.<userId>`. SHADOW: direct VAPID send + dryRun, audited `COMMS_HUB_SHADOW_WEB_PUSH`; PRIMARY: queued, no direct send. `deadSubscriptionRefs` on a callback delete those subscriptions of that organisation only (410 Gone). The hub's web push sender is simulated behind the launch-locked `kiorex.comms_web_push` (OFF).
 Tests: `comms-hub/adr101-push-hub.integration.test.ts` (6; red on the previous sender).
+
+## Sign-in codes (F4b, contracts 1.44.0)
+Staff OTP (physician phone login, password reset by phone, WhatsApp MFA) and signup OTP go through the hub when the mode is PRIMARY: the organisation's mode where it is known (MFA, phone login), otherwise (signup, reset by phone) the global value of `clinic.comms_via_hub`. Never in SHADOW: a dryRun would still carry the code.
+- Only by SIGNED REQUEST from the durable `CommsOutbox` (never as CommunicationRequested): purpose OTP, `clinic.otp`, variables `{ code }`, consent SECURITY, expiry = the code's life capped at 5 minutes, idempotency key and recipient ref `otp_<OtpChallenge.id>` (no phone, no code), recipient kind STAFF or PROSPECT. The hub picks WhatsApp then SMS.
+- Sent at once: the row goes first in line and one dispatcher tick runs inside the request. Not SENT after it: the row is closed FAILED (never delivered late) and the legacy WhatsApp OTP sender is used until cut-over.
+- A final OTP row keeps neither the code nor the phone (variables removed, recipient reduced to ref and kind). The code is never logged.
+- Hub organisation for OTP rows: `KIOREX_COMMS_OTP_ORG_ID` (default `kiorly-clinic`).
+Tests: `comms-hub/adr101-otp-hub.integration.test.ts` (4; red on the previous senders).

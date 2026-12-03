@@ -212,6 +212,7 @@ export class MfaService {
         mfaWhatsAppEnabled: true,
         employee: { select: { phone: true } },
         email: true,
+        tenantId: true,
       },
     });
     if (!user?.mfaEnabled || !user.mfaWhatsAppEnabled) {
@@ -226,7 +227,7 @@ export class MfaService {
       phone = byEmail?.phone?.trim() || null;
     }
     if (!phone) throw new BadRequestException("No phone on file");
-    await this.otp.sendOtp(phone, OTP_PURPOSE_MFA, clientIp);
+    await this.otp.sendOtp(phone, OTP_PURPOSE_MFA, clientIp, user.tenantId ?? null);
     return { ok: true as const };
   }
 
