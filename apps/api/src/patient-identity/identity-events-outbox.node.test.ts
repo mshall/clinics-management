@@ -10,9 +10,11 @@ const dir = join(process.cwd(), "openapi", "events");
 const load = (n: string) => JSON.parse(readFileSync(join(dir, `${n}.schema.json`), "utf8"));
 
 describe("identity events on the outbox", () => {
-  it("is off unless PATIENT_IDENTITY_EVENTS_OUTBOX=on", () => {
-    assert.equal(identityOutboxEnabled({}), false);
+  it("is on by default (G-XP-03 = 4A) and only an explicit off disables it", () => {
+    assert.equal(identityOutboxEnabled({}), true);
     assert.equal(identityOutboxEnabled({ PATIENT_IDENTITY_EVENTS_OUTBOX: "on" }), true);
+    assert.equal(identityOutboxEnabled({ PATIENT_IDENTITY_EVENTS_OUTBOX: " OFF " }), false);
+    assert.equal(identityOutboxEnabled({ PATIENT_IDENTITY_EVENTS_OUTBOX: "" }), true);
   });
 
   it("enqueues a contract-valid, PII-free envelope and still writes the audit copy", async () => {

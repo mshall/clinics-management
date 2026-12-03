@@ -34,6 +34,7 @@ import { canAdminEditCompletedOperation } from "./operation-admin-roles";
 import { assertOrgClinicalDeleteRole } from "./org-clinical-delete-roles";
 import { roleCanArchiveEmployees, roleCanManageEmployees } from "./employee-manage-roles";
 import { policy as policyEngine } from "@kiorex/engines";
+import { selfRegistrationRoleDefault } from "../patient-identity/self-registration-access.contract";
 const { decide } = policyEngine;
 type Policy = Parameters<typeof policyEngine.decide>[0][number];
 
@@ -57,6 +58,7 @@ const CAPS: Cap[] = [
   { id: "employee.archive", allowed: [R.GROUP_ADMIN, R.CLINIC_ADMIN, R.BRANCH_MANAGER, R.HR_OFFICER], live: (p) => roleCanArchiveEmployees(p.role), note: "primary role only" },
   { id: "org.clinical_delete", allowed: [R.GROUP_ADMIN, R.GROUP_SUPERVISOR, R.CALL_CENTER], live: (p) => ok(() => assertOrgClinicalDeleteRole(p, "appointments")) },
   { id: "money.handle_patient_money", allowed: [R.GROUP_ADMIN, R.CLINIC_ADMIN, R.FINANCE_OFFICER, R.BRANCH_MANAGER, R.RECEPTIONIST, R.CLINIC_ASSISTANT], live: canHandlePatientMoney, ownerAllowed: true },
+  { id: "patients.self_registration.manage (G-XP-04 role default; admins revoke per user or role tabs)", allowed: [R.GROUP_ADMIN, R.GROUP_SUPERVISOR, R.CLINIC_ADMIN, R.CLINIC_ASSISTANT, R.BRANCH_MANAGER, R.CALL_CENTER, R.RECEPTIONIST], live: selfRegistrationRoleDefault },
   { id: "money.approve_refund", allowed: [R.GROUP_ADMIN, R.CLINIC_ADMIN, R.FINANCE_OFFICER, R.BRANCH_MANAGER], live: canApproveRefunds, ownerAllowed: true },
   { id: "group_admin.create", allowed: [R.GROUP_ADMIN], live: (p) => ok(() => assertCanCreateGroupAdminRole(R.GROUP_ADMIN, p)) },
   { id: "integration_clients.admin", allowed: [R.GROUP_ADMIN, R.CLINIC_ADMIN], live: (p) => ok(() => integ.assertAdminManage(p)) },

@@ -7,14 +7,15 @@ import { requireTenantId } from "../auth/require-tenant";
 import { FeatureGuard } from "../feature-flags/feature.guard";
 import { RequiresFeature } from "../feature-flags/requires-feature.decorator";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { AcceptSubmissionDto, CreateRegistrationLinkDto, ListSubmissionsQueryDto, RejectSubmissionDto } from "./dto/registration.dto";
 import { IdentityRateLimiter } from "./identity-rate-limiter.service";
 import { RegistrationLinksService } from "./registration-links.service";
 import { RegistrationSubmissionsService } from "./registration-submissions.service";
+import { assertSelfRegistrationManager } from "./self-registration-access";
 
 /**
- * Self-registration, staff side (QR links and the reception inbox). Roles are the ones that may register patients (and the tab grants of the patients tab).
+ * Self-registration, staff side (QR links and the reception inbox). Roles: the ones that may register patients plus RECEPTIONIST by default
+ * (G-XP-04 = 5A; revocable per user or role, see self-registration-access.ts), and the tab grants of the patients tab.
  * Accepting creates a NEW patient through the normal create path, or links to ONE existing patient staff picked: nothing is merged automatically.
  * Flag patients.self_registration gates the NEW actions (create or show a link, match, accept); listing, revoking and rejecting always work (OFF never hides data).
  */
@@ -31,7 +32,7 @@ export class RegistrationController {
   ) {}
 
   private async assertRegistrar(user: JwtUser) {
-    await this.nav.assertMutateTab(user, "patients", PATIENT_MUTATE_ROLES, "You are not allowed to manage patient registration");
+    await assertSelfRegistrationManager(this.nav, user);
   }
 
   @Post("links")

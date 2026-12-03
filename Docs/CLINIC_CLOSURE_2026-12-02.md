@@ -31,10 +31,20 @@ Scope: Kiorly Clinic (+ Nurse edition) only. Branches `kiorex` and `main` carry 
 - Kiorex route forwarding `LabReportCorrected` and acting on `PatientConsentRevoked` (stop relays, viewer tokens): Kiorex platform owns the route.
 - G-P0-03 `WAITLIST_OFFER` handler: Kiorex platform.
 - G-P0-04 gates D, F, G: founder, SRE, counsel.
-- Identity events to the outbox stay behind `PATIENT_IDENTITY_EVENTS_OUTBOX` (default off) until Kiorex acts on them; consent events are always on.
+- Identity events to the outbox: on by default since 3 Dec (G-XP-03 = 4A, see below); consent events are always on.
 - Shared inbox (`@kiorex/engines` event-inbox) is synchronous; the Clinic's Prisma inbox is async, so it is not swapped. No shared outbox exists in the engines.
 - Flag registry drift vs contracts 1.29 catalogue (dental.* keys and classes) is real but the drift test only runs when a sibling checkout exists; left to the Dental stream.
 - eRx: no legal-validity claim, controlled drugs stay blocked (E16, earlier commit); nothing changed here.
 
 ## Deploy note
 These commits are on `main`. A later `main` push without `[skip ci]` (for example a hotfix) deploys them to the live pilot. They are additive and neutral by default except that consent events are always published (the Kiorex route acknowledges unknown types) and queued shares are cancelled on revocation. The founder should know this before the next deploy.
+
+## Founder decisions of 3 Dec 2026 (G-XP-03, G-XP-04, G-XP-05)
+
+| Item | What changed | Evidence | Status |
+|---|---|---|---|
+| G-XP-03 = 4A | `PATIENT_IDENTITY_EVENTS_OUTBOX` on by default (only `off` disables). Defect found and fixed on the way: with no Kiorex URL or secret the delivery service answered "ok", so every Kiorex row was marked SENT without a send. `Patient*` rows now wait PENDING untouched until the target is configured; other rows keep today's behaviour. | `messaging/g-xp-03-identity-outbox-unconfigured.integration.test.ts` (5; red on unmodified code: identity rows SENT unsent, 60 held rows filled the batch) | LOCAL_TESTED |
+| G-XP-04 = 5A | RECEPTIONIST manages QR self-registration (links and the reception inbox) by default; revoked by View Access on the patients tab, or by removing the patients tab from the user or the role. Registrars unchanged. QR codes on the registration requests page for reception. | `patient-identity/g-xp-04-receptionist-qr.integration.test.ts` (4, real nav-tab services; red: receptionist 403), E02 role matrix row | LOCAL_TESTED |
+| G-XP-05 = 3A | Direct Lab copies of structured values accepted under `consentEvidence` KIORLY_CLINIC_IMPORT (plus the Clinic's LAB_RESULTS grant, so a revocation at the Clinic still wins). Values are serialised per order with release and correction: corrected values replace the old ones exactly once in any arrival order. | `clinical/g-xp-05-lab-structured-direct.integration.test.ts` (8; red: corrected values first left v1 live, late v1 values went live, revoked evidence ignored) | LOCAL_TESTED |
+
+What the live Clinic does at its next deploy (G-XP-03): the live stack is built from `infra/config/kx-test.json`, which sets `KIOREX_OUTBOX_WEBHOOK_URL` and takes `KIOREX_OUTBOX_WEBHOOK_SECRET` from Secrets Manager. If both resolve, identity and consent events (ids and codes only, no PII) are POSTed to Kiorex like every other outbox event, and Kiorex acknowledges types it does not act on. If either is missing, they wait in the outbox as PENDING with no log noise and leave once it is configured. No migration is needed.
