@@ -50,6 +50,38 @@ export function e164(raw: string | null | undefined): string | null {
 export const hubIdempotencyKey = (outboundId: string) => `clinic.om.${outboundId}`;
 export const outboundIdFromKey = (key: string | undefined | null): string | null => (key && key.startsWith("clinic.om.") ? key.slice("clinic.om.".length) : null);
 
+/** ADR-101 channel PUSH: staff push from the in-app inbox row (MobilePush.id). */
+export const pushIdempotencyKey = (pushId: string) => `clinic.push.${pushId}`;
+export const pushIdFromKey = (key: string | undefined | null): string | null => (key && key.startsWith("clinic.push.") ? key.slice("clinic.push.".length) : null);
+
+/**
+ * A staff push as a hub request (contracts 1.33.0): SAFETY kind -> SAFETY_ALERT (local-first, quiet hours bypassed), everything else -> STAFF_ALERT.
+ * Template variables: org only (the catalogue declares org and count); the notice text stays generic (no clinical values). The inbox row id travels as
+ * deepLink ALERT ref so the app opens the same item. null = nothing the hub can deliver (no device token, no organisation name, or a local problem).
+ */
+export function requestForPush(p: { pushId: string; tenantId: string; userId: string; kind: string; orgName: string | null; devices: Array<{ id: string; token: string; platform: string }>; locale?: "ar" | "en"; dryRun?: boolean }): HubRequest | null {
+  const devices = p.devices.filter((d) => d.token && !d.token.startsWith("mock-")).slice(0, 10);
+  const org = p.orgName?.trim().slice(0, 120);
+  if (!devices.length || !org) return null;
+  const purpose = p.kind === "SAFETY" ? "SAFETY_ALERT" : "STAFF_ALERT";
+  const templateKey = templateKeyFor(CLINIC_PRODUCT, purpose);
+  if (!templateKey || checkTemplateVariables(templateKey, purpose, { org })) return null;
+  const req: HubRequest = {
+    idempotencyKey: pushIdempotencyKey(p.pushId),
+    orgId: p.tenantId,
+    purpose,
+    templateKey,
+    locale: p.locale ?? "ar",
+    recipient: { ref: p.userId, kind: "STAFF", push: devices.map((d) => ({ deviceRef: d.id, token: d.token, platform: d.platform, app: "kiorly" })) },
+    variables: { org },
+    consent: { basis: purpose === "SAFETY_ALERT" ? "SAFETY" : "TRANSACTIONAL" },
+    channels: ["PUSH"],
+    deepLink: { kind: "ALERT", ref: p.pushId },
+    ...(p.dryRun ? { dryRun: true } : {}),
+  };
+  return commsClient.localProblem(req) ? null : req;
+}
+
 export type BuiltRequest = { ok: true; req: HubRequest } | { ok: false; code: string; paths: string[] };
 
 /**

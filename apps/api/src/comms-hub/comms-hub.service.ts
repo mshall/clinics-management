@@ -1,12 +1,12 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
-import { MessageChannel } from "@prisma/client";
+import { MessageChannel, Prisma } from "@prisma/client";
 import { commsClient } from "@kiorex/engines";
 import { AuditService } from "../audit/audit.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
 import { MESSAGING_CONSENT_MARKETING } from "../patients/messaging-consent.types";
-import { outboundIdFromKey, purposeForTemplate, requestForOutbound, type BuiltRequest } from "./comms-hub.mapping";
+import { outboundIdFromKey, pushIdFromKey, purposeForTemplate, requestForOutbound, type BuiltRequest } from "./comms-hub.mapping";
 import { PrismaCommsOutboxStore } from "./prisma-comms-outbox.store";
 
 export type CommsHubMode = "OFF" | "SHADOW" | "PRIMARY";
@@ -179,6 +179,34 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
     return "QUEUED";
   }
 
+  /** Queue any hub request on the durable CommsOutbox (optionally in the caller's transaction). Same TTL rule as handOff. */
+  async queueRequest(req: commsClient.CommsRequest, tx?: Prisma.TransactionClient): Promise<{ id: string; duplicate: boolean }> {
+    if (!this.dispatcher) throw new Error("comms hub not configured");
+    const now = Date.now();
+    const ttl = (commsClient.PURPOSE_RUNTIME[req.purpose]?.ttlSeconds ?? 86_400) * 1000;
+    const store = new PrismaCommsOutboxStore(tx ?? this.prisma);
+    return store.enqueue({ id: crypto.randomUUID(), orgId: req.orgId, idempotencyKey: req.idempotencyKey, purpose: req.purpose, request: { ...req, expiresAt: new Date(now + ttl).toISOString() }, state: "PENDING", attempts: 0, nextAttemptAt: now, expiresAt: now + ttl, leaseUntil: 0, createdAt: now });
+  }
+
+  /** One immediate hub call (no queue): the ADR-101 safety path asks the hub now and falls back locally when it does not accept. */
+  async sendNow(req: commsClient.CommsRequest): Promise<commsClient.CommsOutcome> {
+    if (!this.client) return { kind: "retry", code: "HUB_NOT_CONFIGURED" } as commsClient.CommsOutcome;
+    try { return await this.client.send(req); } catch (e) { return { kind: "retry", code: e instanceof Error ? e.message.slice(0, 80) : "HUB_UNREACHABLE" } as commsClient.CommsOutcome; }
+  }
+
+  /** SHADOW for any request: dryRun to the hub (sends nothing) and the comparison with what the legacy sender did. Never throws. */
+  async shadowRequest(req: commsClient.CommsRequest, legacy: { channel: commsClient.CommsChannel | null; suppressed: boolean }) {
+    if (!this.client) return null;
+    try {
+      const diff = commsClient.shadowDiff(legacy, await this.client.send({ ...req, dryRun: true, idempotencyKey: `${req.idempotencyKey}.shadow` }));
+      if (diff.match) this.shadowMatches++; else this.shadowMismatches++;
+      return diff;
+    } catch (e) {
+      this.log.warn(`comms shadow skipped for ${req.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
   /** SHADOW: what the hub would decide (dryRun, nothing sent) vs what the legacy sender just did. Never throws, never sends. */
   async shadow(row: Parameters<CommsHubService["buildRequest"]>[0], legacy: { channel: MessageChannel | null; suppressed: boolean }): Promise<void> {
     if (!this.client) return;
@@ -198,6 +226,9 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async onFinal(row: commsClient.CommsOutboxRow, out: commsClient.CommsOutcome | { kind: "expired" }) {
+    const pushId = pushIdFromKey(row.idempotencyKey);
+    if (pushId && out.kind !== "accepted") await this.prisma.mobilePush.updateMany({ where: { id: pushId, tenantId: row.orgId }, data: { status: "FAILED" } });
+    if (pushId && out.kind === "accepted" && out.status === "SUPPRESSED") await this.prisma.mobilePush.updateMany({ where: { id: pushId, tenantId: row.orgId }, data: { status: "FAILED" } });
     const id = outboundIdFromKey(row.idempotencyKey);
     if (id && (out.kind === "rejected" || out.kind === "expired" || out.kind === "retry")) {
       await this.prisma.outboundMessage.updateMany({ where: { id, tenantId: row.orgId }, data: { status: "FAILED", failureClass: "HUB", error: out.kind === "expired" ? "HUB_EXPIRED" : out.code } });
@@ -230,9 +261,17 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
       for (const channel of channels) await writeMessagingConsent(this.prisma, { tenantId: orgId, patientId, channel, purpose: MESSAGING_CONSENT_MARKETING, granted: ev.data.lifted === true, source: "kiorex_hub" });
       return { applied: channels.length > 0 };
     }
-    const id = outboundIdFromKey(typeof ev.data.idempotencyKey === "string" ? ev.data.idempotencyKey : null);
-    if (!id) return { applied: false };
+    const key = typeof ev.data.idempotencyKey === "string" ? ev.data.idempotencyKey : null;
     const at = new Date(ev.occurredAt);
+    const pushId = pushIdFromKey(key);
+    if (pushId) {
+      // staff push handed to the hub (ADR-101 channel PUSH): the in-app inbox row follows the hub's status; read stays the app's own
+      if (ev.type === "CommunicationRead") return { applied: false };
+      const r = await this.prisma.mobilePush.updateMany({ where: { id: pushId, tenantId: orgId }, data: ev.type === "CommunicationDelivered" ? { status: "DELIVERED", deliveredAt: at } : { status: "FAILED" } });
+      return { applied: r.count === 1 };
+    }
+    const id = outboundIdFromKey(key);
+    if (!id) return { applied: false };
     const data =
       ev.type === "CommunicationDelivered" ? { status: "DELIVERED", deliveredAt: at, sentAt: at }
       : ev.type === "CommunicationRead" ? { status: "READ", readAt: at }
