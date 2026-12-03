@@ -182,11 +182,6 @@ export class ClinicalOrdersService {
     if (order.status === ClinicalOrderStatus.DRAFT || order.status === ClinicalOrderStatus.CANCELLED) {
       throw new ConflictException({ message: "Place the order before handing it off", errorCode: "LAB_HANDOFF_NOT_PLACED" });
     }
-    const existing = await this.prisma.outboxEvent.findFirst({
-      where: { tenantId, type: OUTBOX_EVENT.LAB_ORDER_PLACED, aggregateType: "LabOrder", aggregateId: order.id, status: { not: OUTBOX_STATUS.CANCELLED } }, // G-P0-02: a hand-off cancelled by a consent revocation may be redone after re-consent
-      select: { id: true, status: true },
-    });
-    if (existing) return { handedOff: true, alreadyHandedOff: true, eventId: existing.id, status: existing.status };
     const consentToken = await this.recordShare.consentTokenFor(tenantId, order.patientId, RecordShareScope.LAB_RESULTS);
     if (!consentToken) {
       throw new ConflictException({
@@ -198,41 +193,53 @@ export class ClinicalOrdersService {
     const appointmentId = order.encounterId
       ? (await this.prisma.encounter.findFirst({ where: { id: order.encounterId, tenantId }, select: { appointmentId: true } }))?.appointmentId ?? null
       : null;
-    const eventId = await this.outbox.enqueueEvent({
-      tenantId,
-      type: OUTBOX_EVENT.LAB_ORDER_PLACED,
-      aggregateType: "LabOrder",
-      aggregateId: order.id,
-      payload: {
-        orderId: order.id,
-        clinicId: order.clinicId,
-        patientRef: order.patientId,
-        consentToken,
-        orderedAt: (order.orderedAt ?? order.createdAt).toISOString(),
-        ...(order.encounterId ? { encounterId: order.encounterId } : {}),
-        ...(appointmentId ? { appointmentId } : {}),
-        ...(order.createdByUserId ? { orderingClinicianId: order.createdByUserId } : {}),
-        items: order.items.map((it) => ({
-          ...(it.code ? { code: it.code } : {}),
-          nameEn: it.nameEn,
-          ...(it.nameAr ? { nameAr: it.nameAr } : {}),
-        })),
-        ...(order.notes ? { notes: order.notes } : {}),
-      },
-    });
-    await this.prisma.auditLog.create({
-      data: {
+    // E15-G1: parallel hand-offs all passed the 'already handed off' check and each queued a LabOrderPlaced (3 of 6 in the test). Check and enqueue now run
+    // in one transaction serialised per order.
+    const out = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`lab-handoff:${order.id}`}))`;
+      const existing = await tx.outboxEvent.findFirst({
+        where: { tenantId, type: OUTBOX_EVENT.LAB_ORDER_PLACED, aggregateType: "LabOrder", aggregateId: order.id, status: { not: OUTBOX_STATUS.CANCELLED } }, // G-P0-02: a hand-off cancelled by a consent revocation may be redone after re-consent
+        select: { id: true, status: true },
+      });
+      if (existing) return { handedOff: true, alreadyHandedOff: true, eventId: existing.id, status: existing.status };
+      const eventId = await this.outbox!.enqueueEvent({
         tenantId,
-        actorId: userId ?? null,
-        clinicId: order.clinicId,
-        patientId: order.patientId,
-        action: "LAB_ORDER_HANDOFF",
-        resource: "ClinicalOrder",
-        resourceId: order.id,
-        metadata: { patientId: order.patientId, outboxEventId: eventId, items: order.items.length },
-      },
+        type: OUTBOX_EVENT.LAB_ORDER_PLACED,
+        aggregateType: "LabOrder",
+        aggregateId: order.id,
+        payload: {
+          orderId: order.id,
+          clinicId: order.clinicId,
+          patientRef: order.patientId,
+          consentToken,
+          orderedAt: (order.orderedAt ?? order.createdAt).toISOString(),
+          ...(order.encounterId ? { encounterId: order.encounterId } : {}),
+          ...(appointmentId ? { appointmentId } : {}),
+          ...(order.createdByUserId ? { orderingClinicianId: order.createdByUserId } : {}),
+          items: order.items.map((it) => ({
+            ...(it.code ? { code: it.code } : {}),
+            nameEn: it.nameEn,
+            ...(it.nameAr ? { nameAr: it.nameAr } : {}),
+          })),
+          ...(order.notes ? { notes: order.notes } : {}),
+        },
+        }, tx);
+        await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: userId ?? null,
+          clinicId: order.clinicId,
+          patientId: order.patientId,
+          action: "LAB_ORDER_HANDOFF",
+          resource: "ClinicalOrder",
+          resourceId: order.id,
+          metadata: { patientId: order.patientId, outboxEventId: eventId, items: order.items.length },
+        },
+      });
+      return { handedOff: true, alreadyHandedOff: false, eventId, status: "PENDING" };
     });
-    return { handedOff: true, alreadyHandedOff: false, eventId, status: "PENDING" };
+    return out;
+
   }
 
   /** Acceptance: Results ready → WhatsApp template "results_ready". */
