@@ -52,6 +52,8 @@ export class DrugDatasetImportService {
     if (!market) throw new BadRequestException(`Unknown market ${marketCode}`);
 
     return this.prisma.$transaction(async (tx) => {
+      // E23-G1: two imports for one market both deactivated the old version and both activated their own (two active versions). Serialised per market.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`drug-dataset:${market.id}`}))`;
       await tx.drugDatasetVersion.updateMany({
         where: { marketId: market.id, isActive: true },
         data: { isActive: false },
