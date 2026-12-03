@@ -646,6 +646,10 @@ export class ClinicianVerificationService {
         reason = composeRejectReason(code, body.rejectReason);
       }
       if (!reason) throw new BadRequestException("Reject reason required");
+      // E09-G1: two reviewers deciding at once both passed the PENDING check above; the decision is now claimed atomically, the second gets the same 400.
+      if ((await this.prisma.clinicianVerification.updateMany({ where: { id, status: VerificationStatus.PENDING }, data: { status: VerificationStatus.REJECTED } })).count !== 1) {
+        throw new BadRequestException("Only pending verifications can be decided");
+      }
       await this.prisma.professionalRegistration.updateMany({
         where: { userId: row.userId },
         data: { status: VerificationStatus.REJECTED, verifiedAt: null },
@@ -688,6 +692,9 @@ export class ClinicianVerificationService {
     const subject = await this.prisma.user.findUniqueOrThrow({ where: { id: row.userId }, select: { displayName: true } });
     const regs = await this.prisma.professionalRegistration.findMany({ where: { userId: row.userId } });
     const nextReverifyAt = computeNextReverifyAt(pack, reviewedAt, regs.map((r) => r.expiresAt));
+    if ((await this.prisma.clinicianVerification.updateMany({ where: { id, status: VerificationStatus.PENDING }, data: { status: VerificationStatus.VERIFIED } })).count !== 1) {
+      throw new BadRequestException("Only pending verifications can be decided"); // E09-G1: claimed atomically
+    }
     await this.prisma.professionalRegistration.updateMany({
       where: { userId: row.userId },
       data: { status: VerificationStatus.VERIFIED, verifiedAt: reviewedAt },
