@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { Toaster } from "sonner";
 import { router } from "@/app/router";
-import "@/lib/i18n";
+import { localeReady } from "@/lib/i18n";
 import "@/styles/globals.css";
 import { QUERY_GC, QUERY_STALE } from "@/lib/query-cache-policy";
 import { startDeployVersionWatch } from "@/lib/deploy-version-watch";
@@ -35,7 +35,8 @@ const queryClient = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
+// Arabic sessions wait for their catalogue (a separate chunk) so the first paint is already Arabic; English renders at once.
+void localeReady.then(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <EditionBoot />
@@ -43,4 +44,4 @@ createRoot(document.getElementById("root")!).render(
       <Toaster richColors closeButton position="top-center" style={{ zIndex: 9999 }} />
     </QueryClientProvider>
   </StrictMode>
-);
+));
