@@ -17,6 +17,7 @@ import { IdentityEventsService } from "./identity-events.service";
 import { IdentityRateLimiter } from "./identity-rate-limiter.service";
 import { RegistrationController } from "./registration.controller";
 import { RegistrationLinksService } from "./registration-links.service";
+import { PassportController } from "../patient-onboarding/passport.controller";
 
 const prisma = createPrismaClient();
 const p = prisma as unknown as PrismaService;
@@ -26,6 +27,12 @@ const links = new RegistrationLinksService(p, flags, new IdentityEventsService(n
 const nav = new NavTabAccessService(p, new TenantRoleNavTabsService(p));
 const submissionsStub = { list: async () => ({ items: [], pendingCount: 0 }) } as never;
 const ctl = new RegistrationController(links, submissionsStub, nav, new IdentityRateLimiter(p));
+// the Health Passport scan path (xp-01): access only; the passport service itself is stubbed (no Kiorex call)
+const passportStub = { redeem: async () => ({ status: "RELEASED" }), poll: async () => ({ status: "PENDING" }), confirm: async () => ({ ok: true }) } as never;
+const passportCtl = new PassportController(passportStub, nav);
+const scans = async (u: JwtUser) => {
+  try { await passportCtl.redeem(u, { token: "synthetic-passport-token" } as never); return true; } catch (e) { if (e instanceof ForbiddenException) return false; throw e; }
+};
 
 describe("G-XP-04 receptionist manages QR self-registration by default; admins can revoke", () => {
   let tenantId = ""; let clinicId = "";
@@ -91,5 +98,16 @@ describe("G-XP-04 receptionist manages QR self-registration by default; admins c
     await deniedEverywhere(await mk(UserRole.NURSE, "nurse"));
     await deniedEverywhere(await mk(UserRole.PHYSICIAN, "doc"));
     assert.equal(await allowed(await mk(UserRole.NURSE, "nurse-desk", [UserRole.RECEPTIONIST])), true, "RECEPTIONIST as an additional role counts");
+  });
+
+  it("xp-01: the Health Passport scan follows the same rule (receptionist by default; Full and Edit allowed, View refused; tab removal revokes)", async () => {
+    assert.equal(await scans(await mk(UserRole.RECEPTIONIST, "pp-default")), true);
+    const full = await mk(UserRole.RECEPTIONIST, "pp-full"); await grant(full, ["patients"], { patients: "write" });
+    const edit = await mk(UserRole.RECEPTIONIST, "pp-edit"); await grant(edit, ["patients"], { patients: "edit" });
+    const view = await mk(UserRole.RECEPTIONIST, "pp-view"); await grant(view, ["patients"], { patients: "read" });
+    const noTab = await mk(UserRole.RECEPTIONIST, "pp-notab"); await grant(noTab, ["appointments"]);
+    assert.deepEqual([await scans(full), await scans(edit), await scans(view), await scans(noTab)], [true, true, false, false]);
+    assert.equal(await scans(await mk(UserRole.CLINIC_ASSISTANT, "pp-assistant")), true, "registrars unchanged");
+    assert.equal(await scans(await mk(UserRole.NURSE, "pp-nurse")), false);
   });
 });

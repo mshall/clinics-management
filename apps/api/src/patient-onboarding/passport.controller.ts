@@ -5,7 +5,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { PATIENT_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
+import { assertSelfRegistrationManager } from "../patient-identity/self-registration-access.contract";
 import { PassportConfirmDto, PassportRedeemDto } from "./passport.dto";
 import { PassportService } from "./passport.service";
 
@@ -20,8 +20,9 @@ import { PassportService } from "./passport.service";
 export class PassportController {
   constructor(private readonly passport: PassportService, private readonly nav: NavTabAccessService) {}
 
+  /** G-XP-04 = 5A also covers the Health Passport scan: the registrars plus RECEPTIONIST by default, revoked by View Access or removing the patients tab. */
   private registrar(user: JwtUser) {
-    return this.nav.assertMutateTab(user, "patients", PATIENT_MUTATE_ROLES, "You are not allowed to register patients");
+    return assertSelfRegistrationManager(this.nav, user);
   }
 
   @Post("redeem")
