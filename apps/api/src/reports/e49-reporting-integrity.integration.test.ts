@@ -40,7 +40,8 @@ describe("E49 reporting integrity", () => {
     await rev(A, S.c1, "100.00"); await rev(A, S.c1, "50.50"); await rev(A, S.c2, "300.00"); await rev(B, S.cb, "99999.00");
   });
   after(async () => { await prisma.$disconnect(); });
-  const ymd = () => new Date().toISOString().slice(0, 10);
+  // today in the server's local calendar, as resolveReportingRange reads YYYY-MM-DD (toISOString is UTC: between 20:00 and 24:00 UTC on a +04 machine it named yesterday)
+  const ymd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
   it("P&L equals the seeded ledger and excludes the other organisation", async () => {
     const pl = await reports.profitLoss(S.A, ymd(), ymd(), undefined, adminA);

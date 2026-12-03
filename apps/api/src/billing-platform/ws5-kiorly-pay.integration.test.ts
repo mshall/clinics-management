@@ -116,8 +116,10 @@ describe("WS5 Clinic on the Kiorly Pay gateway", () => {
 
     it("FAILED fails the payment; a callback naming another organisation, or an unknown intent, changes nothing", async () => {
       const { tenantId, invoiceId } = await saasInvoice("fail"); flagOn.add(tenantId);
-      const r = (await payments.payInvoice(tenantId, invoiceId, { method: "fawry" })) as { provider: string; providerRef?: string };
+      const r = (await payments.payInvoice(tenantId, invoiceId, { method: "fawry" })) as { provider: string; providerRef?: string; referenceCode?: string; instructionsEn?: string; instructionsAr?: string; paymentUrl?: string };
       const intentId = r.providerRef!;
+      // Fawry-style choice: a cash reference with bilingual instructions (what the billing page shows), no redirect
+      assert.match(r.referenceCode ?? "", /^MOCK/); assert.ok(r.instructionsEn); assert.ok(r.instructionsAr); assert.equal(r.paymentUrl, undefined);
       const forged = intentEvent(intentId, "SUCCEEDED", { merchantRef: { product: "CLINIC", orgId: "some-other-org" } });
       assert.equal(((await payments.handleKiorlyPayEvent(forged.body, forged.headers)) as { reason?: string }).reason, "UNKNOWN_INTENT");
       const otherInvoice = intentEvent(intentId, "SUCCEEDED", { subject: { type: "SAAS_INVOICE", id: "another-invoice" } });
