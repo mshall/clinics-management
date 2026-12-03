@@ -20,6 +20,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { KIORLY_AUTO_CHARGE_RETRY_DAYS } from "./kiorly-dunning";
 import { autoChargeRetryDaysWith, loadRateParams, savedMethodChargeAllowedWith } from "../kiorex/commission-rate-params";
 import { PaymentGatewayRegistry } from "./payment-gateways/payment-gateway.registry";
+import { createRefundRow, settleRefundEvent, submitRefundRow } from "./kiorly-pay-refunds";
 import { decimalToMinor, KIORLY_PAY_PROVIDER, kiorlyPaySubjectHandler, lowerHeaders, type KiorlyPayGateway } from "./payment-gateways/kiorly-pay.gateway";
 import type { ParsedWebhookEvent } from "./payment-gateways/payment-gateway.interface";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
@@ -264,6 +265,14 @@ export class KiorlyPaymentService {
     const subjectType = (payload as { data?: { subject?: { type?: string } } }).data?.subject?.type;
     const other = kiorlyPaySubjectHandler(subjectType);
     if (other && subjectType !== "SAAS_INVOICE") return other({ eventId: String(payload.eventId ?? ""), type: payload.type, data: (payload as { data: Record<string, unknown> }).data });
+    if (payload.type === "PaymentRefundStatusChanged") {
+      // WS5 platform refunds: settled once through their refund row (older refund events without a row keep the path below)
+      const rd = (payload as { data?: Record<string, any> }).data ?? {};
+      if (rd.merchantRef?.orgId === gateway.cfg.saasOrgId) {
+        const settled = await settleRefundEvent(this.prisma, rd);
+        if (settled) return settled;
+      }
+    }
     const event = gateway.parseWebhook(payload);
     // model C: the merchant is the Kiorly SaaS org; the payment row says which organisation was billed, and the subject must be that row's invoice
     const d = (payload as { data?: { merchantRef?: { orgId?: string }; subject?: { id?: string } } }).data;
@@ -402,6 +411,13 @@ export class KiorlyPaymentService {
     if (payment.status !== KiorlyPaymentStatus.SUCCEEDED) throw new BadRequestException("Only a succeeded payment can be refunded");
     const gateway = this.gateways.get(payment.provider);
     if (!gateway) throw new BadRequestException("Payment method not available");
+    if (payment.provider === KIORLY_PAY_PROVIDER) {
+      // WS5: Kiorly Pay refunds always go through a refund row (capped at the captured amount under a row lock), settled only by the signed refund callback
+      const row = await createRefundRow(this.prisma, { paymentId: payment.id, amount, reason: "Internal refund (platform)", requestedBy: actorId ?? "system", status: "SUBMITTED" });
+      const sent = await submitRefundRow(this.prisma, gateway as KiorlyPayGateway, row.id);
+      await this.prisma.auditLog.create({ data: { tenantId: payment.tenantId, actorId, action: "kiorly_payment.refund_requested", resource: "KiorlyPayment", resourceId: payment.id, metadata: { amount: row.amount.toFixed(2), refundId: row.id, refundRef: sent.providerRef, status: sent.status } as Prisma.InputJsonValue } });
+      return { status: sent.status === "FAILED" ? "FAILED" : "PENDING", refundRef: sent.providerRef ?? undefined, refundId: row.id };
+    }
     const refundAmount = amount ? new Prisma.Decimal(amount) : payment.amount;
     if (refundAmount.lte(0) || refundAmount.gt(payment.amount)) throw new BadRequestException("Invalid refund amount");
     const result = await gateway.refund({

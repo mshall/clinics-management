@@ -1,3 +1,5 @@
+import { KiorlyPayRefundsController } from "./kiorly-pay-refunds.controller";
+import { KiorlyPayRefundsService } from "./kiorly-pay-refunds.service";
 import { Module } from "@nestjs/common";
 import { CreditsModule } from "../credits/credits.module";
 import { GrowthModule } from "../growth/growth.module";
@@ -23,6 +25,7 @@ import { SettlementService } from "./settlement.service";
   imports: [CreditsModule, SubscriptionsModule, GrowthModule],
   controllers: [
     KiorlyInvoicesController,
+    KiorlyPayRefundsController,
     KiorlyBillingPaymentsController,
     KiorlyPaymentsWebhookController,
     SettlementController,
@@ -31,6 +34,7 @@ import { SettlementService } from "./settlement.service";
   ],
   providers: [
     PaymentGatewayRegistry,
+    KiorlyPayRefundsService,
     KiorlyPaymentMethodsService,
     KiorlyPaymentService,
     KiorlyPaymentScheduler,

@@ -25,6 +25,24 @@ Source: Kiorly Pay mandate sections 7, 18, 21, 32 and 41; `@kiorex/pay-contract`
 * The generic route `/webhooks/payments/:provider` refuses `kiorly_pay`. A browser redirect back from checkout never confirms anything.
 * Dispatch is by `subject.type`: `SAAS_INVOICE` → SaaS billing; `CLINIC_PAY_LINK` → collections.
 
+## 2a. Platform refunds of SaaS payments (4 Dec 2026)
+
+* Routes (JWT): `GET/POST /api/v1/admin/platform/kiorly-payments/{paymentId}/refunds`, `POST .../refunds/{refundId}/decision`, `POST .../refunds/{refundId}/resend`.
+* Who: platform super admins, and platform finance (a `FINANCE_OFFICER` with no organisation). A clinic's own finance officer is refused (`PLATFORM_FINANCE_REQUIRED`).
+* Only `kiorly_pay` payments, and only while `clinic.kiorly_pay_gateway` is on for the billed organisation.
+* Full refund (no amount = the refundable remainder) or partial. A reason of 5 to 500 characters is mandatory.
+* Maker-checker: the requester cannot approve (`TWO_PERSON_RULE`). One decision wins. Approval submits the refund to Kiorly Pay (`createRefund`, idempotency `clinic.refund.<refundId>`).
+* Cap: pending, submitted and settled refunds never exceed the captured amount. Each request is checked with the payment row locked (`REFUND_EXCEEDS_CAPTURED`). A rejected or FAILED refund frees its amount.
+* Status comes only from the signed `PaymentRefundStatusChanged`:
+  * SUCCEEDED reduces the invoice once, and the payment becomes REFUNDED when settled refunds reach the captured amount.
+  * FAILED frees the amount.
+  * A callback with another amount is ignored and audited.
+  * A callback that arrives before the refund id was stored claims the single matching submitted row.
+* Unknown outcome (timeout, 5xx): the row stays SUBMITTED, and `resend` uses the same key, so there is never a second refund.
+* Audit: `kiorly_payment.refund_requested`, `_approved` / `_rejected`, `_submitted`, `_resent`, `_settled`.
+* The internal `refundPaymentInternal` path (dev inbox) also goes through a refund row and the cap for `kiorly_pay` payments.
+* Additive migration `20270405090000_ws5_kiorly_payment_refund` (table `KiorlyPaymentRefund`, amount > 0 check).
+
 ## 3. Never twice
 
 * Every payment is executed only by the provider written on its own row. A flag flip affects only NEW attempts; an existing Paymob/Fawry payment still completes through its own provider route, and an existing `kiorly_pay` payment still completes through Kiorly Pay after the flag is turned off (the gateway is always registered).
