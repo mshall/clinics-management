@@ -43,14 +43,14 @@ export function ComposerModeTabs({ medCount, rxCount }: { medCount: number; rxCo
   );
   return (
     <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-muted/70 p-1" aria-label={t("encounters.medications")}>
-      <TabsTrigger value="none" className={trigger} title={t("encounters.medModeNone")} aria-label={t("encounters.medModeNone")}>
+      <TabsTrigger value="none" className={trigger} title={t("encounters.medModeNone")}>
         <Ban className="h-4 w-4 shrink-0" aria-hidden />
         <span className="line-clamp-2 max-w-full sm:line-clamp-1">
           <span className="md:hidden">{t("encounters.medTabNoneShort", "None")}</span>
           <span className="hidden md:inline">{t("encounters.medModeNone")}</span>
         </span>
       </TabsTrigger>
-      <TabsTrigger value="manual" className={trigger} title={t("encounters.medModeManual")} aria-label={t("encounters.medModeManual")}>
+      <TabsTrigger value="manual" className={trigger} title={t("encounters.medModeManual")}>
         <span className="flex items-center justify-center gap-1">
           <Pill className="h-4 w-4 shrink-0" aria-hidden />
           <ComposerCountBadge count={medCount} tone="manual" />
@@ -60,7 +60,7 @@ export function ComposerModeTabs({ medCount, rxCount }: { medCount: number; rxCo
           <span className="hidden md:inline">{t("encounters.medModeManual")}</span>
         </span>
       </TabsTrigger>
-      <TabsTrigger value="prescription" className={trigger} title={t("encounters.medModePrescription")} aria-label={t("encounters.medModePrescription")}>
+      <TabsTrigger value="prescription" className={trigger} title={t("encounters.medModePrescription")}>
         <span className="flex items-center justify-center gap-1">
           <FileUp className="h-4 w-4 shrink-0" aria-hidden />
           <ComposerCountBadge count={rxCount} tone="rx" />

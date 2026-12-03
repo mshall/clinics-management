@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto rounded-lg">
+    // WCAG 2.1.1: a table that scrolls sideways on a phone must be reachable by keyboard (tabIndex) and keep a visible focus ring
+    <div className="relative w-full overflow-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0}>
       <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   ),

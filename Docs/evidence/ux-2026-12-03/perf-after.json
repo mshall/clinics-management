@@ -1,0 +1,96 @@
+{
+  "at": "2026-12-03T16:05:01.512Z",
+  "profile": "mobile 390x844, 150ms RTT, 1.6Mbps down, 4x CPU, cold cache",
+  "budget": {
+    "path": "/*",
+    "timings": [
+      {
+        "metric": "interactive",
+        "budget": 4000
+      },
+      {
+        "metric": "first-contentful-paint",
+        "budget": 2000
+      },
+      {
+        "metric": "largest-contentful-paint",
+        "budget": 3000
+      }
+    ],
+    "resourceSizes": [
+      {
+        "resourceType": "script",
+        "budget": 900
+      },
+      {
+        "resourceType": "total",
+        "budget": 2500
+      }
+    ],
+    "resourceCounts": [
+      {
+        "resourceType": "third-party",
+        "budget": 10
+      }
+    ]
+  },
+  "rows": [
+    {
+      "path": "/login",
+      "lang": "en",
+      "fcp": 1108,
+      "lcp": 3072,
+      "cls": 0,
+      "loadEnd": 3683,
+      "scriptKb": 423,
+      "totalKb": 590
+    },
+    {
+      "path": "/login",
+      "lang": "ar",
+      "fcp": 1108,
+      "lcp": 3768,
+      "cls": 0.001,
+      "loadEnd": 2808,
+      "scriptKb": 515,
+      "totalKb": 682
+    },
+    {
+      "path": "/signup",
+      "lang": "en",
+      "fcp": 1112,
+      "lcp": 3272,
+      "cls": 0,
+      "loadEnd": 2808,
+      "scriptKb": 429,
+      "totalKb": 602
+    },
+    {
+      "path": "/forgot-password",
+      "lang": "ar",
+      "fcp": 1116,
+      "lcp": 4356,
+      "cls": 0,
+      "loadEnd": 2804,
+      "scriptKb": 517,
+      "totalKb": 683
+    },
+    {
+      "path": "/kiosk",
+      "lang": "ar",
+      "fcp": 1112,
+      "lcp": 3856,
+      "cls": 0,
+      "loadEnd": 2794,
+      "scriptKb": 524,
+      "totalKb": 646
+    }
+  ],
+  "failures": [
+    "/login en: LCP 3072 > 3000",
+    "/login ar: LCP 3768 > 3000",
+    "/signup en: LCP 3272 > 3000",
+    "/forgot-password ar: LCP 4356 > 3000",
+    "/kiosk ar: LCP 3856 > 3000"
+  ]
+}

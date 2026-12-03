@@ -1,0 +1,106 @@
+{
+  "at": "2026-12-03T16:00:45.870Z",
+  "profile": "mobile 390x844, 150ms RTT, 1.6Mbps down, 4x CPU, cold cache",
+  "budget": {
+    "path": "/*",
+    "timings": [
+      {
+        "metric": "interactive",
+        "budget": 4000
+      },
+      {
+        "metric": "first-contentful-paint",
+        "budget": 2000
+      },
+      {
+        "metric": "largest-contentful-paint",
+        "budget": 3000
+      }
+    ],
+    "resourceSizes": [
+      {
+        "resourceType": "script",
+        "budget": 900
+      },
+      {
+        "resourceType": "total",
+        "budget": 2500
+      }
+    ],
+    "resourceCounts": [
+      {
+        "resourceType": "third-party",
+        "budget": 10
+      }
+    ]
+  },
+  "rows": [
+    {
+      "path": "/login",
+      "lang": "en",
+      "fcp": 4540,
+      "lcp": 4540,
+      "cls": 0,
+      "loadEnd": 4301,
+      "scriptKb": 734,
+      "totalKb": 900
+    },
+    {
+      "path": "/login",
+      "lang": "ar",
+      "fcp": 4536,
+      "lcp": 4536,
+      "cls": 0.001,
+      "loadEnd": 4293,
+      "scriptKb": 734,
+      "totalKb": 900
+    },
+    {
+      "path": "/signup",
+      "lang": "en",
+      "fcp": 5228,
+      "lcp": 5228,
+      "cls": 0,
+      "loadEnd": 4305,
+      "scriptKb": 734,
+      "totalKb": 909
+    },
+    {
+      "path": "/forgot-password",
+      "lang": "ar",
+      "fcp": 5120,
+      "lcp": 5120,
+      "cls": 0,
+      "loadEnd": 4293,
+      "scriptKb": 734,
+      "totalKb": 899
+    },
+    {
+      "path": "/kiosk",
+      "lang": "ar",
+      "fcp": 4412,
+      "lcp": 4704,
+      "cls": 0,
+      "loadEnd": 4288,
+      "scriptKb": 734,
+      "totalKb": 812
+    }
+  ],
+  "failures": [
+    "/login en: FCP 4540 > 2000",
+    "/login en: LCP 4540 > 3000",
+    "/login en: load 4301 > 4000",
+    "/login ar: FCP 4536 > 2000",
+    "/login ar: LCP 4536 > 3000",
+    "/login ar: load 4293 > 4000",
+    "/signup en: FCP 5228 > 2000",
+    "/signup en: LCP 5228 > 3000",
+    "/signup en: load 4305 > 4000",
+    "/forgot-password ar: FCP 5120 > 2000",
+    "/forgot-password ar: LCP 5120 > 3000",
+    "/forgot-password ar: load 4293 > 4000",
+    "/kiosk ar: FCP 4412 > 2000",
+    "/kiosk ar: LCP 4704 > 3000",
+    "/kiosk ar: load 4288 > 4000"
+  ]
+}

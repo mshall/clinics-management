@@ -64,8 +64,27 @@ export default defineConfig({
     "import.meta.env.VITE_DEV_API_PORT": JSON.stringify(String(apiPort)),
   },
   plugins: [
+    // The render-blocking stylesheet first, ahead of the ~35 module preloads Vite emits, so first paint is not queued behind JavaScript
+    // (on HTTP/1.1 and on congested links the browser would otherwise fetch several preloads before the CSS). UX pass, 3 Dec 2026.
+    {
+      name: "kx-stylesheet-first",
+      apply: "build",
+      transformIndexHtml: {
+        order: "post",
+        handler(html: string) {
+          const css = html.match(/<link rel="stylesheet"[^>]*>/g) ?? [];
+          if (!css.length) return html;
+          let out = html;
+          for (const tag of css) out = out.replace(tag, "");
+          const firstPreload = out.indexOf('<link rel="modulepreload"');
+          return firstPreload < 0 ? html : out.slice(0, firstPreload) + css.join("\n    ") + "\n    " + out.slice(firstPreload);
+        },
+      },
+    },
     react(),
     VitePWA({
+      // deferred: the service-worker registration must never block HTML parsing (it did: no first paint until registerSW.js arrived)
+      injectRegister: "script-defer",
       registerType: "autoUpdate",
       includeAssets: ["logo.svg", "favicon.svg", "apple-touch-icon.png"],
       manifest: {

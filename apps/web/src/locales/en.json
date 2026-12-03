@@ -188,7 +188,8 @@
     "transferReceiptRequired": "Upload the transfer payment receipt (PDF or image) to mark this fee as collected.",
     "visitBalanceDue": "Visit balance due",
     "visitBalanceReceivableHint": "Receivable until collected — not counted as posted revenue.",
-    "visitBalanceTransferDue": "Payment channel fee — collect with transaction ID and receipt before completing the visit."
+    "visitBalanceTransferDue": "Payment channel fee — collect with transaction ID and receipt before completing the visit.",
+    "loadError": "The front desk board could not be loaded. Check your connection and try again."
   },
   "auth": {
     "method": "Sign-in method",
@@ -1026,7 +1027,8 @@
     "newOperation": "New operation",
     "newOperationHint": "Schedule surgery",
     "acquisitionAnotherPatient": "Another Patient",
-    "anotherPatientPh": "Name of the patient who referred them…"
+    "anotherPatientPh": "Name of the patient who referred them…",
+    "loadError": "The patient list could not be loaded. Check your connection and try again."
   },
   "encounters": {
     "title": "Encounter",
@@ -1253,7 +1255,8 @@
     "rxQtyErrUnit": "Enter a quantity or clear the unit.",
     "rxQtyErrUnitLong": "The unit is limited to 40 characters.",
     "rxQtyErrRefills": "Refills must be a whole number from 0 to 24.",
-    "rxQtyFixErrors": "Fix the quantity or refills before adding the medication."
+    "rxQtyFixErrors": "Fix the quantity or refills before adding the medication.",
+    "loadError": "The visits could not be loaded. Check your connection and try again."
   },
   "appointments": {
     "title": "Appointments",
@@ -1424,7 +1427,8 @@
     "wizardNext": "Continue",
     "wizardReview": "Booking summary",
     "wizardSelfClinician": "You are the attending doctor for this booking.",
-    "wizardSelfClinicianShort": "You"
+    "wizardSelfClinicianShort": "You",
+    "loadError": "The appointments could not be loaded. Check your connection and try again."
   },
   "scheduling": {
     "appointmentTypesTitle": "Appointment types",
@@ -5070,7 +5074,8 @@
       "ABORTED_UNSAFE": "Left - unsafe",
       "CANCELLED": "Cancelled",
       "NO_SHOW": "No-show"
-    }
+    },
+    "loadError": "Today's visits could not be loaded. Your visits are not cancelled: check your connection and try again."
   },
   "nurse": {
     "common": {
@@ -6204,5 +6209,9 @@
       "RX_PHARMACY_CHOSEN": "The patient chose {{pharmacy}} for this prescription.",
       "RX_PHARMACY_CHANGED": "The patient changed the pharmacy to {{pharmacy}}."
     }
+  },
+  "labOrders": {
+    "loadError": "The lab orders could not be loaded. Check your connection and try again.",
+    "emptyHint": "Orders you send from a visit appear here with their lab status and results."
   }
 }

@@ -648,7 +648,7 @@ export function ReportsPage() {
                   valueClassName="text-emerald-700 dark:text-emerald-400"
                 >
                   {operations.data?.newVsReturning.newPatients ?? 0}
-                  <span className="text-emerald-700/50 dark:text-emerald-400/50"> / </span>
+                  <span aria-hidden className="text-muted-foreground"> / </span>
                   {operations.data?.newVsReturning.returning ?? 0}
                 </OpsKpiTile>
                 {(operations.data?.bookingSources ?? []).slice(0, 4).map((s) => (
@@ -663,7 +663,7 @@ export function ReportsPage() {
                     valueClassName="text-violet-700 dark:text-violet-400"
                   >
                     {s.count}{" "}
-                    <span className="text-sm font-normal text-violet-700/70 dark:text-violet-400/70">
+                    <span className="text-sm font-normal text-violet-700 dark:text-violet-300">
                       ({s.sharePercent}%)
                     </span>
                   </OpsKpiTile>
@@ -1082,7 +1082,7 @@ export function ReportsPage() {
                         <td className="px-3 py-2">
                           <AcquisitionChannelCell channel={row.channel} label={row.label} t={t} />
                         </td>
-                        <td className="px-3 py-2 text-end font-semibold text-sky-700 ltr-nums tabular-nums dark:text-sky-400">{row.encounterCount}</td>
+                        <td className="px-3 py-2 text-end font-semibold text-sky-800 ltr-nums tabular-nums dark:text-sky-300">{row.encounterCount}</td>
                         <td className="px-3 py-2 text-end text-xs ltr-nums tabular-nums">
                           {row.byCurrency.length === 0 ? (
                             "—"
@@ -1181,7 +1181,7 @@ export function ReportsPage() {
                         <td className="px-3 py-2">
                           <AcquisitionChannelCell channel={row.channel} label={row.label} t={t} />
                         </td>
-                        <td className="px-3 py-2 text-end font-semibold text-sky-700 ltr-nums tabular-nums dark:text-sky-400">{row.operationCount}</td>
+                        <td className="px-3 py-2 text-end font-semibold text-sky-800 ltr-nums tabular-nums dark:text-sky-300">{row.operationCount}</td>
                         <td className="px-3 py-2 text-end font-semibold ltr-nums tabular-nums text-emerald-800 dark:text-emerald-300">
                           {row.contractCount}
                         </td>
@@ -1285,12 +1285,12 @@ export function ReportsPage() {
                         <td className="px-3 py-2">
                           <AcquisitionChannelCell channel={row.channel} label={row.label} t={t} />
                         </td>
-                        <td className="px-3 py-2 text-end font-semibold text-sky-700 ltr-nums tabular-nums dark:text-sky-400">{row.patientCount}</td>
-                        <td className="px-3 py-2 text-end text-sky-700/80 ltr-nums tabular-nums dark:text-sky-400/80">{row.patientShare}%</td>
+                        <td className="px-3 py-2 text-end font-semibold text-sky-800 ltr-nums tabular-nums dark:text-sky-300">{row.patientCount}</td>
+                        <td className="px-3 py-2 text-end text-sky-800 ltr-nums tabular-nums dark:text-sky-300">{row.patientShare}%</td>
                         <td className="px-3 py-2 text-end font-semibold text-emerald-700 ltr-nums tabular-nums dark:text-emerald-400">{row.encounterCount}</td>
-                        <td className="px-3 py-2 text-end text-emerald-700/80 ltr-nums tabular-nums dark:text-emerald-400/80">{row.encounterShare}%</td>
+                        <td className="px-3 py-2 text-end text-emerald-800 ltr-nums tabular-nums dark:text-emerald-300">{row.encounterShare}%</td>
                         <td className="px-3 py-2 text-end font-semibold text-amber-800 ltr-nums tabular-nums dark:text-amber-400">{row.operationCount}</td>
-                        <td className="px-3 py-2 text-end text-amber-800 ltr-nums tabular-nums dark:text-amber-400/80">{row.operationShare}%</td>
+                        <td className="px-3 py-2 text-end text-amber-800 ltr-nums tabular-nums dark:text-amber-300">{row.operationShare}%</td>
                       </tr>
                     ))}
                   </tbody>

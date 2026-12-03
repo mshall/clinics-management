@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { usePatientQuery } from "@/lib/api-hooks";
 import type { AppointmentDto } from "@/lib/api-types";
 import { localeForLanguage } from "@/lib/locale-display";
@@ -34,6 +35,7 @@ export function TelehealthPanel({ apt }: { apt: AppointmentDto }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
+  const [regenOpen, setRegenOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(id); }, []);
   const isVideo = apt.serviceLocation === "VIDEO";
@@ -55,6 +57,17 @@ export function TelehealthPanel({ apt }: { apt: AppointmentDto }) {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
   };
   return (
+    <>
+    <ConfirmDialog
+      open={regenOpen}
+      onOpenChange={setRegenOpen}
+      title={t("telehealth.regenerate", "Regenerate link")}
+      description={t("telehealth.regenerateConfirm", "The old link will stop working and the patient will be sent the new one. Continue?")}
+      confirmLabel={t("telehealth.regenerate", "Regenerate link")}
+      cancelLabel={t("common.cancel", "Cancel")}
+      pending={regen.isPending}
+      onConfirm={() => regen.mutate(undefined, { onSettled: () => setRegenOpen(false) })}
+    />
     <Card data-testid="th-panel">
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
         <CardTitle className="flex items-center gap-2 text-base"><Video className="h-4 w-4" />{t("telehealth.panelTitle", "Telehealth visit")}</CardTitle>
@@ -81,7 +94,7 @@ export function TelehealthPanel({ apt }: { apt: AppointmentDto }) {
                   <Button asChild size="sm" variant="outline"><a href={smsShareUrl(phone, msg)} data-testid="th-sms"><Smartphone className="me-1.5 h-4 w-4" />SMS</a></Button>
                 </>
               ) : null}
-              <Button type="button" size="sm" variant="outline" disabled={regen.isPending || s.status === "CANCELLED" || s.status === "ENDED"} onClick={() => { if (window.confirm(t("telehealth.regenerateConfirm", "The old link will stop working and the patient will be sent the new one. Continue?"))) regen.mutate(); }} data-testid="th-regenerate"><RefreshCw className="me-1.5 h-4 w-4" />{t("telehealth.regenerate", "Regenerate link")}</Button>
+              <Button type="button" size="sm" variant="outline" disabled={regen.isPending || s.status === "CANCELLED" || s.status === "ENDED"} onClick={() => setRegenOpen(true)} data-testid="th-regenerate"><RefreshCw className="me-1.5 h-4 w-4" />{t("telehealth.regenerate", "Regenerate link")}</Button>
             </div>
             <div>
               {canStart && s.isCurrentClinician ? (
@@ -95,6 +108,7 @@ export function TelehealthPanel({ apt }: { apt: AppointmentDto }) {
         ) : q.isPending ? <p className="text-sm text-muted-foreground">{t("common.loading", "Loading…")}</p> : null}
       </CardContent>
     </Card>
+    </>
   );
 }
 

@@ -61,7 +61,7 @@ export function LabPolicyPage() {
             </CardHeader>
             <CardContent>
               {rules.length === 0 ? <p className="text-sm text-muted-foreground">{t("labOrders.policy.empty")}</p> : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0}>
                   <table className="w-full min-w-[40rem] text-sm" data-testid="lab-policy-rules">
                     <thead>
                       <tr className="border-b border-border text-start text-muted-foreground">

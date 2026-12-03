@@ -62,7 +62,7 @@ export function EncountersListPage() {
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
   const ledgerRange = useMemo(() => encounterLedgerFromTo(from, to), [from, to]);
-  const { data: encData, isPending, isError, error, refetch, isFetching } = useEncountersQuery({
+  const { data: encData, isPending, isError, refetch, isFetching } = useEncountersQuery({
     page,
     pageSize,
     sortBy,
@@ -192,8 +192,8 @@ export function EncountersListPage() {
       </div>
 
       {isError ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          <p className="flex-1">{error instanceof Error ? error.message : t("common.error")}</p>
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <p className="flex-1">{t("encounters.loadError", "The visits could not be loaded. Check your connection and try again.")}</p>
           <Button type="button" variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
             {t("common.retry", "Retry")}
           </Button>

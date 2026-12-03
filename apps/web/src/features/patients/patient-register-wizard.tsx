@@ -597,7 +597,7 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label required>{t("patients.firstNameEn")}</Label>
                       <Input
-                        className={cn(inputRing("firstNameEn"))}
+                        className={cn(inputRing("firstNameEn"))} aria-invalid={fieldInvalid("firstNameEn") || undefined}
                         data-testid="register-firstNameEn"
                         value={firstNameEn}
                         onChange={(e) => {
@@ -612,7 +612,7 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label required>{t("patients.lastNameEn")}</Label>
                       <Input
-                        className={cn(inputRing("lastNameEn"))}
+                        className={cn(inputRing("lastNameEn"))} aria-invalid={fieldInvalid("lastNameEn") || undefined}
                         data-testid="register-lastNameEn"
                         value={lastNameEn}
                         onChange={(e) => {
@@ -634,7 +634,7 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label required>{t("patients.firstNameAr")}</Label>
                       <Input
-                        className={cn(inputRing("firstNameAr"))}
+                        className={cn(inputRing("firstNameAr"))} aria-invalid={fieldInvalid("firstNameAr") || undefined}
                         data-testid="register-firstNameAr"
                         value={firstNameAr}
                         onChange={(e) => {
@@ -648,7 +648,7 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label required>{t("patients.lastNameAr")}</Label>
                       <Input
-                        className={cn(inputRing("lastNameAr"))}
+                        className={cn(inputRing("lastNameAr"))} aria-invalid={fieldInvalid("lastNameAr") || undefined}
                         data-testid="register-lastNameAr"
                         value={lastNameAr}
                         onChange={(e) => {
@@ -679,7 +679,7 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label>{t("patients.gender")}</Label>
                       <select
-                        className={cn(nativeSelectClassName, inputRing("gender"))}
+                        className={cn(nativeSelectClassName, inputRing("gender"))} aria-invalid={fieldInvalid("gender") || undefined}
                         value={gender}
                         onChange={(e) => { setGender(e.target.value); touch("gender"); }}
                         data-testid="register-gender"
@@ -729,7 +729,7 @@ export function PatientRegisterWizard({
                     <div className="space-y-2">
                       <Label optional>{t("patients.nationalId")}</Label>
                       <Input
-                        className={cn("ltr-nums", inputRing("nationalId"))}
+                        className={cn("ltr-nums", inputRing("nationalId"))} aria-invalid={fieldInvalid("nationalId") || undefined}
                         value={nationalId}
                         onChange={(e) => { setNationalId(e.target.value); touch("nationalId"); setNidServerIssue(null); setIdentityAck(false); }}
                         data-testid="register-national-id"

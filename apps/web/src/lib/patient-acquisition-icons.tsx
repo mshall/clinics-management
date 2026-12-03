@@ -64,12 +64,13 @@ const CHANNEL_META: Record<
 > = {
   SOCIAL_FACEBOOK: {
     icon: FacebookIcon,
-    textClass: "text-[#1877F2]",
+    // label text needs 4.5:1: a darker shade of the brand blue (the icon keeps #1877F2, 3:1 is enough for graphics)
+    textClass: "text-[#0F5BC4] dark:text-[#6EA8FF]",
     iconWrap: "bg-[#1877F2]/10",
   },
   SOCIAL_INSTAGRAM: {
     icon: InstagramIcon,
-    textClass: "text-[#E4405F]",
+    textClass: "text-[#B4213F] dark:text-[#FF8FA3]",
     iconWrap: "bg-[#E4405F]/10",
   },
   SOCIAL_TIKTOK: {
@@ -84,7 +85,7 @@ const CHANNEL_META: Record<
   },
   DOCTOR_REFERRAL: {
     icon: ({ className }) => <Stethoscope className={cn("size-4 text-sky-600 dark:text-sky-400", className)} aria-hidden />,
-    textClass: "text-sky-700 dark:text-sky-400",
+    textClass: "text-sky-800 dark:text-sky-300",
     iconWrap: "bg-sky-500/10",
   },
   ANOTHER_PATIENT: {

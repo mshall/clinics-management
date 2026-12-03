@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DoorOpen, Hourglass, Megaphone, MonitorPlay, Play, Stethoscope } from "lucide-react";
-import { EmptyState, PageHeader, StatCard, StatusChip, type KTone } from "@/brand/ui-kit";
+import { EmptyState, ErrorState, PageHeader, StatCard, StatusChip, type KTone } from "@/brand/ui-kit";
 import { Skeleton } from "@/components/skeleton";
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { apiGet, apiPost } from "@/lib/http";
@@ -216,7 +216,10 @@ export function FrontDeskBoardPage() {
           <CardContent className="space-y-2 text-sm">
             {boardQ.isPending ? loadingRows : null}
             {(boardQ.data?.waiting ?? []).map((w) => renderRow(w, "waiting"))}
-            {!boardQ.data?.waiting?.length && !boardQ.isPending ? (
+            {boardQ.isError && !boardQ.data ? (
+              <ErrorState title={t("common.error")} message={t("frontDesk.loadError", "The front desk board could not be loaded. Check your connection and try again.")} onRetry={() => void boardQ.refetch()} retryLabel={t("common.retry")} />
+            ) : null}
+            {!boardQ.data?.waiting?.length && !boardQ.isPending && !boardQ.isError ? (
               <EmptyState compact title={t("frontDesk.noWaiting", "No patients in the waiting queue.")} />
             ) : null}
           </CardContent>

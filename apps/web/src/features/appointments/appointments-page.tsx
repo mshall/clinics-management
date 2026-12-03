@@ -17,7 +17,7 @@ import { ResponsiveTable } from "@/components/responsive-table";
 import { TablePagination } from "@/components/table-pagination";
 import { AppointmentStatusBadge } from "@/components/appointment-status-badge";
 import { appointmentStatusLabel } from "@/components/appointment-status";
-import { PageHeader } from "@/brand/ui-kit";
+import { ErrorState, PageHeader } from "@/brand/ui-kit";
 import { TableSkeleton } from "@/components/skeleton";
 import { NoShowRiskChip } from "@/components/no-show-risk-chip";
 import { DepositBadge } from "@/components/deposit-badge";
@@ -113,7 +113,7 @@ export function AppointmentsPage() {
     [page, pageSize, sortBy, sortOrder, fltFrom, fltTo, fltMrn, fltStatus, fltClinicId]
   );
 
-  const { data: aptData, isPending, isError, error } = useAppointmentsQuery(listParams);
+  const { data: aptData, isPending, isError, refetch } = useAppointmentsQuery(listParams);
 
   const onSort = (column: string) => {
     const next = toggleSort(sortBy, sortOrder, column);
@@ -203,7 +203,7 @@ export function AppointmentsPage() {
         }
       />
 
-      {isError ? <p className="text-sm text-destructive">{error instanceof Error ? error.message : t("common.error")}</p> : null}
+      {isError ? <ErrorState title={t("common.error")} message={t("appointments.loadError", "The appointments could not be loaded. Check your connection and try again.")} onRetry={() => void refetch()} retryLabel={t("common.retry")} /> : null}
 
       <Tabs value={activeView} onValueChange={(v) => setActiveView(v as "list" | "calendar")} className="space-y-4">
         <TabsList className="grid w-full max-w-md grid-cols-2">
@@ -401,7 +401,7 @@ export function AppointmentsPage() {
                     </td>
                   </tr>
                 ) : null}
-                {!isPending && rows.length === 0 ? (
+                {!isPending && !isError && rows.length === 0 ? (
                   <tr>
                     <td colSpan={listColSpan} className="px-3 py-8 text-center text-muted-foreground">
                       {isPhysician

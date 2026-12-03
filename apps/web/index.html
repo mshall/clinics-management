@@ -28,7 +28,18 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- First paint on slow networks (UX pass, 3 Dec 2026): a tiny branded shell shows at once while the app downloads; React replaces it. -->
+    <style>
+      .kx-boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#312E81;background:#F8FAFC}
+      html.dark .kx-boot{color:#C7D2FE;background:#0B1020}
+      .kx-boot b{font-size:28px;letter-spacing:.01em}
+      .kx-boot i{display:block;width:44px;height:4px;border-radius:2px;background:#FF6B5A;animation:kxboot 1.1s ease-in-out infinite alternate}
+      .kx-boot span{font-weight:400;color:#475569} html.dark .kx-boot span{color:#94A3B8}
+      .kx-boot [lang=ar]{display:none} html[lang^=ar] .kx-boot [lang=ar]{display:inline} html[lang^=ar] .kx-boot [lang=en]{display:none}
+      @keyframes kxboot{from{transform:scaleX(.4);opacity:.6}to{transform:scaleX(1);opacity:1}}
+      @media (prefers-reduced-motion:reduce){.kx-boot i{animation:none}}
+    </style>
+    <div id="root"><div class="kx-boot" role="status" aria-live="polite"><b>Kiorly</b><i aria-hidden="true"></i><span><span lang="en">Loading…</span><span lang="ar">جاري التحميل…</span></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

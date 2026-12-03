@@ -44,7 +44,7 @@ export function NoShowRiskChip({ risk, className, interactive = true }: Props) {
         <TooltipTrigger asChild>
           <button
             type="button"
-            className={cn(chipClass, "cursor-help")}
+            className={cn(chipClass, "inline-flex min-h-6 items-center cursor-help")}
             data-testid="no-show-risk-chip"
             data-band={risk.band}
             aria-label={`${noShowRiskChipText(risk, t)}. ${explanation}`}

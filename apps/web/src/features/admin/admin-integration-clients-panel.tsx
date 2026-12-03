@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveTable } from "@/components/responsive-table";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { apiGet, apiPost } from "@/lib/http";
 import { useAuthStore } from "@/stores/auth-store";
@@ -68,6 +69,7 @@ function AdminIntegrationClientsPanelInner() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvents, setWebhookEvents] = useState<Set<string>>(() => new Set(["APPOINTMENT_BOOKED"]));
   const [revealedWebhookSecret, setRevealedWebhookSecret] = useState<string | null>(null);
+  const [deactivateId, setDeactivateId] = useState<string | null>(null);
 
   const { data: clinics = [] } = useClinicsQuery();
 
@@ -195,6 +197,7 @@ function AdminIntegrationClientsPanelInner() {
     deactivateWebhookMutation.isPending;
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{t("admin.integrations.title", "Integration API clients")}</CardTitle>
@@ -345,18 +348,7 @@ function AdminIntegrationClientsPanelInner() {
                           size="sm"
                           variant="destructive"
                           disabled={pending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                t(
-                                  "admin.integrations.deactivateConfirm",
-                                  "Deactivate this client? External systems using its token will stop working.",
-                                ),
-                              )
-                            ) {
-                              deactivateMutation.mutate(r.id);
-                            }
-                          }}
+                          onClick={() => setDeactivateId(r.id)}
                         >
                           {t("admin.integrations.deactivate", "Deactivate")}
                         </Button>
@@ -456,6 +448,18 @@ function AdminIntegrationClientsPanelInner() {
         ) : null}
       </CardContent>
     </Card>
+    <ConfirmDialog
+      open={deactivateId !== null}
+      onOpenChange={(o) => { if (!o) setDeactivateId(null); }}
+      variant="destructive"
+      title={t("admin.integrations.deactivate", "Deactivate client")}
+      description={t("admin.integrations.deactivateConfirm", "Deactivate this client? External systems using its token will stop working.")}
+      confirmLabel={t("admin.integrations.deactivate", "Deactivate client")}
+      cancelLabel={t("common.cancel", "Cancel")}
+      pending={deactivateMutation.isPending}
+      onConfirm={() => { if (deactivateId) deactivateMutation.mutate(deactivateId, { onSettled: () => setDeactivateId(null) }); }}
+    />
+    </>
   );
 }
 

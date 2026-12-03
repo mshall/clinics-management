@@ -34,7 +34,7 @@ export function ClinicLogoCard({ clinicId, hasLogo, canEdit }: { clinicId: strin
         </div>
         {canEdit ? (
           <>
-            <input ref={input} id="clinic-logo-file" data-testid="clinic-logo-input" data-setup-target="clinic_logo" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
+            <input ref={input} id="clinic-logo-file" aria-label={t("clinics.logoTitle", "Clinic logo")} tabIndex={-1} data-testid="clinic-logo-input" data-setup-target="clinic_logo" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
             <Button type="button" variant="outline" disabled={upload.isPending} onClick={() => input.current?.click()}>
               {hasLogo ? t("clinics.logoReplace", "Replace logo") : t("clinics.logoUpload", "Upload logo")}
             </Button>

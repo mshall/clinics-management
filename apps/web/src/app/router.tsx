@@ -1,34 +1,9 @@
-import { Suspense, type LazyExoticComponent, type ComponentType } from "react";
+import { lazy, Suspense, type LazyExoticComponent, type ComponentType } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppShell } from "@/app/layouts/app-shell";
 import { ProtectedRoute } from "@/app/layouts/protected-route";
 import { RouteLoadingFallback } from "@/components/route-loading-fallback";
 import { LoginPage } from "@/features/auth/login-page";
-import { KiorexCallbackPage } from "@/features/auth/kiorex-passport";
-import { SignupPage } from "@/features/signup/signup-page";
-import { MarketingHomePage } from "@/features/marketing/marketing-home-page";
-import { LegalDocumentPage } from "@/features/legal/legal-document-page";
-import { ForgotPasswordPage } from "@/features/auth/forgot-password-page";
-import { ResetPasswordPage } from "@/features/auth/reset-password-page";
-import { ImportWizardPage } from "@/features/onboarding/import-wizard-page";
-import { TeamPage } from "@/features/admin/team-page";
-import { AcceptInvitationPage } from "@/features/auth/accept-invitation-page";
-import { RepConsolePage } from "@/features/rep/rep-console-page";
-import { OnboardingPage } from "@/features/onboarding/onboarding-page";
-import { AvailabilitySetupPage } from "@/features/onboarding/availability-setup-page";
-import { OfflineTodayPage } from "@/features/pwa/offline-today-page";
-import { PatientJoinPage } from "@/features/telehealth/patient-join-page";
-import { TelehealthCallPage } from "@/features/telehealth/telehealth-call-page";
-import { AppointmentReschedulePage } from "@/features/appointments/appointment-reschedule-page";
-import { DepositPayPage } from "@/features/appointments/deposit-pay-page";
-import { PayLinkPublicPage } from "@/features/pay/PayLinkPublicPage";
-import { PublicBookingPage } from "@/features/kiorex/public-booking-page";
-import { PublicRegistrationPage } from "@/features/patients/public-registration-page";
-import { KioskPage } from "@/features/kiosk/kiosk-page";
-import { PublicShortLinkPage } from "@/features/growth/public-short-link";
-import { PublicRxVerifyPage } from "@/features/prescriptions/public-rx-verify-page";
-import { PublicLabOrderVerifyPage } from "@/features/lab-orders/public-lab-order-verify-page";
-import { DevInboxPage } from "@/features/dev/dev-inbox-page";
 import { ClinicalTemplatesRedirect } from "@/features/clinical/clinical-templates-redirect";
 import { EncounterDetailNavGate } from "@/components/encounter-detail-nav-gate";
 import { NavGate } from "@/components/nav-gate";
@@ -114,6 +89,33 @@ import {
   NurseLabOrderDetailPage,
 } from "@/lib/lazy-pages";
 
+// Rarely used and public pages load on demand, so the sign-in screen and the app shell download less up front (UX pass, 3 Dec 2026).
+const KiorexCallbackPage = lazy(() => import("@/features/auth/kiorex-passport").then((m) => ({ default: m.KiorexCallbackPage })));
+const SignupPage = lazy(() => import("@/features/signup/signup-page").then((m) => ({ default: m.SignupPage })));
+const MarketingHomePage = lazy(() => import("@/features/marketing/marketing-home-page").then((m) => ({ default: m.MarketingHomePage })));
+const LegalDocumentPage = lazy(() => import("@/features/legal/legal-document-page").then((m) => ({ default: m.LegalDocumentPage })));
+const ForgotPasswordPage = lazy(() => import("@/features/auth/forgot-password-page").then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import("@/features/auth/reset-password-page").then((m) => ({ default: m.ResetPasswordPage })));
+const ImportWizardPage = lazy(() => import("@/features/onboarding/import-wizard-page").then((m) => ({ default: m.ImportWizardPage })));
+const TeamPage = lazy(() => import("@/features/admin/team-page").then((m) => ({ default: m.TeamPage })));
+const AcceptInvitationPage = lazy(() => import("@/features/auth/accept-invitation-page").then((m) => ({ default: m.AcceptInvitationPage })));
+const RepConsolePage = lazy(() => import("@/features/rep/rep-console-page").then((m) => ({ default: m.RepConsolePage })));
+const OnboardingPage = lazy(() => import("@/features/onboarding/onboarding-page").then((m) => ({ default: m.OnboardingPage })));
+const AvailabilitySetupPage = lazy(() => import("@/features/onboarding/availability-setup-page").then((m) => ({ default: m.AvailabilitySetupPage })));
+const OfflineTodayPage = lazy(() => import("@/features/pwa/offline-today-page").then((m) => ({ default: m.OfflineTodayPage })));
+const PatientJoinPage = lazy(() => import("@/features/telehealth/patient-join-page").then((m) => ({ default: m.PatientJoinPage })));
+const TelehealthCallPage = lazy(() => import("@/features/telehealth/telehealth-call-page").then((m) => ({ default: m.TelehealthCallPage })));
+const AppointmentReschedulePage = lazy(() => import("@/features/appointments/appointment-reschedule-page").then((m) => ({ default: m.AppointmentReschedulePage })));
+const DepositPayPage = lazy(() => import("@/features/appointments/deposit-pay-page").then((m) => ({ default: m.DepositPayPage })));
+const PayLinkPublicPage = lazy(() => import("@/features/pay/PayLinkPublicPage").then((m) => ({ default: m.PayLinkPublicPage })));
+const PublicBookingPage = lazy(() => import("@/features/kiorex/public-booking-page").then((m) => ({ default: m.PublicBookingPage })));
+const PublicRegistrationPage = lazy(() => import("@/features/patients/public-registration-page").then((m) => ({ default: m.PublicRegistrationPage })));
+const KioskPage = lazy(() => import("@/features/kiosk/kiosk-page").then((m) => ({ default: m.KioskPage })));
+const PublicShortLinkPage = lazy(() => import("@/features/growth/public-short-link").then((m) => ({ default: m.PublicShortLinkPage })));
+const PublicRxVerifyPage = lazy(() => import("@/features/prescriptions/public-rx-verify-page").then((m) => ({ default: m.PublicRxVerifyPage })));
+const PublicLabOrderVerifyPage = lazy(() => import("@/features/lab-orders/public-lab-order-verify-page").then((m) => ({ default: m.PublicLabOrderVerifyPage })));
+const DevInboxPage = lazy(() => import("@/features/dev/dev-inbox-page").then((m) => ({ default: m.DevInboxPage })));
+
 function defer(Page: LazyExoticComponent<ComponentType>) {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
@@ -124,37 +126,37 @@ function defer(Page: LazyExoticComponent<ComponentType>) {
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
-  { path: "/auth/kiorex/callback", element: <KiorexCallbackPage /> },
-  { path: "/signup", element: <SignupPage /> },
-  { path: "/marketing", element: <MarketingHomePage /> },
-  { path: "/pricing", element: <MarketingHomePage /> },
-  { path: "/legal/:docId", element: <LegalDocumentPage /> },
-  { path: "/r/:token", element: <AppointmentReschedulePage /> },
+  { path: "/auth/kiorex/callback", element: <Suspense fallback={<RouteLoadingFallback />}><KiorexCallbackPage /></Suspense> },
+  { path: "/signup", element: <Suspense fallback={<RouteLoadingFallback />}><SignupPage /></Suspense> },
+  { path: "/marketing", element: <Suspense fallback={<RouteLoadingFallback />}><MarketingHomePage /></Suspense> },
+  { path: "/pricing", element: <Suspense fallback={<RouteLoadingFallback />}><MarketingHomePage /></Suspense> },
+  { path: "/legal/:docId", element: <Suspense fallback={<RouteLoadingFallback />}><LegalDocumentPage /></Suspense> },
+  { path: "/r/:token", element: <Suspense fallback={<RouteLoadingFallback />}><AppointmentReschedulePage /></Suspense> },
   // ADR-039 — public patient video-visit page (token link, works in a mobile WebView).
-  { path: "/v/:token", element: <PatientJoinPage /> },
-  { path: "/pay/l/:token", element: <PayLinkPublicPage /> },
-  { path: "/pay/:token", element: <DepositPayPage /> },
-  { path: "/b/:slug", element: <PublicBookingPage /> },
-  { path: "/register/:token", element: <PublicRegistrationPage /> },
+  { path: "/v/:token", element: <Suspense fallback={<RouteLoadingFallback />}><PatientJoinPage /></Suspense> },
+  { path: "/pay/l/:token", element: <Suspense fallback={<RouteLoadingFallback />}><PayLinkPublicPage /></Suspense> },
+  { path: "/pay/:token", element: <Suspense fallback={<RouteLoadingFallback />}><DepositPayPage /></Suspense> },
+  { path: "/b/:slug", element: <Suspense fallback={<RouteLoadingFallback />}><PublicBookingPage /></Suspense> },
+  { path: "/register/:token", element: <Suspense fallback={<RouteLoadingFallback />}><PublicRegistrationPage /></Suspense> },
   // Patient onboarding phase 1: self-service kiosk (public; the tablet's session secret rides in the URL fragment).
-  { path: "/kiosk", element: <KioskPage /> },
-  { path: "/q/:code", element: <PublicShortLinkPage /> },
-  { path: "/rx/:token", element: <PublicRxVerifyPage /> },
-  { path: "/lab-order/:token", element: <PublicLabOrderVerifyPage /> },
+  { path: "/kiosk", element: <Suspense fallback={<RouteLoadingFallback />}><KioskPage /></Suspense> },
+  { path: "/q/:code", element: <Suspense fallback={<RouteLoadingFallback />}><PublicShortLinkPage /></Suspense> },
+  { path: "/rx/:token", element: <Suspense fallback={<RouteLoadingFallback />}><PublicRxVerifyPage /></Suspense> },
+  { path: "/lab-order/:token", element: <Suspense fallback={<RouteLoadingFallback />}><PublicLabOrderVerifyPage /></Suspense> },
   // KNFAM01 — public family summary (token-gated, clinically minimal).
   { path: "/f/:token", element: defer(FamilySummaryPage) },
   // Mock-provider dev inbox (development tool; the API answers 404 in production unless DEV_INBOX_ENABLED=1).
-  { path: "/dev/inbox", element: <DevInboxPage /> },
-  { path: "/invite/:token", element: <AcceptInvitationPage /> },
-  { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/reset-password", element: <ResetPasswordPage /> },
+  { path: "/dev/inbox", element: <Suspense fallback={<RouteLoadingFallback />}><DevInboxPage /></Suspense> },
+  { path: "/invite/:token", element: <Suspense fallback={<RouteLoadingFallback />}><AcceptInvitationPage /></Suspense> },
+  { path: "/forgot-password", element: <Suspense fallback={<RouteLoadingFallback />}><ForgotPasswordPage /></Suspense> },
+  { path: "/reset-password", element: <Suspense fallback={<RouteLoadingFallback />}><ResetPasswordPage /></Suspense> },
   // ADR-039 — clinician call page (full-viewport, authenticated).
   {
     path: "/telehealth/:sessionId",
     element: (
       <ProtectedRoute>
         <NavGate tab="appointments">
-          <TelehealthCallPage />
+          <Suspense fallback={<RouteLoadingFallback />}><TelehealthCallPage /></Suspense>
         </NavGate>
       </ProtectedRoute>
     ),
@@ -163,7 +165,7 @@ export const router = createBrowserRouter([
     path: "/rep",
     element: (
       <ProtectedRoute>
-        <RepConsolePage />
+        <Suspense fallback={<RouteLoadingFallback />}><RepConsolePage /></Suspense>
       </ProtectedRoute>
     ),
   },
@@ -176,10 +178,10 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <NurseHomeGate><NavGate tab="dashboard">{defer(DashboardPage)}</NavGate></NurseHomeGate> },
-      { path: "onboarding", element: <OnboardingPage /> },
-      { path: "onboarding/import", element: <ImportWizardPage /> },
-      { path: "offline/today", element: <OfflineTodayPage /> },
-      { path: "team", element: <TeamPage /> },
+      { path: "onboarding", element: <Suspense fallback={<RouteLoadingFallback />}><OnboardingPage /></Suspense> },
+      { path: "onboarding/import", element: <Suspense fallback={<RouteLoadingFallback />}><ImportWizardPage /></Suspense> },
+      { path: "offline/today", element: <Suspense fallback={<RouteLoadingFallback />}><OfflineTodayPage /></Suspense> },
+      { path: "team", element: <Suspense fallback={<RouteLoadingFallback />}><TeamPage /></Suspense> },
       { path: "patients", element: <NavGate tab="patients">{defer(PatientsPage)}</NavGate> },
       { path: "patients/emergency-reconciliation", element: <NavGate tab="patients">{defer(EmergencyReconciliationPage)}</NavGate> },
       { path: "patients/onboarding-analytics", element: <NavGate tab="patients">{defer(OnboardingAnalyticsPage)}</NavGate> },
@@ -238,7 +240,7 @@ export const router = createBrowserRouter([
       { path: "clinic-revenue", element: <Navigate to="/revenue" replace /> },
       { path: "doctor-revenue", element: <DoctorRevenueGate /> },
       { path: "profile", element: <ProfileGate /> },
-      { path: "profile/availability", element: <AvailabilitySetupPage /> },
+      { path: "profile/availability", element: <Suspense fallback={<RouteLoadingFallback />}><AvailabilitySetupPage /></Suspense> },
       { path: "home-visits/today", element: <TodayRoutePage /> },
       // Kiorly Nurse edition screens (KNCP / KNREC / KNMAR / KNSVC / KNAG / HVSAF / KNFAM / KNRPT). The API enforces scope of practice and flags; nothing here gates safety.
       { path: "nurse/care-plans", element: defer(CarePlansPage) },

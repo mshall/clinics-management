@@ -28,6 +28,8 @@ export function GuideWizardAnimation({ kind, activeStep, playing, labelEn, label
         playing && "guide-wizard-playing",
       )}
       aria-hidden
+      // decorative mock-up: inert keeps its pretend buttons and fields out of the tab order (axe aria-hidden-focus)
+      inert
     >
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,hsl(var(--primary)/0.12),transparent_55%)]" />
       <Scene kind={kind} step={step} />

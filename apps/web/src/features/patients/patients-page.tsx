@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorState, TableSkeleton } from "@/brand/ui-kit";
 import { GitMerge, Inbox, Trash2, Pencil, QrCode, Siren, MonitorSmartphone } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -74,7 +75,7 @@ export function PatientsPage() {
     setPage(1);
   };
 
-  const { data, isFetching, isError, error } = usePatientsQuery(query);
+  const { data, isFetching, isError, refetch } = usePatientsQuery(query);
   const items: PatientDto[] = useMemo(() => data?.items ?? [], [data?.items]);
   const total = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 1;
@@ -312,7 +313,7 @@ export function PatientsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {isError ? (
-            <p className="text-sm text-destructive">{error instanceof Error ? error.message : t("common.error")}</p>
+            <ErrorState title={t("common.error")} message={t("patients.loadError", "The patient list could not be loaded. Check your connection and try again.")} onRetry={() => void refetch()} retryLabel={t("common.retry")} />
           ) : null}
           <SearchInput
             value={quickSearch}
@@ -443,7 +444,14 @@ export function PatientsPage() {
                     ) : null}
                   </tr>
                 ))}
-                {items.length === 0 && !isFetching ? (
+                {items.length === 0 && isFetching && !isError ? (
+                  <tr>
+                    <td colSpan={canManagePatients ? 8 : 7} className="p-0">
+                      <TableSkeleton rows={6} cols={4} />
+                    </td>
+                  </tr>
+                ) : null}
+                {items.length === 0 && !isFetching && !isError ? (
                   <tr>
                     <td colSpan={canManagePatients ? 8 : 7} className="px-3 py-8 text-center text-muted-foreground">
                       {t("patients.empty")}

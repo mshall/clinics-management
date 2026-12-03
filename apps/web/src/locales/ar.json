@@ -188,7 +188,8 @@
     "transferReceiptRequired": "ارفع إيصال دفع التحويل (PDF أو صورة) لتعليم هذه الرسوم كمحصّلة.",
     "visitBalanceDue": "رصيد الزيارة المستحق",
     "visitBalanceReceivableHint": "مدين حتى التحصيل — لا يُحتسب ضمن الإيرادات المُرحّلة.",
-    "visitBalanceTransferDue": "رسوم قناة الدفع — حصّلها برقم المعاملة والإيصال قبل إكمال الزيارة."
+    "visitBalanceTransferDue": "رسوم قناة الدفع — حصّلها برقم المعاملة والإيصال قبل إكمال الزيارة.",
+    "loadError": "تعذر تحميل لوحة الاستقبال. تحقق من الاتصال وحاول مرة أخرى."
   },
   "auth": {
     "method": "طريقة الدخول",
@@ -1032,7 +1033,8 @@
     "newOperation": "عملية جديدة",
     "newOperationHint": "جدولة عملية",
     "acquisitionAnotherPatient": "مريض آخر",
-    "anotherPatientPh": "اسم المريض الذي أحالهم…"
+    "anotherPatientPh": "اسم المريض الذي أحالهم…",
+    "loadError": "تعذر تحميل قائمة المرضى. تحقق من الاتصال وحاول مرة أخرى."
   },
   "encounters": {
     "title": "زيارة",
@@ -1262,7 +1264,8 @@
     "rxQtyErrUnit": "أدخل الكمية أو امسح الوحدة.",
     "rxQtyErrUnitLong": "الوحدة محدودة بـ 40 حرفًا.",
     "rxQtyErrRefills": "يجب أن يكون عدد مرات إعادة الصرف عددًا صحيحًا من 0 إلى 24.",
-    "rxQtyFixErrors": "صحّح الكمية أو عدد مرات إعادة الصرف قبل إضافة الدواء."
+    "rxQtyFixErrors": "صحّح الكمية أو عدد مرات إعادة الصرف قبل إضافة الدواء.",
+    "loadError": "تعذر تحميل الزيارات. تحقق من الاتصال وحاول مرة أخرى."
   },
   "appointments": {
     "title": "المواعيد",
@@ -1433,7 +1436,8 @@
     "wizardNext": "متابعة",
     "wizardReview": "ملخص الحجز",
     "wizardSelfClinician": "أنت الطبيب المعالج لهذا الحجز.",
-    "wizardSelfClinicianShort": "أنت"
+    "wizardSelfClinicianShort": "أنت",
+    "loadError": "تعذر تحميل المواعيد. تحقق من الاتصال وحاول مرة أخرى."
   },
   "scheduling": {
     "appointmentTypesTitle": "أنواع المواعيد",
@@ -5083,7 +5087,8 @@
       "ABORTED_UNSAFE": "غادر - غير آمن",
       "CANCELLED": "ملغاة",
       "NO_SHOW": "لم يحضر"
-    }
+    },
+    "loadError": "تعذر تحميل زيارات اليوم. زياراتك لم تُلغَ: تحقق من الاتصال وحاول مرة أخرى."
   },
   "nurse": {
     "common": {
@@ -6225,5 +6230,9 @@
       "RX_PHARMACY_CHOSEN": "اختار المريض صيدلية {{pharmacy}} لهذه الروشتة.",
       "RX_PHARMACY_CHANGED": "غيّر المريض الصيدلية إلى {{pharmacy}}."
     }
+  },
+  "labOrders": {
+    "loadError": "تعذر تحميل طلبات التحاليل. تحقق من الاتصال وحاول مرة أخرى.",
+    "emptyHint": "تظهر هنا الطلبات التي ترسلها من الزيارة مع حالتها في المعمل ونتائجها."
   }
 }
