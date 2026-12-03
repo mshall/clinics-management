@@ -1,0 +1,944 @@
+{
+  "product": "kiorly-clinic",
+  "gap": "G-P1-06",
+  "commit": "7a58e3e8763de573b88a0156f6411c2c1d550c6d",
+  "ranAt": "2026-12-03T13:19:24.003Z",
+  "database": "private test database (name redacted)",
+  "relevanceReview": "DONE (Clinic pointers, by reading the tests)",
+  "files": {
+    "src/appointments/e13-booking-concurrency.integration.test.ts": {
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 576
+    },
+    "src/appointments/fs04-deposit-links.integration.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 619
+    },
+    "src/billing-platform/payment-gateways/vendor-psp.gateways.node.test.ts": {
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 283
+    },
+    "src/billing/e25-payment-vs-clinical-state.integration.test.ts": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 521
+    },
+    "src/billing/kx07-kiorex-deposits.integration.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 541
+    },
+    "src/billing/mn06-split-payments.integration.test.ts": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 500
+    },
+    "src/billing/pay/pay-collections.integration.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 548
+    },
+    "src/billing/pay/pay-collections.node.test.ts": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 173
+    },
+    "src/clinical/cl03-rx-print.node.test.ts": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 237
+    },
+    "src/clinical/cl03-rx-share.integration.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 715
+    },
+    "src/clinical/e16-erx-claims.node.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 210
+    },
+    "src/clinical/erx-notices.integration.test.ts": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 650
+    },
+    "src/clinical/erx-p0.integration.test.ts": {
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 794
+    },
+    "src/clinical/erx-policy.node.test.ts": {
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 180
+    },
+    "src/clinical/g-p0-01-lab-correction.integration.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1039
+    },
+    "src/clinical/g-p1-05-inbox-runner.integration.test.ts": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 629
+    },
+    "src/clinical/g-xp-05-lab-structured-direct.integration.test.ts": {
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 764
+    },
+    "src/clinical/kcv204-lab-handoff.integration.test.ts": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 472
+    },
+    "src/clinical/lab-contract-1170.node.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 266
+    },
+    "src/clinical/lab-followups.integration.test.ts": {
+      "pass": 28,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 941
+    },
+    "src/clinical/lab-orders.integration.test.ts": {
+      "pass": 25,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1106
+    },
+    "src/clinical/radiology-referral-contract-1190.node.test.ts": {
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 373
+    },
+    "src/clinical/radiology-referrals.integration.test.ts": {
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 582
+    },
+    "src/clinical/rx-snapshot.node.test.ts": {
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 196
+    },
+    "src/comms-hub/adr101-comms-hub.integration.test.ts": {
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1068
+    },
+    "src/comms-hub/adr101-push-hub.integration.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 711
+    },
+    "src/compliance/g-p0-02-consent-events.integration.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 516
+    },
+    "src/compliance/g-p0-02-patient-removal.integration.test.ts": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 566
+    },
+    "src/credits/cr05-credit-wallet.integration.test.ts": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 374
+    },
+    "src/credits/cr05b-credit-fee-drawdown.integration.test.ts": {
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 589
+    },
+    "src/credits/cr05c-credit-guards.integration.test.ts": {
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 670
+    },
+    "src/e03-tenant-isolation.integration.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 24541
+    },
+    "src/e31-ledger-invariants.integration.test.ts": {
+      "pass": 19,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 713
+    },
+    "src/feature-flags/ff04-feature-guard.node.test.ts": {
+      "pass": 155,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 292
+    },
+    "src/fhir/e12-fhir-export.integration.test.ts": {
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 507
+    },
+    "src/fhir/e12-fhir-export.node.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 207
+    },
+    "src/growth/provider-marketing/shareable-slots.node.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 251
+    },
+    "src/home-visits/hv01-home-visits.integration.test.ts": {
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 2020
+    },
+    "src/kiorex/com1-commission-collections.integration.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 561
+    },
+    "src/kiorex/com3-commission-parity.integration.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 556
+    },
+    "src/kiorex/cr03-commission-charge.node.test.ts": {
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 133
+    },
+    "src/kiorex/cr10-commission-intake.integration.test.ts": {
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1140
+    },
+    "src/marketplace/edge-policy-boundaries.node.test.ts": {
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 161
+    },
+    "src/marketplace/gc2-waitlist-events.integration.test.ts": {
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 768
+    },
+    "src/marketplace/kiorex-connect.node.test.ts": {
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 263
+    },
+    "src/marketplace/kiorly-admin-plans.integration.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 592
+    },
+    "src/marketplace/kx04-marketplace-booking.integration.test.ts": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 606
+    },
+    "src/marketplace/kx06-booking-policy.node.test.ts": {
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 231
+    },
+    "src/marketplace/kx06-cancellation-policy.integration.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 580
+    },
+    "src/messaging/fs03-waitlist-autofill.integration.test.ts": {
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 556
+    },
+    "src/messaging/g-xp-03-identity-outbox-unconfigured.integration.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 461
+    },
+    "src/messaging/providers/providers-real-mode.node.test.ts": {
+      "pass": 19,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 458
+    },
+    "src/messaging/providers/vendors-real-mode.node.test.ts": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 269
+    },
+    "src/nurse/kn01-nurse.integration.test.ts": {
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1194
+    },
+    "src/nurse/lab-sample.integration.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1147
+    },
+    "src/onboarding/imports/import-identity.node.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 590
+    },
+    "src/onboarding/imports/on05-import.node.test.ts": {
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 169
+    },
+    "src/patient-identity/identity-core.node.test.ts": {
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 126
+    },
+    "src/patient-identity/onboarding-phase1b.node.test.ts": {
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 284
+    },
+    "src/patient-identity/patient-identity.integration.test.ts": {
+      "pass": 33,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1137
+    },
+    "src/patient-identity/patient-onboarding.integration.test.ts": {
+      "pass": 28,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 2171
+    },
+    "src/patient-onboarding/patient-onboarding.integration.test.ts": {
+      "pass": 36,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 1490
+    },
+    "src/patient-onboarding/patient-onboarding.node.test.ts": {
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 449
+    },
+    "src/plans/e24-price-publish-concurrency.integration.test.ts": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 419
+    },
+    "src/plans/price-approval.node.test.ts": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 175
+    },
+    "src/scheduling/kx03-slot-engine.node.test.ts": {
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 263
+    }
+  },
+  "scenarios": {
+    "F1-dup-replay": {
+      "verdict": "COVERED",
+      "files": [
+        "src/patient-identity/patient-identity.integration.test.ts",
+        "src/onboarding/imports/on05-import.node.test.ts",
+        "src/patient-onboarding/patient-onboarding.integration.test.ts"
+      ],
+      "note": "submission idempotency key replay, in-file and existing-patient duplicates, offline replay",
+      "run": "PASSED"
+    },
+    "F1-conflict": {
+      "verdict": "COVERED",
+      "files": [
+        "src/patient-identity/identity-core.node.test.ts",
+        "src/patient-identity/patient-identity.integration.test.ts"
+      ],
+      "note": "conflicts go to review; link only to ONE staff-picked patient, never auto-merged",
+      "run": "PASSED"
+    },
+    "F1-invalid-token": {
+      "verdict": "COVERED",
+      "files": [
+        "src/patient-identity/patient-identity.integration.test.ts"
+      ],
+      "note": "expired, revoked, used and foreign registration links answer REGISTRATION_LINK_UNAVAILABLE (candidate pointer was a Kiorex OIDC test)",
+      "run": "PASSED"
+    },
+    "F1-cross-tenant": {
+      "verdict": "COVERED",
+      "files": [
+        "src/e03-tenant-isolation.integration.test.ts",
+        "src/patient-identity/patient-identity.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F1-import-dry-run": {
+      "verdict": "COVERED",
+      "files": [
+        "src/onboarding/imports/import-identity.node.test.ts",
+        "src/patient-identity/patient-onboarding.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F1-offline-draft": {
+      "verdict": "COVERED",
+      "files": [
+        "src/patient-onboarding/patient-onboarding.integration.test.ts",
+        "src/patient-onboarding/patient-onboarding.node.test.ts"
+      ],
+      "note": "plus web e2e onboarding-offline (sign-out wipe fixed 2 Dec)",
+      "run": "PASSED"
+    },
+    "F1-guardian": {
+      "verdict": "COVERED",
+      "files": [
+        "src/patient-identity/onboarding-phase1b.node.test.ts"
+      ],
+      "note": "the two identity-event pointers were not relevant and are dropped",
+      "run": "PASSED"
+    },
+    "F1-consent-revoked": {
+      "verdict": "COVERED",
+      "files": [
+        "src/compliance/g-p0-02-consent-events.integration.test.ts",
+        "src/compliance/g-p0-02-patient-removal.integration.test.ts"
+      ],
+      "note": "revocation cancels queued shares, dispatcher re-checks, deletion and merge withdraw and publish",
+      "otherOwner": "kiorex-platform, kiorly-lab, kiorly-radiology, kiorly-pharmacy act on PatientConsentRevoked",
+      "run": "PASSED"
+    },
+    "F2-hold-expiry": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/marketplace/gc2-waitlist-events.integration.test.ts"
+      ],
+      "note": "Clinic waitlist hold expiry",
+      "otherOwner": "kiorex-platform (marketplace booking holds)",
+      "run": "PASSED"
+    },
+    "F2-slot-race": {
+      "verdict": "COVERED",
+      "files": [
+        "src/appointments/e13-booking-concurrency.integration.test.ts",
+        "src/marketplace/kx04-marketplace-booking.integration.test.ts",
+        "src/messaging/fs03-waitlist-autofill.integration.test.ts"
+      ],
+      "note": "candidate pointer (slot performance) replaced by the real race tests",
+      "run": "PASSED"
+    },
+    "F2-idempotent-retry": {
+      "verdict": "COVERED",
+      "files": [
+        "src/kiorex/cr10-commission-intake.integration.test.ts",
+        "src/marketplace/kx04-marketplace-booking.integration.test.ts"
+      ],
+      "note": "same idempotency key in parallel creates one booking",
+      "run": "PASSED"
+    },
+    "F2-reschedule": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/marketplace/edge-policy-boundaries.node.test.ts",
+        "src/marketplace/kx06-cancellation-policy.integration.test.ts"
+      ],
+      "note": "window and limit edges; reschedule flow through Kiorex",
+      "otherOwner": "kiorex-platform (patient-side reschedule)",
+      "run": "PASSED"
+    },
+    "F2-cancel-refund": {
+      "verdict": "COVERED",
+      "files": [
+        "src/marketplace/kx06-booking-policy.node.test.ts",
+        "src/marketplace/kx06-cancellation-policy.integration.test.ts",
+        "src/billing/kx07-kiorex-deposits.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F2-no-show": {
+      "verdict": "COVERED",
+      "files": [
+        "src/appointments/fs04-deposit-links.integration.test.ts",
+        "src/home-visits/hv01-home-visits.integration.test.ts"
+      ],
+      "note": "an unsafe home-visit abort is never a no-show (HVSAF04)",
+      "run": "PASSED"
+    },
+    "F2-waitlist": {
+      "verdict": "COVERED",
+      "files": [
+        "src/marketplace/gc2-waitlist-events.integration.test.ts",
+        "src/messaging/fs03-waitlist-autofill.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F2-timezone": {
+      "verdict": "COVERED",
+      "files": [
+        "src/growth/provider-marketing/shareable-slots.node.test.ts",
+        "src/scheduling/kx03-slot-engine.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F2-resource-conflict": {
+      "verdict": "COVERED",
+      "files": [
+        "src/scheduling/kx03-slot-engine.node.test.ts",
+        "src/appointments/e13-booking-concurrency.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F2-stale-listing": {
+      "verdict": "NOT_CLINIC",
+      "files": [],
+      "note": "the promotions pointer was not relevant",
+      "otherOwner": "kiorex-platform (listing cache)",
+      "run": "NOT_RUN_NOT_CLINIC"
+    },
+    "F2-standalone": {
+      "verdict": "COVERED",
+      "files": [
+        "src/feature-flags/ff04-feature-guard.node.test.ts",
+        "src/marketplace/kiorex-connect.node.test.ts",
+        "src/messaging/g-xp-03-identity-outbox-unconfigured.integration.test.ts"
+      ],
+      "note": "no Kiorex target: events wait, nothing breaks",
+      "run": "PASSED"
+    },
+    "F3-controlled": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/e16-erx-claims.node.test.ts",
+        "src/clinical/erx-policy.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F3-expiry": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/clinical/erx-p0.integration.test.ts"
+      ],
+      "note": "Clinic: unverified or expired prescriber blocked under ENFORCE",
+      "otherOwner": "kiorly-pharmacy / kiorex-platform (expired prescription refused at verification)",
+      "run": "PASSED"
+    },
+    "F3-replay": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/rx-snapshot.node.test.ts",
+        "src/clinical/cl03-rx-share.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F3-cancel-race": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/clinical/erx-p0.integration.test.ts",
+        "src/clinical/erx-notices.integration.test.ts"
+      ],
+      "note": "Clinic: cancel and amend revoke tokens, notices",
+      "otherOwner": "kiorly-pharmacy (dispense race)",
+      "run": "PASSED"
+    },
+    "F3-privacy": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/cl03-rx-print.node.test.ts",
+        "src/clinical/cl03-rx-share.integration.test.ts",
+        "src/clinical/e16-erx-claims.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F3-standalone": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/cl03-rx-print.node.test.ts",
+        "src/clinical/cl03-rx-share.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-identity-custody": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/lab-followups.integration.test.ts",
+        "src/nurse/lab-sample.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-critical": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/lab-orders.integration.test.ts",
+        "src/clinical/lab-contract-1170.node.test.ts",
+        "src/comms-hub/adr101-push-hub.integration.test.ts"
+      ],
+      "note": "doctor notice; safety push falls back locally when the hub does not accept it",
+      "run": "PASSED"
+    },
+    "F4-two-person": {
+      "verdict": "NOT_CLINIC",
+      "files": [],
+      "note": "validation before release is the Lab's",
+      "otherOwner": "kiorly-lab",
+      "run": "NOT_RUN_NOT_CLINIC"
+    },
+    "F4-correction": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/g-p0-01-lab-correction.integration.test.ts",
+        "src/clinical/g-xp-05-lab-structured-direct.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-revoke": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/g-p0-01-lab-correction.integration.test.ts",
+        "src/clinical/lab-orders.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-consent-vault": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/kcv204-lab-handoff.integration.test.ts",
+        "src/clinical/g-xp-05-lab-structured-direct.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-fhir": {
+      "verdict": "COVERED",
+      "files": [
+        "src/fhir/e12-fhir-export.integration.test.ts",
+        "src/fhir/e12-fhir-export.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-payment-release": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/e25-payment-vs-clinical-state.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F4-nurse": {
+      "verdict": "COVERED",
+      "files": [
+        "src/nurse/lab-sample.integration.test.ts",
+        "src/nurse/kn01-nurse.integration.test.ts"
+      ],
+      "note": "the Nurse OIDC pointers were not relevant to custody and are dropped",
+      "run": "PASSED"
+    },
+    "F5-referral-lifecycle": {
+      "verdict": "COVERED",
+      "files": [
+        "src/clinical/radiology-referrals.integration.test.ts",
+        "src/clinical/radiology-referral-contract-1190.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F5-consent-revoked": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/clinical/radiology-referrals.integration.test.ts",
+        "src/compliance/g-p0-02-consent-events.integration.test.ts"
+      ],
+      "note": "Clinic: no issue without consent; revocation published",
+      "otherOwner": "kiorly-radiology (tombstones and viewer revocation)",
+      "run": "PASSED"
+    },
+    "F5-capacity": {
+      "verdict": "NOT_CLINIC",
+      "files": [],
+      "note": "",
+      "otherOwner": "kiorly-radiology",
+      "run": "NOT_RUN_NOT_CLINIC"
+    },
+    "F5-screening": {
+      "verdict": "NOT_CLINIC",
+      "files": [],
+      "note": "",
+      "otherOwner": "kiorly-radiology",
+      "run": "NOT_RUN_NOT_CLINIC"
+    },
+    "F5-study-match": {
+      "verdict": "NOT_CLINIC",
+      "files": [],
+      "note": "the strings pointer was not relevant",
+      "otherOwner": "kiorly-radiology",
+      "run": "NOT_RUN_NOT_CLINIC"
+    },
+    "F5-report-correction": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/clinical/radiology-referral-contract-1190.node.test.ts"
+      ],
+      "note": "Clinic: referral versions and digests",
+      "otherOwner": "kiorly-radiology (report amendment)",
+      "run": "PASSED"
+    },
+    "F5-viewer-access": {
+      "verdict": "NOT_CLINIC",
+      "files": [],
+      "note": "",
+      "otherOwner": "kiorly-radiology, kiorex-platform",
+      "run": "NOT_RUN_NOT_CLINIC"
+    },
+    "F6-webhook-retry-dup": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/e25-payment-vs-clinical-state.integration.test.ts",
+        "src/comms-hub/adr101-comms-hub.integration.test.ts",
+        "src/clinical/g-p1-05-inbox-runner.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-out-of-order": {
+      "verdict": "PARTIAL",
+      "files": [
+        "src/billing/mn06-split-payments.integration.test.ts",
+        "src/clinical/g-xp-05-lab-structured-direct.integration.test.ts"
+      ],
+      "note": "late older versions never become live",
+      "otherOwner": "kiorex-platform (Pay transitions)",
+      "run": "PASSED"
+    },
+    "F6-amount-currency": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/pay/pay-collections.integration.test.ts",
+        "src/billing-platform/payment-gateways/vendor-psp.gateways.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-signature": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/pay/pay-collections.node.test.ts",
+        "src/billing-platform/payment-gateways/vendor-psp.gateways.node.test.ts",
+        "src/comms-hub/adr101-comms-hub.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-refund": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/e25-payment-vs-clinical-state.integration.test.ts",
+        "src/billing/kx07-kiorex-deposits.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-chargeback": {
+      "verdict": "COVERED",
+      "files": [
+        "src/kiorex/com1-commission-collections.integration.test.ts",
+        "src/kiorex/com3-commission-parity.integration.test.ts",
+        "src/kiorex/cr03-commission-charge.node.test.ts",
+        "src/credits/cr05b-credit-fee-drawdown.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-bank-match": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/pay/pay-collections.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-maker-checker": {
+      "verdict": "COVERED",
+      "files": [
+        "src/marketplace/kiorly-admin-plans.integration.test.ts",
+        "src/plans/e24-price-publish-concurrency.integration.test.ts",
+        "src/plans/price-approval.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-ledger-invariant": {
+      "verdict": "COVERED",
+      "files": [
+        "src/e31-ledger-invariants.integration.test.ts",
+        "src/credits/cr05c-credit-guards.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-concurrency": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing/e25-payment-vs-clinical-state.integration.test.ts",
+        "src/credits/cr05-credit-wallet.integration.test.ts",
+        "src/credits/cr05b-credit-fee-drawdown.integration.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    },
+    "F6-mock-never-real": {
+      "verdict": "COVERED",
+      "files": [
+        "src/billing-platform/payment-gateways/vendor-psp.gateways.node.test.ts",
+        "src/messaging/providers/providers-real-mode.node.test.ts",
+        "src/messaging/providers/vendors-real-mode.node.test.ts"
+      ],
+      "note": "",
+      "run": "PASSED"
+    }
+  }
+}
