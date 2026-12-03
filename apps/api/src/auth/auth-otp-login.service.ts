@@ -38,8 +38,9 @@ export class AuthOtpLoginService {
 
   async request(phone: string, clientIp?: string) {
     const normalized = this.otp.normalizePhone(phone);
-    await this.resolvePhysicianUserId(normalized);
-    await this.otp.sendOtp(normalized, OTP_PURPOSE_LOGIN, clientIp);
+    const userId = await this.resolvePhysicianUserId(normalized);
+    const tenantId = (await this.prisma.user.findUnique({ where: { id: userId }, select: { tenantId: true } }))?.tenantId ?? null;
+    await this.otp.sendOtp(normalized, OTP_PURPOSE_LOGIN, clientIp, tenantId);
     return { ok: true as const };
   }
 

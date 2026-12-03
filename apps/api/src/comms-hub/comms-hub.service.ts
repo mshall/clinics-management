@@ -6,10 +6,14 @@ import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
 import { MESSAGING_CONSENT_MARKETING } from "../patients/messaging-consent.types";
-import { outboundIdFromKey, pushIdFromKey, purposeForTemplate, requestForOutbound, type BuiltRequest } from "./comms-hub.mapping";
+import { CLINIC_PRODUCT, outboundIdFromKey, pushIdFromKey, purposeForTemplate, requestForOutbound, type BuiltRequest } from "./comms-hub.mapping";
+import { templateKeyFor } from "@kiorex/contracts";
 import { PrismaCommsOutboxStore } from "./prisma-comms-outbox.store";
 
 const webPushKey = (k: unknown) => typeof k === "string" && k.startsWith("clinic.webpush.");
+
+/** The hub organisation an OTP is sent under: a sign-in code belongs to no clinic organisation yet (signup, reset by phone). */
+const COMMS_OTP_ORG = (process.env.KIOREX_COMMS_OTP_ORG_ID ?? "kiorly-clinic").trim() || "kiorly-clinic";
 
 export type CommsHubMode = "OFF" | "SHADOW" | "PRIMARY";
 export const COMMS_FLAG = "clinic.comms_via_hub";
@@ -188,6 +192,46 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
     const ttl = (commsClient.PURPOSE_RUNTIME[req.purpose]?.ttlSeconds ?? 86_400) * 1000;
     const store = new PrismaCommsOutboxStore(tx ?? this.prisma);
     return store.enqueue({ id: crypto.randomUUID(), orgId: req.orgId, idempotencyKey: req.idempotencyKey, purpose: req.purpose, request: { ...req, expiresAt: new Date(now + ttl).toISOString() }, state: "PENDING", attempts: 0, nextAttemptAt: now, expiresAt: now + ttl, leaseUntil: 0, createdAt: now });
+  }
+
+  /**
+   * ADR-101 F4b: OTP goes through the hub only when the organisation's mode is PRIMARY (or, before any organisation is known: signup, reset by
+   * phone, the flag's global value). Never SHADOW: a dryRun would still carry the code to the hub.
+   */
+  async otpViaHub(tenantId: string | null): Promise<boolean> {
+    if (!this.dispatcher || !this.flags) return false;
+    if (tenantId) return (await this.modeFor(tenantId)) === "PRIMARY";
+    return this.flags.isEnabledForUser(null, COMMS_FLAG).catch(() => false);
+  }
+
+  /**
+   * F4b (contracts 1.44.0): one sign-in code by SIGNED REQUEST from the durable CommsOutbox, never as an event and never in a log. Sent at
+   * once (one immediate dispatcher tick, the row moved to the front of the queue); a row that is not SENT after that tick is closed FAILED so
+   * the code can never arrive late, and the caller falls back to its legacy sender. idempotencyKey and recipient.ref = `otp_<challenge id>`
+   * (no phone, no code). The final row keeps neither the code nor the phone. Returns "SENT" or "NOT_ACCEPTED".
+   */
+  async sendOtpNow(i: { challengeId: string; phone: string; code: string; kind: "STAFF" | "PROSPECT"; expiresAt: Date; locale?: "ar" | "en" }): Promise<"SENT" | "NOT_ACCEPTED"> {
+    if (!this.dispatcher) return "NOT_ACCEPTED";
+    const store = new PrismaCommsOutboxStore(this.prisma);
+    const ref = `otp_${i.challengeId}`;
+    const phone = i.phone.startsWith("+") ? i.phone : `+${i.phone}`;
+    const ttl = Math.min(i.expiresAt.getTime(), Date.now() + (commsClient.PURPOSE_RUNTIME.OTP?.ttlSeconds ?? 300) * 1000);
+    let id: string;
+    try {
+      ({ id } = await this.dispatcher.enqueue({
+        idempotencyKey: ref, orgId: COMMS_OTP_ORG, purpose: "OTP", templateKey: templateKeyFor(CLINIC_PRODUCT, "OTP") ?? "clinic.otp", locale: i.locale ?? "ar",
+        recipient: { ref, kind: i.kind, phone }, variables: { code: i.code }, consent: { basis: "SECURITY" }, expiresAt: new Date(ttl).toISOString(),
+      }));
+    } catch (e) {
+      this.log.warn(`otp via hub not queued (${ref}): ${e instanceof Error ? e.message.slice(0, 80) : "error"}`); // never the code or the phone
+      return "NOT_ACCEPTED";
+    }
+    await this.prisma.commsOutbox.update({ where: { id }, data: { nextAttemptAt: new Date(0) } }); // first in line for this tick
+    await this.dispatcher.tick().catch(() => null);
+    const row = await store.get(id);
+    if (row?.state === "SENT") return "SENT";
+    await store.update(id, { state: "FAILED", leaseUntil: 0, lastError: `NOT_ACCEPTED:${row?.lastError ?? "UNKNOWN"}` });
+    return "NOT_ACCEPTED";
   }
 
   /** One immediate hub call (no queue): the ADR-101 safety path asks the hub now and falls back locally when it does not accept. */
