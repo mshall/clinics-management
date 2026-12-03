@@ -48,3 +48,18 @@ These commits are on `main`. A later `main` push without `[skip ci]` (for exampl
 | G-XP-05 = 3A | Direct Lab copies of structured values accepted under `consentEvidence` KIORLY_CLINIC_IMPORT (plus the Clinic's LAB_RESULTS grant, so a revocation at the Clinic still wins). Values are serialised per order with release and correction: corrected values replace the old ones exactly once in any arrival order. | `clinical/g-xp-05-lab-structured-direct.integration.test.ts` (8; red: corrected values first left v1 live, late v1 values went live, revoked evidence ignored) | LOCAL_TESTED |
 
 What the live Clinic does at its next deploy (G-XP-03): the live stack is built from `infra/config/kx-test.json`, which sets `KIOREX_OUTBOX_WEBHOOK_URL` and takes `KIOREX_OUTBOX_WEBHOOK_SECRET` from Secrets Manager. If both resolve, identity and consent events (ids and codes only, no PII) are POSTed to Kiorex like every other outbox event, and Kiorex acknowledges types it does not act on. If either is missing, they wait in the outbox as PENDING with no log noise and leave once it is configured. No migration is needed.
+
+## Remaining Clinic gaps, 3 Dec 2026 (second pass)
+
+| Gap | Status | Clinic commit | Note |
+|---|---|---|---|
+| ADR-101 staff push through the hub | Closed (flag OFF) | `9e1e8b2c` | channel PUSH, SHADOW/PRIMARY; safety alerts push locally only when the hub does not accept them. Open: browser Web Push (VAPID) for new Kiorex bookings cannot be expressed in CommunicationRequest 1.33 (device tokens only); needs a contract addition. |
+| Flaky tests (E03, identity throttle, HVEXE01-03) | Closed | `ffc8f334` | E03 seeds its own demo organisations; throttle clock pinned; privacy check by keys and values. |
+| Backlog alert counted INTERNAL rows | Closed | `ffc8f334` | only KIOREX and TENANT_WEBHOOK rows count. |
+| G-P0-02 every revocation point | Closed (Clinic side) | `3f2e4268` | delete, bulk delete and merge withdraw and publish. Consumers acting on Revoked: Kiorex, Lab, Radiology, Pharmacy owners. |
+| G-P1-01 contract pin | Closed | `2006496b` | @kiorex/contracts 1.37.0 (tip), byte-identical to the Lab's tarball. |
+| G-P1-02 Clinic events without emission | Closed by disposition | ADR-104 (workspace `4a0647a`) | MedicationOrderShared documented-future. |
+| G-P1-03 producer metadata | Closed in contracts | contracts 1.27.0 `70a715b` | the index lists Clinic, Pharmacy and Lab for ReferralLink*; the workspace registry snapshot needs a rebuild by its owner. |
+| G-P1-04 local engine copies | Closed (adopt or waiver) | `619cb3a2`, ADR-104 | inbox adopted; outbox (no engine), E48 chain (baselines) and flag evaluator (parity test) are recorded waivers. |
+| G-P1-05 inbox on the shared runner | Closed (flag OFF) | `619cb3a2` | INBOUND_INBOX_RUNNER; DLQ, admin-only org-scoped audited replay. |
+| G-P1-06 failure-path tests | Closed for the Clinic | `7a58e3e8` + evidence file | reviewed pointers for 53 scenarios and a recorded run (`Docs/evidence/failure-path-evidence.json`); the workspace build does not read reviewed evidence yet (registry owner). |
