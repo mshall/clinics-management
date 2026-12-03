@@ -111,6 +111,14 @@ function badUrl(url: string, env: Env): boolean {
   }
 }
 
+/** Kiorly Pay (WS5) settings as the startup check sees them; anySet = the deployment uses Kiorly Pay (any KIORLY_PAY_ connection setting present). */
+export const kiorlyPayEnv = (env: Env = process.env) => {
+  const v = { apiUrl: get(env, "KIORLY_PAY_API_URL"), productKey: get(env, "KIORLY_PAY_PRODUCT_KEY"), productSecret: get(env, "KIORLY_PAY_PRODUCT_SECRET"), callbackSecret: get(env, "KIORLY_PAY_CALLBACK_SECRET"), saasOrgId: get(env, "KIORLY_PAY_SAAS_ORG_ID") };
+  return { ...v, anySet: Boolean(v.apiUrl || v.productKey || v.productSecret) };
+};
+/** The legacy generic HTTP PSP is in use when any of its settings is present. */
+export const legacyHttpPspSet = (env: Env = process.env) => Boolean(get(env, "PSP_API_URL") || get(env, "PSP_API_KEY") || get(env, "PSP_WEBHOOK_SECRET"));
+
 /** Returns one human line per problem; empty when everything real is correctly configured. */
 export function providerEnvProblems(env: Env = process.env): string[] {
   // providerMode reads process.env; for injected envs temporarily mirror the relevant keys.
@@ -155,8 +163,11 @@ export function providerEnvProblems(env: Env = process.env): string[] {
     if (on.includes("paymob")) need("PSP", [["PAYMOB_SECRET_KEY", c.paymob.secretKey], ["PAYMOB_PUBLIC_KEY", c.paymob.publicKey], ["PAYMOB_HMAC_SECRET", c.paymob.hmacSecret], ["PAYMOB_INTEGRATION_IDS", c.paymob.integrationIds.length ? "ok" : ""]], c.paymob.apiUrl);
     if (on.includes("fawry")) need("PSP", [["FAWRY_MERCHANT_CODE", c.fawry.merchantCode], ["FAWRY_SECURE_KEY", c.fawry.secureKey]], c.fawry.apiUrl);
   } else if (modeOf("psp") === "real") {
+    // WS5: a Kiorly Pay configuration stands on its own; the legacy generic HTTP PSP (PSP_*) is required only when it is in use or when Kiorly Pay is not configured.
+    const kp = kiorlyPayEnv(env);
     const c = pspConfig(env);
-    need("PSP", [["PSP_API_URL", c.apiUrl], ["PSP_API_KEY", c.apiKey], ["PSP_WEBHOOK_SECRET", c.webhookSecret]], c.apiUrl || undefined);
+    if (kp.anySet) need("PSP", [["KIORLY_PAY_API_URL", kp.apiUrl], ["KIORLY_PAY_PRODUCT_KEY", kp.productKey], ["KIORLY_PAY_PRODUCT_SECRET", kp.productSecret], ["KIORLY_PAY_CALLBACK_SECRET", kp.callbackSecret], ["KIORLY_PAY_SAAS_ORG_ID", kp.saasOrgId]], kp.apiUrl || undefined);
+    if (!kp.anySet || legacyHttpPspSet(env)) need("PSP", [["PSP_API_URL", c.apiUrl], ["PSP_API_KEY", c.apiKey], ["PSP_WEBHOOK_SECRET", c.webhookSecret]], c.apiUrl || undefined);
   }
   if (modeOf("maps") === "real") {
     const c = mapsConfig(env);
@@ -200,7 +211,7 @@ export function providerStatus(env: Env = process.env): ProviderStatusRow[] {
     if (kind === "email") return emailTransport(env) === "http" ? "http" : "ses";
     if (kind === "whatsapp") return whatsAppBackend(env) === "http" ? "http" : "meta_cloud";
     if (kind === "push") return "fcm+expo";
-    if (kind === "psp") return pspVendor(env) === "vendor" ? `native:${enabledPsps(env).join("+")}` : "gateway";
+    if (kind === "psp") return pspVendor(env) === "vendor" ? `native:${enabledPsps(env).join("+")}` : kiorlyPayEnv(env).anySet ? (legacyHttpPspSet(env) ? "kiorly_pay+gateway" : "kiorly_pay") : "gateway";
     if (kind === "maps") return "amazon-location";
     return kind;
   };

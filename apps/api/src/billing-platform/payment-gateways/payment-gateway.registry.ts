@@ -6,7 +6,7 @@ import { InstaPayGateway } from "./instapay.gateway";
 import { PaymobGateway } from "./paymob.gateway";
 import { HttpPspGateway } from "./http-psp.gateway";
 import { isMock } from "../../common/provider-mode";
-import { enabledPsps, pspVendor } from "../../common/provider-env";
+import { enabledPsps, kiorlyPayEnv, legacyHttpPspSet, pspVendor } from "../../common/provider-env";
 import { gatewayAsPayAdapter } from "./pay-contract-bridge";
 import type { PayAdapter } from "@kiorex/pay-contract";
 import { FawryVendorGateway, PaymobVendorGateway } from "./vendor-psp.gateways";
@@ -23,7 +23,8 @@ export class PaymentGatewayRegistry {
       ? [new PaymobGateway(), new FawryGateway()]
       : pspVendor() === "vendor"
         ? enabledPsps().map((p) => (p === "paymob" ? new PaymobVendorGateway() : new FawryVendorGateway()))
-        : [new HttpPspGateway("paymob"), new HttpPspGateway("fawry")];
+        // WS5: a Kiorly Pay-only deployment has no legacy HTTP PSP; then "paymob" / "fawry" answer "not available" (new card payments go through Kiorly Pay with the flag on)
+        : legacyHttpPspSet() || !kiorlyPayEnv().anySet ? [new HttpPspGateway("paymob"), new HttpPspGateway("fawry")] : [];
     // Kiorly Pay (WS5): always registered so existing kiorly_pay payments can be refunded and confirmed; NEW payments use it only when the flag is on
     for (const gateway of [...card, new InstaPayGateway(), new BankTransferGateway(), kiorlyPayGateway()]) {
       this.map.set(gateway.key, gateway);
