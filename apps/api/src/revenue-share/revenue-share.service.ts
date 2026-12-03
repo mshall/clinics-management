@@ -212,8 +212,14 @@ export class RevenueShareService {
     const note = body?.note?.trim();
     if (!Number.isFinite(amount) || amount === 0) throw new BadRequestException("amount must be a non-zero number");
     if (!note) throw new BadRequestException("A note is required");
-    const adjustments = [...((s.adjustmentsJson as Adjustment[]) ?? []), { amount, note: note.slice(0, 300), at: new Date().toISOString(), byUserId: user.userId }];
+    const entry = { amount, note: note.slice(0, 300), at: new Date().toISOString(), byUserId: user.userId };
     await this.prisma.$transaction(async (tx) => {
+      // E35-G1: adjustments were read before this transaction and written back whole, so parallel adjustments overwrote each other (2 of 5 kept). The row is
+      // now locked and re-read here; a statement approved meanwhile is refused.
+      await tx.$executeRaw`SELECT 1 FROM "DoctorStatement" WHERE id = ${id} FOR UPDATE`;
+      const cur = await tx.doctorStatement.findUniqueOrThrow({ where: { id } });
+      if (cur.status !== STATEMENT_STATUS.DRAFT) throw new BadRequestException({ message: "Statement is locked", code: "STATEMENT_LOCKED" });
+      const adjustments = [...((cur.adjustmentsJson as Adjustment[]) ?? []), entry];
       await tx.doctorStatement.update({ where: { id }, data: { adjustmentsJson: adjustments as unknown as Prisma.InputJsonValue } });
       await this.audit(tx, tenantId, user.userId, id, "DOCTOR_STATEMENT_ADJUSTED", { amount, note, periodKey: s.periodKey, clinicianId: s.clinicianId });
     });
