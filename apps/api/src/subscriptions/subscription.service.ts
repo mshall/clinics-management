@@ -242,10 +242,15 @@ export class SubscriptionService {
     to: SubscriptionStatus,
     actorUserId: string | null,
     reason: string,
+    opts: { idempotent?: boolean } = {},
   ): Promise<Subscription> {
     return this.prisma.$transaction(async (tx) => {
+      // E33: the row is locked first, so concurrent transitions for one tenant run one after another and each sees the stored status
+      await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
       const sub = await tx.subscription.findUnique({ where: { tenantId } });
       if (!sub) throw new NotFoundException("Subscription not found");
+      // a parallel run (scheduler overlap, payment reconcile) already applied this transition: nothing to do, no duplicate event
+      if (opts.idempotent && sub.status === to) return sub;
       assertSubscriptionStatusTransition(sub.status, to);
       const updated = await tx.subscription.update({
         where: { id: sub.id },

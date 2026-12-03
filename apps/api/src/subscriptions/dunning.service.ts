@@ -137,7 +137,7 @@ export class DunningService {
         sub.status === SubscriptionStatus.READ_ONLY ||
         sub.status === SubscriptionStatus.SUSPENDED
       ) {
-        await this.subscriptions.transitionStatus(tenantId, SubscriptionStatus.ACTIVE, null, "dunning_cleared");
+        await this.subscriptions.transitionStatus(tenantId, SubscriptionStatus.ACTIVE, null, "dunning_cleared", { idempotent: true });
         await this.listings.recomputeTenantListings(tenantId);
       }
       await this.clearLegacyKiorexBillingPause(tenantId);
@@ -209,7 +209,7 @@ export class DunningService {
       sub.status === SubscriptionStatus.READ_ONLY ||
       sub.status === SubscriptionStatus.SUSPENDED
     ) {
-      await this.subscriptions.transitionStatus(tenantId, SubscriptionStatus.ACTIVE, null, "payment_received");
+      await this.subscriptions.transitionStatus(tenantId, SubscriptionStatus.ACTIVE, null, "payment_received", { idempotent: true });
       await this.listings.recomputeTenantListings(tenantId);
     }
     await this.clearLegacyKiorexBillingPause(tenantId);
@@ -233,7 +233,7 @@ export class DunningService {
     const fromIdx = order.indexOf(current);
     const targetIdx = order.indexOf(target);
     if (fromIdx < 0 || targetIdx < 0) {
-      await this.subscriptions.transitionStatus(tenantId, target, null, "dunning_timeline");
+      await this.subscriptions.transitionStatus(tenantId, target, null, "dunning_timeline", { idempotent: true });
       return;
     }
     while (current !== target) {
@@ -244,12 +244,14 @@ export class DunningService {
           : SubscriptionStatus.ACTIVE;
       if (next === current) break;
       try {
-        await this.subscriptions.transitionStatus(tenantId, next, null, "dunning_timeline");
+        await this.subscriptions.transitionStatus(tenantId, next, null, "dunning_timeline", { idempotent: true });
       } catch (e) {
-        // E33-G1: a parallel dunning run (scheduler overlap, a payment reconcile) may already have moved the subscription; look at the real state instead of failing the run.
+        // E33-G1: a parallel dunning run (scheduler overlap, a payment reconcile) may already have moved the subscription; continue from the
+        // REAL stored state instead of failing the run: done when it reached the target, carry on from it when it is further along the ladder.
         const now = await this.prisma.subscription.findUnique({ where: { tenantId }, select: { status: true } });
         const nowIdx = now ? order.indexOf(now.status) : -1;
         if (now && (now.status === target || (nowIdx >= 0 && nowIdx >= targetIdx && targetIdx > curIdx))) return;
+        if (now && targetIdx > curIdx && nowIdx > curIdx && nowIdx < targetIdx) { current = now.status; continue; }
         throw e;
       }
       current = next;

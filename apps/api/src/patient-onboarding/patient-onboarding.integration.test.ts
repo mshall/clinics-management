@@ -236,6 +236,9 @@ async function kioskSession(w: World) {
 const SEE = "SEE_RECEPTION";
 
 describe("kiosk: sessions, flag, queue, anti-enumeration, tenant isolation", () => {
+  // determinism: the kiosk throttle buckets persist in the database, so a second run within the window started already throttled (429).
+  // Start every run from a clean kiosk budget, as a fresh CI database does.
+  before(async () => { await prisma.$executeRawUnsafe(`DELETE FROM "RateLimitBucket" WHERE "key" LIKE 'pid-kiosk:%'`); });
   it("a session is a hashed secret shown once; revoked, expired and unknown secrets all resolve to null", async () => {
     const { created, s } = await kioskSession(A);
     assert.ok(s && s.tenantId === A.tenantId && s.clinicId === A.clinicId);
