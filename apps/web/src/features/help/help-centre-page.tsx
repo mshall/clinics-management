@@ -102,8 +102,9 @@ export function HelpCentrePage() {
             key={key}
             type="button"
             onClick={() => setTier(key)}
-            className={`rounded-full border px-3 py-1 text-xs ${
-              tier === key ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
+            aria-pressed={tier === key}
+            className={`min-h-8 rounded-full border px-3 py-1 text-xs ${
+              tier === key ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"
             }`}
             data-testid={`help-tier-${key}`}
           >

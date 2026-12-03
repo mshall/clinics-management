@@ -85,6 +85,27 @@ export function EmptyState({ title, description, action, tone = "empty", classNa
   );
 }
 
+/**
+ * A list or page that could not load (UX pass, 3 Dec 2026): announced to screen readers (role="alert" via EmptyState), a plain-language
+ * message instead of a raw error, and a Retry button that refetches. Use it instead of a bare red line of text.
+ */
+export function ErrorState({ title, message, onRetry, retryLabel, compact = true, className }: { title: ReactNode; message?: ReactNode; onRetry?: () => void; retryLabel: ReactNode; compact?: boolean; className?: string }) {
+  return (
+    <EmptyState
+      tone="error"
+      compact={compact}
+      className={className}
+      title={title}
+      description={message}
+      action={onRetry ? (
+        <button type="button" onClick={onRetry} className="inline-flex min-h-10 items-center rounded-lg border border-border bg-card px-4 text-sm font-medium shadow-kx-1 transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" data-testid="error-state-retry">
+          {retryLabel}
+        </button>
+      ) : undefined}
+    />
+  );
+}
+
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={kcn("kx-skeleton h-4 w-full", className)} />;
 }

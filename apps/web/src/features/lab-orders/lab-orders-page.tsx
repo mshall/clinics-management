@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { pageStackClassName } from "@/lib/form-control-styles";
+import { EmptyState, ErrorState, TableSkeleton } from "@/brand/ui-kit";
+import { localeForLanguage } from "@/lib/locale-display";
 import { errorCodeOf, labOrderBadge, useCritical, useLabMutations, useLabOrders } from "./lab-orders-api";
 
 export function CriticalList() {
@@ -48,8 +50,9 @@ export function CriticalList() {
 }
 
 export function LabOrdersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [sp, setSp] = useSearchParams();
+  const fmtDate = (iso: string) => new Intl.DateTimeFormat(localeForLanguage(i18n.language), { dateStyle: "medium" }).format(new Date(iso));
   const tab = sp.get("tab") === "critical" ? "critical" : "orders";
   const orders = useLabOrders();
   const crit = useCritical("OPEN");
@@ -61,21 +64,25 @@ export function LabOrdersPage() {
         <p className="text-sm text-muted-foreground">{t("labOrders.intro")}</p>
         <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/lab-orders/policy" data-testid="lab-policy-link">{t("labOrders.policy.navLabel")}</Link></Button>
       </div>
-      <div role="tablist" className="flex gap-2 border-b border-border">
+      <div role="tablist" aria-label={t("labOrders.title")} className="flex gap-2 border-b border-border">
         {(["orders", "critical"] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-testid={`lab-tab-${k}`} onClick={() => setSp(k === "orders" ? {} : { tab: k })}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground"}`}>
+          <button key={k} id={`lab-tab-${k}`} role="tab" type="button" aria-selected={tab === k} aria-controls="lab-tabpanel" tabIndex={tab === k ? 0 : -1} data-testid={`lab-tab-${k}`} onClick={() => setSp(k === "orders" ? {} : { tab: k })}
+            onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); setSp(k === "orders" ? { tab: "critical" } : {}); } }}
+            className={`-mb-px min-h-10 border-b-2 px-3 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground"}`}>
             {t(`labOrders.tabs.${k}`)}
             {k === "critical" && (crit.data?.length ?? 0) > 0 ? <Badge className="ms-2">{crit.data!.length}</Badge> : null}
           </button>
         ))}
       </div>
+      <div id="lab-tabpanel" role="tabpanel" aria-labelledby={`lab-tab-${tab}`}>
       {tab === "critical" ? (
         <Card><CardHeader><CardTitle className="text-base">{t("labOrders.criticalPage.title")}</CardTitle><p className="text-sm text-muted-foreground">{t("labOrders.criticalPage.intro")}</p></CardHeader><CardContent><CriticalList /></CardContent></Card>
       ) : (
         <Card>
           <CardContent className="pt-6">
-            {orders.isPending ? <p className="text-sm text-muted-foreground">{t("common.loading")}</p> : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("labOrders.empty")}</p> : (
+            {orders.isPending ? <TableSkeleton rows={4} cols={3} /> : orders.isError ? (
+              <ErrorState title={t("common.error")} message={t("labOrders.loadError", "The lab orders could not be loaded. Check your connection and try again.")} onRetry={() => void orders.refetch()} retryLabel={t("common.retry")} />
+            ) : rows.length === 0 ? <EmptyState compact title={t("labOrders.empty")} description={t("labOrders.emptyHint", "Orders you send from a visit appear here with their lab status and results.")} /> : (
               <ul className="divide-y divide-border/60" data-testid="lab-orders-list">
                 {rows.map((o) => {
                   const b = labOrderBadge(o);
@@ -93,7 +100,7 @@ export function LabOrdersPage() {
                         </div>
                         <p className="truncate text-muted-foreground">{o.items.map((i) => i.nameEn).join(", ")}</p>
                       </div>
-                      <span className="text-xs text-muted-foreground" dir="ltr">{(o.orderedAt ?? o.createdAt).slice(0, 10)}</span>
+                      <time className="text-xs text-muted-foreground ltr-nums" dateTime={o.orderedAt ?? o.createdAt}>{fmtDate(o.orderedAt ?? o.createdAt)}</time>
                     </li>
                   );
                 })}
@@ -102,6 +109,7 @@ export function LabOrdersPage() {
           </CardContent>
         </Card>
       )}
+      </div>
     </div>
   );
 }

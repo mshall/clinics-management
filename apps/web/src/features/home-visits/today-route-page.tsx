@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, ClipboardList, MapPin, Navigation, Phone, ShieldAlert } from "lucide-react";
-import { EmptyState, StatusChip, type KTone } from "@/brand/ui-kit";
+import { EmptyState, ErrorState, StatusChip, type KTone } from "@/brand/ui-kit";
 import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -126,7 +126,11 @@ export function TodayRoutePage() {
         </div>
       ) : null}
       {route.isLoading ? <div role="status" aria-busy="true" className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}</div> : null}
-      {!route.isLoading && items.length === 0 ? <EmptyState compact title={t("homeVisits.none")} /> : null}
+      {route.isError && !route.data ? (
+        // never "no visits" when the list simply could not load: a nurse must not skip a round because of a dropped connection
+        <ErrorState title={t("common.error")} message={t("homeVisits.loadError", "Today's visits could not be loaded. Your visits are not cancelled: check your connection and try again.")} onRetry={() => void route.refetch()} retryLabel={t("common.retry")} />
+      ) : null}
+      {!route.isLoading && !route.isError && items.length === 0 ? <EmptyState compact title={t("homeVisits.none")} /> : null}
       {items.map((v) => {
         const active = v.state === "ON_MY_WAY" || v.state === "ARRIVED";
         const isNext = v.id === nextId;

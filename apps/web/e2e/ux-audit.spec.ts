@@ -99,7 +99,8 @@ test("public pages (booking, registration, sign-in, kiosk)", async ({ page, requ
   test.setTimeout(600_000);
   const owner = await apiLogin(request, ROLES.owner!.email, PASSWORD);
   const clinicId = await firstId(request, owner.accessToken, "/clinics");
-  const bookingSlug = await firstId(request, owner.accessToken, "/clinics", "bookingSlug");
+  const linkInfo = clinicId ? await request.get(`${API_BASE}/kiorex/booking-link?clinicId=${clinicId}`, { headers: authHeaders(owner.accessToken) }) : null;
+  const bookingSlug = linkInfo?.ok() ? ((await linkInfo.json()) as { slug?: string }).slug : undefined;
   const linkRes = clinicId ? await request.post(`${API_BASE}/registration/links`, { headers: authHeaders(owner.accessToken), data: { clinicId, kind: "BRANCH_PERMANENT" } }) : null;
   const registrationToken = linkRes?.ok() ? ((await linkRes.json()) as { token?: string }).token : undefined;
   const ids: Record<string, string | undefined> = { bookingSlug, registrationToken };

@@ -117,8 +117,8 @@ export function ClinicClinicalTemplatesPanel({ clinicId, clinicSpecialty, canEdi
     </CardHeader>
     <CardContent className="space-y-6">
       <div>
-        <h3 className="mb-2 text-sm font-medium">{t("clinical.systemDefaults", "Organization defaults")}</h3>
-        <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
+        <h3 id="clinical-defaults-heading" className="mb-2 text-sm font-medium">{t("clinical.systemDefaults", "Organization defaults")}</h3>
+        <ul className="max-h-64 space-y-2 overflow-y-auto rounded-md text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} aria-labelledby="clinical-defaults-heading">
           {defaults.map((tpl) => (
             <li key={tpl.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2">
               <span className="font-medium">{tpl.name}</span>

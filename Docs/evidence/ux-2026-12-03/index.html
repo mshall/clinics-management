@@ -1,0 +1,77 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Kiorly Clinic UX pass</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:24px;color:#111;background:#fff}table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #ccc;padding:4px 8px;text-align:start}img{max-width:100%;border:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.ok{color:#05612f}.bad{color:#a10d0d}figure{margin:0}figcaption{font-size:13px;color:#444}</style>
+<h1>Kiorly Clinic web: UX pass, 3 Dec 2026</h1>
+<p>Axe (WCAG 2.0/2.1/2.2 A and AA) over 796 screens: 5 roles, English and Arabic, desktop and phone, plus the public pages. Serious or critical findings: <b>before 71</b>, <b>after 0</b> (moderate before 0, after 0). Phone horizontal overflow: before 0, after 0.</p>
+<h2>Performance budget (mobile, slow 4G, 4x CPU, production build)</h2><h3>before</h3><table><tr><th>page</th><th>lang</th><th>FCP ms</th><th>LCP ms</th><th>CLS</th><th>load ms</th><th>script KB</th><th>total KB</th></tr><tr><td>/login</td><td>en</td><td>4540</td><td>4540</td><td>0</td><td>4301</td><td>734</td><td>900</td></tr><tr><td>/login</td><td>ar</td><td>4536</td><td>4536</td><td>0.001</td><td>4293</td><td>734</td><td>900</td></tr><tr><td>/signup</td><td>en</td><td>5228</td><td>5228</td><td>0</td><td>4305</td><td>734</td><td>909</td></tr><tr><td>/forgot-password</td><td>ar</td><td>5120</td><td>5120</td><td>0</td><td>4293</td><td>734</td><td>899</td></tr><tr><td>/kiosk</td><td>ar</td><td>4412</td><td>4704</td><td>0</td><td>4288</td><td>734</td><td>812</td></tr></table><p class=bad>Over budget: /login en: FCP 4540 &gt; 2000; /login en: LCP 4540 &gt; 3000; /login en: load 4301 &gt; 4000; /login ar: FCP 4536 &gt; 2000; /login ar: LCP 4536 &gt; 3000; /login ar: load 4293 &gt; 4000; /signup en: FCP 5228 &gt; 2000; /signup en: LCP 5228 &gt; 3000; /signup en: load 4305 &gt; 4000; /forgot-password ar: FCP 5120 &gt; 2000; /forgot-password ar: LCP 5120 &gt; 3000; /forgot-password ar: load 4293 &gt; 4000; /kiosk ar: FCP 4412 &gt; 2000; /kiosk ar: LCP 4704 &gt; 3000; /kiosk ar: load 4288 &gt; 4000</p><h3>after</h3><table><tr><th>page</th><th>lang</th><th>FCP ms</th><th>LCP ms</th><th>CLS</th><th>load ms</th><th>script KB</th><th>total KB</th></tr><tr><td>/login</td><td>en</td><td>1108</td><td>3072</td><td>0</td><td>3683</td><td>423</td><td>590</td></tr><tr><td>/login</td><td>ar</td><td>1108</td><td>3768</td><td>0.001</td><td>2808</td><td>515</td><td>682</td></tr><tr><td>/signup</td><td>en</td><td>1112</td><td>3272</td><td>0</td><td>2808</td><td>429</td><td>602</td></tr><tr><td>/forgot-password</td><td>ar</td><td>1116</td><td>4356</td><td>0</td><td>2804</td><td>517</td><td>683</td></tr><tr><td>/kiosk</td><td>ar</td><td>1112</td><td>3856</td><td>0</td><td>2794</td><td>524</td><td>646</td></tr></table><p class=bad>Over budget: /login en: LCP 3072 &gt; 3000; /login ar: LCP 3768 &gt; 3000; /signup en: LCP 3272 &gt; 3000; /forgot-password ar: LCP 4356 &gt; 3000; /kiosk ar: LCP 3856 &gt; 3000</p>
+<h2>reception</h2><p><code>/front-desk/board</code> as owner. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="reception en desktop before" src="img/reception-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="reception en desktop after" src="img/reception-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="reception ar phone before" src="img/reception-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="reception ar phone after" src="img/reception-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>booking</h2><p><code>/appointments</code> as owner. Serious findings on this screen: before 4, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="booking en desktop before" src="img/booking-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="booking en desktop after" src="img/booking-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="booking ar phone before" src="img/booking-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="booking ar phone after" src="img/booking-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>consultation-emr</h2><p><code>/encounters</code> as doctor. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="consultation-emr en desktop before" src="img/consultation-emr-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="consultation-emr en desktop after" src="img/consultation-emr-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="consultation-emr ar phone before" src="img/consultation-emr-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="consultation-emr ar phone after" src="img/consultation-emr-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>prescribing</h2><p><code>/encounters/:encounterId?tab=prescriptions</code> as doctor. Serious findings on this screen: before 2, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="prescribing en desktop before" src="img/prescribing-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="prescribing en desktop after" src="img/prescribing-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="prescribing ar phone before" src="img/prescribing-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="prescribing ar phone after" src="img/prescribing-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>lab-radiology</h2><p><code>/lab-orders</code> as doctor. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="lab-radiology en desktop before" src="img/lab-radiology-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="lab-radiology en desktop after" src="img/lab-radiology-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="lab-radiology ar phone before" src="img/lab-radiology-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="lab-radiology ar phone after" src="img/lab-radiology-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>billing</h2><p><code>/front-desk/cash-drawer</code> as owner. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="billing en desktop before" src="img/billing-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="billing en desktop after" src="img/billing-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="billing ar phone before" src="img/billing-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="billing ar phone after" src="img/billing-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>admin-permissions</h2><p><code>/admin</code> as owner. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="admin-permissions en desktop before" src="img/admin-permissions-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="admin-permissions en desktop after" src="img/admin-permissions-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="admin-permissions ar phone before" src="img/admin-permissions-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="admin-permissions ar phone after" src="img/admin-permissions-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>reports</h2><p><code>/reports</code> as owner. Serious findings on this screen: before 3, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="reports en desktop before" src="img/reports-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="reports en desktop after" src="img/reports-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="reports ar phone before" src="img/reports-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="reports ar phone after" src="img/reports-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>nurse-home-visits</h2><p><code>/home-visits/today</code> as agency-owner. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="nurse-home-visits en desktop before" src="img/nurse-home-visits-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="nurse-home-visits en desktop after" src="img/nurse-home-visits-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="nurse-home-visits ar phone before" src="img/nurse-home-visits-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="nurse-home-visits ar phone after" src="img/nurse-home-visits-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>qr-self-registration</h2><p><code>/patients/registration-requests</code> as receptionist. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="qr-self-registration en desktop before" src="img/qr-self-registration-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="qr-self-registration en desktop after" src="img/qr-self-registration-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="qr-self-registration ar phone before" src="img/qr-self-registration-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="qr-self-registration ar phone after" src="img/qr-self-registration-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>public-booking</h2><p><code>/b/:bookingSlug</code> as public. Serious findings on this screen: before 0, after 0.</p><div class=grid>
+<figure><p>(no screenshot)</p><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="public-booking en desktop after" src="img/public-booking-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><p>(no screenshot)</p><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="public-booking ar phone after" src="img/public-booking-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>
+<h2>public-registration</h2><p><code>/register/:registrationToken</code> as public. Serious findings on this screen: before 8, after 0.</p><div class=grid>
+<figure><img loading=lazy alt="public-registration en desktop before" src="img/public-registration-en-desktop-before.jpg"><figcaption>EN desktop, before</figcaption></figure>
+<figure><img loading=lazy alt="public-registration en desktop after" src="img/public-registration-en-desktop-after.jpg"><figcaption>EN desktop, after</figcaption></figure>
+<figure><img loading=lazy alt="public-registration ar phone before" src="img/public-registration-ar-phone-before.jpg"><figcaption>AR phone, before</figcaption></figure>
+<figure><img loading=lazy alt="public-registration ar phone after" src="img/public-registration-ar-phone-after.jpg"><figcaption>AR phone, after</figcaption></figure>
+</div>

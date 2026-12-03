@@ -93,18 +93,18 @@ export function PublicRegistrationPage() {
         <p className="text-sm text-muted-foreground">{t("pid.reg.subtitle")}</p>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="space-y-1.5"><Label>{t("pid.reg.nameAr")}</Label><Input value={f.nameAr} onChange={set("nameAr")} dir="rtl" autoComplete="name" maxLength={200} data-testid="reg-name-ar" /></div>
-        <div className="space-y-1.5"><Label>{t("pid.reg.nameEn")}</Label><Input value={f.nameEn} onChange={set("nameEn")} dir="ltr" maxLength={200} data-testid="reg-name-en" /></div>
-        <div className="space-y-1.5"><Label required>{t("pid.reg.phone")}</Label><Input value={f.phone} onChange={set("phone")} dir="ltr" className="ltr-nums" inputMode="tel" autoComplete="tel" maxLength={40} data-testid="reg-phone" /></div>
-        <div className="space-y-1.5"><Label>{t("pid.reg.nationalId")}</Label><Input value={f.nationalId} onChange={set("nationalId")} dir="ltr" className="ltr-nums" inputMode="numeric" maxLength={40} data-testid="reg-national-id" /></div>
+        <div className="space-y-1.5"><Label htmlFor="reg-f-nameAr">{t("pid.reg.nameAr")}</Label><Input id="reg-f-nameAr" value={f.nameAr} onChange={set("nameAr")} dir="rtl" autoComplete="name" maxLength={200} data-testid="reg-name-ar" /></div>
+        <div className="space-y-1.5"><Label htmlFor="reg-f-nameEn">{t("pid.reg.nameEn")}</Label><Input id="reg-f-nameEn" value={f.nameEn} onChange={set("nameEn")} dir="ltr" maxLength={200} data-testid="reg-name-en" /></div>
+        <div className="space-y-1.5"><Label required htmlFor="reg-f-phone">{t("pid.reg.phone")}</Label><Input id="reg-f-phone" aria-required="true" value={f.phone} onChange={set("phone")} dir="ltr" className="ltr-nums" inputMode="tel" autoComplete="tel" maxLength={40} data-testid="reg-phone" /></div>
+        <div className="space-y-1.5"><Label htmlFor="reg-f-nationalId">{t("pid.reg.nationalId")}</Label><Input id="reg-f-nationalId" value={f.nationalId} onChange={set("nationalId")} dir="ltr" className="ltr-nums" inputMode="numeric" maxLength={40} data-testid="reg-national-id" /></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label>{t("pid.reg.dob")}</Label><Input type="date" value={f.dob} onChange={set("dob")} className="ltr-nums" /></div>
-          <div className="space-y-1.5"><Label>{t("pid.reg.sex")}</Label>
-            <select className={nativeSelectClassName} value={f.sex} onChange={set("sex")}><option value="" /><option value="male">{t("pid.reg.male")}</option><option value="female">{t("pid.reg.female")}</option></select>
+          <div className="space-y-1.5"><Label htmlFor="reg-f-dob">{t("pid.reg.dob")}</Label><Input id="reg-f-dob" type="date" value={f.dob} onChange={set("dob")} className="ltr-nums" /></div>
+          <div className="space-y-1.5"><Label htmlFor="reg-f-sex">{t("pid.reg.sex")}</Label>
+            <select id="reg-f-sex" className={nativeSelectClassName} value={f.sex} onChange={set("sex")}><option value="">{"—"}</option><option value="male">{t("pid.reg.male")}</option><option value="female">{t("pid.reg.female")}</option></select>
           </div>
         </div>
-        <div className="space-y-1.5"><Label>{t("pid.reg.locality")}</Label><Input value={f.locality} onChange={set("locality")} maxLength={120} /></div>
-        <div className="space-y-1.5"><Label>{t("pid.reg.email")}</Label><Input value={f.email} onChange={set("email")} dir="ltr" inputMode="email" autoComplete="email" maxLength={254} /></div>
+        <div className="space-y-1.5"><Label htmlFor="reg-f-locality">{t("pid.reg.locality")}</Label><Input id="reg-f-locality" value={f.locality} onChange={set("locality")} maxLength={120} /></div>
+        <div className="space-y-1.5"><Label htmlFor="reg-f-email">{t("pid.reg.email")}</Label><Input id="reg-f-email" value={f.email} onChange={set("email")} dir="ltr" inputMode="email" autoComplete="email" maxLength={254} /></div>
         <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3 text-sm">
           <p className="font-medium">{t("pid.reg.consent.noticeTitle")}</p>
           {/* NEEDS_HUMAN: legal wording from counsel replaces this placeholder before launch. */}
