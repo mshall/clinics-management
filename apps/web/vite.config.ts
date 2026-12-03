@@ -119,16 +119,19 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return;
-          if (id.includes("react-dom") || id.includes("/react/") || id.includes("react-router")) {
-            return "vendor-react";
-          }
-          if (id.includes("@tanstack/react-query")) return "vendor-query";
-          if (id.includes("i18next") || id.includes("react-i18next")) return "vendor-i18n";
-          if (id.includes("@radix-ui")) return "vendor-radix";
-          if (id.includes("lucide-react")) return "vendor-icons";
-          if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
+        // Rolldown code-splitting groups (UX pass, 3 Dec 2026). The old manualChunks compat pulled each group's dependencies in RECURSIVELY,
+        // so recharts dragged React's CommonJS core and clsx into vendor-charts and every page had to download the charts chunk at start-up.
+        // Groups are now explicit, non-recursive and ordered by priority: charts load only on the pages that draw charts.
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            { name: "vendor-react", test: /[\\/]node_modules[\\/](react|react-dom|react-is|scheduler|use-sync-external-store|react-router|react-router-dom)[\\/]/, priority: 50 },
+            { name: "vendor-query", test: /[\\/]node_modules[\\/]@tanstack[\\/]/, priority: 40 },
+            { name: "vendor-i18n", test: /[\\/]node_modules[\\/](i18next|react-i18next)[\\/]/, priority: 40 },
+            { name: "vendor-radix", test: /[\\/]node_modules[\\/]@radix-ui[\\/]/, priority: 40 },
+            { name: "vendor-icons", test: /[\\/]node_modules[\\/]lucide-react[\\/]/, priority: 40 },
+            { name: "vendor-charts", test: /[\\/]node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor|internmap|decimal\.js-light|@reduxjs|react-redux|redux|redux-thunk|reselect|immer|es-toolkit|eventemitter3|tiny-invariant)[\\/]/, priority: 30 },
+          ],
         },
       },
     },

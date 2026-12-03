@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiGet, apiPut } from "@/lib/http";
-import i18n from "@/lib/i18n";
+import i18n, { ensureLocale } from "@/lib/i18n";
 import type { KiorexBookingLinkDto } from "./kiorex-types";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
@@ -21,6 +21,7 @@ function escapeHtml(s: string): string {
 }
 
 async function printPoster(link: KiorexBookingLinkDto, size: PosterSize, lang: PosterLang) {
+  await ensureLocale(lang); // the Arabic catalogue is loaded on demand
   const tl = i18n.getFixedT(lang);
   const qr = await QRCode.toDataURL(link.url, { width: size === "A4" ? 640 : 440, margin: 1 });
   const name = lang === "ar" ? link.clinicNameAr || link.clinicNameEn : link.clinicNameEn;

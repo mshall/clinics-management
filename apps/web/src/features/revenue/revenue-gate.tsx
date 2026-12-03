@@ -3,7 +3,11 @@ import { defaultHomeForRole } from "@/lib/nav-policy";
 import { canViewRevenue } from "@/lib/permissions";
 import { useAuthStore } from "@/stores/auth-store";
 import { NavGate } from "@/components/nav-gate";
-import { RevenuePage } from "./revenue-page";
+import { lazy, Suspense } from "react";
+import { RouteLoadingFallback } from "@/components/route-loading-fallback";
+
+// lazy: the revenue page draws charts, so recharts stays out of the start-up bundle (UX pass, 3 Dec 2026)
+const RevenuePage = lazy(() => import("./revenue-page").then((m) => ({ default: m.RevenuePage })));
 
 /** Revenue module — plan/entitlement via {@link NavGate}; role via `canViewRevenue`. */
 export function RevenueGate() {
@@ -23,7 +27,9 @@ export function RevenueGate() {
 
   return (
     <NavGate tab="revenue">
-      <RevenuePage />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <RevenuePage />
+      </Suspense>
     </NavGate>
   );
 }
