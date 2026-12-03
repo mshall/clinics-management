@@ -6751,6 +6751,8 @@ model ClinicPayLink {
   paymentId   String?
   createdBy   String
   createdAt   DateTime  @default(now())
+  /// Kiorly Pay WS5 (additive): the payment intent behind this link when it was created with clinic.kiorly_pay_gateway on. Null = a classic link.
+  kiorlyPayIntentId String? @unique
 
   @@index([tenantId, clinicId, createdAt])
   @@index([tenantId, subjectId])

@@ -23,6 +23,7 @@ dependencies live in code). Scopes: G global · M market · O organization.
 | `clinic.ai_scribe` | AI | G M O | — | scribe start / audio / stop |
 | `clinic.whatsapp_ai_receptionist` | Launch-locked | G M O | clinic.whatsapp_inbound · gate: Meta approval + consent copy | receptionist service |
 | `clinic.comms_via_hub` | Launch-locked | G M O | kiorex.comms_ingress · gate: ADR-101 shadow parity report, hub provider go-live, founder approval | comms-hub service (per-org mode SHADOW default, PRIMARY); OFF also when KIOREX_COMMS_URL/SECRET are unset |
+| `clinic.kiorly_pay_gateway` | Launch-locked | G M O | none · gate: Kiorly Pay WS5 cut-over (product key and callback secret, callback registered in the Pay control plane, sandbox evidence, founder approval) | kiorly-payment service: new SaaS hosted-checkout payments (Paymob, Fawry) become Kiorly Pay intents; confirmed only by signed callbacks; existing kiorly_pay payments are always confirmed and refunded there |
 | `clinic.no_show_risk` | AI | G M O | — | no-show-risk refresh |
 | `clinic.waitlist_autofill` | Module | G M O | whatsapp_reminders | waitlist autofill offers |
 | `clinic.record_share_patient_app` | Module | G M O | kiorex.record_vault | clinic consent writes (403) and Kiorex `POST /marketplace/v1/patients/:id/consents` **grants** (revocations always pass: consent withdrawal is a safety control, ADR-025) |

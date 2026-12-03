@@ -10,6 +10,7 @@ import { enabledPsps, pspVendor } from "../../common/provider-env";
 import { gatewayAsPayAdapter } from "./pay-contract-bridge";
 import type { PayAdapter } from "@kiorex/pay-contract";
 import { FawryVendorGateway, PaymobVendorGateway } from "./vendor-psp.gateways";
+import { kiorlyPayGateway } from "./kiorly-pay.gateway";
 
 @Injectable()
 export class PaymentGatewayRegistry {
@@ -23,7 +24,8 @@ export class PaymentGatewayRegistry {
       : pspVendor() === "vendor"
         ? enabledPsps().map((p) => (p === "paymob" ? new PaymobVendorGateway() : new FawryVendorGateway()))
         : [new HttpPspGateway("paymob"), new HttpPspGateway("fawry")];
-    for (const gateway of [...card, new InstaPayGateway(), new BankTransferGateway()]) {
+    // Kiorly Pay (WS5): always registered so existing kiorly_pay payments can be refunded and confirmed; NEW payments use it only when the flag is on
+    for (const gateway of [...card, new InstaPayGateway(), new BankTransferGateway(), kiorlyPayGateway()]) {
       this.map.set(gateway.key, gateway);
     }
   }

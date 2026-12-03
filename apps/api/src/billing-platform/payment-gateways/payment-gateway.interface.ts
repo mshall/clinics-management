@@ -1,4 +1,4 @@
-export type KiorlyPaymentProviderKey = "paymob" | "fawry" | "instapay" | "bank";
+export type KiorlyPaymentProviderKey = "paymob" | "fawry" | "instapay" | "bank" | "kiorly_pay";
 
 export type CardSessionRequest = {
   tenantId: string;
@@ -64,6 +64,8 @@ export type ParsedWebhookEvent = {
 };
 
 export type RefundRequest = {
+  /** The organisation (Kiorly Pay needs it on every mutation; the legacy gateways ignore it). */
+  tenantId?: string;
   providerRef: string;
   amount: string;
   currency: string;

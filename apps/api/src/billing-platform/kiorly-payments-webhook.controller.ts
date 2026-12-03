@@ -8,6 +8,14 @@ import { KiorlyPaymentService } from "./kiorly-payment.service";
 export class KiorlyPaymentsWebhookController {
   constructor(private readonly payments: KiorlyPaymentService) {}
 
+  /** WS5: signed Kiorly Pay product callbacks (PaymentIntentStatusChanged, PaymentRefundStatusChanged). Declared before ":provider". */
+  @Post("kiorly-pay/events")
+  @ApiOperation({ summary: "Kiorly Pay product callback (signWebhook-verified, idempotent on the event id); the only confirmation of a Kiorly Pay payment" })
+  async kiorlyPay(@Req() req: RawBodyRequest<Request>, @Headers() headers: Record<string, string | undefined>, @Body() body: unknown) {
+    const raw = req.rawBody?.toString("utf8") ?? JSON.stringify(body ?? {});
+    return this.payments.handleKiorlyPayEvent(raw, headers);
+  }
+
   @Post(":provider")
   @ApiOperation({ summary: "Payment provider webhook (HMAC verified, idempotent)" })
   async handle(

@@ -1,7 +1,7 @@
 import { type VendorPspConfig, vendorPspConfig } from "../../common/provider-env";
 import { providerHttp, type ProviderHttpRequest } from "../../common/provider-http";
-import { fawryCheckoutUrl, fawryRefundBody, fawryStatusUrl, parseFawryCallback, verifyFawryCallback } from "../../common/vendors/fawry";
-import { paymobAuth, paymobIntentionBody, paymobRefundBody, paymobTransactionIdFromInquiry, parsePaymobCallback, parsePaymobIntention, verifyPaymobHmac } from "../../common/vendors/paymob";
+import { fawryCheckoutUrl, fawryRefundBody, fawryStatusUrl, parseFawryCallback, verifyFawryCallback } from "@kiorex/pay-contract/psp-vendors";
+import { paymobAuth, paymobIntentionBody, paymobRefundBody, paymobTransactionIdFromInquiry, parsePaymobCallback, parsePaymobIntention, verifyPaymobHmac } from "@kiorex/pay-contract/psp-vendors";
 import type {
   CardSessionRequest, CardSessionResult, ChargeTokenRequest, ChargeTokenResult, ParsedWebhookEvent, PaymentGateway, PaymentLinkRequest, PaymentLinkResult,
   RefundRequest, RefundResult, TokenizeResult,
@@ -49,6 +49,7 @@ export class PaymobVendorGateway extends VendorBase implements PaymentGateway {
   /** Intention API: returns the unified-checkout URL (hosted card / wallet page). `providerRef` = Paymob order id, which the processed callback echoes as `order.id`. */
   async createPaymentLink(req: PaymentLinkRequest): Promise<PaymentLinkResult> {
     const body = paymobIntentionBody({ paymentId: req.idempotencyKey, amountMinor: toMinor(req.amount), currency: req.currency, integrationIds: this.c.integrationIds, notificationUrl: this.notifyUrl("paymob"), redirectionUrl: this.returnUrl(req.idempotencyKey) });
+    for (const item of body.items) item.name = "Kiorly subscription"; // what the payer sees on the hosted page (the shared body's default wording is Kiorex's)
     const json = await this.call({ url: `${this.c.apiUrl}/v1/intention/`, headers: paymobAuth(this.c.secretKey), body, idempotencyKey: req.idempotencyKey }, [this.c.secretKey, this.c.hmacSecret]);
     let out: { pspRef: string; checkoutUrl: string };
     try { out = parsePaymobIntention(json, this.c.apiUrl, this.c.publicKey); } catch { throw new PspError("PSP /v1/intention/: unexpected response shape", "UNKNOWN", false); }
@@ -63,14 +64,16 @@ export class PaymobVendorGateway extends VendorBase implements PaymentGateway {
 
   parseWebhook(payload: unknown): ParsedWebhookEvent {
     const o = (payload as { obj?: Record<string, any> } | null)?.obj ?? {};
-    const ev = parsePaymobCallback(payload as object);
+    const ev = parsePaymobCallback(JSON.stringify(payload ?? {}));
     const currency = String(o.currency ?? "EGP");
-    if (!ev) {
+    if (!ev || ev.type === "payment.voided") {
       // Pending / voided / not a TRANSACTION: acknowledged without moving money (a stable key keeps it idempotent too).
       return { idempotencyKey: `paymob_${o.id ?? "unknown"}_${o.pending ? "pending" : "ignored"}`, providerRef: String(o.order?.id ?? o.id ?? "unknown"), amount: toMajor(Number(o.amount_cents) || 0), currency, status: "pending" };
     }
     // Refund callbacks echo the same order id, so the refund resolves to the original KiorlyPayment.
-    return { idempotencyKey: ev.eventId, providerRef: ev.type === "refund.settled" ? String(o.order?.id ?? ev.pspRef) : ev.pspRef, amount: toMajor(ev.amountMinor), currency, status: ev.type === "payment.failed" ? "failed" : "succeeded", kind: ev.type === "refund.settled" ? "refund" : "payment" };
+    // shared wire code (@kiorex/pay-contract/psp-vendors, G2): the payment is identified by the SIGNED order id only; a failed refund is a refund event, never a payment
+    const isRefund = ev.type === "refund.settled" || ev.type === "refund.failed";
+    return { idempotencyKey: ev.eventId, providerRef: isRefund ? String(o.order?.id ?? ev.pspRef) : ev.pspRef, amount: toMajor(ev.amountMinor), currency, status: ev.type === "payment.failed" || ev.type === "refund.failed" ? "failed" : "succeeded", kind: isRefund ? "refund" : "payment" };
   }
 
   /** Looks the successful transaction up from the order id, then refunds it; the settled refund arrives as a callback (finalised by KiorlyPaymentService). */
@@ -104,7 +107,9 @@ export class FawryVendorGateway extends VendorBase implements PaymentGateway {
     const currency = String(b.paymentCurrency ?? "EGP");
     const providerRef = String(b.merchantRefNumber ?? ""); // the KiorlyPayment's providerRef for payments AND refunds
     if (!ev) return { idempotencyKey: `fawry_${b.fawryRefNumber}_${String(b.orderStatus ?? "UNKNOWN").toUpperCase()}`, providerRef, amount: toMajor(Math.round(Number(b.paymentAmount) * 100) || 0), currency, status: "pending" };
-    return { idempotencyKey: ev.eventId, providerRef, amount: toMajor(ev.amountMinor), currency, status: ev.type === "payment.failed" ? "failed" : "succeeded", kind: ev.type === "refund.settled" ? "refund" : "payment" };
+    // the dedupe key keeps the Clinic's historical format (`fawry_<ref>_<status>`): a late redelivery of an event already applied under that key must stay a duplicate
+    const isRefund = ev.type === "refund.settled" || ev.type === "refund.failed";
+    return { idempotencyKey: `fawry_${b.fawryRefNumber}_${String(b.orderStatus ?? "UNKNOWN").toUpperCase()}`, providerRef, amount: toMajor(ev.amountMinor), currency, status: ev.type === "payment.failed" || ev.type === "refund.failed" ? "failed" : "succeeded", kind: isRefund ? "refund" : "payment" };
   }
 
   async refund(req: RefundRequest): Promise<RefundResult> {
