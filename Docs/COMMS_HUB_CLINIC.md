@@ -23,3 +23,13 @@ Consent (E19) and the sample-patient rule run before anything is queued. Safety 
 - E-mail outbox (password reset and security e-mails, `ACCOUNT_SECURITY`) and staff push (`MobilePushService`) seams.
 - Reply forwarding (`/webhooks/kiorex/communications/replies`) and the recipient lookup endpoint: not needed while the Clinic sends contact points inside the signed request and inbound WhatsApp stays on the Clinic webhook.
 - Template copy as a hub seed file (`clinic.*`) and usage metering from hub usage in PRIMARY mode.
+
+## Staff push (channel PUSH), 3 Dec 2026
+`MobilePushService` follows the same per-org mode. The in-app inbox row (`MobilePush`) is always written first; it is the local alert.
+- OFF: direct FCM/Expo push as before.
+- SHADOW: direct push, plus one dryRun request (channel PUSH) to the hub; the comparison is audited as `COMMS_HUB_SHADOW_PUSH`.
+- PRIMARY: purpose STAFF_ALERT (`clinic.staff_alert`, variable `org`), recipient kind STAFF with the user's device tokens (max 10), deep link ALERT = the inbox row id, idempotency key `clinic.push.<MobilePush.id>`; queued on `CommsOutbox`, no direct push. Hub status callbacks set the row DELIVERED or FAILED.
+- PRIMARY, SAFETY kind (home-visit safety, critical vitals, critical lab escalation): purpose SAFETY_ALERT (local-first). Offered to the hub at once (not queued); the Clinic pushes to the devices itself only when the hub does not accept it (unreachable, refused, suppressed), audited as `COMMS_HUB_SAFETY_LOCAL_FALLBACK`.
+- A user with no real device token gets the in-app row only (nothing for the hub to deliver).
+- Not routed: browser Web Push for new Kiorex bookings (`push/push.service.ts`, VAPID). CommunicationRequest 1.33 carries device tokens only, so a browser subscription cannot be expressed; needs a contract addition (recipient.webPush) first.
+Tests: `comms-hub/adr101-push-hub.integration.test.ts` (6; red on the previous sender).
