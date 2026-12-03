@@ -79,7 +79,8 @@ describe("G-XP-05 LabStructuredResultsShared on the direct Lab -> Clinic path", 
   it("consent evidence: KIORLY_CLINIC_IMPORT captured, not revoked, not expired (pure)", () => {
     const now = new Date("2027-02-10T12:00:00.000Z");
     assert.equal(labConsentEvidence(EVIDENCE, now), "CLINIC_IMPORT");
-    assert.equal(labConsentEvidence({ ...EVIDENCE, channel: "PRINTED", scope: ["KIORLY_CLINIC_IMPORT"] }, now), "CLINIC_IMPORT", "scope may name it once the contract lists it");
+    assert.equal(labConsentEvidence({ ...EVIDENCE, channel: "PRINTED", scope: ["KIORLY_CLINIC_IMPORT"] }, now), "CLINIC_IMPORT", "the scope decides");
+    assert.equal(labConsentEvidence({ ...EVIDENCE, scope: ["KIOREX_VAULT"] }, now), "OTHER", "the channel alone is not enough (contracts 1.34.0)");
     assert.equal(labConsentEvidence({ ...EVIDENCE, channel: "KIORLY_NURSE_IMPORT", scope: ["KIORLY_NURSE_IMPORT"] }, now), "CLINIC_IMPORT", "Nurse edition");
     assert.equal(labConsentEvidence({ ...EVIDENCE, channel: "KIOREX_VAULT", scope: ["KIOREX_VAULT"] }, now), "OTHER", "vault-only evidence is not a direct import");
     assert.equal(labConsentEvidence({ ...EVIDENCE, revoked: true }, now), "INVALID");
@@ -168,10 +169,21 @@ describe("G-XP-05 LabStructuredResultsShared on the direct Lab -> Clinic path", 
     const o = await newOrder();
     const send = (rv: string, v: number, value: number, scope = "KIORLY_CLINIC_IMPORT", prefix = "evt_labstructc_") => results.handleInbound({
       eventId: `${prefix}${rv}`, type: "LabStructuredResultsShared",
-      data: { reportId: rv, orderId: o.labRef, labOrderId: o.id, reportVersion: v, patientRef: `ext_${patientId}`, consentToken: `rel_${rv}`, consentEvidence: { capturedAt: "2026-11-30T09:00:00.000Z", channel: scope, scope: [scope] }, performingLab: { labId: "lab_01", name: "Synthetic Lab", branch: "Main" }, releasedAt: "2026-12-01T10:00:00.000Z", items: [{ testCode: "GLU", loincNum: "2345-7", analyteName: "Glucose", valueType: "NUMERIC", value, unit: "mg/dL", ucumUnit: "mg/dL", refLow: 70, refHigh: null, flag: "N", method: "Hexokinase" }] },
+      data: { reportId: rv, orderId: o.labRef, labOrderId: o.id, reportVersion: v, patientRef: `ext_${patientId}`, consentToken: `rel_${rv}`, consentEvidence: { capturedAt: "2026-11-30T09:00:00.000Z", channel: scope, scope: [scope] }, performingLab: { labId: "lab_01", name: "Synthetic Lab", branch: "Main" }, releasedAt: "2026-12-01T10:00:00.000Z", items: [{ testCode: "GLU", loincNum: "2345-7", analyteName: "Glucose", valueType: "NUMERIC", value, unit: "mg/dL", ucumUnit: "mg/dL", refLow: 70, refHigh: null, flag: "NORMAL", method: "Hexokinase" }] },
     } as never);
+    // the payload is exactly what the pinned contract (1.37.0 copy in openapi/events) accepts
+    const Ajv2020 = (await import("ajv/dist/2020")).default; const addFormats = (await import("ajv-formats")).default;
+    const { readFileSync } = await import("node:fs"); const { join } = await import("node:path");
+    const load = (n: string) => JSON.parse(readFileSync(join(process.cwd(), "openapi", "events", `${n}.schema.json`), "utf8"));
+    const ajv = new Ajv2020({ strict: false, allErrors: true }); addFormats(ajv); ajv.addSchema(load("envelope"));
+    const validate = ajv.compile(load("LabStructuredResultsShared"));
+    let captured: Record<string, unknown> | null = null;
+    const realHandle = results.handleInbound.bind(results);
+    (results as unknown as { handleInbound: typeof realHandle }).handleInbound = async (b) => { captured = b as never; return realHandle(b); };
     await releasedD(o, "xv1", 1);
-    assert.equal((await send("xv1", 1, 85)).applied, true);
+    try { assert.equal((await send("xv1", 1, 85)).applied, true); } finally { (results as unknown as { handleInbound: typeof realHandle }).handleInbound = realHandle; }
+    const env = { ...(captured as unknown as Record<string, unknown>), aggregateType: "LabReport", aggregateId: "xv1", target: "KIORLY_CLINIC", occurredAt: "2026-12-01T10:00:00.000Z" };
+    assert.ok(validate(env), JSON.stringify(validate.errors));
     await releasedD(o, "xv2", 2);
     assert.equal((await send("xv2", 2, 92)).applied, true);
     await correctedD(o, "xv2", 2);
