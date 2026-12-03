@@ -117,6 +117,8 @@ describe("G-P1-05 Clinic lab inbox on the shared InboxRunner (INBOUND_INBOX_RUNN
       assert.deepEqual([rec.state, rec.attempts], ["FAILED", 1]);
       assert.equal(await prisma.labInboundEvent.count({ where: { tenantId, eventKey: "released:tr1:1" } }), 0, "the claim was released (without it the retry would be a silent duplicate)");
       assert.equal((await imports(o.id)).length, 0);
+      // pin the backoff window: under full-suite load the real backoff can elapse before the redelivery, which made this assertion flaky
+      await prisma.inboundInboxRecord.update({ where: { id: rec.id }, data: { nextAttemptAt: new Date(Date.now() + 60_000) } });
       await assert.rejects(releasedD(o, "tr1", 1), ServiceUnavailableException, "an early redelivery is NOT_DUE");
       await prisma.inboundInboxRecord.update({ where: { id: rec.id }, data: { nextAttemptAt: new Date(Date.now() - 1000) } });
       assert.equal((await releasedD(o, "tr1", 1)).applied, true);

@@ -1,0 +1,36 @@
+{
+ "log": [
+  "payer paid pay_mx812gunfcdc0f159293071d SAAS_INVOICE:cmx812gt800015ss3i4j1vsmn: synth webhook 200",
+  "payer paid pay_mx812i5i310cc84d6d8213ba CLINIC_PAY_LINK:cmx812i56000h5ss3b6ogfgc0: synth webhook 200"
+ ],
+ "productEvents": [
+  {
+   "status": "SENT",
+   "attempts": 1
+  },
+  {
+   "status": "SENT",
+   "attempts": 1
+  },
+  {
+   "status": "SENT",
+   "attempts": 1
+  },
+  {
+   "status": "SENT",
+   "attempts": 1
+  },
+  {
+   "status": "SENT",
+   "attempts": 1
+  },
+  {
+   "status": "SENT",
+   "attempts": 1
+  },
+  {
+   "status": "SENT",
+   "attempts": 1
+  }
+ ]
+}
