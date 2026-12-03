@@ -134,12 +134,16 @@ export class MarketplaceBookingService {
     const key = idempotencyKey?.trim() || "";
     if (!key) throw new BadRequestException("Idempotency-Key header is required");
 
-    const existing = await this.prisma.appointment.findFirst({
-      where: { platformIntegrationClientId: client.id, externalReference: key },
-    });
-    if (existing) {
-      return { ...(await this.serializeBooking(existing)), ...(await this.sponsoredAnswer(existing.id, body.sponsoredDiscount)) };
-    }
+    // E36: the idempotent replay. Also used after a lost race below: parallel calls with ONE key target the same slot, so a caller that
+    // waited on the slot lock (or hit a write conflict) finds the winner's appointment for its key and returns it, never "slot taken".
+    const replayForKey = async () => {
+      const existing = await this.prisma.appointment.findFirst({
+        where: { platformIntegrationClientId: client.id, externalReference: key },
+      });
+      return existing ? { ...(await this.serializeBooking(existing)), ...(await this.sponsoredAnswer(existing.id, body.sponsoredDiscount)) } : null;
+    };
+    const replay = await replayForKey();
+    if (replay) return replay;
     const sponsoredBlock = parseSponsoredDiscountBlock(body.sponsoredDiscount); // a malformed block is a contract violation (400); a stale or unusable reservation is not (the booking goes on without the discount)
 
     const tenantId = await this.access.resolveTenantForMarketplaceClinic(body.clinicId, body.clinicianId);
@@ -429,6 +433,8 @@ export class MarketplaceBookingService {
       return { ...(await this.serializeBooking(created)), ...sponsored };
     } catch (e) {
       if (e instanceof ConflictException && (e.getResponse() as { code?: string })?.code === SLOT_TAKEN_CODE) {
+        const again = await replayForKey(); // the slot is taken by THIS key's booking: a parallel duplicate, answer with it
+        if (again) return again;
         const alternatives = await this.nearestAlternatives(tenantId, body);
         throw new ConflictException({
           code: SLOT_TAKEN_CODE,
@@ -437,10 +443,8 @@ export class MarketplaceBookingService {
         });
       }
       if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2002" || e.code === "P2034")) {
-        const again = await this.prisma.appointment.findFirst({
-          where: { platformIntegrationClientId: client.id, externalReference: key },
-        });
-        if (again) return this.serializeBooking(again);
+        const again = await replayForKey();
+        if (again) return again;
         // P2034 = serializable write conflict: a parallel booking for the same slot won the race (GRW-P1-D2 concurrency test). Same answer as SLOT_TAKEN, with alternatives, so Kiorex can retry.
         if (e.code === "P2034") {
           throw new ConflictException({ code: SLOT_TAKEN_CODE, message: "Slot already taken", alternatives: await this.nearestAlternatives(tenantId, body) });
