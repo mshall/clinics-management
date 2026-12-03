@@ -20,7 +20,7 @@ import { apiDelete, apiGet } from "@/lib/http";
 import { columnFilterIncludes } from "@/lib/utils";
 import { formatGender } from "@/lib/locale-display";
 import { useAuthStore } from "@/stores/auth-store";
-import { canEditPatientDetails, canManagePatientsInList } from "@/lib/patient-edit-policy";
+import { canEditPatientDetails, canManagePatientsInList, canSelfRegisterPatients } from "@/lib/patient-edit-policy";
 import { mapApiRole } from "@/lib/roles";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 import { PatientRegisterWizard } from "@/features/patients/patient-register-wizard";
@@ -107,6 +107,9 @@ export function PatientsPage() {
   const navTabKeys = useAuthStore((s) => s.user?.navTabKeys);
   const navTabAccessModes = useAuthStore((s) => s.user?.navTabAccessModes);
   const canManagePatients = canManagePatientsInList(authRole, navTabKeys, navTabAccessModes);
+  const roleNavTabKeys = useAuthStore((s) => s.user?.roleNavTabKeys);
+  // G-XP-04: the receptionist runs QR registration, the inbox and the Health Passport scan without full patient-management rights
+  const canRegister = canSelfRegisterPatients(authRole, navTabKeys, navTabAccessModes, roleNavTabKeys);
   const canReviewDuplicates =
     canEditPatientDetails(authRole, navTabKeys, navTabAccessModes) &&
     ["group_admin", "clinic_admin", "branch_manager"].includes(mapApiRole(String(authRole ?? "")));
@@ -123,7 +126,7 @@ export function PatientsPage() {
   const regInbox = useQuery({
     queryKey: ["registration", "submissions", "PENDING_REVIEW"],
     queryFn: () => listSubmissions("PENDING_REVIEW"),
-    enabled: canManagePatients && isFlagOn(flagData, FLAG_SELF_REGISTRATION),
+    enabled: canRegister && isFlagOn(flagData, FLAG_SELF_REGISTRATION),
     retry: false,
     staleTime: 30_000,
   });
@@ -262,7 +265,7 @@ export function PatientsPage() {
             <Siren className="size-4" aria-hidden />
             {t("ob.emergency.button")}
           </Button>
-          {canManagePatients ? (
+          {canRegister ? (
             <Button type="button" variant="outline" onClick={() => setPassportOpen(true)} data-testid="passport-scan-open">
               <QrCode className="size-4" aria-hidden />
               {t("ob.passport.button")}

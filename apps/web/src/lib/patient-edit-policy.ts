@@ -1,5 +1,5 @@
-import { canMutatePatients, type NavTabAccessMode } from "@/lib/nav-tab-access-policy";
-import { mapApiRole, type DemoRole } from "@/lib/roles";
+import { canMutatePatients, type NavTabAccessMode } from "./nav-tab-access-policy";
+import { mapApiRole, type DemoRole } from "./roles";
 
 /** Roles that may edit or delete patients from the registry (list + profile). */
 const PATIENT_MANAGE_ROLES: ReadonlySet<DemoRole> = new Set([
@@ -42,4 +42,22 @@ export function canManagePatientsInList(
   navTabAccessModes?: Record<string, NavTabAccessMode> | null,
 ): boolean {
   return canEditPatientDetails(role, navTabKeys, navTabAccessModes);
+}
+
+/**
+ * G-XP-04 = 5A (same rule as the API's assertSelfRegistrationManager): QR self-registration, the reception inbox and the Health Passport scan
+ * are for the patient registrars AND the receptionist by default. A receptionist loses them with View Access on the patients tab, or when the
+ * patients tab is removed from that user (navTabKeys) or from the receptionist role for the organisation (roleNavTabKeys).
+ */
+export function canSelfRegisterPatients(
+  role: string | DemoRole | undefined | null,
+  navTabKeys?: string[] | null,
+  navTabAccessModes?: Record<string, NavTabAccessMode> | null,
+  roleNavTabKeys?: string[] | null,
+): boolean {
+  if (canEditPatientDetails(role, navTabKeys, navTabAccessModes)) return true;
+  if (!role || mapApiRole(String(role)) !== "receptionist") return false;
+  if (navTabAccessModes?.patients === "read") return false;
+  const tabs = navTabKeys?.length ? navTabKeys : roleNavTabKeys?.length ? roleNavTabKeys : null;
+  return tabs === null || tabs.includes("patients");
 }
