@@ -1,6 +1,7 @@
 import { Prisma, RecordShareScope } from "@prisma/client";
 import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event.types";
 import { isActiveShareGrant } from "../marketplace/record-share.types";
+import { CONSENT_SCOPE_ALL, messagingPurposeCode, publishConsentChange, recordSharePurposeCode } from "./consent-events.service";
 
 /**
  * G-P0-02: revocation takes effect immediately for downstream sharing.
@@ -69,4 +70,37 @@ export async function shareStillConsented(db: ShareReader, row: { tenantId: stri
   if (!patientId) return false; // a governed share without a patient cannot be checked: fail closed
   const grant = await db.patientRecordShareConsent.findUnique({ where: { patientId_scope: { patientId, scope } } });
   return Boolean(grant && grant.tenantId === row.tenantId && isActiveShareGrant(grant));
+}
+
+type RemovalTx = Pick<Prisma.TransactionClient, "outboxEvent" | "patientRecordShareConsent" | "patientConsent" | "messagingConsent">;
+
+/**
+ * G-P0-02: a patient who leaves the record (soft delete, bulk delete, or the merged-away side of a merge) keeps no active consent. In the caller's
+ * transaction every active record-share grant, granted PatientConsent purpose and granted MessagingConsent row is withdrawn exactly as its own
+ * write path would (record share: revokedAt, legacy RECORD_SHARE_REVOKED, queued shares CANCELLED), and PatientConsentRevoked is published per
+ * consent. Already-withdrawn rows are untouched (no event). Messaging defaults without a row were never published as granted, so nothing is sent
+ * for them. Returns how many consents were withdrawn.
+ */
+export async function withdrawConsentsOnPatientRemoval(tx: RemovalTx, tenantId: string, patientId: string, source: string): Promise<number> {
+  const now = new Date();
+  let n = 0;
+  for (const g of await tx.patientRecordShareConsent.findMany({ where: { tenantId, patientId } })) {
+    if (!isActiveShareGrant(g)) continue;
+    await tx.patientRecordShareConsent.update({ where: { id: g.id }, data: { granted: false, revokedAt: now, source } });
+    await tx.outboxEvent.create({ data: { tenantId, type: OUTBOX_EVENT.RECORD_SHARE_REVOKED, aggregateType: "Patient", aggregateId: patientId, payload: { patientId, scope: g.scope, action: "DELETE_REQUESTED", aggregateType: "Patient", aggregateId: patientId }, target: OUTBOX_TARGET_KIOREX, status: OUTBOX_STATUS.PENDING, attempts: 0, nextAttemptAt: now } });
+    await cancelQueuedSharesOnRevoke(tx, tenantId, patientId, g.scope);
+    await publishConsentChange(tx, { tenantId, patientId, consentId: g.id, purposeCode: recordSharePurposeCode(g.scope), scopeCode: g.scope, wasGranted: true, granted: false });
+    n++;
+  }
+  for (const c of await tx.patientConsent.findMany({ where: { tenantId, patientId, granted: true } })) {
+    await tx.patientConsent.update({ where: { id: c.id }, data: { granted: false, source, capturedAt: now } });
+    await publishConsentChange(tx, { tenantId, patientId, consentId: c.id, purposeCode: c.purpose, scopeCode: CONSENT_SCOPE_ALL, wasGranted: true, granted: false });
+    n++;
+  }
+  for (const m of await tx.messagingConsent.findMany({ where: { tenantId, patientId, granted: true } })) {
+    await tx.messagingConsent.update({ where: { id: m.id }, data: { granted: false, source } });
+    await publishConsentChange(tx, { tenantId, patientId, consentId: m.id, purposeCode: messagingPurposeCode(m.purpose), scopeCode: m.channel, wasGranted: true, granted: false });
+    n++;
+  }
+  return n;
 }
