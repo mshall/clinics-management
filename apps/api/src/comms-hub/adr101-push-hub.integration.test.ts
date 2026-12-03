@@ -165,3 +165,84 @@ describe("ADR-101 staff push through the communication hub (channel PUSH)", () =
     assert.equal(hub.calls.length, 0);
   });
 });
+
+describe("ADR-101 browser Web Push through the hub (channel WEB_PUSH, contracts 1.40.0)", () => {
+  const stamp = Date.now() + 7;
+  let tenantId = ""; let otherTenant = ""; let userId = ""; let subId = ""; let otherSubId = "";
+  const appt = `appt-wp-${stamp}`;
+  const params = () => ({ tenantId, clinicianUserId: userId, appointmentId: appt, externalRef: "kx_bk_synthetic", startsAt: new Date("2027-01-10T09:00:00.000Z") });
+  const audits = (action: string) => prisma.auditLog.count({ where: { tenantId, action } });
+
+  before(async () => {
+    const base = await prisma.clinic.findFirstOrThrow({ orderBy: { createdAt: "asc" }, include: { tenant: true } });
+    tenantId = (await prisma.tenant.create({ data: { name: `ADR101W ${stamp}`, deploymentCell: base.tenant.deploymentCell, marketId: base.tenant.marketId } })).id;
+    otherTenant = (await prisma.tenant.create({ data: { name: `ADR101W B ${stamp}`, deploymentCell: base.tenant.deploymentCell, marketId: base.tenant.marketId } })).id;
+    await prisma.clinic.create({ data: { tenantId, nameEn: "Synthetic Web Clinic", nameAr: "عيادة الويب", country: "EG", city: "Cairo", addressEn: "St", addressAr: "شارع", locationUrl: "https://maps.example/w", phone: "+201000000044", email: `adr101w-${stamp}@example.com`, licenseNumber: "ADR101W", defaultCurrency: "EGP" } });
+    userId = (await prisma.user.create({ data: { tenantId, email: `adr101w.${stamp}@example.test`, passwordHash: "x", displayName: "Dr Web", role: "PHYSICIAN" } })).id;
+    const otherUser = (await prisma.user.create({ data: { tenantId: otherTenant, email: `adr101w.b.${stamp}@example.test`, passwordHash: "x", displayName: "Dr B", role: "PHYSICIAN" } })).id;
+    subId = (await prisma.pushSubscription.create({ data: { tenantId, userId, endpoint: `https://push.example.invalid/sub/${stamp}`, p256dh: "BSyntheticP256dhKey", auth: "syntheticAuth" } })).id;
+    await prisma.pushSubscription.create({ data: { tenantId, userId, endpoint: `http://insecure.example.invalid/sub/${stamp}`, p256dh: "BInsecure", auth: "a" } }); // never sent to the hub
+    otherSubId = (await prisma.pushSubscription.create({ data: { tenantId: otherTenant, userId: otherUser, endpoint: `https://push.example.invalid/other/${stamp}`, p256dh: "BOther", auth: "b" } })).id;
+  });
+  after(async () => {
+    for (const t of [tenantId, otherTenant]) {
+      for (const m of ["commsOutbox", "commsInboundEvent", "auditLog", "pushSubscription", "user", "clinic"] as const) await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: t } }).catch(() => undefined);
+      await prisma.tenant.delete({ where: { id: t } }).catch(() => undefined);
+    }
+  });
+
+  it("OFF: the direct browser path as before (mock: dev inbox + skip audit), nothing reaches the hub", async () => {
+    const hub = fakeHub();
+    const { PushService } = await import("../push/push.service");
+    const before0 = await audits("push.kiorex_booking_skipped_no_vapid");
+    await new PushService(p, audit, hubService(false, hub.http)).notifyKiorexBooking(params());
+    assert.equal(hub.calls.length, 0);
+    assert.equal(await audits("push.kiorex_booking_skipped_no_vapid"), before0 + 1);
+  });
+
+  it("SHADOW: the direct path runs once and the hub gets one dryRun WEB_PUSH request (https subscriptions only); the comparison is audited", async () => {
+    await prisma.tenant.update({ where: { id: tenantId }, data: { commsHubMode: "SHADOW" } });
+    const hub = fakeHub();
+    const { PushService } = await import("../push/push.service");
+    const before0 = await audits("push.kiorex_booking_skipped_no_vapid");
+    await new PushService(p, audit, hubService(true, hub.http)).notifyKiorexBooking(params());
+    assert.equal(await audits("push.kiorex_booking_skipped_no_vapid"), before0 + 1, "legacy path ran");
+    assert.equal(hub.calls.length, 1);
+    const c = hub.calls[0]!;
+    assert.equal(c.dryRun, true);
+    assert.deepEqual(c.channels, ["WEB_PUSH"]);
+    assert.equal(c.purpose, "STAFF_ALERT");
+    assert.deepEqual(c.recipient.webPush.map((w: { subscriptionRef: string }) => w.subscriptionRef), [subId]);
+    assert.deepEqual(c.deepLink, { kind: "APPOINTMENT", ref: appt });
+    assert.equal(await audits("COMMS_HUB_SHADOW_WEB_PUSH"), 1);
+  });
+
+  it("PRIMARY: queued for the hub (no direct send), delivered by the dispatcher with endpoint and keys in the signed request only", async () => {
+    await prisma.tenant.update({ where: { id: tenantId }, data: { commsHubMode: "PRIMARY" } });
+    const hub = fakeHub();
+    const comms = hubService(true, hub.http);
+    const { PushService } = await import("../push/push.service");
+    const before0 = await audits("push.kiorex_booking_skipped_no_vapid");
+    const r = await new PushService(p, audit, comms).notifyKiorexBooking(params());
+    assert.equal(r.queued, 1);
+    assert.equal(await audits("push.kiorex_booking_skipped_no_vapid"), before0, "the direct path did not run");
+    assert.equal(await audits("push.kiorex_booking_handed_off"), 1);
+    const key = `clinic.webpush.booking.${appt}.${userId}`;
+    assert.ok(await prisma.commsOutbox.findFirst({ where: { tenantId, idempotencyKey: key } }));
+    await comms.tick();
+    const sent = hub.calls.find((x) => x.idempotencyKey === key)!;
+    assert.ok(sent && sent.dryRun !== true);
+    assert.deepEqual(sent.recipient.webPush[0], { subscriptionRef: subId, endpoint: `https://push.example.invalid/sub/${stamp}`, keys: { p256dh: "BSyntheticP256dhKey", auth: "syntheticAuth" } });
+  });
+
+  it("deadSubscriptionRefs (410 Gone) delete only this organisation's subscriptions; another organisation's id in the list is untouched", async () => {
+    const comms = hubService(true, fakeHub().http);
+    const r = await comms.applyStatusEvent({ eventId: `wp-dead-${stamp}`, type: "CommunicationFailed", occurredAt: new Date().toISOString(), data: { orgId: tenantId, idempotencyKey: `clinic.webpush.booking.${appt}.${userId}`, channel: "WEB_PUSH", failureCode: "SUBSCRIPTION_GONE", deadSubscriptionRefs: [subId, otherSubId] } } as never);
+    assert.equal(r.applied, true);
+    assert.equal(await prisma.pushSubscription.count({ where: { id: subId } }), 0);
+    assert.equal(await prisma.pushSubscription.count({ where: { id: otherSubId } }), 1);
+    assert.equal(await audits("push.web_subscription_removed_dead"), 1);
+    const again = await comms.applyStatusEvent({ eventId: `wp-dead-${stamp}`, type: "CommunicationFailed", occurredAt: new Date().toISOString(), data: { orgId: tenantId, deadSubscriptionRefs: [subId] } } as never);
+    assert.equal(again.duplicate, true, "a replayed callback is de-duplicated");
+  });
+});
