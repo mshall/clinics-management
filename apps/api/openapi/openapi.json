@@ -19724,6 +19724,140 @@
         ]
       }
     },
+    "/admin/platform/kiorly-payments/{paymentId}/refunds": {
+      "get": {
+        "operationId": "KiorlyPayRefundsController_list",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "WS5: refunds of a Kiorly Pay SaaS payment and what is still refundable (platform admin or platform finance)",
+        "tags": [
+          "admin-platform"
+        ]
+      },
+      "post": {
+        "operationId": "KiorlyPayRefundsController_request",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestKiorlyPayRefundBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Maker: request a full or partial refund through Kiorly Pay (reason mandatory; a second operator approves; capped at the captured amount)",
+        "tags": [
+          "admin-platform"
+        ]
+      }
+    },
+    "/admin/platform/kiorly-payments/refunds/{refundId}/decision": {
+      "post": {
+        "operationId": "KiorlyPayRefundsController_decide",
+        "parameters": [
+          {
+            "name": "refundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideKiorlyPayRefundBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Checker: approve (submits to Kiorly Pay) or reject; must not be the requester. Settled only by the signed refund callback",
+        "tags": [
+          "admin-platform"
+        ]
+      }
+    },
+    "/admin/platform/kiorly-payments/refunds/{refundId}/resend": {
+      "post": {
+        "operationId": "KiorlyPayRefundsController_resend",
+        "parameters": [
+          {
+            "name": "refundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Re-send an approved refund whose outcome is unknown (same idempotency key: never a second refund)",
+        "tags": [
+          "admin-platform"
+        ]
+      }
+    },
     "/billing/payment-methods/card-session": {
       "post": {
         "operationId": "KiorlyBillingPaymentsController_cardSession",
@@ -43066,6 +43200,39 @@
             "type": "string"
           }
         }
+      },
+      "RequestKiorlyPayRefundBodyDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "example": "150.00",
+            "description": "Decimal amount; omit for the full refundable remainder"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "DecideKiorlyPayRefundBodyDto": {
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "approve"
+        ]
       },
       "KiorlyBillingPaymentsCardSessionBodyDto": {
         "type": "object",

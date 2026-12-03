@@ -5098,6 +5098,34 @@ model KiorlyPayment {
   @@index([invoiceId, status])
 }
 
+/// WS5 (additive): a refund of a Kiorly SaaS payment made through Kiorly Pay. Maker-checker: requested by one platform operator, approved by another,
+/// then submitted to Kiorly Pay; settled ONLY by the signed PaymentRefundStatusChanged callback. Open + settled refunds never exceed the captured amount.
+model KiorlyPaymentRefund {
+  id             String    @id @default(cuid())
+  paymentId      String
+  tenantId       String
+  amount         Decimal   @db.Decimal(14, 2)
+  currency       String
+  reason         String
+  /// PENDING_APPROVAL | REJECTED | SUBMITTED | SUCCEEDED | FAILED
+  status         String    @default("PENDING_APPROVAL")
+  requestedBy    String
+  decidedBy      String?
+  decidedAt      DateTime?
+  decisionNote   String?
+  /// Kiorly Pay refund id (from createRefund or the callback).
+  providerRef    String?   @unique
+  idempotencyKey String    @unique
+  submittedAt    DateTime?
+  settledAt      DateTime?
+  failureNote    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([paymentId, status])
+  @@index([status, createdAt])
+}
+
 model KiorlyPaymentWebhookEvent {
   id             String   @id @default(cuid())
   provider       String
