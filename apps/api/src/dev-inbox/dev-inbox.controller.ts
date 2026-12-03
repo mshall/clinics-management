@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DevInboxGuard } from "./dev-inbox.guard";
 import { DevInboxService, type DevDeliveryState } from "./dev-inbox.service";
-import { DevInboxDeliveryBodyDto, DevInboxInboundBodyDto, DevInboxPspBodyDto, DevInboxPspRefundBodyDto, DevInboxSendTestBodyDto } from "./dev-inbox.controller.dto";
+import { DevInboxDeliveryBodyDto, DevInboxInboundBodyDto, DevInboxPspBodyDto, DevInboxPspRefundBodyDto, DevInboxAutoChargeBodyDto, DevInboxSendTestBodyDto } from "./dev-inbox.controller.dto";
 
 @ApiTags("dev-inbox")
 @Controller("dev/inbox")
@@ -62,6 +62,13 @@ export class DevInboxController {
   @ApiOperation({ summary: "Refund a succeeded Kiorly payment (mock settles via the signed refund webhook)" })
   pspRefund(@Body() body: DevInboxPspRefundBodyDto) {
     return this.inbox.simulatePspRefund(body);
+  }
+
+  @Post("billing/auto-charge")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Run the Kiorly invoice auto-charge now (what the hourly scheduler does): one invoice, or every due invoice. Dev only (404 in production)." })
+  billingAutoCharge(@Body() body: DevInboxAutoChargeBodyDto) {
+    return this.inbox.runAutoCharge(body ?? {});
   }
 
   @Post("send-test")

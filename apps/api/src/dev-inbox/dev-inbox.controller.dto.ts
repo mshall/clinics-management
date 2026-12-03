@@ -118,3 +118,12 @@ export class DevInboxSendTestBodyDto {
   @IsString()
   tenantId?: string;
 }
+
+/** Body of `billingAutoCharge`: one invoice, or (empty body) the scheduler's due run. Unknown fields are ignored. */
+@Lenient()
+export class DevInboxAutoChargeBodyDto {
+  @ApiPropertyOptional({ type: String, description: "Kiorly invoice id: try its auto-charge now; omit to run the hourly retry pass (invoices whose nextAutoChargeAt is due)" })
+  @IsOptional()
+  @IsString()
+  invoiceId?: string;
+}
