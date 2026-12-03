@@ -163,6 +163,25 @@ describe("WS5 Clinic on the Kiorly Pay gateway", () => {
       assert.equal(await payments.tryAutoChargeForInvoice(invoiceId), false, "paid: nothing more to charge");
     });
 
+    it("dev trigger (POST /dev/inbox/billing/auto-charge) runs the same renewal path; it does not exist in production", async () => {
+      const { DevInboxService } = await import("../dev-inbox/dev-inbox.service");
+      const { DevInboxGuard } = await import("../dev-inbox/dev-inbox.guard");
+      const dev = new DevInboxService(svc, {} as never, {} as never, payments, gateways, {} as never, {} as never);
+      const { tenantId, invoiceId } = await saasInvoice("devtrigger"); flagOn.add(tenantId); seedMethod(tenantId);
+      const r = await dev.runAutoCharge({ invoiceId });
+      assert.equal(r.submitted, true);
+      assert.deepEqual(r.payments!.map((x) => [x.provider, x.status]), [["kiorly_pay", KiorlyPaymentStatus.PENDING]]);
+      assert.equal((await dev.runAutoCharge({ invoiceId })).payments!.length, 1, "a second trigger while in flight charges nothing");
+      assert.equal(typeof (await dev.runAutoCharge({})).processed, "number");
+      await assert.rejects(dev.runAutoCharge({ invoiceId: "no-such-invoice" }), /Invoice not found/);
+      const prev = { env: process.env.NODE_ENV, on: process.env.DEV_INBOX_ENABLED };
+      process.env.NODE_ENV = "production"; delete process.env.DEV_INBOX_ENABLED;
+      try {
+        const ctx = { switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }) } as never;
+        assert.throws(() => new DevInboxGuard().canActivate(ctx), /Not Found/);
+      } finally { process.env.NODE_ENV = prev.env; if (prev.on !== undefined) process.env.DEV_INBOX_ENABLED = prev.on; }
+    });
+
     it("no Kiorly Pay saved method, or no MIT consent: Kiorly Pay charges nothing (the Clinic's pre-migration card path applies)", async () => {
       const a = await saasInvoice("nomethod"); flagOn.add(a.tenantId);
       assert.equal(await payments.tryAutoChargeForInvoice(a.invoiceId), false);

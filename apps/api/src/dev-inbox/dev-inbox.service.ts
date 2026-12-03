@@ -232,6 +232,22 @@ export class DevInboxService implements OnModuleInit {
     throw new BadRequestException("channel must be sms | email | whatsapp");
   }
 
+  /**
+   * The hourly Kiorly auto-charge, on demand (cross-product harnesses run the Clinic as a real process and cannot wait an hour). Same code path as KiorlyPaymentScheduler:
+   * with an invoiceId, tryAutoChargeForInvoice (Kiorly Pay renewal when the flag and KIORLY_PAY_TOKEN_CHARGE allow, else the legacy card); without, runAutoChargeRetries.
+   * Charges stay PENDING until the provider's signed callback, exactly as in the scheduled run.
+   */
+  async runAutoCharge(input: { invoiceId?: string }) {
+    if (input.invoiceId) {
+      const inv = await this.prisma.kiorlyInvoice.findUnique({ where: { id: input.invoiceId }, select: { id: true } });
+      if (!inv) throw new NotFoundException("Invoice not found");
+      const submitted = await this.payments.tryAutoChargeForInvoice(inv.id);
+      const payments = await this.prisma.kiorlyPayment.findMany({ where: { invoiceId: inv.id }, select: { id: true, provider: true, providerRef: true, status: true }, orderBy: { createdAt: "asc" } });
+      return { invoiceId: inv.id, submitted, payments };
+    }
+    return { processed: await this.payments.runAutoChargeRetries() };
+  }
+
   /** Refund a succeeded Kiorly payment and (mock) settle it through the signed refund webhook. */
   async simulatePspRefund(input: { paymentId: string; amount?: string }) {
     const payment = await this.prisma.kiorlyPayment.findUnique({ where: { id: input.paymentId } });

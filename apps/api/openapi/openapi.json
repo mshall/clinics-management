@@ -14135,6 +14135,33 @@
           "operations"
         ]
       },
+      "delete": {
+        "operationId": "OperationsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ ok: true, id }"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an operation (group admin or group supervisor, own clinic scope, Full Access level; audited)",
+        "tags": [
+          "operations"
+        ]
+      },
       "patch": {
         "operationId": "OperationsController_update",
         "parameters": [
@@ -15000,6 +15027,26 @@
         ]
       }
     },
+    "/admin/audit-logs/actors": {
+      "get": {
+        "operationId": "AdminController_auditLogActors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Users who appear in the organization audit trail (filter options)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/audit-logs": {
       "get": {
         "operationId": "AdminController_auditLogs",
@@ -15062,6 +15109,14 @@
           },
           {
             "name": "actorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actionType",
             "required": true,
             "in": "query",
             "schema": {
@@ -19807,6 +19862,21 @@
         ]
       }
     },
+    "/webhooks/payments/kiorly-pay/events": {
+      "post": {
+        "operationId": "KiorlyPaymentsWebhookController_kiorlyPay",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Kiorly Pay product callback (signWebhook-verified, idempotent on the event id); the only confirmation of a Kiorly Pay payment",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
     "/webhooks/payments/{provider}": {
       "post": {
         "operationId": "KiorlyPaymentsWebhookController_handle",
@@ -23348,6 +23418,31 @@
           }
         },
         "summary": "Refund a succeeded Kiorly payment (mock settles via the signed refund webhook)",
+        "tags": [
+          "dev-inbox"
+        ]
+      }
+    },
+    "/dev/inbox/billing/auto-charge": {
+      "post": {
+        "operationId": "DevInboxController_billingAutoCharge",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevInboxAutoChargeBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Run the Kiorly invoice auto-charge now (what the hourly scheduler does): one invoice, or every due invoice. Dev only (404 in production).",
         "tags": [
           "dev-inbox"
         ]
@@ -34782,11 +34877,12 @@
           },
           "navTabAccessModes": {
             "type": "object",
-            "description": "Per-tab read or write access from user nav grant",
+            "description": "Per-tab access from the user nav grant: read (view), edit (view & edit, no delete), write (full)",
             "additionalProperties": {
               "type": "string",
               "enum": [
                 "read",
+                "edit",
                 "write"
               ]
             }
@@ -36008,15 +36104,37 @@
           },
           "tabAccessModes": {
             "type": "object",
-            "description": "Per-tab read/write when saved on the user grant",
+            "description": "Stored per-tab token when saved on the user grant: read (view), edit (view & edit), write (full)",
             "additionalProperties": {
               "type": "string",
               "enum": [
                 "read",
+                "edit",
                 "write"
               ]
             },
             "nullable": true
+          },
+          "tabAccessLevels": {
+            "type": "object",
+            "description": "Access level per saved tab (view, edit, full); null when the user follows role defaults",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "view",
+                "edit",
+                "full"
+              ]
+            },
+            "nullable": true
+          },
+          "accessSource": {
+            "type": "string",
+            "description": "user = saved per-user grant, role = role defaults",
+            "enum": [
+              "user",
+              "role"
+            ]
           },
           "roleTabKeys": {
             "description": "Effective role tab baseline for this user's primary role (for admin UI)",
@@ -36049,10 +36167,11 @@
           },
           "tabAccessModes": {
             "type": "object",
-            "description": "Per-tab access: read (view only) or write (full CRUD). Omitted tabs default to write.",
+            "description": "Per-tab access level: view (View only), edit (View & Edit, no delete) or full (View, Edit & Delete). The stored tokens read / edit / write are accepted too. Omitted tabs default to full.",
             "example": {
-              "operations": "read",
-              "expenses": "write"
+              "operations": "view",
+              "expenses": "edit",
+              "patients": "full"
             }
           }
         },
@@ -44175,6 +44294,15 @@
         "required": [
           "paymentId"
         ]
+      },
+      "DevInboxAutoChargeBodyDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "description": "Kiorly invoice id: try its auto-charge now; omit to run the hourly retry pass (invoices whose nextAutoChargeAt is due)"
+          }
+        }
       },
       "DevInboxSendTestBodyDto": {
         "type": "object",
