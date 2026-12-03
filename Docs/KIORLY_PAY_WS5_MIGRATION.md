@@ -78,7 +78,7 @@ Turn the flag off. New attempts go back to the legacy providers. In-flight `kior
 ## 8. Open items
 
 * Saved methods use the 1.3.0 client (`listSavedMethods(orgId, {payerOrgRef})`, `chargeSavedMethod`); the interim hand-signed calls are gone.
-* Fawry-style `cash_reference` checkouts: Kiorly Pay answers with a pending action (a reference), not a redirect; the SaaS billing page shows no reference for it yet. Card checkout is the joint-tested path.
+* Fawry-style `cash_reference` (and `bank_transfer`) checkouts: the reference and bilingual instructions from Kiorly Pay's action are returned as `referenceCode` / `instructionsEn` / `instructionsAr`, which the SaaS billing dialog already shows (4 Dec). Card checkout is the joint-tested path; the cash reference is FIXTURE_TESTED.
 * Organisations whose card was saved in the Clinic before the migration keep renewing through the legacy path until they save a card through Kiorly Pay (re-enrolment flow not built here).
 * Model A: a tenant with more than one STANDALONE merchant at Kiorly Pay needs `merchantId` on the intent (422 MERCHANT_AMBIGUOUS); the Clinic sends none today (one merchant per organisation).
 * Fixed by WS2 after the first joint run: `GET /saved-methods` is now scoped by merchant and payer (`payerOrgRef`), 518c0ed3.

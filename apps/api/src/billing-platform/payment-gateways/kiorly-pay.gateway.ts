@@ -71,7 +71,11 @@ export class MockKiorlyPayApi implements KiorlyPayApi {
     if (prior) return this.intents.get(prior)!;
     const id = `pi_mock_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
     // like the real API: no method family = REQUIRES_METHOD and no checkout action
-    const view = { id, status: x.method ? ("REQUIRES_ACTION" as const) : ("REQUIRES_METHOD" as const), amount: x.amount, refundedMinor: 0, captureMode: x.captureMode ?? "AUTO", subject: x.subject, nextAction: x.method ? { type: "redirect" as const, url: `${this.cfg.webUrl}/billing?payment=${encodeURIComponent(key)}&kiorlyPay=mock` } : { type: "none" as const }, createdAt: new Date().toISOString(), merchantRef: x.merchantRef, orgId: x.merchantRef.orgId };
+    const family = typeof x.method === "string" ? x.method : x.method?.family;
+    const nextAction = !family ? { type: "none" as const }
+      : family === "cash_reference" ? { type: "cash_reference" as const, reference: `MOCK${id.slice(-8).toUpperCase()}`, amountMinor: x.amount.amountMinor, currency: x.amount.currency, instructions: { en: "Pay at any Fawry outlet with this reference.", ar: "ادفع في أي منفذ فوري بهذا الرقم المرجعي." } }
+      : { type: "redirect" as const, url: `${this.cfg.webUrl}/billing?payment=${encodeURIComponent(key)}&kiorlyPay=mock` };
+    const view = { id, status: family ? ("REQUIRES_ACTION" as const) : ("REQUIRES_METHOD" as const), amount: x.amount, refundedMinor: 0, captureMode: x.captureMode ?? "AUTO", subject: x.subject, nextAction, createdAt: new Date().toISOString(), merchantRef: x.merchantRef, orgId: x.merchantRef.orgId };
     this.intents.set(id, view); this.byKey.set(key, id);
     return view;
   }
@@ -139,6 +143,10 @@ export class KiorlyPayGateway implements PaymentGateway {
       returnUrl: `${this.cfg.webUrl}/billing?payment=${encodeURIComponent(req.idempotencyKey)}`,
     }, { idempotencyKey: `clinic.saas.${req.idempotencyKey}`.slice(0, 120) });
     const action = intent.nextAction;
+    // card / wallet checkout: a redirect; Fawry-style cash or a bank transfer: a reference the payer quotes, with bilingual instructions (shown by the billing page)
+    if (action && (action.type === "cash_reference" || action.type === "bank_transfer")) {
+      return { providerRef: intent.id, referenceCode: action.reference, instructionsEn: action.instructions?.en, instructionsAr: action.instructions?.ar };
+    }
     return { providerRef: intent.id, paymentUrl: action && action.type === "redirect" ? action.url : undefined };
   }
 
