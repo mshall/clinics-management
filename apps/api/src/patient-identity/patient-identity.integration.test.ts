@@ -43,7 +43,7 @@ const events = new IdentityEventsService(audit);
 const links = new RegistrationLinksService(p, flags, events);
 const match = new IdentityMatchService(p);
 const limiter = new IdentityRateLimiter(p);
-const navTabs = { assertMutateTab: async () => undefined, assertViewTab: async () => undefined } as never;
+const navTabs = { assertMutateTab: async () => undefined, assertDeleteTab: async () => undefined, assertViewTab: async () => undefined } as never;
 const patientsSvc = new PatientsService(p, {} as never, navTabs, {} as never, audit);
 const inviteStub = { markCompleted: async () => false, markOpened: async () => false } as never;
 const onboardingEvents = new OnboardingEventsService(p);

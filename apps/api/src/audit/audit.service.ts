@@ -102,6 +102,21 @@ function actionFromRequest(method: string, parts: string[]): string {
   return `${m}_${resourceToken}`;
 }
 
+/**
+ * Routes whose handler writes its own, richer audit row (before/after snapshot, outcome) inside the same
+ * transaction; the generic HTTP row would only duplicate it.
+ */
+export function hasExplicitAudit(method: string, path: string): boolean {
+  const m = method.toUpperCase();
+  const parts = path.split("/").filter(Boolean);
+  if (m === "DELETE" && parts.length === 2 && parts[0] === "operations") return true;
+  if (m === "PUT" && parts.length === 2 && parts[0] === "user-nav-tabs") return true;
+  return false;
+}
+
+/** Device and network fingerprint for an audit row: user agent (truncated) and a hashed IP, never the raw IP. */
+export type AuditClientMeta = { userAgent?: string; ipHash?: string };
+
 function shouldAuditGet(path: string): boolean {
   const parts = path.split("/").filter(Boolean);
   if (!parts.length) return false;
@@ -160,6 +175,11 @@ export function safeMetadata(method: string, path: string, body: unknown): Recor
   return meta;
 }
 
+function withClient(meta: Record<string, unknown>, client?: AuditClientMeta): Record<string, unknown> {
+  if (!client || (!client.userAgent && !client.ipHash)) return meta;
+  return { ...meta, client: { ...(client.userAgent ? { userAgent: client.userAgent } : {}), ...(client.ipHash ? { ipHash: client.ipHash } : {}) } };
+}
+
 @Injectable()
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
@@ -172,6 +192,7 @@ export class AuditService {
     rawPath: string,
     body: unknown,
     response: unknown,
+    client?: AuditClientMeta,
   ): Promise<void> {
     if (!user?.tenantId || !user.userId) return;
 
@@ -181,6 +202,7 @@ export class AuditService {
     const m = method.toUpperCase();
     const isRead = ["GET", "HEAD", "OPTIONS"].includes(m);
     if (isRead && !shouldAuditGet(path)) return;
+    if (hasExplicitAudit(m, path)) return;
 
     const parts = path.split("/").filter(Boolean);
     const resource = resourceFromPath(parts);
@@ -195,9 +217,37 @@ export class AuditService {
       action,
       resource,
       resourceId,
-      metadata: safeMetadata(m, path, body),
+      metadata: withClient({ ...safeMetadata(m, path, body), outcome: "SUCCESS" }, client),
       body,
       response,
+    });
+  }
+
+  /**
+   * A mutation the API refused (403). Recorded so admins see attempted actions, with the request body
+   * left out (only method, path, the refusal and the client fingerprint).
+   */
+  async recordDeniedFromHttp(
+    user: JwtUser | undefined,
+    method: string,
+    rawPath: string,
+    status: number,
+    client?: AuditClientMeta,
+  ): Promise<void> {
+    if (!user?.tenantId || !user.userId) return;
+    const m = method.toUpperCase();
+    if (["GET", "HEAD", "OPTIONS"].includes(m)) return;
+    const path = rawPath.split("?")[0].replace(/^\/api\/v1\/?/, "");
+    if (!path || SKIP_PATH_PREFIXES.some((p) => path.startsWith(p))) return;
+    const parts = path.split("/").filter(Boolean);
+    await this.record({
+      tenantId: user.tenantId,
+      actorId: user.userId,
+      clinicId: null,
+      action: `${actionFromRequest(m, parts)}_DENIED`,
+      resource: resourceFromPath(parts),
+      resourceId: pickResourceId(parts, null),
+      metadata: withClient({ method: m, path, outcome: "DENIED", httpStatus: status }, client),
     });
   }
 

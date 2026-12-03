@@ -49,7 +49,7 @@ const messaging = new MessagingService(p, consent, new UsageMeterService(p));
 const onboarding = new OnboardingEventsService(p);
 const limiter = new IdentityRateLimiter(p);
 const invites = new RegistrationInvitesService(p, flags, links, messaging, consent, onboarding, limiter, audit);
-const navTabs = { assertMutateTab: async () => undefined, assertViewTab: async () => undefined } as never;
+const navTabs = { assertMutateTab: async () => undefined, assertDeleteTab: async () => undefined, assertViewTab: async () => undefined } as never;
 const patientsSvc = new PatientsService(p, {} as never, navTabs, {} as never, audit);
 const submissions = new RegistrationSubmissionsService(p, links, flags, events, patientsSvc, new IdentityMatchService(p), invites, onboarding);
 const worker = new OutboundMessageWorker(p, new WhatsAppSendService(p), consent, new UsageMeterService(p), new SmsService());

@@ -1200,7 +1200,12 @@ export class PatientsService {
   }
 
   private async assertCanDeletePatient(user: JwtUser): Promise<void> {
-    await this.assertCanManagePatient(user);
+    await this.navTabAccess.assertDeleteTab(
+      user,
+      "patients",
+      PATIENT_MUTATE_ROLES,
+      "Your access level for patients does not include delete",
+    );
   }
 
   async softDelete(tenantId: string, id: string, user: JwtUser): Promise<{ ok: true }> {

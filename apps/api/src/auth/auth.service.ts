@@ -61,7 +61,7 @@ export class AuthService {
   private async navTabAccessModesForUser(
     tenantId: string,
     userId: string,
-  ): Promise<Record<string, "read" | "write"> | null> {
+  ): Promise<Record<string, "read" | "edit" | "write"> | null> {
     const row = await this.prisma.userNavTabGrant.findUnique({
       where: { tenantId_userId: { tenantId, userId } },
     });
@@ -83,7 +83,7 @@ export class AuthService {
   },
     navTabKeys: string[] | null,
     roleNavTabKeys: string[] | null,
-    navTabAccessModes: Record<string, "read" | "write"> | null = null,
+    navTabAccessModes: Record<string, "read" | "edit" | "write"> | null = null,
     tenantBaseCurrency: string | null = null,
     operationAcquisitionRequired = false,
     orgIdentity: TenantOrgIdentity | null = null,
@@ -399,7 +399,7 @@ export class AuthService {
     accessToken: string,
     navTabKeys: string[] | null,
     roleNavTabKeys: string[] | null,
-    navTabAccessModes: Record<string, "read" | "write"> | null,
+    navTabAccessModes: Record<string, "read" | "edit" | "write"> | null,
     tenantBaseCurrency: string | null,
     operationAcquisitionRequired = false,
     orgIdentity: TenantOrgIdentity | null = null,

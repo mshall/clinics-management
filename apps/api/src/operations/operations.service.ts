@@ -37,6 +37,7 @@ import {
   operationSummaryFinancialsVisibleForViewer,
 } from "../common/user-money-visibility";
 import { assertCanCompleteOperation } from "./operation-complete-roles";
+import { assertCanDeleteOperation } from "./operation-delete-roles";
 import {
   assertOperationContractCost,
   isZeroCostAllowedForComplete,
@@ -1444,6 +1445,82 @@ export class OperationsService {
       });
     });
     return this.mapRow(row);
+  }
+
+  /**
+   * Delete an operation (group admin / group supervisor, within the viewer's clinic scope).
+   * Same pattern as an encounter delete: posted revenue for the operation is voided first, linked revenue
+   * rows and invoices are kept (their operationId is cleared by the FK), child rows cascade, stored files
+   * are removed after commit. An audit row with a masked snapshot of the record is written in the same
+   * transaction, so a delete never happens without its audit entry.
+   */
+  async delete(tenantId: string, id: string, viewer: JwtUser): Promise<{ ok: true; id: string }> {
+    assertCanDeleteOperation(viewer);
+    const existing = await this.prisma.operation.findFirst({
+      where: { id, tenantId },
+      include: {
+        ...operationInclude,
+        documents: { select: { relativePath: true, sizeBytes: true, thumbSmallRelativePath: true, thumbLargeRelativePath: true, originalRelativePath: true } },
+        _count: { select: { medications: true, installments: true, invoices: true, revenueEntries: true } },
+      },
+    });
+    if (!existing) throw new NotFoundException("Operation not found");
+    await this.assertOperationAccess(viewer, existing);
+
+    const snapshot = {
+      status: existing.status,
+      operationDate: existing.operationDate.toISOString(),
+      clinicId: existing.clinicId,
+      clinicName: existing.clinic?.nameEn ?? null,
+      clinicianId: existing.clinicianId,
+      clinicianName: existing.clinician?.displayName ?? null,
+      isContract: existing.isContract,
+      totalCost: existing.totalCost.toString(),
+      downPayment: existing.downPayment.toString(),
+      paidAmount: existing.paidAmount.toString(),
+      feeCurrency: existing.feeCurrency,
+      // Free-text clinical notes are never copied into the audit trail; only whether they existed.
+      comments: existing.comments ? "[redacted]" : null,
+      documentCount: existing.documents.length,
+      prescribedItemCount: existing._count.medications,
+      installmentCount: existing._count.installments,
+      invoiceCount: existing._count.invoices,
+      revenueEntryCount: existing._count.revenueEntries,
+    };
+
+    await this.prisma.$transaction(async (tx) => {
+      await voidPostedRevenuesWithFiscalReturns(tx, tenantId, { operationId: id }, "Return");
+      await tx.operation.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorId: viewer.userId,
+          clinicId: existing.clinicId,
+          action: "DELETE_OPERATION",
+          resource: "Operation",
+          resourceId: id,
+          patientId: existing.patientId,
+          patientMrn: existing.patient?.mrn ?? null,
+          metadata: {
+            method: "DELETE",
+            path: `operations/${id}`,
+            outcome: "SUCCESS",
+            before: snapshot,
+            after: null,
+          } as Prisma.InputJsonValue,
+        },
+      });
+    });
+
+    const paths = existing.documents.flatMap((d) =>
+      [d.relativePath, d.thumbSmallRelativePath, d.thumbLargeRelativePath, d.originalRelativePath].filter(
+        (p): p is string => Boolean(p),
+      ),
+    );
+    await Promise.all(paths.map((p) => this.uploads.deleteObject("operations", p).catch(() => undefined)));
+    const bytes = existing.documents.reduce((sum, d) => sum + d.sizeBytes, 0);
+    if (bytes > 0) await adjustTenantStorageBytes(this.prisma, tenantId, -bytes).catch(() => undefined);
+    return { ok: true, id };
   }
 
   private static DEFAULT_PREOP = [

@@ -70,6 +70,15 @@ export class EncountersController {
     );
   }
 
+  private async assertDelete(user: JwtUser): Promise<void> {
+    await this.navTabAccess.assertDeleteTab(
+      user,
+      "encounters",
+      ENCOUNTERS_MUTATE_ROLES,
+      "Your access level for encounters does not include delete",
+    );
+  }
+
   @Get()
   @ApiOperation({ summary: "List encounters (optional patientId, paginated)" })
   @ApiOkResponse({ description: "{ items, total, page, pageSize, totalPages }" })
@@ -281,7 +290,7 @@ export class EncountersController {
   @ApiOperation({ summary: "Delete encounter (group admin, supervisor, call center)" })
   @ApiOkResponse({ description: "{ ok: true, id }" })
   async remove(@CurrentUser() user: JwtUser, @Param("id") id: string) {
-    await this.assertMutate(user);
+    await this.assertDelete(user);
     return this.encounters.delete(requireTenantId(user), id, user);
   }
 }

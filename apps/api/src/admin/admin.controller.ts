@@ -67,6 +67,13 @@ export class AdminController {
     return this.admin.overview(requireTenantId(user));
   }
 
+  @Get("audit-logs/actors")
+  @ApiOperation({ summary: "Users who appear in the organization audit trail (filter options)" })
+  @ApiOkResponse()
+  auditLogActors(@CurrentUser() user: JwtUser) {
+    return this.admin.auditLogActors(requireTenantId(user), user);
+  }
+
   @Get("audit-logs")
   @ApiOperation({
     summary: "Paginated audit log for the organization (group admin: all actions; clinic admin: assigned clinics)",
@@ -82,8 +89,16 @@ export class AdminController {
     @Query("action") action?: string,
     @Query("resource") resource?: string,
     @Query("actorId") actorId?: string,
+    @Query("actionType") actionType?: string,
   ) {
-    return this.admin.auditLogs(requireTenantId(user), page, pageSize, q, user, { from, to, action, resource, actorId });
+    return this.admin.auditLogs(requireTenantId(user), page, pageSize, q, user, {
+      from,
+      to,
+      action,
+      resource,
+      actorId,
+      actionType,
+    });
   }
 
   @Get("integration-failures")

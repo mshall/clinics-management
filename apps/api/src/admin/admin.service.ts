@@ -1,3 +1,4 @@
+import { auditActionTypeWhere, auditClient, auditFieldChanges, auditOutcome, maskAuditMetadata } from "../audit/audit-log-view";
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { EmploymentType, Prisma, Profession, UserRole } from "@prisma/client";
 import { applyReverification } from "../clinician-verification/reverify";
@@ -681,7 +682,7 @@ export class AdminService {
     pageSizeStr: string | undefined,
     qRaw: string | undefined,
     user: JwtUser,
-    filters?: { from?: string; to?: string; action?: string; resource?: string; actorId?: string },
+    filters?: { from?: string; to?: string; action?: string; resource?: string; actorId?: string; actionType?: string },
   ) {
     if (!hasRole(user, UserRole.GROUP_ADMIN) && !hasRole(user, UserRole.CLINIC_ADMIN) && !hasRole(user, UserRole.BRANCH_MANAGER)) {
       throw new ForbiddenException("Only administrators may list audit logs");
@@ -699,30 +700,28 @@ export class AdminService {
     const qBounded = q.slice(0, 200);
     const createdAt = resolveAuditLogCreatedAtFilter(filters?.from, filters?.to);
 
-    const where: Prisma.AuditLogWhereInput = {
-      tenantId,
-      ...(scopeClinicIds
-        ? {
-            OR: [{ clinicId: { in: scopeClinicIds } }, { clinicId: null }],
-          }
-        : {}),
-      createdAt,
-      ...(filters?.action ? { action: { contains: filters.action, mode: "insensitive" } } : {}),
-      ...(filters?.resource ? { resource: { contains: filters.resource, mode: "insensitive" } } : {}),
-      ...(filters?.actorId ? { actorId: filters.actorId } : {}),
-      ...(qBounded
-        ? {
-            OR: [
-              { action: { contains: qBounded, mode: "insensitive" } },
-              { resource: { contains: qBounded, mode: "insensitive" } },
-              { resourceId: { contains: qBounded, mode: "insensitive" } },
-              { patientMrn: { contains: qBounded, mode: "insensitive" } },
-              { actor: { is: { displayName: { contains: qBounded, mode: "insensitive" } } } },
-              { actor: { is: { email: { contains: qBounded, mode: "insensitive" } } } },
-            ],
-          }
-        : {}),
-    };
+    // Each condition is its own AND entry: the clinic-scope OR and the search OR used to share one
+    // object key, so a clinic admin's search silently dropped the clinic scope.
+    const and: Prisma.AuditLogWhereInput[] = [];
+    if (scopeClinicIds) and.push({ OR: [{ clinicId: { in: scopeClinicIds } }, { clinicId: null }] });
+    if (filters?.action) and.push({ action: { contains: filters.action, mode: "insensitive" } });
+    if (filters?.resource) and.push({ resource: { contains: filters.resource, mode: "insensitive" } });
+    if (filters?.actorId) and.push({ actorId: filters.actorId });
+    const typeWhere = auditActionTypeWhere(filters?.actionType);
+    if (typeWhere) and.push(typeWhere);
+    if (qBounded) {
+      and.push({
+        OR: [
+          { action: { contains: qBounded, mode: "insensitive" } },
+          { resource: { contains: qBounded, mode: "insensitive" } },
+          { resourceId: { contains: qBounded, mode: "insensitive" } },
+          { patientMrn: { contains: qBounded, mode: "insensitive" } },
+          { actor: { is: { displayName: { contains: qBounded, mode: "insensitive" } } } },
+          { actor: { is: { email: { contains: qBounded, mode: "insensitive" } } } },
+        ],
+      });
+    }
+    const where: Prisma.AuditLogWhereInput = { tenantId, createdAt, ...(and.length ? { AND: and } : {}) };
     const [total, rows] = await Promise.all([
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({
@@ -730,24 +729,50 @@ export class AdminService {
         orderBy: { createdAt: "desc" },
         skip,
         take: pageSize,
-        include: { actor: { select: { displayName: true, email: true, role: true } } },
+        include: {
+          actor: { select: { displayName: true, email: true, role: true } },
+          clinic: { select: { nameEn: true, nameAr: true } },
+        },
       }),
     ]);
-    const items = rows.map((r) => ({
-      id: r.id,
-      action: r.action,
-      resource: r.resource,
-      resourceId: r.resourceId,
-      patientId: r.patientId,
-      patientMrn: r.patientMrn,
-      clinicId: r.clinicId,
-      createdAt: r.createdAt.toISOString(),
-      actorDisplayName: r.actor?.displayName ?? null,
-      actorEmail: r.actor?.email ?? null,
-      actorRole: r.actor?.role ?? null,
-      metadata: r.metadata === null ? null : (r.metadata as Record<string, unknown>),
-    }));
+    const items = rows.map((r) => {
+      const masked = maskAuditMetadata(r.metadata);
+      return {
+        id: r.id,
+        action: r.action,
+        resource: r.resource,
+        resourceId: r.resourceId,
+        patientId: r.patientId,
+        patientMrn: r.patientMrn,
+        clinicId: r.clinicId,
+        clinicNameEn: r.clinic?.nameEn ?? null,
+        clinicNameAr: r.clinic?.nameAr ?? null,
+        createdAt: r.createdAt.toISOString(),
+        actorId: r.actorId,
+        actorDisplayName: r.actor?.displayName ?? null,
+        actorEmail: r.actor?.email ?? null,
+        actorRole: r.actor?.role ?? null,
+        outcome: auditOutcome(masked),
+        changes: auditFieldChanges(masked),
+        client: auditClient(masked),
+        metadata: masked,
+      };
+    });
     return paginate(items, total, page, pageSize);
+  }
+
+  /** People who appear in this organization's audit trail (for the admin audit "user" filter). */
+  async auditLogActors(tenantId: string, user: JwtUser) {
+    if (!hasRole(user, UserRole.GROUP_ADMIN) && !hasRole(user, UserRole.CLINIC_ADMIN) && !hasRole(user, UserRole.BRANCH_MANAGER)) {
+      throw new ForbiddenException("Only administrators may list audit logs");
+    }
+    const rows = await this.prisma.user.findMany({
+      where: { tenantId, auditLogsAsActor: { some: { tenantId } } },
+      select: { id: true, displayName: true, email: true, role: true },
+      orderBy: { displayName: "asc" },
+      take: 500,
+    });
+    return rows.map((r) => ({ id: r.id, displayName: r.displayName, email: r.email, role: r.role }));
   }
 
   async patchTenantSettings(tenantId: string, user: import("../auth/jwt-user").JwtUser, dto: PatchTenantSettingsDto) {
