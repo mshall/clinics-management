@@ -379,8 +379,8 @@ export class PatientsService {
     return this.map(row, { includeDocuments: true });
   }
 
-  private async nextMrn(tenantId: string): Promise<string> {
-    const rows = await this.prisma.patient.findMany({
+  private async nextMrn(tenantId: string, db: Pick<PrismaService, "patient"> = this.prisma): Promise<string> {
+    const rows = await db.patient.findMany({
       where: { tenantId, mrn: { startsWith: "MRN-" } },
       select: { mrn: true },
     });
@@ -446,6 +446,7 @@ export class PatientsService {
     tenantId: string,
     phone: string,
     excludePatientId?: string,
+    db: Pick<PrismaService, "patient"> = this.prisma,
   ): Promise<PatientPhoneConflictPatientDto | null> {
     const trimmed = phone.trim();
     const digits = normalizePhoneDigits(trimmed);
@@ -457,14 +458,14 @@ export class PatientsService {
       ...(excludePatientId ? { NOT: { id: excludePatientId } } : {}),
     };
 
-    const exact = await this.prisma.patient.findFirst({
+    const exact = await db.patient.findFirst({
       where: { ...whereBase, phone: { equals: trimmed, mode: "insensitive" } },
       select: this.patientPhoneConflictSelect,
     });
     if (exact) return this.mapPhoneConflictPatient(exact);
 
     const tail = digits.length >= 9 ? digits.slice(-9) : digits;
-    const candidates = await this.prisma.patient.findMany({
+    const candidates = await db.patient.findMany({
       where: { ...whereBase, phone: { contains: tail } },
       select: this.patientPhoneConflictSelect,
       take: 50,
@@ -531,13 +532,16 @@ export class PatientsService {
     const overridden: { id: string | null } = { id: null };
     const row = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`patient-phone:${tenantId}:${normalizePhoneDigits(phone)}`}))`;
-      const phoneClash = await this.findPatientByPhone(tenantId, phone);
+      const phoneClash = await this.findPatientByPhone(tenantId, phone, undefined, tx as unknown as PrismaService); // E10-G2: inside the transaction, never a second pool connection
       if (phoneClash) {
         if (!(await this.phoneClashOverridden(tenantId, phone, dto, dto.sharedPhoneConfirmed))) this.throwPhoneInUse(phoneClash);
         overridden.id = phoneClash.id;
       }
+      // E10-G1: parallel registrations of different people raced to the same MRN; the losing create aborted the transaction, so the retry below could never
+      // succeed (10 parallel registrations failed). MRN allocation is now serialised per organisation for the life of this transaction.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`patient-mrn:${tenantId}`}))`;
       for (let attempt = 0; attempt < 6; attempt++) {
-        const mrn = await this.nextMrn(tenantId);
+        const mrn = await this.nextMrn(tenantId, tx as unknown as PrismaService);
         try {
           return await tx.patient.create({
             data: {
