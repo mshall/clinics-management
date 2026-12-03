@@ -39,7 +39,7 @@ describe("identity events end to end with fakes", () => {
   const mk = (on: boolean) => {
     const audits: Array<Record<string, any>> = [];
     const enq: Array<Record<string, any>> = [];
-    if (on) process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = "on"; else delete process.env.PATIENT_IDENTITY_EVENTS_OUTBOX;
+    process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = on ? "on" : "off";
     const svc = new IdentityEventsService({ recordEvent: async (a: any) => { audits.push(a); } } as any, { enqueueEvent: async (i: any) => { enq.push(i); return `ob${enq.length}`; } } as any);
     return { svc, audits, enq };
   };

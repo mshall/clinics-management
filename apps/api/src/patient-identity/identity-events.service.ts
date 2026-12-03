@@ -9,17 +9,18 @@ import { OUTBOX_EVENT } from "../messaging/outbox-event-types.contract";
 export type ClinicIdentityEventType = Exclude<EventType, "HealthPassportRedeemed">;
 
 /**
- * PATIENT_IDENTITY_EVENTS_OUTBOX=on|off (default off). When "on", every event is also enqueued on the transactional outbox for Kiorex
- * (aggregateType PatientIdentity, data = payload + eventVersion + tenantId + correlationId, exactly the contracts 1.21.0 schema).
- * Default is off because the Kiorex consumer must vendor contracts 1.21.0 first; the audit-trail copy is always written.
+ * PATIENT_IDENTITY_EVENTS_OUTBOX=on|off, default ON in every environment (founder decision G-XP-03 = 4A, 3 Dec 2026). Every event is also
+ * enqueued on the transactional outbox for Kiorex (aggregateType PatientIdentity, data = payload + eventVersion + tenantId + correlationId,
+ * exactly the contracts 1.21.0 schema). Only an explicit "off" disables it. Where the Kiorex target is not configured the rows wait PENDING
+ * (see heldUntilKiorexConfigured). The audit-trail copy is always written.
  */
 export function identityOutboxEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.PATIENT_IDENTITY_EVENTS_OUTBOX?.trim().toLowerCase() === "on";
+  return env.PATIENT_IDENTITY_EVENTS_OUTBOX?.trim().toLowerCase() !== "off";
 }
 
 /**
  * Minimal-PII identity events built with the package builders (shape check + assertNoPii). Always stored in the audit trail
- * (action PATIENT_IDENTITY_EVENT, metadata.event); when PATIENT_IDENTITY_EVENTS_OUTBOX=on also enqueued on the outbox. Never throws into a caller.
+ * (action PATIENT_IDENTITY_EVENT, metadata.event); also enqueued on the outbox unless PATIENT_IDENTITY_EVENTS_OUTBOX=off. Never throws into a caller.
  */
 @Injectable()
 export class IdentityEventsService {

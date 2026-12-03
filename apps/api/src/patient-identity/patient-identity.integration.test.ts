@@ -496,7 +496,7 @@ describe("more identity events (match, conflict, merge, profile, relationship, c
     return prisma.registrationSubmission.findFirstOrThrow({ where: { linkId: l.id } });
   };
 
-  it("match, conflict and consent events: audit copy always, outbox rows only when the flag is on, no PII", async () => {
+  it("match, conflict and consent events: audit copy always, outbox rows unless the flag is explicitly off, no PII", async () => {
     const W = await world("EV1");
     tenantIds.push(W.tenantId);
     const x = await mkPatient(W, { first: "Dina", last: "Adel", firstAr: "دينا", lastAr: "عادل", phone: "+201555000111", nid: NID_A });
@@ -504,7 +504,7 @@ describe("more identity events (match, conflict, merge, profile, relationship, c
     const { subs } = wire();
     const fields = { nameAr: "دينا عادل", nameEn: "Dina Adel", phone: "01555000111", nationalId: NID_A };
     try {
-      delete process.env.PATIENT_IDENTITY_EVENTS_OUTBOX;
+      process.env.PATIENT_IDENTITY_EVENTS_OUTBOX = "off";
       const s1 = await pend(W, fields, "ev-off-0001");
       await subs.accept(W.tenantId, W.user, s1.id, { mode: "link", patientId: y.id });
       const matched = await evAudit(W, "PatientIdentityMatched", y.id);
@@ -512,7 +512,7 @@ describe("more identity events (match, conflict, merge, profile, relationship, c
       const ev = (matched[0]!.metadata as { event: Record<string, unknown> }).event;
       assert.equal(ev.candidatePatientId, x.id);
       assert.ok(typeof ev.score === "number" && Math.round((ev.score as number) * 100) / 100 === ev.score);
-      assert.equal((await outboxOf(W, "PatientIdentityMatched")).length, 0, "outbox stays empty while the flag is off");
+      assert.equal((await outboxOf(W, "PatientIdentityMatched")).length, 0, "outbox stays empty while the flag is explicitly off");
       assert.equal((await evAudit(W, "PatientConsentGranted")).length, 0, "no consent event on a link (no new patient)");
       // G-P1-02: the link itself is published (submission id -> existing patient), ids only
       const linked = await evAudit(W, "PatientRecordLinked", y.id);

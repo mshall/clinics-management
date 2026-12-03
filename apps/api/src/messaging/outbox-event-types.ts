@@ -88,6 +88,19 @@ export function outboxTargetTenantWebhook(webhookId: string): string {
   return `TENANT_WEBHOOK:${webhookId}`;
 }
 
+/**
+ * G-XP-03 (4A): patient identity and consent events (contracts 1.21.0, every `Patient*` wire type the Clinic produces) are on by default. Where the
+ * Kiorex target is not configured (no KIOREX_OUTBOX_WEBHOOK_URL or secret) they WAIT in the outbox as PENDING: never marked SENT without a send,
+ * never claimed, never counted as lag, never logged per row. They leave on the first dispatch after the target is configured.
+ */
+export const HELD_UNTIL_KIOREX_CONFIGURED_PREFIX = "Patient";
+export function heldUntilKiorexConfigured(row: { target: string; type: string }): boolean {
+  return row.target === OUTBOX_TARGET_KIOREX && /^Patient[A-Z]/.test(row.type);
+}
+export function kiorexOutboxConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.KIOREX_OUTBOX_WEBHOOK_URL?.trim() && env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim());
+}
+
 export const OUTBOX_DISPATCH_MAX_ATTEMPTS = 8;
 export const OUTBOX_LAG_ALERT_MS = 2 * 60 * 1000;
 /**

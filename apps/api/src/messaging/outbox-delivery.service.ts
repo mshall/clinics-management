@@ -2,6 +2,7 @@ import { safeRequest } from "../common/safe-outbound";
 import { createHmac } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { heldUntilKiorexConfigured } from "./outbox-event-types";
 
 export type SignedOutboxEnvelope = {
   eventId: string;
@@ -63,6 +64,8 @@ export class OutboxDeliveryService {
       const url = process.env.KIOREX_OUTBOX_WEBHOOK_URL?.trim();
       const secret = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
       if (!url || !secret) {
+        // G-XP-03: identity/consent events are never reported delivered without a send; the dispatcher keeps them PENDING (this is a backstop)
+        if (heldUntilKiorexConfigured(row)) return { ok: false, message: "Kiorex outbox target not configured", retryable: true };
         this.log.debug(`KIOREX outbox skip (no URL): ${row.id} ${row.type}`);
         return { ok: true };
       }

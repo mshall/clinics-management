@@ -13,9 +13,12 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
 import { ApiError } from "@/lib/http";
 import { apiErrorMessage } from "@/features/platform/platform-shared";
+import { apiGet } from "@/lib/http";
+import { ClinicRegistrationLinksPanel } from "@/features/clinics/clinic-registration-links-panel";
 import { decodeEgyptianNationalId } from "./identity/eg-national-id";
 import {
   acceptSubmission,
+  listLinks,
   listSubmissions,
   matchSubmission,
   rejectSubmission,
@@ -30,6 +33,33 @@ const STATUSES: SubmissionStatus[] = ["PENDING_REVIEW", "ACCEPTED", "REJECTED", 
 
 function codeOf(e: unknown): string | undefined {
   return e instanceof ApiError && e.body && typeof e.body === "object" ? (e.body as { code?: string }).code : undefined;
+}
+
+/**
+ * G-XP-04 = 5A: reception manages the QR codes here (a receptionist has no branch settings page). Shown only when the API lets this user list
+ * links for the chosen branch, so a receptionist whose access an admin revoked sees nothing (the API refuses too).
+ */
+function ReceptionQrCodes() {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language.startsWith("ar");
+  const clinics = useQuery({ queryKey: ["registration", "branches"], queryFn: () => apiGet<{ id: string; nameEn: string; nameAr?: string | null }[]>("/api/v1/clinics"), retry: false, staleTime: 5 * 60_000 });
+  const [picked, setPicked] = useState<string>("");
+  const clinicId = picked || clinics.data?.[0]?.id || "";
+  const probe = useQuery({ queryKey: ["registration", "links", clinicId], queryFn: () => listLinks(clinicId), enabled: Boolean(clinicId), retry: false });
+  if (!clinicId || !probe.isSuccess) return null;
+  return (
+    <div className="space-y-2" data-testid="reception-qr-codes">
+      {(clinics.data?.length ?? 0) > 1 ? (
+        <div className="flex items-center gap-2">
+          <Label htmlFor="reception-qr-branch">{t("pid.links.branch")}</Label>
+          <select id="reception-qr-branch" className={nativeSelectClassName} value={clinicId} onChange={(e) => setPicked(e.target.value)} data-testid="reception-qr-branch">
+            {clinics.data!.map((c) => <option key={c.id} value={c.id}>{ar && c.nameAr ? c.nameAr : c.nameEn}</option>)}
+          </select>
+        </div>
+      ) : null}
+      <ClinicRegistrationLinksPanel clinicId={clinicId} canEdit />
+    </div>
+  );
 }
 
 /** Reception inbox for patient self-registrations. Accepting creates a NEW patient (normal create path) or links to ONE existing patient; nothing is merged. */
@@ -55,6 +85,7 @@ export function RegistrationRequestsPage() {
         <h1 className="text-2xl font-bold tracking-tight">{t("pid.inbox.title")}</h1>
         <p className="text-muted-foreground">{t("pid.inbox.subtitle")}</p>
       </div>
+      <ReceptionQrCodes />
       <div className="flex flex-wrap gap-2" role="tablist">
         {STATUSES.map((s) => (
           <Button key={s} type="button" role="tab" aria-selected={status === s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)}>

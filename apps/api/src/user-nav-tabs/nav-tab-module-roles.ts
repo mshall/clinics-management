@@ -30,6 +30,13 @@ export const PATIENT_MUTATE_ROLES: ReadonlySet<UserRole> = new Set([
   UserRole.CALL_CENTER,
 ]);
 
+/**
+ * G-XP-04 = 5A (founder, 3 Dec 2026): QR self-registration (branch and session links, the reception inbox) is managed by the patient registrars
+ * AND the RECEPTIONIST by default. An admin revokes it per receptionist (patients tab set to View Access, or the patients tab removed from the
+ * user's or the role's tabs); see patient-identity/self-registration-access.ts. Fits the three access levels (Full / Edit / View).
+ */
+export const PATIENT_SELF_REGISTRATION_ROLES: ReadonlySet<UserRole> = new Set([...PATIENT_MUTATE_ROLES, UserRole.RECEPTIONIST]);
+
 export const HR_VIEW_ROLES: ReadonlySet<UserRole> = rolesWithNavTab("hr");
 export const HR_MUTATE_ROLES: ReadonlySet<UserRole> = EMPLOYEE_MANAGE_ROLES;
 

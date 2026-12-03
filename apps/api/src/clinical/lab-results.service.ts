@@ -13,6 +13,28 @@ import { analyteKeyOf, buildTrend, normMethod, normUnit, unitFamily } from "./la
 /** Inbound events from Kiorex (contracts 1.17.0 and earlier lab events; LabReportCorrected since G-P0-01). Anything else is rejected. */
 export const LAB_INBOUND_TYPES = ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked", "LabReportCorrected"] as const;
 export type LabInboundType = (typeof LAB_INBOUND_TYPES)[number];
+/**
+ * G-XP-05: the Lab's consent evidence (contracts consentEvidence). "NONE" when absent (relay path), "CLINIC_IMPORT" for a valid direct Clinic
+ * copy (channel or scope KIORLY_CLINIC_IMPORT, or KIORLY_NURSE_IMPORT for the Nurse edition; contracts 1.34.0), "OTHER" for another valid channel, "INVALID" when it
+ * is revoked, expired or has no capture time. Pure.
+ */
+export type LabConsentEvidence = "NONE" | "CLINIC_IMPORT" | "OTHER" | "INVALID";
+export function labConsentEvidence(raw: unknown, now = new Date()): LabConsentEvidence {
+  if (raw === undefined || raw === null) return "NONE";
+  if (typeof raw !== "object") return "INVALID";
+  const ev = raw as { channel?: unknown; scope?: unknown; capturedAt?: unknown; expiresAt?: unknown; revoked?: unknown };
+  if (ev.revoked === true) return "INVALID";
+  const captured = typeof ev.capturedAt === "string" ? Date.parse(ev.capturedAt) : NaN;
+  if (!Number.isFinite(captured) || captured > now.getTime() + 5 * 60_000) return "INVALID";
+  if (ev.expiresAt !== undefined) {
+    const exp = typeof ev.expiresAt === "string" ? Date.parse(ev.expiresAt) : NaN;
+    if (!Number.isFinite(exp) || exp <= now.getTime()) return "INVALID";
+  }
+  // Lab 7ae7fb8 / contracts 1.34.0: channel and scope name the import channel; the Nurse edition (same codebase) uses KIORLY_NURSE_IMPORT
+  const named = (v: unknown) => v === "KIORLY_CLINIC_IMPORT" || v === "KIORLY_NURSE_IMPORT";
+  return named(ev.channel) || (Array.isArray(ev.scope) && ev.scope.some(named)) ? "CLINIC_IMPORT" : "OTHER";
+}
+
 export type LabInboundBody = { type: string; eventId?: string; data: Record<string, unknown> };
 
 const STATUS_RANK = ["DRAFT", "AWAITING_COLLECTION", "COLLECTED", "IN_LAB", "PARTIALLY_RESULTED", "AWAITING_VALIDATION", "VALIDATED", "RELEASED"];
@@ -146,6 +168,15 @@ export class LabResultsService {
     return { applied: true, type: "LabResultReleased" };
   }
 
+  /**
+   * Structured values of a released report version. G-XP-05 = 3A (founder, 3 Dec 2026; amends ADR-080): the DIRECT Lab -> Clinic path sends
+   * the values of the Clinic's own order under the Lab's consent evidence `KIORLY_CLINIC_IMPORT`. Values are stored only while BOTH hold: the
+   * patient's LAB_RESULTS grant at the Clinic (the one a lab order needs; G-P0-02 revocation stays immediate) and, when the Lab sends evidence,
+   * that evidence is valid (not revoked, not expired). Otherwise values are withheld (audited) and the doctor keeps the report link.
+   * Versions are serialised per order (same lock as release and correction): a version older than one already held is stored SUPERSEDED and
+   * never becomes live; a newer version supersedes the older ones and their values leave trends in the same transaction, so corrected values
+   * replace the old ones exactly once whatever order release, correction and values arrive in. Replays are deduped per reportId and version.
+   */
   private async onStructured(d: Record<string, unknown>, clinicId: string | null) {
     const reportId = str(d.reportId);
     const version = Math.trunc(num(d.reportVersion) ?? 0);
@@ -154,22 +185,13 @@ export class LabResultsService {
     const order = await this.resolveOrder([str(d.labOrderId), str(d.orderId)], clinicId);
     if (!order) this.notFound();
     if (await this.dedupe(order.tenantId, `structured:${reportId}:${version}`, "LabStructuredResultsShared")) return { applied: false, duplicate: true, type: "LabStructuredResultsShared" };
-    // values are stored only while the patient's LAB_RESULTS consent is active (the doctor still sees the released report link)
-    const consent = await this.recordShare.consentTokenFor(order.tenantId, order.patientId, RecordShareScope.LAB_RESULTS);
+    const evidence = labConsentEvidence(d.consentEvidence);
+    const grant = await this.recordShare.consentTokenFor(order.tenantId, order.patientId, RecordShareScope.LAB_RESULTS);
+    const basis = !grant || evidence === "INVALID" ? null : evidence === "CLINIC_IMPORT" ? "KIORLY_CLINIC_IMPORT" : "RECORD_SHARE_LAB_RESULTS";
     const lab = (d.performingLab && typeof d.performingLab === "object" ? (d.performingLab as Record<string, unknown>) : {}) as Record<string, unknown>;
-    const imp = await this.prisma.labResultImport.upsert({
-      where: { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } },
-      create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, labId: str(lab.labId), labName: str(lab.name), verifyRef: str(d.verifyRef, 40) },
-      update: { labName: str(lab.name), labId: str(lab.labId), verifyRef: str(d.verifyRef, 40) },
-    });
-    if (imp.status !== LabResultImportStatus.ACTIVE) return { applied: false, type: "LabStructuredResultsShared" }; // withdrawn or superseded: never stored as live values
-    if (!consent) {
-      await this.audit.recordEvent({ tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, action: "LAB_STRUCTURED_RESULTS_WITHHELD_NO_CONSENT", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version } });
-      return { applied: false, type: "LabStructuredResultsShared" };
-    }
     const collectedAt = date(d.collectedAt);
     const releasedAt = date(d.releasedAt);
-    const rows = items.slice(0, 500).flatMap((it) => {
+    const rowsFor = (importId: string) => items.slice(0, 500).flatMap((it) => {
       const analyteName = str(it.analyteName);
       if (!analyteName) return [];
       const value = it.value;
@@ -177,7 +199,7 @@ export class LabResultsService {
       const unit = str(it.unit, 40);
       const method = str(it.method, 120);
       return [{
-        tenantId: order.tenantId, importId: imp.id, patientId: order.patientId, orderId: order.id,
+        tenantId: order.tenantId, importId, patientId: order.patientId, orderId: order.id,
         analyteKey: analyteKeyOf({ loincNum: str(it.loincNum, 16), testCode: str(it.testCode, 64), analyteName }),
         testCode: str(it.testCode, 64), loincNum: str(it.loincNum, 16), analyteName, valueType: str(it.valueType, 20) ?? "TEXT",
         valueNum: numeric, valueText: typeof value === "string" ? value.slice(0, 2000) : numeric !== null ? String(numeric) : null,
@@ -185,12 +207,39 @@ export class LabResultsService {
         method, normMethod: normMethod(method), performingLabId: str(lab.labId), collectedAt, releasedAt,
       }];
     });
-    await this.prisma.$transaction(async (tx) => {
+    const meta = { labId: str(lab.labId), labName: str(lab.name), verifyRef: str(d.verifyRef, 40) };
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await this.lockOrder(tx, order.id);
+      const key = { tenantId_reportId_reportVersion: { tenantId: order.tenantId, reportId, reportVersion: version } };
+      const existing = await tx.labResultImport.findUnique({ where: key, select: { status: true } });
+      if (existing && existing.status !== LabResultImportStatus.ACTIVE) return { stored: false, superseded: 0, withheld: false }; // withdrawn or superseded: never live values
+      const newer = await tx.labResultImport.findFirst({ where: { tenantId: order.tenantId, orderId: order.id, reportVersion: { gt: version }, status: { not: LabResultImportStatus.WITHDRAWN } }, orderBy: { reportVersion: "desc" }, select: { reportVersion: true } });
+      if (newer) {
+        // a late older version (out-of-order delivery): kept as SUPERSEDED, its values never reach trends
+        if (existing) await tx.labResultImport.update({ where: key, data: { status: LabResultImportStatus.SUPERSEDED, supersededAt: new Date(), supersededByVersion: newer.reportVersion } });
+        else await tx.labResultImport.create({ data: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, ...meta, status: LabResultImportStatus.SUPERSEDED, supersededAt: new Date(), supersededByVersion: newer.reportVersion } });
+        return { stored: false, superseded: 0, withheld: false };
+      }
+      const imp = await tx.labResultImport.upsert({
+        where: key,
+        create: { tenantId: order.tenantId, orderId: order.id, patientId: order.patientId, reportId, reportVersion: version, ...meta },
+        update: { labName: meta.labName, labId: meta.labId, verifyRef: meta.verifyRef },
+      });
+      const superseded = await this.supersedeOlder(tx, order, reportId, version);
+      if (!basis) return { stored: false, superseded, withheld: true };
       await tx.labResultValue.deleteMany({ where: { importId: imp.id } });
-      await tx.labResultValue.createMany({ data: rows });
+      await tx.labResultValue.createMany({ data: rowsFor(imp.id) });
       await tx.labResultImport.update({ where: { id: imp.id }, data: { structuredReceivedAt: new Date() } });
+      await tx.auditLog.create({ data: { tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, patientId: order.patientId, action: "LAB_STRUCTURED_RESULTS_STORED", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version, consentBasis: basis, superseded } } });
+      return { stored: true, superseded, withheld: false };
     });
-    return { applied: true, type: "LabStructuredResultsShared" };
+    if (outcome.withheld) {
+      await this.audit.recordEvent({ tenantId: order.tenantId, actorId: null, clinicId: order.clinicId, action: "LAB_STRUCTURED_RESULTS_WITHHELD_NO_CONSENT", resource: "ClinicalOrder", resourceId: order.id, metadata: { reportId, reportVersion: version, reason: grant ? "LAB_CONSENT_EVIDENCE_INVALID" : "NO_LAB_RESULTS_GRANT" } });
+    }
+    // values that arrive first for a correction supersede the older version here; release and correction then find nothing left to supersede,
+    // so the doctor is told exactly once whichever event lands first
+    if (outcome.superseded) await this.notifyDoctor(order, "LAB_REPORT_CORRECTED", { orderId: order.id, reportVersion: version });
+    return { applied: outcome.stored, type: "LabStructuredResultsShared" };
   }
 
   private async onCritical(d: Record<string, unknown>, clinicId: string | null) {
@@ -273,8 +322,12 @@ export class LabResultsService {
    */
   private async supersedeOlder(tx: Prisma.TransactionClient, order: { id: string; tenantId: string }, reportId: string, version: number): Promise<number> {
     const base = { tenantId: order.tenantId, orderId: order.id, reportVersion: { lt: version }, status: LabResultImportStatus.ACTIVE };
-    const same = await tx.labResultImport.findMany({ where: { ...base, reportId }, select: { id: true } });
-    const older = same.length ? same : await tx.labResultImport.findMany({ where: { ...base, reportId: { not: reportId } }, select: { id: true } });
+    // the reportId has its own lineage when ANY older version of it exists (whatever its status): then only that lineage is superseded, so a
+    // second event for the same version (values after their release) never reaches the order's other, unrelated reports
+    const lineage = await tx.labResultImport.count({ where: { tenantId: order.tenantId, orderId: order.id, reportId, reportVersion: { lt: version } } });
+    const older = lineage
+      ? await tx.labResultImport.findMany({ where: { ...base, reportId }, select: { id: true } })
+      : await tx.labResultImport.findMany({ where: { ...base, reportId: { not: reportId } }, select: { id: true } });
     if (!older.length) return 0;
     const ids = older.map((o) => o.id);
     await tx.labResultImport.updateMany({ where: { id: { in: ids } }, data: { status: LabResultImportStatus.SUPERSEDED, supersededAt: new Date(), supersededByVersion: version } });
