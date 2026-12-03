@@ -15,7 +15,7 @@ export const LAB_INBOUND_TYPES = ["LabOrderStatusChanged", "LabResultReleased", 
 export type LabInboundType = (typeof LAB_INBOUND_TYPES)[number];
 /**
  * G-XP-05: the Lab's consent evidence (contracts consentEvidence). "NONE" when absent (relay path), "CLINIC_IMPORT" for a valid direct Clinic
- * copy (channel or scope KIORLY_CLINIC_IMPORT, or KIORLY_NURSE_IMPORT for the Nurse edition; contracts 1.34.0), "OTHER" for another valid channel, "INVALID" when it
+ * copy (scope names KIORLY_CLINIC_IMPORT, or KIORLY_NURSE_IMPORT for the Nurse edition; contracts 1.34.0), "OTHER" for another valid channel, "INVALID" when it
  * is revoked, expired or has no capture time. Pure.
  */
 export type LabConsentEvidence = "NONE" | "CLINIC_IMPORT" | "OTHER" | "INVALID";
@@ -32,7 +32,8 @@ export function labConsentEvidence(raw: unknown, now = new Date()): LabConsentEv
   }
   // Lab 7ae7fb8 / contracts 1.34.0: channel and scope name the import channel; the Nurse edition (same codebase) uses KIORLY_NURSE_IMPORT
   const named = (v: unknown) => v === "KIORLY_CLINIC_IMPORT" || v === "KIORLY_NURSE_IMPORT";
-  return named(ev.channel) || (Array.isArray(ev.scope) && ev.scope.some(named)) ? "CLINIC_IMPORT" : "OTHER";
+  // contracts 1.34.0: "a consumer accepts only the scope that names itself" (the channel alone, or KIOREX_VAULT-only scope, is not enough)
+  return Array.isArray(ev.scope) && ev.scope.some(named) ? "CLINIC_IMPORT" : "OTHER";
 }
 
 export type LabInboundBody = { type: string; eventId?: string; data: Record<string, unknown> };

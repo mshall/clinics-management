@@ -60,9 +60,12 @@
             },
             "scope": {
               "type": "array",
+              "description": "1.34.0 (additive): KIORLY_CLINIC_IMPORT and KIORLY_NURSE_IMPORT for a copy sent directly to the ordering Kiorly Clinic or Nurse under that release consent (ADR-080 amendment, G-XP-05). A consumer accepts only the scope that names itself.",
               "items": {
                 "enum": [
-                  "KIOREX_VAULT"
+                  "KIOREX_VAULT",
+                  "KIORLY_CLINIC_IMPORT",
+                  "KIORLY_NURSE_IMPORT"
                 ]
               },
               "minItems": 1
