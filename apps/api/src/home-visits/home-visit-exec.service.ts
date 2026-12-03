@@ -81,8 +81,11 @@ export class HomeVisitExecService {
     const again = await this.replayed(tenantId, user, v, HomeVisitState.ON_MY_WAY);
     if (again) return again;
     const next = this.plan(v, { type: "DEPART", geostamp: this.geoOf(body, v.districtId) }, now);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.homeVisit.update({ where: { id: v.id }, data: { state: HomeVisitState.ON_MY_WAY, enRouteAt: now } });
+    // E28-G1: parallel taps all passed the replay check and each wrote a geostamp and a Kiorex event. The state change is now conditional on the state read;
+    // the losers fall through to the replay answer.
+    const departed = await this.prisma.$transaction(async (tx) => {
+      const won = await tx.homeVisit.updateMany({ where: { id: v.id, state: v.state }, data: { state: HomeVisitState.ON_MY_WAY, enRouteAt: now } });
+      if (won.count !== 1) return false;
       await tx.homeVisitGeostamp.create({ data: this.stampData(tenantId, v.id, "ON_MY_WAY", next.history.at(-1), v.districtId, now) });
       if (v.appointment.platformIntegrationClientId) {
         await this.outbox.enqueueEvent(
@@ -96,7 +99,9 @@ export class HomeVisitExecService {
           tx,
         );
       }
+      return true;
     });
+    if (!departed) return this.homeVisits.get(tenantId, user, id);
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: v.clinicId, action: "home_visit.en_route", resource: "HomeVisit", resourceId: v.id });
     return this.homeVisits.get(tenantId, user, id);
   }
@@ -112,10 +117,13 @@ export class HomeVisitExecService {
     }
     // Non-blocking: poor GPS must never stop an arrival. The flag is for the dispatcher/owner only (no alert, nothing to the patient).
     const check = arrivalCheck(body, this.homeVisits.decryptFor(v));
-    await this.prisma.$transaction(async (tx) => {
-      await tx.homeVisit.update({ where: { id: v.id }, data: { state: HomeVisitState.ARRIVED, arrivedAt: now, safetyPromptSentAt: null, safetyAnsweredAt: null, arrivalDistanceM: check.arrivalDistanceM, arrivedOffSite: check.arrivedOffSite } });
+    const arrived = await this.prisma.$transaction(async (tx) => {
+      const won = await tx.homeVisit.updateMany({ where: { id: v.id, state: v.state }, data: { state: HomeVisitState.ARRIVED, arrivedAt: now, safetyPromptSentAt: null, safetyAnsweredAt: null, arrivalDistanceM: check.arrivalDistanceM, arrivedOffSite: check.arrivedOffSite } });
+      if (won.count !== 1) return false;
       await tx.homeVisitGeostamp.create({ data: this.stampData(tenantId, v.id, "ARRIVED", next.history.at(-1), v.districtId, now) });
+      return true;
     });
+    if (!arrived) return this.homeVisits.get(tenantId, user, id);
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: v.clinicId, action: "home_visit.arrived", resource: "HomeVisit", resourceId: v.id, metadata: { arrivalDistanceM: check.arrivalDistanceM, arrivedOffSite: check.arrivedOffSite } });
     return this.homeVisits.get(tenantId, user, id);
   }
@@ -129,10 +137,13 @@ export class HomeVisitExecService {
     if (v.appointment.status !== AppointmentStatus.COMPLETED) {
       await this.appointments.updateStatus(tenantId, v.appointmentId, AppointmentStatus.COMPLETED, user);
     }
-    await this.prisma.$transaction(async (tx) => {
-      await tx.homeVisit.update({ where: { id: v.id }, data: { state: HomeVisitState.FINISHED, finishedAt: now, endedAt: now } });
+    const finished = await this.prisma.$transaction(async (tx) => {
+      const won = await tx.homeVisit.updateMany({ where: { id: v.id, state: v.state }, data: { state: HomeVisitState.FINISHED, finishedAt: now, endedAt: now } });
+      if (won.count !== 1) return false;
       await tx.homeVisitGeostamp.create({ data: this.stampData(tenantId, v.id, "FINISHED", next.history.at(-1), v.districtId, now) });
+      return true;
     });
+    if (!finished) return this.homeVisits.get(tenantId, user, id);
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: v.clinicId, action: "home_visit.finished", resource: "HomeVisit", resourceId: v.id });
     return this.homeVisits.get(tenantId, user, id);
   }
