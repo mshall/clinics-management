@@ -82,6 +82,36 @@ export function requestForPush(p: { pushId: string; tenantId: string; userId: st
   return commsClient.localProblem(req) ? null : req;
 }
 
+/** ADR-101 channel WEB_PUSH (contracts 1.40.0): browser notifications for a staff member's PushSubscription rows. */
+export const webPushIdempotencyKey = (kind: string, ref: string, userId: string) => `clinic.webpush.${kind}.${ref}.${userId}`;
+
+/**
+ * A staff browser notification as a hub request: purpose STAFF_ALERT restricted to channels ['WEB_PUSH'] (the mobile app gets its own PUSH
+ * request from the in-app inbox path, so the hub never sends a second phone push for the same notice). Endpoint and keys travel only in this
+ * signed request; status events return subscriptionRef = PushSubscription.id. At most 10 https subscriptions. null = nothing deliverable.
+ */
+export function requestForWebPush(p: { tenantId: string; userId: string; orgName: string | null; kind: string; ref: string; deepLink: { kind: string; ref?: string }; subscriptions: Array<{ id: string; endpoint: string; p256dh: string; auth: string }>; dryRun?: boolean }): HubRequest | null {
+  const subs = p.subscriptions.filter((s) => /^https:\/\//.test(s.endpoint) && s.p256dh && s.auth).slice(0, 10);
+  const org = p.orgName?.trim().slice(0, 120);
+  if (!subs.length || !org) return null;
+  const templateKey = templateKeyFor(CLINIC_PRODUCT, "STAFF_ALERT");
+  if (!templateKey || checkTemplateVariables(templateKey, "STAFF_ALERT", { org })) return null;
+  const req: HubRequest = {
+    idempotencyKey: webPushIdempotencyKey(p.kind, p.ref, p.userId),
+    orgId: p.tenantId,
+    purpose: "STAFF_ALERT",
+    templateKey,
+    locale: "ar",
+    recipient: { ref: p.userId, kind: "STAFF", webPush: subs.map((s) => ({ subscriptionRef: s.id, endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })) },
+    variables: { org },
+    consent: { basis: "TRANSACTIONAL" },
+    channels: ["WEB_PUSH"],
+    deepLink: p.deepLink,
+    ...(p.dryRun ? { dryRun: true } : {}),
+  };
+  return commsClient.localProblem(req) ? null : req;
+}
+
 export type BuiltRequest = { ok: true; req: HubRequest } | { ok: false; code: string; paths: string[] };
 
 /**

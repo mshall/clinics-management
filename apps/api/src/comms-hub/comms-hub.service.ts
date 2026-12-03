@@ -9,6 +9,8 @@ import { MESSAGING_CONSENT_MARKETING } from "../patients/messaging-consent.types
 import { outboundIdFromKey, pushIdFromKey, purposeForTemplate, requestForOutbound, type BuiltRequest } from "./comms-hub.mapping";
 import { PrismaCommsOutboxStore } from "./prisma-comms-outbox.store";
 
+const webPushKey = (k: unknown) => typeof k === "string" && k.startsWith("clinic.webpush.");
+
 export type CommsHubMode = "OFF" | "SHADOW" | "PRIMARY";
 export const COMMS_FLAG = "clinic.comms_via_hub";
 const TICK_MS = 5_000;
@@ -251,6 +253,14 @@ export class CommsHubService implements OnModuleInit, OnModuleDestroy {
       return { applied: false, duplicate: true };
     }
     if (!orgId) return { applied: false };
+    // contracts 1.40.0: a browser subscription the push service answered 410 Gone for is deleted here (tenant-bound; ids only travel back)
+    const dead = Array.isArray(ev.data.deadSubscriptionRefs) ? (ev.data.deadSubscriptionRefs as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 64) : [];
+    if (dead.length) {
+      const removed = await this.prisma.pushSubscription.deleteMany({ where: { tenantId: orgId, id: { in: dead.slice(0, 10) } } });
+      if (removed.count) await this.audit?.recordEvent({ tenantId: orgId, actorId: null, clinicId: null, action: "push.web_subscription_removed_dead", resource: "PushSubscription", resourceId: null, metadata: { count: removed.count, source: "kiorex_hub" } }).catch(() => undefined);
+      if (webPushKey(ev.data.idempotencyKey)) return { applied: removed.count > 0 };
+    }
+    if (webPushKey(ev.data.idempotencyKey)) return { applied: false }; // a browser notice has no Clinic row to update
     if (ev.type === "CommunicationOptOutRecorded") {
       const patientId = typeof ev.data.recipientRef === "string" ? ev.data.recipientRef : null;
       if (!patientId) return { applied: false };

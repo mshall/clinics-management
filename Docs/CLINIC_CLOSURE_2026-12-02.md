@@ -53,7 +53,7 @@ What the live Clinic does at its next deploy (G-XP-03): the live stack is built 
 
 | Gap | Status | Clinic commit | Note |
 |---|---|---|---|
-| ADR-101 staff push through the hub | Closed (flag OFF) | `9e1e8b2c` | channel PUSH, SHADOW/PRIMARY; safety alerts push locally only when the hub does not accept them. Open: browser Web Push (VAPID) for new Kiorex bookings cannot be expressed in CommunicationRequest 1.33 (device tokens only); needs a contract addition. |
+| ADR-101 staff push through the hub | Closed (flag OFF) | `9e1e8b2c` | channel PUSH, SHADOW/PRIMARY; safety alerts push locally only when the hub does not accept them. Browser Web Push followed with contracts 1.40.0 / engines 0.10.1 (WEB_PUSH, deadSubscriptionRefs). |
 | Flaky tests (E03, identity throttle, HVEXE01-03) | Closed | `ffc8f334` | E03 seeds its own demo organisations; throttle clock pinned; privacy check by keys and values. |
 | Backlog alert counted INTERNAL rows | Closed | `ffc8f334` | only KIOREX and TENANT_WEBHOOK rows count. |
 | G-P0-02 every revocation point | Closed (Clinic side) | `3f2e4268` | delete, bulk delete and merge withdraw and publish. Consumers acting on Revoked: Kiorex, Lab, Radiology, Pharmacy owners. |

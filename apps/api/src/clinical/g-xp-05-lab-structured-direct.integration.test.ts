@@ -171,7 +171,7 @@ describe("G-XP-05 LabStructuredResultsShared on the direct Lab -> Clinic path", 
       eventId: `${prefix}${rv}`, type: "LabStructuredResultsShared",
       data: { reportId: rv, orderId: o.labRef, labOrderId: o.id, reportVersion: v, patientRef: `ext_${patientId}`, consentToken: `rel_${rv}`, consentEvidence: { capturedAt: "2026-11-30T09:00:00.000Z", channel: scope, scope: [scope] }, performingLab: { labId: "lab_01", name: "Synthetic Lab", branch: "Main" }, releasedAt: "2026-12-01T10:00:00.000Z", items: [{ testCode: "GLU", loincNum: "2345-7", analyteName: "Glucose", valueType: "NUMERIC", value, unit: "mg/dL", ucumUnit: "mg/dL", refLow: 70, refHigh: null, flag: "NORMAL", method: "Hexokinase" }] },
     } as never);
-    // the payload is exactly what the pinned contract (1.37.0 copy in openapi/events) accepts
+    // the payload is exactly what the pinned contract (the copy in openapi/events) accepts
     const Ajv2020 = (await import("ajv/dist/2020")).default; const addFormats = (await import("ajv-formats")).default;
     const { readFileSync } = await import("node:fs"); const { join } = await import("node:path");
     const load = (n: string) => JSON.parse(readFileSync(join(process.cwd(), "openapi", "events", `${n}.schema.json`), "utf8"));

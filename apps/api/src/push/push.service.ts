@@ -1,9 +1,11 @@
 import { opsContactAddress } from "../config/host-config";
 import { DevInboxRecorder } from "../messaging/dev-inbox.recorder";
 import { isMock } from "../common/provider-mode";
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, Optional } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { CommsHubService } from "../comms-hub/comms-hub.service";
+import { requestForWebPush } from "../comms-hub/comms-hub.mapping.contract";
 import type { UpsertPushSubscriptionDto } from "./dto/upsert-push-subscription.dto";
 
 @Injectable()
@@ -13,6 +15,7 @@ export class PushService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly comms?: CommsHubService,
   ) {}
 
   async upsert(tenantId: string, userId: string, dto: UpsertPushSubscriptionDto) {
@@ -96,6 +99,35 @@ export class PushService {
       where: { tenantId: params.tenantId, userId: params.clinicianUserId },
     });
     if (subs.length === 0) return { queued: 0, skippedReason: "no_subscriptions" };
+
+    // ADR-101 (contracts 1.40.0): browser notifications through the hub as channel WEB_PUSH, same per-org mode as every other sender
+    const hubMode = this.comms ? await this.comms.modeFor(params.tenantId).catch(() => "OFF" as const) : "OFF";
+    const hubReq = async (dryRun: boolean) => {
+      const clinic = await this.prisma.clinic.findFirst({ where: params.clinicId ? { id: params.clinicId, tenantId: params.tenantId } : { tenantId: params.tenantId }, orderBy: { createdAt: "asc" }, select: { nameAr: true, nameEn: true } });
+      return requestForWebPush({ tenantId: params.tenantId, userId: params.clinicianUserId, orgName: clinic?.nameAr || clinic?.nameEn || null, kind: "booking", ref: params.appointmentId, deepLink: { kind: "APPOINTMENT", ref: params.appointmentId }, subscriptions: subs.map((s) => ({ id: s.id, endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })), dryRun });
+    };
+    if (hubMode === "PRIMARY") {
+      const req = await hubReq(false);
+      if (req) {
+        await this.comms!.queueRequest(req);
+        await this.audit.recordEvent({ tenantId: params.tenantId, actorId: null, clinicId: params.clinicId ?? null, action: "push.kiorex_booking_handed_off", resource: "Appointment", resourceId: params.appointmentId, metadata: { subscriptionCount: req.recipient.webPush?.length ?? 0, externalRef: params.externalRef } });
+        return { queued: req.recipient.webPush?.length ?? 0 };
+      }
+    }
+    const legacy = await this.sendWebPushDirect(params, subs);
+    if (hubMode === "SHADOW") {
+      const req = await hubReq(true);
+      const diff = req ? await this.comms!.shadowRequest(req, { channel: legacy.queued > 0 ? "WEB_PUSH" : null, suppressed: false }) : null;
+      if (diff) await this.audit.recordEvent({ tenantId: params.tenantId, actorId: null, clinicId: params.clinicId ?? null, action: "COMMS_HUB_SHADOW_WEB_PUSH", resource: "Appointment", resourceId: params.appointmentId, metadata: diff as never });
+    }
+    return legacy;
+  }
+
+  /** The direct VAPID send (legacy path; in PRIMARY only when nothing could be built for the hub). */
+  private async sendWebPushDirect(
+    params: { tenantId: string; clinicianUserId: string; appointmentId: string; externalRef: string; startsAt: Date; clinicId?: string | null },
+    subs: Array<{ id: string; endpoint: string; p256dh: string; auth: string }>,
+  ): Promise<{ queued: number; skippedReason?: string }> {
 
     const publicKey = process.env.WEB_PUSH_VAPID_PUBLIC?.trim();
     const privateKey = process.env.WEB_PUSH_VAPID_PRIVATE?.trim();
