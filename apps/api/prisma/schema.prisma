@@ -7313,3 +7313,25 @@ model CommsInboundEvent {
   type       String
   receivedAt DateTime @default(now())
 }
+
+/// G-P1-05: the shared @kiorex/engines InboxRunner's records for the Clinic's inbound events (consumer "lab-events"). Written only while
+/// INBOUND_INBOX_RUNNER=true. Key (consumer, eventId); tenantId = the organisation the event belongs to (replay is scoped to it).
+model InboundInboxRecord {
+  id            String   @id @default(cuid())
+  tenantId      String
+  consumer      String
+  eventId       String
+  eventType     String
+  /// PROCESSED | FAILED | DEAD
+  state         String
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+  lastError     String?
+  /// The inbound envelope, kept so an operator replay can re-apply it (cleared when PROCESSED).
+  payload       Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([consumer, eventId])
+  @@index([tenantId, consumer, state])
+}
