@@ -93,7 +93,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.patient_profile_v2": { kind: "service", files: ["patients/patient-profile.service.ts"] },
   "clinic.insurance_v2": { kind: "service", files: ["nurse/wc-insurance-v2.service.ts"] },
   "clinic.invoice_lifecycle": { kind: "service", files: ["invoices/invoice-statement.service.ts"] },
-  "clinic.accountant_export": { kind: "pending", note: "contracts 1.71.0 Clinic modification flag (launch-locked OFF); the capability is built under it next" },
+  "clinic.accountant_export": { kind: "service", files: ["reports/accountant-export.service.ts"] },
   "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
   "clinic.pay_collections": { kind: "controller", files: ["billing/pay/pay-collections.controller.ts"] },

@@ -71,6 +71,7 @@ import { nativeSelectClassName } from "@/lib/form-control-styles";
 import { useOrgBaseCurrency } from "@/lib/use-org-base-currency";
 import { useAuthStore } from "@/stores/auth-store";
 import { useDateRangeStore } from "@/stores/date-range-store";
+import { AccountantExportCard } from "@/features/reports/accountant-export-card";
 
 const ACQUISITION_CHART_COLORS = [
   "var(--kx-chart-1)",
@@ -399,6 +400,9 @@ export function ReportsPage() {
           {t("reports.usingRange")}: {from} → {to}
         </p>
       </div>
+
+      {/* CM10: accountant file, only when clinic.accountant_export is ON */}
+      <AccountantExportCard clinics={clinics} />
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
         <div className="min-w-0 h-full">

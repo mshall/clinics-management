@@ -7107,5 +7107,13 @@
     "payerSaysEligible": "Payer says eligible",
     "payerSaysNot": "Payer says not eligible",
     "recorded": "Payer's answer recorded"
+  },
+  "accountantExport": {
+    "title": "Accountant export",
+    "hint": "One file per branch and month for your accountant: invoices, credit notes, payments and VAT. Your accountant does the filing; Kiorly files nothing for you.",
+    "branch": "Branch",
+    "month": "Month",
+    "xlsx": "Download Excel",
+    "csv": "Download CSV"
   }
 }
