@@ -84,9 +84,28 @@ export class ClinicOnboardingWorkflowService {
     return clinical.includes(u.role) || u.additionalRoles.some((r) => clinical.includes(r));
   }
 
+  /** One engine command. A revision conflict (another API instance wrote first) is retried with a short random backoff; the command is idempotent. */
   private async dispatch(tenantId: string, r: wf.OnboardingRecord, key: string, by: string, command: wf.Command): Promise<wf.OnboardingRecord> {
-    const next = await this.flow(tenantId).dispatch(r.applicationId, { idempotencyKey: key, at: new Date().toISOString(), by, command });
-    return next;
+    const e = { idempotencyKey: key, at: new Date().toISOString(), by, command };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.flow(tenantId).dispatch(r.applicationId, e);
+      } catch (err) {
+        if ((err as { code?: string }).code !== "REVISION_CONFLICT" || attempt >= 6) throw err;
+        await new Promise((res) => setTimeout(res, 10 + Math.floor(Math.random() * 40) * (attempt + 1)));
+      }
+    }
+  }
+
+  /** Changes of one organisation run one after another inside this process (the revision check still guards other instances). */
+  private readonly queues = new Map<string, Promise<unknown>>();
+  private serialised<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.queues.get(tenantId) ?? Promise.resolve();
+    const run = prev.catch(() => undefined).then(fn);
+    const tail = run.catch(() => undefined);
+    this.queues.set(tenantId, tail);
+    void tail.then(() => { if (this.queues.get(tenantId) === tail) this.queues.delete(tenantId); });
+    return run;
   }
 
   /**
@@ -94,6 +113,10 @@ export class ClinicOnboardingWorkflowService {
    * person who reviewed it; a lapse or revocation is CREDENTIAL_LAPSED (the engine restricts only the capabilities that credential backs).
    */
   async onPrincipalCredential(tenantId: string, userId: string, change: CredentialChange, ctx: { actorId: string; eventRef: string }): Promise<void> {
+    return this.serialised(tenantId, () => this.applyPrincipalCredential(tenantId, userId, change, ctx));
+  }
+
+  private async applyPrincipalCredential(tenantId: string, userId: string, change: CredentialChange, ctx: { actorId: string; eventRef: string }): Promise<void> {
     try {
       if (!(await this.enabled(tenantId)) || !(await this.isPrincipal(tenantId, userId))) return;
       let r = await this.ensure(tenantId);

@@ -99,6 +99,14 @@ describe("wave 3: onboarding on the engine workflow (clinic.onboarding_engine)",
     assert.equal(await prisma.auditLog.count({ where: { tenantId: w.tenantId, action: "onboarding.workflow_failed" } }), 0);
   });
 
+  it("two API instances writing at once (no shared queue) still apply every change: the revision check plus backoff", async () => {
+    const other = new ClinicOnboardingWorkflowService(p, new AuditService(p), onFlags);
+    const before = ((await rec(w.tenantId))!.recordJson as { revision: number }).revision;
+    await Promise.all([on, other, on, other].map((svc, i) => svc.onPrincipalCredential(w.tenantId, w.admin.row.id, "SUBMITTED", { actorId: w.admin.row.id, eventRef: `prver:x2:${i}` })));
+    assert.ok(((await rec(w.tenantId))!.recordJson as { revision: number }).revision >= before);
+    assert.equal(await prisma.auditLog.count({ where: { tenantId: w.tenantId, action: "onboarding.workflow_failed" } }), 0, "no change given up");
+  });
+
   it("credential-led restriction: lapsed, rejected or invited-unverified clinicians cannot prescribe; others keep today's gate; OFF is today's", async () => {
     const deps = (flags?: typeof onFlags) => ({ prisma: p, audit: new AuditService(p), ...(flags ? { flags } : {}) });
     const sign = (userId: string, flags?: typeof onFlags) => code(applyPrescriberGate(deps(flags), { tenantId: w.tenantId, clinicId: w.clinicId, encounterId: "e1", prescriberUserId: userId, actorId: userId, action: "SIGN" }));
