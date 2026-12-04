@@ -8,11 +8,13 @@ import { PlatformVerificationsController } from "./platform-verifications.contro
 import { ProfessionController } from "./profession.controller";
 import { ProfessionReverificationScheduler } from "./profession-reverification.scheduler";
 import { ProfessionReverificationService } from "./profession-reverification.service";
+import { LicenceExpiryScheduler } from "./licence-expiry.scheduler";
+import { LicenceExpiryService } from "./licence-expiry.service";
 
 @Module({
   imports: [StorageModule, AuditModule, FeatureFlagsModule],
   controllers: [ClinicianVerificationController, PlatformVerificationsController, ProfessionController],
-  providers: [ClinicianVerificationService, ProfessionReverificationService, ProfessionReverificationScheduler],
+  providers: [ClinicianVerificationService, ProfessionReverificationService, ProfessionReverificationScheduler, LicenceExpiryService, LicenceExpiryScheduler],
   exports: [ClinicianVerificationService, ProfessionReverificationService],
 })
 export class ClinicianVerificationModule {}

@@ -68,6 +68,7 @@ import { EncounterScribePanel } from "@/features/clinical/encounter-scribe-panel
 import { EncounterOrdersPanel } from "@/features/clinical/encounter-orders-panel";
 import { EncounterSignoffTrail } from "@/features/encounters/encounter-signoff-trail";
 import { NoteHistoryPanel } from "@/features/encounters/note-history-panel";
+import { LicenceSignWarning } from "@/features/encounters/licence-sign-warning";
 import { EntitlementGate } from "@/components/entitlement-gate";
 import { DrugSearchAutocomplete, type DrugSearchHit } from "@/features/clinical/drug-search-autocomplete";
 import { PatientChartAlerts } from "@/components/patient-chart-alerts";
@@ -644,6 +645,8 @@ export function EncounterDetailPage() {
             </DialogHeader>
           </div>
           <div className="space-y-4 px-6 py-5">
+            {/* CM08: licence warning before signing (warn only; nothing shows while clinic.credential_expiry_v2 is OFF) */}
+            <LicenceSignWarning open={finalizeDialogOpen} />
             <p id="encounter-finalize-desc" className="text-sm leading-relaxed text-muted-foreground">
               {t(
                 "encounters.confirmFinalizeBody",

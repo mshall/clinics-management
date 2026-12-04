@@ -94,7 +94,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.insurance_v2": { kind: "service", files: ["nurse/wc-insurance-v2.service.ts"] },
   "clinic.invoice_lifecycle": { kind: "service", files: ["invoices/invoice-statement.service.ts"] },
   "clinic.accountant_export": { kind: "service", files: ["reports/accountant-export.service.ts"] },
-  "clinic.credential_expiry_v2": { kind: "pending", note: "contracts 1.73.0 CM08 flag (launch-locked OFF); built under it next" },
+  "clinic.credential_expiry_v2": { kind: "service", files: ["clinician-verification/licence-expiry.service.ts"] },
   "clinic.data_retention_v2": { kind: "pending", note: "contracts 1.73.0 CM09 flag (launch-locked OFF); built under it next" },
   "clinic.onboarding_provider_policy": { kind: "service", files: ["onboarding/onboarding.service.ts", "onboarding/onboarding.controller.ts"] },
   "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },
