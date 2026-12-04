@@ -472,6 +472,56 @@ export class TicketMoveBodyDto {
 }
 
 @Lenient()
+export class EligibilityAnswerDto {
+  @ApiProperty({ enum: ["ELIGIBLE", "NOT_ELIGIBLE", "PARTIAL", "UNKNOWN", "ERROR"] }) @IsString() status!: string;
+  @ApiPropertyOptional({ type: Number }) @IsOptional() @Type(() => Number) @IsInt() coveragePercent?: number;
+  @ApiPropertyOptional({ type: Number }) @IsOptional() @Type(() => Number) @IsInt() copayMinor?: number;
+}
+
+@Lenient()
+export class EligibilityBodyDto {
+  @ApiProperty({ type: String }) @IsString() patientId!: string;
+  @ApiProperty({ type: String }) @IsString() payerCompanyId!: string;
+  @ApiProperty({ enum: ["MANUAL", "MOCK"] }) @IsString() mode!: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(64) memberRef?: string;
+  @ApiPropertyOptional({ type: String, format: "date" }) @IsOptional() @IsString() validUntil?: string;
+  @ApiPropertyOptional({ type: EligibilityAnswerDto }) @IsOptional() @IsObject() manual?: EligibilityAnswerDto;
+}
+
+@Lenient()
+export class InsuranceEstimateBodyDto {
+  @ApiProperty({ type: String }) @IsString() patientId!: string;
+  @ApiProperty({ type: String }) @IsString() payerCompanyId!: string;
+  @ApiProperty({ type: String }) @IsString() catalogItemId!: string;
+  @ApiPropertyOptional({ type: String, format: "date" }) @IsOptional() @IsString() on?: string;
+}
+
+@Lenient()
+export class PreauthItemDto {
+  @ApiProperty({ type: String }) @IsString() catalogItemId!: string;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() quantity!: number;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() amountMinor!: number;
+}
+
+@Lenient()
+export class PreauthBodyDto {
+  @ApiProperty({ type: String }) @IsString() patientId!: string;
+  @ApiProperty({ type: String }) @IsString() payerCompanyId!: string;
+  @ApiProperty({ enum: ["MANUAL", "MOCK"] }) @IsString() mode!: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(64) memberRef?: string;
+  @ApiProperty({ type: [PreauthItemDto] }) @IsArray() items!: PreauthItemDto[];
+  @ApiProperty({ type: String }) @IsString() @MaxLength(80) idempotencyKey!: string;
+}
+
+@Lenient()
+export class PreauthMoveBodyDto {
+  @ApiProperty({ enum: ["SUBMITTED", "IN_REVIEW", "APPROVED", "PARTIALLY_APPROVED", "REJECTED", "EXPIRED", "CANCELLED"] }) @IsString() to!: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(80) payerReference?: string;
+  @ApiPropertyOptional({ type: [Number] }) @IsOptional() @IsArray() approvedMinor?: number[];
+  @ApiPropertyOptional({ type: String, format: "date" }) @IsOptional() @IsString() validUntil?: string;
+}
+
+@Lenient()
 export class SurveyLinkBodyDto {
   @ApiPropertyOptional({ enum: ["ar", "en"] }) @IsOptional() @IsIn(["ar", "en"]) locale?: "ar" | "en";
 }

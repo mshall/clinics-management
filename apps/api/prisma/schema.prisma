@@ -7997,3 +7997,48 @@ model ReferrerLink {
   @@index([tenantId, referralId])
 }
 
+
+/// FC-WC S06 (contracts 1.62.0 clinic.insurance_claims): an eligibility answer for a patient with a payer (MANUAL from staff, or MOCK outside production; REAL refused).
+model InsuranceEligibilityCheck {
+  id               String    @id @default(cuid())
+  tenantId         String
+  patientId        String
+  payerCompanyId   String
+  /// MANUAL | MOCK
+  mode             String
+  /// ELIGIBLE | NOT_ELIGIBLE | PARTIAL | UNKNOWN | ERROR
+  status           String
+  coveragePercent  Int?
+  copayMinor       Int?
+  currency         String
+  validUntil       DateTime? @db.Date
+  recordJson       Json
+  checkedById      String
+  checkedAt        DateTime  @default(now())
+
+  @@index([tenantId, patientId, checkedAt])
+}
+
+/// FC-WC S06: pre-authorisation workflow on the engines insurance core (DRAFT -> SUBMITTED -> IN_REVIEW -> APPROVED / PARTIALLY_APPROVED / REJECTED ...).
+/// New table; the older PayerPreAuthorization rows are not touched.
+model InsurancePreauthorisation {
+  id               String    @id @default(cuid())
+  tenantId         String
+  patientId        String
+  payerCompanyId   String
+  mode             String
+  status           String
+  payerReference   String?
+  validUntil       DateTime? @db.Date
+  currency         String
+  totalMinor       Int
+  approvedMinor    Int?
+  recordJson       Json
+  idempotencyKey   String
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, patientId, status])
+}

@@ -29,6 +29,7 @@ import {
   MessageSquareHeart,
   BadgeCheck,
   FileLock2,
+  ShieldCheck,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Children, useMemo, type ReactNode } from "react";
@@ -147,6 +148,9 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
         { to: "/quality/data-requests", on: flagOnStrict("clinic.data_requests"), icon: FileLock2, label: t("dataRequests.nav"), testId: "nav-quality-data-requests" },
       ].filter((l) => l.on)
     : [];
+  // S06: the front desk and finance also work with insurance checks
+  const insuranceStaff = qualityManager || role === "receptionist" || role === "finance_officer";
+  if (orgCtx.data?.edition === "CLINIC" && insuranceStaff && flagOnStrict("clinic.insurance_claims")) qualityLinks.push({ to: "/quality/insurance", on: true, icon: ShieldCheck, label: t("insurance.nav"), testId: "nav-quality-insurance" });
   // COM-1: the stand-alone /kiorex-commissions entry is shown only to users the API says may see the figures (same query key as the panel, so it is fetched once)
   const commissionAccess = useQuery({
     queryKey: ["billing", "kiorex-com", "access"],

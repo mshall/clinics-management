@@ -189,6 +189,7 @@ export const GroupClassesPage = lazyNamed(() => import("@/features/physio/physio
 export const QualityPage = lazyNamed(() => import("@/features/quality/quality-pages"), "QualityPage");
 export const CredentialAlertsPage = lazyNamed(() => import("@/features/quality/quality-pages"), "CredentialAlertsPage");
 export const DataRequestsPage = lazyNamed(() => import("@/features/quality/quality-pages"), "DataRequestsPage");
+export const InsurancePage = lazyNamed(() => import("@/features/quality/quality-pages"), "InsurancePage");
 export const DischargeLetterPage = lazyNamed(() => import("@/features/physio/physio-pages"), "DischargeLetterPage");
 export const PublicOutcomePage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicOutcomePage");
 export const PublicHepPage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicHepPage");
