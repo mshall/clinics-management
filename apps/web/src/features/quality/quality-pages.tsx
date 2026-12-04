@@ -62,10 +62,40 @@ export function QualityPage() {
               ))}
             </CardContent>
           </Card>
+          <InviteCard />
           <p className="text-xs text-muted-foreground">{t("quality.kiorexNote")}</p>
         </>
       ) : null}
     </PageShell>
+  );
+}
+
+type Invitable = { appointmentId: string; startsAt: string; patientFirstName: string | null; patientFirstNameAr: string | null; clinician: string | null; invitedAt: string | null };
+
+/** S08: finished visits of the last week; the invitation goes through the Kiorex hub with the review link (once per visit). */
+function InviteCard() {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language.startsWith("ar");
+  const qc = useQueryClient();
+  const errText = useErrorText();
+  const q = useQuery({ queryKey: ["clinic-wc", "invitable"], queryFn: () => apiGet<{ items: Invitable[] }>(`${BASE}/feedback/invitable`) });
+  const invite = useMutation({
+    mutationFn: (id: string) => apiPost(`${BASE}/visits/${id}/feedback-invite`, { locale: ar ? "ar" : "en" }),
+    onSuccess: () => { toast.success(t("quality.invited")); void qc.invalidateQueries({ queryKey: ["clinic-wc", "invitable"] }); },
+    onError: (e) => toast.error(errText(e)),
+  });
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">{t("quality.invite")}</CardTitle></CardHeader>
+      <CardContent className="space-y-2">
+        {q.isLoading ? <LoadingBlock /> : q.isError ? <ErrorBlock error={q.error} onRetry={() => void q.refetch()} /> : (q.data?.items.length ?? 0) === 0 ? <EmptyBlock message={t("quality.nothingToInvite")} /> : q.data!.items.map((v) => (
+          <div key={v.appointmentId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm" data-testid="quality-invitable">
+            <span>{(ar ? v.patientFirstNameAr || v.patientFirstName : v.patientFirstName) ?? "—"} · {fmtDateTime(v.startsAt)}{v.clinician ? ` · ${v.clinician}` : ""}</span>
+            {v.invitedAt ? <StatusPill tone="muted">{t("quality.alreadyInvited")}</StatusPill> : <Button type="button" variant="outline" className="min-h-11" disabled={invite.isPending} onClick={() => invite.mutate(v.appointmentId)}>{t("quality.sendInvite")}</Button>}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 

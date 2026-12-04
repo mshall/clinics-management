@@ -1,7 +1,7 @@
 # Wave 2: world-class Nurse and Physiotherapy rows (Kiorly Clinic)
 
 Source of truth: `kiorex-v2/_docs/verticals/WORLD_CLASS_GAP_AUDIT_2026-12-04.md` and `gap-table.json` (status key `wc-clinic-nurse-physio`).
-Pins: `@kiorex/contracts` 1.63.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
+Pins: `@kiorex/contracts` 1.68.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
 
 ## Scope rule: general clinics see no change
 
@@ -22,7 +22,11 @@ Pins: `@kiorex/contracts` 1.63.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
   reference; a change to an approved form is a new version; the patient signs against the digest of what they saw; changed answers are listed; clinic
   tablet or one-use home link `/form/:token`, 7 days). Same rules as the Dental consent forms, in Clinic until the shared KVF forms engine exists.
   No existing screen or route changed;
-  the survey link is signed (`POST /clinic/wc/visits/{id}/survey-link`) but not added to the existing review invitation (an existing-feature change).
+  S08 survey wiring (Nurse, physio and general clinics, the Dental binding as model): one opaque survey per finished visit (`VisitSurvey`, `sv-...`; the
+  sv1 link carries no patient or visit id); `POST /clinic/wc/visits/{id}/feedback-invite` queues REVIEW_INVITATION with the link through the hub (PRIMARY
+  only, once per visit; Kiorex marketplace bookings are invited by Kiorex through the existing REVIEW_INVITATION_ELIGIBLE path, never twice); the
+  answer arrives on `POST /vertical/v1/surveys/{surveyRef}/responses`. The existing review invitation is unchanged.
+* `clinic.vertical_events` (contracts 1.64.0) registered, launch-locked OFF under VE-WC.
   Unchanged: dictation, live payments, controlled drugs, eRx validity, `clinic.session_plans` (GKN1).
 * Proof: `apps/api/src/feature-flags/wc-org-scope.node.test.ts` (36 org-scoped flags since 1.62.0, parity with the pinned contracts and its `evaluateFlag`, red under the old
   plan-entitlement rule), the integration tests below, and `apps/web/e2e/wc2-world-class-rows.spec.ts` (the demo copy of Dr Ahmed's practice: no physio nav,
