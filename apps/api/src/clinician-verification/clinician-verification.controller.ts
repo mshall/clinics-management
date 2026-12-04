@@ -11,13 +11,15 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
-import { ApiBearerAuth, ApiConsumes, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { requireTenantId } from "../auth/require-tenant";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { ClinicianVerificationService } from "./clinician-verification.service";
 import { SubmitClinicianVerificationDto } from "./dto/submit-clinician-verification.dto";
 import type { VerificationDocumentKind } from "./verification-documents";
+import { LicenceExpiryService } from "./licence-expiry.service";
 
 const UPLOAD_LIMIT = 15 * 1024 * 1024;
 
@@ -26,7 +28,13 @@ const UPLOAD_LIMIT = 15 * 1024 * 1024;
 @UseGuards(JwtAuthGuard)
 @Controller("clinicians/me/verification")
 export class ClinicianVerificationController {
-  constructor(private readonly service: ClinicianVerificationService) {}
+  constructor(private readonly service: ClinicianVerificationService, private readonly licences: LicenceExpiryService) {}
+
+  @Get("licence-warnings")
+  @ApiOperation({ summary: "CM08: the signer's licences that are expired or expire within 7 days (warn only; empty when clinic.credential_expiry_v2 is OFF)" })
+  licenceWarnings(@CurrentUser() user: JwtUser) {
+    return this.licences.signingWarnings(requireTenantId(user), user.userId);
+  }
 
   @Get()
   getMine(@CurrentUser() user: JwtUser) {

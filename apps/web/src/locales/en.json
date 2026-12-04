@@ -7115,5 +7115,11 @@
     "month": "Month",
     "xlsx": "Download Excel",
     "csv": "Download CSV"
+  },
+  "licenceWarning": {
+    "expired": "Your licence {{code}} (…{{last4}}) expired on {{date}}.",
+    "soon_one": "Your licence {{code}} (…{{last4}}) expires on {{date}}, in {{count}} day.",
+    "soon_other": "Your licence {{code}} (…{{last4}}) expires on {{date}}, in {{count}} days.",
+    "note": "You can still sign. Renew the licence and update your profile."
   }
 }

@@ -7156,5 +7156,11 @@
     "month": "الشهر",
     "xlsx": "تنزيل Excel",
     "csv": "تنزيل CSV"
+  },
+  "licenceWarning": {
+    "expired": "انتهى ترخيصك {{code}} (…{{last4}}) في {{date}}.",
+    "soon_one": "ينتهي ترخيصك {{code}} (…{{last4}}) في {{date}}، بعد يوم واحد.",
+    "soon_other": "ينتهي ترخيصك {{code}} (…{{last4}}) في {{date}}، بعد {{count}} يوم.",
+    "note": "يمكنك التوقيع. جدّد الترخيص وحدّث ملفك."
   }
 }
