@@ -29870,6 +29870,35 @@
         ]
       }
     },
+    "/nurse/route-plan": {
+      "get": {
+        "operationId": "NurseWcController_routePlan",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S25: suggested order of the day's home visits per nurse (engines route planner, estimated travel; nothing is changed)",
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",

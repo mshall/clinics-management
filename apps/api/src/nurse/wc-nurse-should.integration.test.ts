@@ -169,5 +169,23 @@ describe("wave 2 SHOULD Nurse rows: N03 verification, N07 shift offers, N08 chec
     assert.match(csv, /Nurse 1,.*,8,7\.5/);
     assert.doesNotMatch(csv, /Test|Patient|nasr-city|Example St/, "no patient names or addresses");
   });
+
+  it("S25: the dispatcher gets a suggested order of the day's visits per nurse (estimated travel; nothing changed); visits without a location are listed", async () => {
+    const day = new Date(Date.now() + 5 * 86_400_000);
+    day.setUTCHours(7, 0, 0, 0);
+    const at = (h: number) => new Date(day.getTime() + h * 3_600_000);
+    const { visit: v1 } = await seedVisit(prisma, w, { start: at(1), address: { district: "nasr-city", line1: "A", lat: 30.06, lng: 31.33 } as never });
+    const { visit: v2 } = await seedVisit(prisma, w, { start: at(3), address: { district: "nasr-city", line1: "B", lat: 30.07, lng: 31.35 } as never });
+    const { visit: v3 } = await seedVisit(prisma, w, { start: at(5), address: { district: "maadi", line1: "C" } });
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(day);
+    assert.equal(await code(svc.routePlan(w.tenantId, nurses[0]!, date)), "DISPATCHER_REQUIRED");
+    assert.equal(await code(svc.routePlan(g.tenantId, g.admin.jwt, date)), "FEATURE_DISABLED");
+    const plan = await svc.routePlan(w.tenantId, w.admin.jwt, date);
+    assert.equal(plan.basis, "ESTIMATED");
+    const r = plan.routes.find((x) => x.nurseId === w.clinician.row.id)!;
+    assert.deepEqual(r.visits.map((x) => x.visitId), [v1.id, v2.id]);
+    assert.ok(plan.unassigned.some((u) => u.stopRef === v3.id && u.reason === "NO_LOCATION"));
+    assert.equal((await prisma.homeVisit.findUniqueOrThrow({ where: { id: v1.id } })).plannedStartsAt.getTime(), at(1).getTime(), "nothing is moved");
+  });
 });
 

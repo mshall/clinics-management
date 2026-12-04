@@ -307,5 +307,12 @@ export class NurseWcController {
     res.setHeader("Cache-Control", "private, no-store");
     return new StreamableFile(p.stream);
   }
+
+  // ---- S25 route planning (nurse.route_planning; read-only suggestion) ----
+  @Get("route-plan")
+  @ApiOperation({ summary: "S25: suggested order of the day's home visits per nurse (engines route planner, estimated travel; nothing is changed)" })
+  routePlan(@CurrentUser() u: JwtUser, @Query("date") date: string) {
+    return this.should.routePlan(requireTenantId(u), u, date);
+  }
 }
 
