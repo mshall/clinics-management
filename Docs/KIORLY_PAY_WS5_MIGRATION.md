@@ -43,6 +43,22 @@ Source: Kiorly Pay mandate sections 7, 18, 21, 32 and 41; `@kiorex/pay-contract`
 * The internal `refundPaymentInternal` path (dev inbox) also goes through a refund row and the cap for `kiorly_pay` payments.
 * Additive migration `20270405090000_ws5_kiorly_payment_refund` (table `KiorlyPaymentRefund`, amount > 0 check).
 
+
+## 2b. Re-enrolment readiness (cards saved in the Clinic before the migration)
+
+Provider tokens cannot move between provider accounts, so an organisation whose card was saved in the Clinic (legacy `paymob` token) renews through the legacy path until it saves a card through Kiorly Pay with MIT consent. `GET /admin/platform/kiorly-payments/re-enrolment?cursor=&limit=` (platform super admin or platform finance; read only; paged by organisation id, at most 200 per page) lists each organisation that holds such a card:
+
+| Status | Meaning |
+|---|---|
+| READY | Kiorly Pay holds an ACTIVE saved method with MIT consent for the organisation (`listSavedMethods` with `payerOrgRef`): renewals go through Kiorly Pay while `KIORLY_PAY_TOKEN_CHARGE` is on |
+| NEEDS_REENROLMENT | none, or only methods that are not ACTIVE or have no MIT consent |
+| FLAG_OFF | `clinic.kiorly_pay_gateway` is off for the organisation: legacy by design; Kiorly Pay is not asked |
+| UNKNOWN | Kiorly Pay could not be asked (note gives status and code) |
+
+Only provider, brand, last four digits and expiry of the legacy card are shown; the legacy token never leaves the Clinic. `tokenChargeEnabled` shows whether renewals may use Kiorly Pay saved methods at all. Evidence: `ws5-kiorly-pay-reenrolment.integration.test.ts` (FIXTURE_TESTED, offline product API).
+
+Payer enrolment (the organisation saving a card through Kiorly Pay): BLOCKED on WS2, no production enrolment route yet (see section 8).
+
 ## 3. Never twice
 
 * Every payment is executed only by the provider written on its own row. A flag flip affects only NEW attempts; an existing Paymob/Fawry payment still completes through its own provider route, and an existing `kiorly_pay` payment still completes through Kiorly Pay after the flag is turned off (the gateway is always registered).
@@ -69,7 +85,7 @@ Amount, currency, organisation id, branch id, subject id (the invoice or link id
 2. Set `KIORLY_PAY_SAAS_ORG_ID` (the Kiorly SaaS merchant's org at Kiorly Pay; no default in real mode), `KIORLY_PAY_TOKEN_CHARGE` only after a provider token charge is SANDBOX_VERIFIED, `KIORLY_PAY_API_URL`, `KIORLY_PAY_PRODUCT_KEY` (the issued key id, e.g. `ff_kiorly-clinic_<env>`, not the product name), `KIORLY_PAY_PRODUCT_SECRET`, `KIORLY_PAY_CALLBACK_SECRET` (secret manager) and PSP mode real. All three of URL, key and secret are required for real mode; otherwise the gateway stays on the offline mock. A Kiorly Pay-only deployment needs no legacy `PSP_*` settings: with PSP mode real, the startup check requires the five `KIORLY_PAY_*` connection settings (URL, key, secret, callback secret, SaaS org), and the legacy HTTP PSP only when any `PSP_*` is set or Kiorly Pay is not configured. Without the legacy PSP, `paymob`/`fawry` answer "not available" and renewals without a Kiorly Pay saved method are not auto-charged. Platform side: `KX_PAY_ORCHESTRATION=true`, a control-plane version with a merchant per organisation (`tenantRef` = Clinic organisation id, product `kiorly-clinic`), provider account links, the country profile and `productCallbacks` (https URL + `secret:`/`env:` reference). NEEDS_HUMAN.
 3. Turn `clinic.kiorly_pay_gateway` on for ONE test organisation. Pay a SaaS invoice and a pay link end to end. Check that only the callback confirmed them.
 4. Widen per organisation. The flag is launch-locked; follow the flag gate.
-5. Remove the legacy Paymob/Fawry SaaS path only after no `paymob`/`fawry` payment has been PENDING for 30 days, and after every organisation that renews by card has a Kiorly Pay saved method (re-enrolment). Not part of this change.
+5. Remove the legacy Paymob/Fawry SaaS path only after no `paymob`/`fawry` payment has been PENDING for 30 days, and after every organisation that renews by card has a Kiorly Pay saved method (re-enrolment). The gate is measured by `GET /admin/platform/kiorly-payments/re-enrolment` (section 2b): every listed organisation READY, none NEEDS_REENROLMENT or UNKNOWN. Not part of this change.
 
 ## 7. Rollback
 
@@ -79,7 +95,7 @@ Turn the flag off. New attempts go back to the legacy providers. In-flight `kior
 
 * Saved methods use the 1.3.0 client (`listSavedMethods(orgId, {payerOrgRef})`, `chargeSavedMethod`); the interim hand-signed calls are gone.
 * Fawry-style `cash_reference` (and `bank_transfer`) checkouts: the reference and bilingual instructions from Kiorly Pay's action are returned as `referenceCode` / `instructionsEn` / `instructionsAr`, which the SaaS billing dialog already shows (4 Dec). Card checkout is the joint-tested path; the cash reference is FIXTURE_TESTED.
-* Organisations whose card was saved in the Clinic before the migration keep renewing through the legacy path until they save a card through Kiorly Pay (re-enrolment flow not built here).
+* Organisations whose card was saved in the Clinic before the migration keep renewing through the legacy path until they save a card through Kiorly Pay. The readiness report is built (section 2b); the payer's enrolment step is BLOCKED on Kiorly Pay: the product API has no production route to save a card with MIT consent (the platform records tokens only through its DEV route). An additive contract proposal (`POST /saved-methods/enrolments` + signed `SavedMethodStatusChanged` callback) was sent to the WS2 owner on 4 Dec 2026. WS2 agreed (separate route, not a createIntent flag) with: merchantRef.orgId = the charging merchant (Kiorly SaaS), customer.orgRef = the payer, merchant chosen by the createIntent rules (422 MERCHANT_AMBIGUOUS lists choices); organisations first, patients later; the platform stores the consent record and issues consentRef (mitAllowed only for scope CIT_AND_MIT); statuses REQUIRES_ACTION | PROCESSING | SAVED | FAILED | EXPIRED; a new adapter capability `tokenisation` (Synthetic first; Paymob, Kashier, Stripe UNVERIFIED and off, 422 CAPABILITY_UNAVAILABLE until a sandbox proves them); signed `SavedMethodStatusChanged` with consentRef and merchantId; platform flag `kx_pay.saved_method_enrolment` default OFF. NOT BUILT: platform side needs coordinator scheduling, pay-contract 1.4.0 client belongs to WS1. The Clinic wires the payer flow once that client ships.
 * Model A: a tenant with more than one STANDALONE merchant at Kiorly Pay needs `merchantId` on the intent (422 MERCHANT_AMBIGUOUS); the Clinic sends none today (one merchant per organisation).
 * Fixed by WS2 after the first joint run: `GET /saved-methods` is now scoped by merchant and payer (`payerOrgRef`), 518c0ed3.
 * Refunds of model A pay links: a SUCCEEDED refund callback lands in the finance review queue (`REFUND_NEEDS_HUMAN`). The Clinic does not start model A refunds through Kiorly Pay yet.

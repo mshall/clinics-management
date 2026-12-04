@@ -19724,6 +19724,43 @@
         ]
       }
     },
+    "/admin/platform/kiorly-payments/re-enrolment": {
+      "get": {
+        "operationId": "KiorlyPayRefundsController_reEnrolmentReport",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "WS5: which organisations with a card saved in the Clinic before the migration already have a Kiorly Pay saved method with MIT consent (read only; platform admin or platform finance)",
+        "tags": [
+          "admin-platform"
+        ]
+      }
+    },
     "/admin/platform/kiorly-payments/{paymentId}/refunds": {
       "get": {
         "operationId": "KiorlyPayRefundsController_list",
