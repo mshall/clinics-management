@@ -504,6 +504,17 @@
       "nurse_prices": "Every service needs a price above zero.",
       "nurse_availability": "The days and hours you take visits.",
       "nurse_safety_contact": "A phone number we alert if a visit raises a safety concern."
+    },
+    "policy": {
+      "title": "Credential requirements",
+      "hint": "Egypt policy pack for your organisation type. Manual verification stays required — automated checks never approve a licence.",
+      "risk": "Risk {{tier}}",
+      "manualReview": "Manual review required",
+      "documents": "Documents",
+      "credentials": "Credentials",
+      "docIntelRun": "Check sample document",
+      "docIntelHint": "Fixture OCR quality only — never verifies your licence.",
+      "govHuman": "EMS / government registry APIs stay off until founder confirmation — licences are verified by a person."
     }
   },
   "kiorex": {

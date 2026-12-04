@@ -1,0 +1,116 @@
+{
+  "initiative": "Provider Onboarding, Credentialing & Activation Engine",
+  "updatedAt": "2026-12-04",
+  "phase": "0",
+  "enginesVersion": "0.13.4",
+  "tasks": [
+    {
+      "task": "Discovery + gap analysis",
+      "repository": "kiorex-workspace",
+      "component": "_docs/onboarding/PROVIDER_ONBOARDING_GAP_ANALYSIS_2026-12-04.md",
+      "priority": "P0",
+      "dependencies": [],
+      "implementationStatus": "BUILT",
+      "testStatus": "NOT_APPLICABLE",
+      "remainingRisks": [],
+      "evidence": "Gap matrix reuses E09; no duplicate engine",
+      "blockers": []
+    },
+    {
+      "task": "Shared pure provider-onboarding engine (EG policy, risk, gates, doc fixture, gov gate, Mode D, Passport scaffold)",
+      "repository": "kiorex-engines / platform/engines",
+      "component": "provider-onboarding.ts",
+      "priority": "P0",
+      "dependencies": [],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": [],
+      "evidence": "platform/test/provider-onboarding.test.ts (10); vendored 0.13.4 across Clinic/platform/Pharmacy/Lab/Rad/Dental",
+      "blockers": []
+    },
+    {
+      "task": "Extend partner ConnKind to RADIOLOGY + DENTAL",
+      "repository": "kiorex-platform",
+      "component": "partner-onboarding/steps.ts",
+      "priority": "P0",
+      "dependencies": ["radiology.partner_api", "dental.marketplace flags"],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": [],
+      "evidence": "EnrolmentCodesPanel KINDS includes RADIOLOGY/DENTAL; steps.unit + partner-intake.int",
+      "blockers": []
+    },
+    {
+      "task": "Wire Clinic/Dental/Pharmacy/Lab/Radiology self-serve wizard to shared engine",
+      "repository": "multi",
+      "component": "product adapters",
+      "priority": "P0",
+      "dependencies": ["engines pack"],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": ["Joint Playwright Mode A/B/C against full private stack still UNVERIFIED"],
+      "evidence": "Connect GET providerPolicy + Clinic ON-04; platform document-intelligence + Mode D; unit suites",
+      "blockers": []
+    },
+    {
+      "task": "Real EMS/EDA/MOH / Commercial Registry adapters",
+      "repository": "platform/engines provider-kyc",
+      "component": "kyc_licence vendors + governmentRegistryStatus",
+      "priority": "P0",
+      "dependencies": ["Founder vendor + legal", "KX_GOV_REGISTRY_LIVE"],
+      "implementationStatus": "BLOCKED",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": ["Mock must never approve production"],
+      "evidence": "engines governmentRegistryStatus; platform licenceAdvice humanVerificationRequired; live only with KX_GOV_REGISTRY_LIVE=true",
+      "blockers": ["HUMAN_CONFIRMATION_GOV_REGISTRY", "EXTERNAL_REGISTRY_ACCESS"]
+    },
+    {
+      "task": "WhatsApp provider onboarding via MessagingHub",
+      "repository": "kiorex-platform",
+      "component": "comms",
+      "priority": "P1",
+      "dependencies": ["ADR-101", "templates"],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": ["Live Meta-approved templates UNVERIFIED; hub MOCK by default"],
+      "evidence": "guided-onboarding.ts + partner notify EMAIL/WHATSAPP",
+      "blockers": []
+    },
+    {
+      "task": "Mode D enterprise / multi-vertical policy advice",
+      "repository": "kiorex-platform + engines",
+      "component": "enterpriseApplicationDraft + enterprisePolicyAdvice + ops Mode D panel",
+      "priority": "P1",
+      "dependencies": ["engines pack"],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": ["Bulk enterprise provisioning APIs still product-specific"],
+      "evidence": "POST /admin/onboarding/partners/enterprise-policy; ops ModeDEnterprisePanel",
+      "blockers": []
+    },
+    {
+      "task": "Radiology Passport handshake (simulated path)",
+      "repository": "kiorex-platform",
+      "component": "radiology-handshake.ts",
+      "priority": "P1",
+      "dependencies": ["G-XP-01 for live"],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": ["Live client-credentials ping needs G-XP-01"],
+      "evidence": "KX_RADIOLOGY_HANDSHAKE=simulated → RADIOLOGY_PASSPORT_SIMULATED",
+      "blockers": ["G_XP_01_LIVE"]
+    },
+    {
+      "task": "Provider Passport reusable credentials",
+      "repository": "kiorex-engines + platform Mode D",
+      "component": "providerPassportShareEligibility",
+      "priority": "P2",
+      "dependencies": ["Counsel", "consent"],
+      "implementationStatus": "BUILT",
+      "testStatus": "FIXTURE_TESTED",
+      "remainingRisks": ["Cross-org disclosure awaits counsel — allowed always false"],
+      "evidence": "engines providerPassportShareEligibility returns AWAITING_COUNSEL; surfaced on Mode D advice",
+      "blockers": ["COUNSEL"]
+    }
+  ]
+}

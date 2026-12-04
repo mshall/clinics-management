@@ -62,6 +62,20 @@ export type OnboardingProgressDto = {
   nextHref: string | null;
   dismissedAt: string | null;
   entityCount: number;
+  /** E09 / ADR-109 policy advice from the shared provider-onboarding engine (informative; CR-01 stays authoritative). */
+  providerPolicy?: {
+    policyVersion: string;
+    countryCode: string;
+    vertical: string;
+    operatingMode: string;
+    organizationType: string;
+    documents: Array<{ key: string; kind: string; required: boolean }>;
+    credentials: Array<{ key: string; kind: string; required: boolean; registry?: string }>;
+    activationGates: Record<string, boolean>;
+    risk: { tier: string; reasons: string[]; forceManualReview: boolean };
+    straightThroughEligible: boolean;
+    productionVerificationRequired: true;
+  };
 };
 
 export function fetchOnboardingProgress() {
@@ -75,4 +89,20 @@ export function skipOnboardingStep(key: OnboardingStepKey, entityId?: string) {
 
 export function dismissOnboarding() {
   return apiPost<OnboardingProgressDto>("/api/v1/onboarding/dismiss", {});
+}
+
+/** E09 document-intelligence fixture — advisory only; never verifies a clinician credential. */
+export function analyseOnboardingDocument(body: {
+  documentRef: string;
+  mimeType: string;
+  byteLength: number;
+  label?: string;
+}) {
+  return apiPost<{
+    recommendation: string;
+    quality: string;
+    classification: string;
+    decisionRequired: true;
+    advisory: true;
+  }>("/api/v1/onboarding/document-intelligence", body);
 }
