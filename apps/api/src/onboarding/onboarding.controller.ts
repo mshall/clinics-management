@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Optional, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { IsInt, IsOptional, IsString, MaxLength, Min } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -7,7 +7,8 @@ import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { PatchOnboardingStepDto } from "./dto/patch-onboarding-step.dto";
 import { analyseClinicDocument } from "./document-intelligence";
-import { OnboardingService, viewerFromUser } from "./onboarding.service";
+import { FeatureDisabledException, FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
+import { ONBOARDING_PROVIDER_POLICY_FLAG, OnboardingService, viewerFromUser } from "./onboarding.service";
 import { SampleDataService } from "./sample-data.service";
 
 class DocumentIntelligenceBody {
@@ -25,6 +26,7 @@ export class OnboardingController {
   constructor(
     private readonly onboarding: OnboardingService,
     private readonly sampleData: SampleDataService,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {}
 
   @Get("sample-data")
@@ -69,8 +71,11 @@ export class OnboardingController {
   @ApiOperation({
     summary: "E09 document-intelligence fixture (advisory only). Never verifies a clinician credential.",
   })
-  documentIntelligence(@CurrentUser() user: JwtUser, @Body() body: DocumentIntelligenceBody) {
-    requireTenantId(user);
+  async documentIntelligence(@CurrentUser() user: JwtUser, @Body() body: DocumentIntelligenceBody) {
+    const tenantId = requireTenantId(user);
+    // OB-22: 403 FEATURE_DISABLED unless clinic.onboarding_provider_policy is ON (no flag service: refused too)
+    if (!this.flags) throw new FeatureDisabledException(ONBOARDING_PROVIDER_POLICY_FLAG, "global");
+    await requireFeature(this.flags, tenantId, ONBOARDING_PROVIDER_POLICY_FLAG);
     return analyseClinicDocument(body);
   }
 }
