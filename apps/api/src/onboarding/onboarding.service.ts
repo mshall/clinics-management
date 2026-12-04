@@ -4,7 +4,7 @@ import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { entitlementTruthy } from "../entitlements/entitlement-value";
 import { EntitlementsService } from "../entitlements/entitlements.service";
-import { FeatureFlagsService } from "../feature-flags/feature-flags-public";
+import { activePacksFor, FeatureFlagsService } from "../feature-flags/feature-flags-public";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   ONBOARDING_STEP_KEYS,
@@ -156,9 +156,11 @@ export class OnboardingService {
     const edition = snap?.edition ?? "CLINIC";
     // OB-22: without the flag (or without a flag service) the response is exactly the pre-E09 checklist
     const policyOn = this.flags ? await this.flags.isEnabled(tenantId, ONBOARDING_PROVIDER_POLICY_FLAG) : false;
-    const providerPolicy = policyOn ? clinicProviderPolicy({
+    const providerPolicy = policyOn ? await this.policyAdvice(tenantId, {
       edition,
-      marketCode: snap?.marketCode ?? "EG",
+      nurseKind: snap?.nurseKind ?? null,
+      hasStaff: Boolean(snap?.staffInvited),
+      marketCode: snap?.marketCode ?? null,
       kiorexConnectStatus: snap?.kiorexConnectStatus ?? null,
       clinicCount: snap?.clinics.length ?? 0,
       doctorVerified: Boolean(snap?.doctorVerified),
@@ -179,6 +181,17 @@ export class OnboardingService {
       entityCount: snap?.clinics.length ?? 0,
       ...(providerPolicy ? { providerPolicy } : {}),
     };
+  }
+
+  /** OB-23: the engine advice; an unknown market fails closed (no advice shown, logged). */
+  private async policyAdvice(tenantId: string, i: Omit<Parameters<typeof clinicProviderPolicy>[0], "physioPack">): Promise<ClinicProviderPolicyDto | undefined> {
+    try {
+      const packs = await activePacksFor(this.prisma, tenantId);
+      return clinicProviderPolicy({ ...i, physioPack: packs.includes("pack_physio") });
+    } catch (e) {
+      if ((e as { code?: string }).code === "UNKNOWN_MARKET") return undefined;
+      throw e;
+    }
   }
 
   async patchStep(

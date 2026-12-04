@@ -1,8 +1,11 @@
 /**
- * E09 composition for Clinic / Nurse ON-04: policy pack requirements + activation
- * gate *advice* from `@kiorex/engines` providerOnboarding. CR-01 activation in
- * OnboardingService stays authoritative for SaaS go-live; this never auto-approves
- * credentials or marketplace listing (ADR-109).
+ * E09 / OB-23: Clinic and Nurse ON-04 provider-policy advice through the ONE engine helper (`providerOnboarding.adviceFor`, engines 0.14.0); the local
+ * copy of the vertical → pack → seed → risk → gates mapping is gone. CR-01 activation in OnboardingService stays authoritative for SaaS go-live; the
+ * advice never approves a credential or a marketplace listing (ADR-109). Shown only while clinic.onboarding_provider_policy is ON (OB-22).
+ *  - organisation type from what the organisation is: a solo doctor or a solo nurse is an INDEPENDENT_PROFESSIONAL (no commercial registration asked),
+ *    one branch with staff is SINGLE_BRANCH, more branches MULTI_BRANCH;
+ *  - the physiotherapy pack maps to the PHYSIO vertical, the Nurse edition to NURSE;
+ *  - the organisation's market is honoured; an unknown market fails closed (PolicyPackError UNKNOWN_MARKET, the caller shows no advice).
  */
 import { providerOnboarding } from "@kiorex/engines";
 
@@ -10,84 +13,83 @@ export type ClinicProviderPolicyDto = {
   policyVersion: string;
   countryCode: string;
   vertical: providerOnboarding.VerticalKind;
+  verticals: providerOnboarding.VerticalKind[];
   operatingMode: providerOnboarding.OperatingMode;
   organizationType: providerOnboarding.OrganizationType;
   documents: Array<{ key: string; kind: string; required: boolean }>;
   credentials: Array<{ key: string; kind: string; required: boolean; registry?: string }>;
   activationGates: providerOnboarding.ActivationGates;
+  gateReasons: providerOnboarding.ProviderPolicyAdvice["gateReasons"];
+  unmetMandatory: string[];
   risk: { tier: providerOnboarding.RiskTier; reasons: string[]; forceManualReview: boolean };
-  /** Always false while verificationMode is FIXTURE/SIMULATED. */
+  /** Always false while verification is FIXTURE/SIMULATED. */
   straightThroughEligible: boolean;
-  /** Reminder for clients: AI/OCR never settles mandatory credentials. */
+  regulatoryReview: providerOnboarding.ProviderPolicyAdvice["regulatoryReview"];
   productionVerificationRequired: true;
-  /** Live EMS/EDA/MOH APIs await founder confirmation — human verification remains mandatory. */
-  governmentRegistryIntegration: "AWAITING_HUMAN_CONFIRMATION";
+  governmentRegistryIntegration: providerOnboarding.GovernmentRegistryIntegrationStatus;
 };
 
-export function clinicProviderPolicy(input: {
+export type ClinicPolicyInput = {
   edition: "CLINIC" | "NURSE";
+  nurseKind?: "SOLO" | "AGENCY" | null;
   marketCode?: string | null;
   /** STANDALONE SaaS vs marketplace connect intent from kiorexConnect.status. */
   kiorexConnectStatus?: string | null;
   clinicCount: number;
+  /** Staff besides the owner (members or open invites). */
+  hasStaff?: boolean;
+  physioPack?: boolean;
   doctorVerified: boolean;
   agreementsSigned?: boolean;
   subscriptionReady?: boolean;
-}): ClinicProviderPolicyDto {
-  const pack = providerOnboarding.EGYPT_POLICY_PACK_V1;
-  const vertical: providerOnboarding.VerticalKind = input.edition === "NURSE" ? "NURSE" : "CLINIC";
-  const organizationType: providerOnboarding.OrganizationType =
-    input.clinicCount > 1 ? "MULTI_BRANCH" : "SINGLE_BRANCH";
+};
+
+export function clinicVerticals(i: Pick<ClinicPolicyInput, "edition" | "physioPack">): providerOnboarding.VerticalKind[] {
+  if (i.edition === "NURSE") return ["NURSE"];
+  return i.physioPack ? ["CLINIC", "PHYSIO"] : ["CLINIC"];
+}
+
+export function clinicOrganizationType(i: Pick<ClinicPolicyInput, "edition" | "nurseKind" | "clinicCount" | "hasStaff">): providerOnboarding.OrganizationType {
+  if (i.clinicCount > 1) return "MULTI_BRANCH";
+  if (i.edition === "NURSE") return i.nurseKind === "AGENCY" ? "SINGLE_BRANCH" : "INDEPENDENT_PROFESSIONAL";
+  return i.hasStaff ? "SINGLE_BRANCH" : "INDEPENDENT_PROFESSIONAL";
+}
+
+export function clinicProviderPolicy(input: ClinicPolicyInput): ClinicProviderPolicyDto {
   const connect = (input.kiorexConnectStatus ?? "").toUpperCase();
   const marketplaceIntent = ["REQUESTED", "CHANGES_REQUESTED", "APPROVED", "PAUSED", "LIVE"].includes(connect);
-  const operatingMode: providerOnboarding.OperatingMode = marketplaceIntent ? "COMBINED" : "KIORLY_STANDALONE";
-  const req = providerOnboarding.requirementsFor(pack, {
-    verticals: [vertical],
-    organizationType,
-    operatingMode,
-  });
-  // Product ON-04 uses real clinician verification for CR-01 adjacent gates, but
-  // government registry lookup remains FIXTURE until EMS/EDA/MOH adapters are live.
-  const draft = providerOnboarding.seedRequiredTasks(
-    {
-      applicationId: "clinic-on04",
-      countryCode: (input.marketCode ?? "EG").toUpperCase().slice(0, 2) || "EG",
-      verticals: [vertical],
-      organizationType,
-      operatingMode,
-      status: "CONFIGURATION_IN_PROGRESS",
-      verificationMode: "FIXTURE",
-      tasks: input.doctorVerified
-        ? { professional_licence: "VERIFIED", ems_licence: "SUBMITTED" }
-        : {},
-      riskSignals: [],
+  const verticals = clinicVerticals(input);
+  const a = providerOnboarding.adviceFor({
+    verticals,
+    market: input.marketCode ?? null,
+    organizationType: clinicOrganizationType(input),
+    operatingMode: marketplaceIntent ? "COMBINED" : "KIORLY_STANDALONE",
+    // what the Clinic recorded through its own human review (PA-03); verification mode stays FIXTURE: manual review, never auto-activation
+    verification: {
+      tasks: input.doctorVerified ? { professional_licence: "VERIFIED", ems_licence: "SUBMITTED" } : {},
       agreementsSigned: Boolean(input.agreementsSigned),
       subscriptionReady: Boolean(input.subscriptionReady),
-      payReady: false,
       workspaceProvisioned: true,
       marketplaceEligible: marketplaceIntent && input.doctorVerified,
-      policyVersion: pack.version,
     },
-    pack,
-  );
-  const risk = providerOnboarding.assessRisk(draft, pack);
+    status: "CONFIGURATION_IN_PROGRESS",
+  });
   return {
-    policyVersion: pack.version,
-    countryCode: pack.countryCode,
-    vertical,
-    operatingMode,
-    organizationType,
-    documents: req.documents.map((d) => ({ key: d.key, kind: d.kind, required: d.required })),
-    credentials: req.credentials.map((c) => ({
-      key: c.key,
-      kind: c.kind,
-      required: c.required,
-      ...(c.registry ? { registry: c.registry } : {}),
-    })),
-    activationGates: providerOnboarding.activationGates(draft, risk),
-    risk,
-    straightThroughEligible: providerOnboarding.straightThroughEligible(draft, pack),
+    policyVersion: a.policyVersion,
+    countryCode: a.countryCode,
+    vertical: a.vertical,
+    verticals: a.verticals,
+    operatingMode: a.operatingMode,
+    organizationType: a.organizationType,
+    documents: a.documents,
+    credentials: a.credentials,
+    activationGates: a.activationGates,
+    gateReasons: a.gateReasons,
+    unmetMandatory: a.unmetMandatory,
+    risk: a.risk,
+    straightThroughEligible: a.straightThroughEligible,
+    regulatoryReview: a.regulatoryReview,
     productionVerificationRequired: true,
-    governmentRegistryIntegration: "AWAITING_HUMAN_CONFIRMATION",
+    governmentRegistryIntegration: a.governmentRegistryIntegration,
   };
 }

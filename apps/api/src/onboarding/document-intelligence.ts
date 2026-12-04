@@ -15,12 +15,13 @@ export function analyseClinicDocument(i: {
     mimeType: i.mimeType.slice(0, 80),
     byteLength: i.byteLength,
     label: i.label?.slice(0, 200),
-  });
+  }, { mode: "FIXTURE", environment: process.env.NODE_ENV }); // engines 0.14.0: the fixture runs only when asked for, and never in production
   return {
     ...r,
     advisory: true as const,
     decisionRequired: true as const,
     engine: "providerOnboarding.analyseDocumentFixture" as const,
+    // FIXTURE_REFUSED in production: no extracted fields, REVIEW only
     analysedAt: new Date().toISOString(),
     nextActions: providerOnboarding.documentNextActions(r),
   };
