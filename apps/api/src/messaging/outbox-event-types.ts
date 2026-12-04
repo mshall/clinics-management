@@ -25,6 +25,8 @@ export const OUTBOX_EVENT = {
   PRESCRIPTION_CANCELLED: "PrescriptionCancelled",
   /** ERX P2-6 (contracts 1.16.0): an amend replaced a prescription version; names the new version. Ids and times only. */
   PRESCRIPTION_SUPERSEDED: "PrescriptionSuperseded",
+  /** OB-24 (contracts 1.72.0, clinic.credential_events): a clinician's licence was verified, rejected, expired or revoked; ids, kind, status, date only. */
+  PROVIDER_CREDENTIAL_STATUS_CHANGED: "ProviderCredentialStatusChanged",
   /** KCV204 — lab order handed off to Kiorly Lab via Kiorex (patient consent token required). */
   LAB_ORDER_PLACED: "LabOrderPlaced",
   /** L-P1-1 (contracts 1.17.0): a verified practitioner issued an immutable, hashed electronic lab order version; aggregateType LabOrderDocument. */

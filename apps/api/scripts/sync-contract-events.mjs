@@ -21,11 +21,13 @@ const index = JSON.parse(readFileSync(join(srcDir, "index.json"), "utf8"));
 
 /** Inbound events the Clinic consumes (lab relay, eRx notices) beyond those it produces. */
 export const CONSUMED = ["LabOrderStatusChanged", "LabResultReleased", "LabStructuredResultsShared", "LabCriticalEscalated", "LabReportRevoked", "LabReportCorrected"];
+/** Shared events the Clinic is a listed producer of (index `producers`), beyond those it owns. */
+export const CO_PRODUCED = ["ProviderCredentialStatusChanged"];
 
 const wanted = new Set(["envelope"]);
 for (const f of readdirSync(outDir)) if (f.endsWith(".schema.json")) wanted.add(f.replace(/\.schema\.json$/, ""));
 for (const e of index.events) if (e.producer === "kiorly-clinic") wanted.add(e.file);
-for (const t of CONSUMED) { const e = index.events.find((x) => x.type === t); if (e) wanted.add(e.file); }
+for (const t of [...CONSUMED, ...CO_PRODUCED]) { const e = index.events.find((x) => x.type === t); if (e) wanted.add(e.file); }
 
 const check = process.argv.includes("--check");
 let drift = 0;
