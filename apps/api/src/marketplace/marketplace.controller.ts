@@ -4,9 +4,9 @@ import { IntegrationBookAppointmentDto } from "../integrations/dto/integration-b
 import { MarketplaceApiService } from "./marketplace-api.service";
 import { MarketplaceProviderProfileService } from "./marketplace-provider-profile.service";
 import { MarketplaceAuthGuard } from "./marketplace-auth.guard";
-import { SLOT_CHANNEL } from "../scheduling/slot-channel";
+import { SLOT_CHANNEL } from "../scheduling/slot-channel.contract";
 import { VisitPlanService } from "../nurse/visit-plan.service";
-import { VisitPlanAvailabilityBodyDto } from "../nurse/visit-plans.dto";
+import { VisitPlanAvailabilityBodyDto } from "../nurse/visit-plans.dto.contract";
 import { MarketplaceClient } from "./marketplace-client.decorator";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { SlotHoldService } from "./slot-hold.service";

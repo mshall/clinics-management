@@ -7,8 +7,8 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
-import { MEDIA_ROUTE_LIMIT } from "../clinical/clinical-media";
-import { recordInstrumentLicence } from "../clinical/instruments/instrument-licences";
+import { MEDIA_ROUTE_LIMIT } from "../clinical/clinical-media.contract";
+import { recordInstrumentLicence } from "../clinical/instruments/instrument-licences.contract";
 import { PrismaService } from "../prisma/prisma.service";
 import { AssessmentsService } from "./assessments.service";
 import { IncidentsService } from "./incidents.service";
@@ -18,7 +18,7 @@ import { WoundsService } from "./wounds.service";
 import { NurseWcShouldService } from "./nurse-wc-should.service";
 import { WcSharedRowsService } from "./wc-shared-rows.service";
 import { WcOpsRowsService } from "./wc-ops-rows.service";
-import type { Answers } from "../clinical/instruments/instruments";
+import type { Answers } from "../clinical/instruments/instruments.contract";
 
 /**
  * Wave 2 world-class Nurse rows (contracts 1.56.0): N01 assessments, N02 wound care, N05 incident register, N06 visit record amendments.

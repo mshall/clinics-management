@@ -2,8 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
-import { clearedInstrumentCodes, InstrumentNotLicensedError } from "../clinical/instruments/instrument-licences";
-import { InstrumentError, instrumentByCode, instrumentsFor, instrumentUsable, instrumentView, scoreInstrument, type Answers, type Trigger } from "../clinical/instruments/instruments";
+import { clearedInstrumentCodes, InstrumentNotLicensedError } from "../clinical/instruments/instrument-licences.contract";
+import { InstrumentError, instrumentByCode, instrumentsFor, instrumentUsable, instrumentView, scoreInstrument, type Answers, type Trigger } from "../clinical/instruments/instruments.contract";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { PrismaService } from "../prisma/prisma.service";

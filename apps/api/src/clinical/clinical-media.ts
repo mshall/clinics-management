@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { BadRequestException, ForbiddenException, PayloadTooLargeException } from "@nestjs/common";
 import { objectStore } from "@kiorex/engines";
-import type { UploadBlobStorage } from "../storage/upload-blob.storage";
+import type { UploadBlobStorage } from "../storage/upload-blob.storage.contract";
 
 const { DEFAULT_POLICY, keyBelongsTo, objectKey, sniffType } = objectStore;
 type FileCategory = objectStore.FileCategory;

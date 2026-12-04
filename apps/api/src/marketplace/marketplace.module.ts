@@ -33,7 +33,7 @@ import { KiorexOverviewService } from "./kiorex-overview.service";
 import { PublicBookingPageController } from "./public-booking-page.controller";
 import { HomeVisitsModule } from "../home-visits/home-visits.module";
 import { NurseModule } from "../nurse/nurse.module";
-import { VerticalV1Controller } from "../nurse/vertical-v1.controller";
+import { VerticalV1Controller } from "../nurse/vertical-v1.controller.contract";
 import { VerticalV1Service } from "../nurse/vertical-v1.service";
 import { WcSharedRowsService } from "../nurse/wc-shared-rows.service";
 import { RecordShareModule } from "./record-share.module";

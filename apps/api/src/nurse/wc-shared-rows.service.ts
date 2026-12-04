@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { checkTemplateVariables, signSurveyToken, templateKeyFor } from "@kiorex/contracts";
 import { commsClient, credentialExpiry, dataProtection, feedback, followupReminders } from "@kiorex/engines";
 import { randomBytes } from "node:crypto";
-import { CLINIC_PRODUCT, e164 } from "../comms-hub/comms-hub.mapping";
+import { CLINIC_PRODUCT, e164 } from "../comms-hub/comms-hub.mapping.contract";
 import { CommsHubService } from "../comms-hub/comms-hub.service";
 import { Prisma, UserRole } from "@prisma/client";
 import { DateTime } from "luxon";

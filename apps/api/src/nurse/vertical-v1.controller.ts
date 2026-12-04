@@ -2,10 +2,10 @@ import { Body, Controller, Get, Headers, HttpCode, Optional, Param, Post, Query,
 import { ApiHeader, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { Allow, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
-import { MarketplaceClient } from "../marketplace/marketplace-client.decorator";
+import { MarketplaceClient } from "../marketplace/marketplace-client.decorator.contract";
 import type { PlatformIntegrationPrincipal } from "../marketplace/platform-integration-client.service";
 import { Lenient } from "../common/lenient-dto";
-import { MarketplaceAuthGuard } from "../marketplace/marketplace-auth.guard";
+import { MarketplaceAuthGuard } from "../marketplace/marketplace-auth.guard.contract";
 import { VerticalV1Service } from "./vertical-v1.service";
 import { WcSharedRowsService } from "./wc-shared-rows.service";
 

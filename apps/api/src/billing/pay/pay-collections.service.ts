@@ -12,7 +12,7 @@ import { BillingService } from "../billing.service";
 import { buildBilingualPdf } from "../../billing-platform/bilingual-pdf";
 import { FeatureFlagsService } from "../../feature-flags/feature-flags.service";
 import { KIORLY_PAY_FLAG } from "../../billing-platform/kiorly-payment.service";
-import { kiorlyPayGateway, registerKiorlyPaySubjectHandler, type KiorlyPayVerifiedEvent } from "../../billing-platform/payment-gateways/kiorly-pay.gateway";
+import { kiorlyPayGateway, registerKiorlyPaySubjectHandler, type KiorlyPayVerifiedEvent } from "../../billing-platform/payment-gateways/kiorly-pay.gateway.contract";
 import { clinicIpnAdapter, fromMinor, invoiceTargets, outstandingMinor, PAY_FINANCE_ROLES, toMinor } from "./pay-collections";
 
 const linkSecret = (): string => {
