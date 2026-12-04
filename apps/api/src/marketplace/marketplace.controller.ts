@@ -4,6 +4,9 @@ import { IntegrationBookAppointmentDto } from "../integrations/dto/integration-b
 import { MarketplaceApiService } from "./marketplace-api.service";
 import { MarketplaceProviderProfileService } from "./marketplace-provider-profile.service";
 import { MarketplaceAuthGuard } from "./marketplace-auth.guard";
+import { SLOT_CHANNEL } from "../scheduling/slot-channel";
+import { VisitPlanService } from "../nurse/visit-plan.service";
+import { VisitPlanAvailabilityBodyDto } from "../nurse/visit-plans.dto";
 import { MarketplaceClient } from "./marketplace-client.decorator";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { SlotHoldService } from "./slot-hold.service";
@@ -45,6 +48,7 @@ export class MarketplaceController {
     private readonly carePlanRequests: CarePlanRequestService,
     private readonly labSamples: LabSampleService,
     private readonly access: MarketplaceAccessService,
+    private readonly visitPlans: VisitPlanService,
   ) {}
 
   @Post("care-plan-requests")
@@ -54,6 +58,15 @@ export class MarketplaceController {
     if (!body?.clinicId?.trim()) throw new BadRequestException("clinicId is required");
     const tenantId = await this.access.resolveTenantForMarketplaceClinic(body.clinicId, body.clinicianId);
     return this.carePlanRequests.receive(tenantId, body);
+  }
+
+  @Post("care-plan-availability")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Visit plans: the clinician's free times for a plan (one visit, 1-3 weeks, monthly subscription, sessions) with a suggested selection; 403 FEATURE_DISABLED while the plan flag is off" })
+  async carePlanAvailability(@Body() body: VisitPlanAvailabilityBodyDto) {
+    if (!body?.clinicId?.trim() || !body.clinicianId?.trim() || !body.typeId?.trim()) throw new BadRequestException("clinicId, clinicianId and typeId are required");
+    const tenantId = await this.access.resolveTenantForMarketplaceClinic(body.clinicId, body.clinicianId);
+    return this.visitPlans.availability(tenantId, body, SLOT_CHANNEL.MARKETPLACE);
   }
 
   /** KNLAB01 (contracts 1.6.0): Kiorex relays the lab's status + sanitized custody (+ secure link on release) for a Nurse-edition hand-off. Idempotent, monotonic. */

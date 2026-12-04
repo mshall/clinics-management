@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { apiGet, apiPost } from "@/lib/http";
 import { useAuthStore } from "@/stores/auth-store";
+import { VisitPlanDialog } from "@/features/visit-plans/visit-plan-dialog";
+import { PlanCard } from "@/features/visit-plans/plan-card";
 import { AddressFields, EmptyBlock, ErrorBlock, Field, GateNotice, LoadingBlock, PageShell, PatientPicker, selectClass, StatusPill, type PatientLite, type RosterItem } from "./nurse-shared";
 import { type AddressDraft } from "./nurse-shared-utils";
 import { addressPayload, emptyAddress, fmtDate, isGateError, todayIso, useClinics, useHomeServices, useIsAgency, useNurseContext, useServiceName } from "./nurse-shared-utils";
@@ -28,6 +30,11 @@ export type CarePlanView = {
   dischargeNote: string | null;
   visits: { sequence: number; appointmentId: string; startsAt: string | null; status: string | null }[];
   unscheduled?: unknown[];
+  planKind?: string | null;
+  location?: string | null;
+  autoRenew?: boolean;
+  periodEnd?: string | null;
+  renewalNote?: string | null;
 };
 
 type ItemDraft = { appointmentTypeId: string; everyDays: number; durationDays: number; timeOfDay: string };
@@ -39,6 +46,12 @@ export function CarePlansPage() {
   const { t } = useTranslation();
   const ctx = useNurseContext();
   const [open, setOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const me = useAuthStore((s) => s.user);
+  const agency = useIsAgency();
+  const clinics = useClinics();
+  const roster = useQuery({ queryKey: ["nurse", "roster"], queryFn: () => apiGet<{ items: RosterItem[] }>("/api/v1/nurse/agency/roster"), enabled: agency });
+  const nurses = agency ? (roster.data?.items ?? []).filter((r) => r.dispatchable).map((r) => ({ id: r.userId, name: r.name })) : me ? [{ id: me.id, name: me.displayName || me.email }] : [];
   const [status, setStatus] = useState<"" | "ACTIVE" | "PAUSED" | "ENDED">("");
   const plans = useQuery({ queryKey: ["nurse", "care-plans", status], queryFn: () => apiGet<{ items: CarePlanView[] }>(`/api/v1/nurse/care-plans${status ? `?status=${status}` : ""}`) });
   const gateOff = ctx.data ? ctx.data.features["nurse.care_plans"] === false : false;
@@ -50,7 +63,8 @@ export function CarePlansPage() {
       actions={
         <>
           <Button asChild variant="outline" className="min-h-11"><Link to="/nurse/inbox">{t("nurse.inbox.title")}</Link></Button>
-          <Button className="min-h-11" disabled={gateOff} onClick={() => setOpen(true)} data-testid="care-plan-new"><Plus className="size-4" aria-hidden /> {t("nurse.carePlans.new")}</Button>
+          <Button variant="outline" className="min-h-11" disabled={gateOff} onClick={() => setOpen(true)} data-testid="care-plan-new">{t("visitPlans.customSchedule")}</Button>
+          <Button className="min-h-11" disabled={gateOff || !clinics.data?.[0]} onClick={() => setPlanOpen(true)} data-testid="visit-plan-new"><Plus className="size-4" aria-hidden /> {t("visitPlans.new")}</Button>
         </>
       }
     >
@@ -66,7 +80,7 @@ export function CarePlansPage() {
       {plans.isError ? <ErrorBlock error={plans.error} onRetry={() => void plans.refetch()} /> : null}
       {plans.data && plans.data.items.length === 0 ? <EmptyBlock message={t("nurse.carePlans.empty")} /> : null}
       <ul className="space-y-3">
-        {plans.data?.items.map((p) => (
+        {plans.data?.items.map((p) => p.planKind ? <li key={p.id}><PlanCard plan={p} /></li> : (
           <li key={p.id}>
             <Card data-testid="care-plan-card">
               <CardContent className="space-y-3 p-4">
@@ -85,6 +99,7 @@ export function CarePlansPage() {
         ))}
       </ul>
       {open ? <CreatePlanDialog onClose={() => setOpen(false)} /> : null}
+      {planOpen && clinics.data?.[0] ? <VisitPlanDialog clinicId={clinics.data[0].id} clinicians={nurses} gateKey="nurse.care_plans" onClose={() => setPlanOpen(false)} /> : null}
     </PageShell>
   );
 }

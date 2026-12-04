@@ -192,6 +192,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "telehealth/telehealth-internal.controller.ts": { kind: "webhook" },
   "nurse/nurse-edition.controller.ts": { kind: "open" },
   "nurse/nurse-clinical.controller.ts": { kind: "open" },
+  "nurse/visit-plans.controller.ts": { kind: "open" },
   "nurse/nurse-mar.controller.ts": { kind: "open" },
   "nurse/nurse-lab.controller.ts": { kind: "open" },
   "nurse/nurse-agency.controller.ts": { kind: "open" },

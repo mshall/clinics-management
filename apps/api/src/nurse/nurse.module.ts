@@ -27,11 +27,16 @@ import { NurseMarController } from "./nurse-mar.controller";
 import { NurseReportsService } from "./nurse-reports.service";
 import { ShiftService } from "./shift.service";
 import { VisitRecordService } from "./visit-record.service";
+import { VisitPlanService } from "./visit-plan.service";
+import { VisitPlanScheduler } from "./visit-plan.scheduler";
+import { VisitPlansController } from "./visit-plans.controller";
+import { UserNavTabsModule } from "../user-nav-tabs/user-nav-tabs.module";
+import { SubscriptionsModule } from "../subscriptions/subscriptions.module";
 
 @Module({
-  imports: [AppointmentsModule, AuditModule, EncountersModule, EntitlementsModule, FeatureFlagsModule, HomeVisitsModule, MessagingModule, SchedulingModule, ScopeOfPracticeModule, SignupModule],
-  controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseLabController],
-  providers: [NurseEditionService, CarePlanService, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseReportsService, LabSampleService, RecordShareService],
-  exports: [NurseEditionService, CarePlanRequestService, DoctorOrderService, FamilyUpdateService, LabSampleService, VisitRecordService],
+  imports: [AppointmentsModule, AuditModule, EncountersModule, EntitlementsModule, FeatureFlagsModule, HomeVisitsModule, MessagingModule, SchedulingModule, ScopeOfPracticeModule, SignupModule, UserNavTabsModule, SubscriptionsModule],
+  controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseLabController, VisitPlansController],
+  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseReportsService, LabSampleService, RecordShareService],
+  exports: [NurseEditionService, CarePlanRequestService, VisitPlanService, DoctorOrderService, FamilyUpdateService, LabSampleService, VisitRecordService],
 })
 export class NurseModule {}

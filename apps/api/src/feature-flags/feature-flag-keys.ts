@@ -467,6 +467,18 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffAr: "تُخفى أنواع الزيارات المنزلية للحجوزات الجديدة؛ تُحترم الزيارات المحجوزة",
   }),
   clinic({
+    key: "clinic.session_plans",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: [],
+    launchLocked: true,
+    gate: "GKN1",
+    descriptionEn: "Session plans for clinics (physiotherapy): one visit, 1-3 weeks, monthly subscription or a number of sessions, at the clinic or at home",
+    descriptionAr: "خطط الجلسات للعيادات (العلاج الطبيعي): زيارة واحدة أو أسبوع إلى ثلاثة أو اشتراك شهري أو عدد جلسات، في العيادة أو في المنزل",
+    whenOffEn: "Single bookings only; active plans complete and do not renew",
+    whenOffAr: "حجوزات مفردة فقط؛ تُستكمل الخطط النشطة ولا تتجدد",
+  }),
+  clinic({
     key: "clinic.home_route_view",
     scopes: GMO,
     class: "Module",

@@ -135,6 +135,13 @@ export class CarePlanService {
       servicePackageId: p.servicePackageId,
       endedAt: p.endedAt?.toISOString() ?? null,
       dischargeNote: p.dischargeNote ?? null,
+      /** Visit plans (null for a frequency x duration plan). */
+      planKind: p.planKind ?? null,
+      location: p.serviceLocation ?? null,
+      periodStart: p.periodStart?.toISOString().slice(0, 10) ?? null,
+      periodEnd: p.periodEnd?.toISOString().slice(0, 10) ?? null,
+      autoRenew: p.autoRenew,
+      renewalNote: p.renewalNote ?? null,
       visits: p.visits.map((v) => ({ sequence: v.sequence, appointmentId: v.appointmentId, startsAt: byId.get(v.appointmentId)?.startsAt.toISOString() ?? null, status: byId.get(v.appointmentId)?.status ?? null })),
     };
   }

@@ -9,6 +9,8 @@ import { districtSlug, parseVisitAddress, VisitAddressError } from "../home-visi
 import { MarketplacePatientIntakeService } from "../marketplace/marketplace-patient-intake.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CarePlanService } from "./care-plan.service";
+import { VisitPlanService } from "./visit-plan.service";
+import { PLAN_KINDS, type VisitPlanSpec } from "./visit-plan";
 import type { CarePlanItem } from "./care-plan-schedule";
 import { parseAcquisitionBlock } from "../growth/acquisition-contract";
 
@@ -24,6 +26,9 @@ export type CarePlanRequestBody = {
   patient: { phone: string; firstNameEn: string; lastNameEn: string };
   /** Contracts 1.13.0 (optional): the Kiorex decision evidence. An invalid block is ignored (never a rejection of the request). */
   acquisition?: unknown;
+  /** Visit plans (optional, additive): the plan the patient chose and the times picked from POST /marketplace/v1/care-plan-availability. */
+  plan?: VisitPlanSpec;
+  selectedStarts?: string[];
 };
 
 export type CarePlanRequestAck = { requestRef: string; status: "RECEIVED" | "DECLINED"; carePlanId: string | null };
@@ -45,6 +50,7 @@ export class CarePlanRequestService {
     private readonly audit: AuditService,
     private readonly patients: MarketplacePatientIntakeService,
     private readonly plans: CarePlanService,
+    private readonly visitPlans: VisitPlanService,
   ) {}
 
   private ack(r: { requestRef: string; status: string; carePlanId: string | null }): CarePlanRequestAck {
@@ -67,10 +73,19 @@ export class CarePlanRequestService {
     if (existing) return this.ack(existing);
 
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { edition: true } });
-    const homeType = await this.prisma.appointmentType.findFirst({ where: { tenantId, clinicId: body.clinicId, isActive: true, serviceLocation: "HOME", ...(body.typeId ? { id: body.typeId } : {}) }, select: { id: true } });
-    if (tenant?.edition !== "NURSE" || !homeType) {
+    // Nurse edition: home care plans. Clinic edition (physiotherapy): only a visit plan, at the clinic or at home.
+    const withPlan = body.plan != null;
+    if (withPlan) {
+      if (!body.typeId || !body.clinicianId) throw new BadRequestException("A visit plan needs typeId and clinicianId");
+      if (!(PLAN_KINDS as readonly string[]).includes(body.plan!.kind)) throw new BadRequestException({ code: "PLAN_KIND_INVALID", message: "Unknown plan kind" });
+      if (body.selectedStarts != null && (!Array.isArray(body.selectedStarts) || body.selectedStarts.length > 60 || body.selectedStarts.some((x) => typeof x !== "string" || Number.isNaN(Date.parse(x))))) throw new BadRequestException("selectedStarts must be ISO times");
+    }
+    const allowed = tenant?.edition === "NURSE" ? ["HOME"] : withPlan ? ["HOME", "IN_CLINIC"] : [];
+    const planType = allowed.length ? await this.prisma.appointmentType.findFirst({ where: { tenantId, clinicId: body.clinicId, isActive: true, serviceLocation: { in: allowed as never }, ...(body.typeId ? { id: body.typeId } : {}) }, select: { id: true, serviceLocation: true } }) : null;
+    if (!planType) {
       throw new HomeVisitRuleException("CARE_PLANS_NOT_OFFERED", "This provider does not offer care plans");
     }
+    if (planType.serviceLocation === "HOME" && withPlan && body.visitAddress == null) throw new BadRequestException({ code: "VISIT_ADDRESS_REQUIRED", message: "A home visit plan needs the visit address" });
 
     let cipher: string | null = null;
     if (body.visitAddress != null) {
@@ -106,6 +121,7 @@ export class CarePlanRequestService {
           patientFirstName: p.firstNameEn.trim(),
           patientLastName: p.lastNameEn.trim(),
           ...(acquisition ? { acquisition: acquisition as unknown as Prisma.InputJsonValue } : {}),
+          ...(withPlan ? { planSpecJson: body.plan as unknown as Prisma.InputJsonValue, selectedStartsJson: (body.selectedStarts ?? []) as unknown as Prisma.InputJsonValue } : {}),
         },
       });
       await this.audit.recordEvent({ tenantId, actorId: null, clinicId: body.clinicId, action: "care_plan_request.received", resource: "CarePlanRequest", resourceId: row.id, metadata: { requestRef: row.requestRef } });
@@ -137,6 +153,9 @@ export class CarePlanRequestService {
       declineReason: r.declineReason,
       createdAt: r.createdAt.toISOString(),
       decidedAt: r.decidedAt?.toISOString() ?? null,
+      /** Visit plans: what the patient chose and the times they picked (null for a classic care-plan request). */
+      plan: (r.planSpecJson as VisitPlanSpec | null) ?? null,
+      selectedStarts: (r.selectedStartsJson as string[] | null) ?? null,
     };
   }
 
@@ -145,11 +164,24 @@ export class CarePlanRequestService {
     return { items: rows.map((r) => this.view(r, true, tenantId)) };
   }
 
-  async accept(tenantId: string, actor: JwtUser, id: string, body: { nurseId: string; title?: string; startDate?: string; items: CarePlanItem[]; addressConfirmed?: boolean; servicePackageId?: string | null }) {
+  async accept(tenantId: string, actor: JwtUser, id: string, body: { nurseId?: string; title?: string; startDate?: string; items?: CarePlanItem[]; addressConfirmed?: boolean; servicePackageId?: string | null; starts?: string[] }) {
     const r = await this.prisma.carePlanRequest.findFirst({ where: { id, tenantId } });
     if (!r) throw new NotFoundException("Care plan request not found");
     if (r.status !== "RECEIVED") throw new ConflictException({ code: "CARE_PLAN_REQUEST_DECIDED", message: `The request is already ${r.status}` });
     const address = decryptVisitAddress(r.visitAddressCiphertext, tenantId);
+    if (r.planSpecJson) {
+      // Visit plan: book the times the patient picked (or the provider's re-pick when some were taken meanwhile; 409 PLAN_TIMES_TAKEN says which)
+      const patientId = await this.patients.resolveOrCreate(tenantId, r.clinicId, { phone: r.patientPhone, firstNameEn: r.patientFirstName, lastNameEn: r.patientLastName });
+      const plan = await this.visitPlans.book(tenantId, actor, {
+        clinicId: r.clinicId, clinicianId: body.nurseId ?? r.clinicianId!, typeId: r.typeId!, patientId,
+        title: body.title, plan: r.planSpecJson as unknown as VisitPlanSpec, starts: body.starts ?? ((r.selectedStartsJson as string[] | null) ?? []),
+        visitAddress: address ?? undefined, addressConfirmed: body.addressConfirmed ?? true, servicePackageId: body.servicePackageId ?? null, requestRef: r.requestRef,
+      });
+      await this.prisma.carePlanRequest.update({ where: { id }, data: { status: "ACCEPTED", carePlanId: plan.id, decidedById: actor.userId, decidedAt: new Date() } });
+      await this.audit.recordEvent({ tenantId, actorId: actor.userId, clinicId: r.clinicId, action: "care_plan_request.accepted", resource: "CarePlanRequest", resourceId: id, metadata: { carePlanId: plan.id, visitPlan: true } });
+      return plan;
+    }
+    if (!body.nurseId || !body.items) throw new BadRequestException("nurseId and items are required");
     if (!address) throw new BadRequestException({ code: "VISIT_ADDRESS_REQUIRED", message: "The request carries no visit address" });
     const patientId = await this.patients.resolveOrCreate(tenantId, r.clinicId, { phone: r.patientPhone, firstNameEn: r.patientFirstName, lastNameEn: r.patientLastName });
     const startDate = body.startDate ?? r.preferredStartDate?.toISOString().slice(0, 10);
