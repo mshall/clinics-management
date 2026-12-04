@@ -43,8 +43,11 @@ export class VisitRecordService {
     const existing = await this.prisma.visitRecord.findUnique({ where: { appointmentId }, include: { vitals: { orderBy: { recordedAt: "asc" } } } });
     if (existing) return this.view(existing);
     const link = await this.prisma.carePlanVisit.findUnique({ where: { appointmentId }, select: { carePlanId: true, carePlan: { select: { itemsJson: true } } } }).catch(() => null);
+    // N01: care tasks a triggered assessment prompt added (repositioning, skin checks...) pre-fill the new visit's checklist
+    const tasks = await this.prisma.nursingCareTask.findMany({ where: { tenantId, patientId: a.patientId, status: "OPEN" }, orderBy: { createdAt: "asc" }, select: { titleEn: true, frequencyEn: true } });
+    const checklist = tasks.map((t) => ({ task: t.frequencyEn ? `${t.titleEn} (${t.frequencyEn})` : t.titleEn, done: false }));
     const created = await this.prisma.visitRecord.create({
-      data: { tenantId, appointmentId, patientId: a.patientId, nurseId: nurse.userId, carePlanId: link?.carePlanId ?? null, checklistJson: [] },
+      data: { tenantId, appointmentId, patientId: a.patientId, nurseId: nurse.userId, carePlanId: link?.carePlanId ?? null, checklistJson: checklist },
       include: { vitals: true },
     });
     return this.view(created);
@@ -158,6 +161,9 @@ export class VisitRecordService {
     if (rec.status === "SIGNED") throw new ConflictException({ code: "VISIT_RECORD_LOCKED", message: "Already signed" });
     const open = await this.prisma.vitalsObservation.findFirst({ where: { tenantId, visitRecordId: rec.id, critical: true, escalationAction: null }, select: { id: true } });
     if (open) throw new ConflictException({ code: "CRITICAL_VALUE_NOT_ESCALATED", message: "Log the action taken for the critical value before signing", vitalsId: open.id });
+    // N01 (ADR-025, never flagged): a critical assessment prompt (GCS 8 or less, AVPU P/U) on this visit needs its escalation entry too
+    const openAssessment = await this.prisma.nursingAssessment.findFirst({ where: { tenantId, appointmentId, critical: true, escalationAction: null }, select: { id: true } });
+    if (openAssessment) throw new ConflictException({ code: "CRITICAL_ASSESSMENT_NOT_ESCALATED", message: "Log the action taken for the critical assessment before signing", assessmentId: openAssessment.id });
     if (!rec.assessment?.trim() && !rec.intervention?.trim() && !rec.freeText?.trim()) throw new BadRequestException("Write the nursing note (assessment, intervention or free text) before signing");
     // Nurses never prescribe: the draft encounter is closed as "no medications prescribed" (scope of practice; MAR lives in MedicationAdministration).
     const enc = await this.prisma.encounter.findFirst({ where: { tenantId, appointmentId, status: { in: [EncounterStatus.DRAFT, EncounterStatus.AMENDED] } }, select: { id: true } });

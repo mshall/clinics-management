@@ -4857,6 +4857,24 @@ model ClinicalIncident {
   summaryAr        String   @default("")
   status           String   @default("OPEN")
   createdAt        DateTime @default(now())
+  /// N05 incident register (Nurse edition): FALL | MEDICATION_ERROR | NEAR_MISS | PRESSURE_INJURY | EQUIPMENT | VIOLENCE | OTHER (null = legacy unsafe-abort rows).
+  category         String?
+  /// NONE | MINOR | MODERATE | SEVERE | DEATH
+  harm             String?
+  occurredAt       DateTime?
+  patientId        String?
+  appointmentId    String?
+  immediateAction  String?
+  /// Reviewer must not be the reporter (two-person review). Status OPEN -> UNDER_REVIEW -> CLOSED.
+  reviewedById     String?
+  reviewStartedAt  DateTime?
+  reviewNote       String?
+  /// [{ id, text, ownerUserId?, dueOn?, doneAt? }] corrective actions; the incident closes only when every action is done.
+  actionsJson      Json     @default("[]")
+  closedAt         DateTime?
+  closedById       String?
+  /// Idempotent replay from the field (offline queue).
+  clientRef        String?  @unique
 
   @@index([tenantId, clinicId])
 }
@@ -7383,3 +7401,204 @@ model InboundInboxRecord {
   @@unique([consumer, eventId])
   @@index([tenantId, consumer, state])
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Wave 2 world-class Nurse rows (contracts 1.56.0). Additive only; every feature is scoped to NURSE-edition organisations.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// N01/T02 — licence clearance for an instrument whose wording or scoring is owned by someone (human gate: recorded by a platform operator with evidence; code never writes it).
+model ClinicalInstrumentLicence {
+  instrument  String   @id
+  clearedById String
+  clearedAt   DateTime @default(now())
+  evidenceRef String
+  note        String?
+}
+
+/// N01 — a scored nursing assessment (shared instrument registry, clinical/instruments). Triggered safety prompts are stored with it; a CRITICAL prompt needs an escalation entry before the visit record is signed.
+model NursingAssessment {
+  id                String    @id @default(cuid())
+  tenantId          String
+  patientId         String
+  appointmentId     String?
+  instrument        String
+  instrumentVersion Int
+  answersJson       Json
+  score             Decimal   @db.Decimal(6, 1)
+  band              String
+  triggersJson      Json      @default("[]")
+  critical          Boolean   @default(false)
+  escalationAction  String?
+  escalationNote    String?
+  escalatedAt       DateTime?
+  assessedById      String
+  assessedAt        DateTime  @default(now())
+  /// Idempotent replay (offline queue): the same clientRef returns the first assessment.
+  clientRef         String?   @unique
+
+  @@index([tenantId, patientId, instrument, assessedAt])
+  @@index([tenantId, appointmentId])
+}
+
+/// N01 — care tasks added to the patient's plan by a triggered prompt (repositioning, skin checks...). Open tasks pre-fill the next visit checklist.
+model NursingCareTask {
+  id         String    @id @default(cuid())
+  tenantId   String
+  patientId  String
+  code       String
+  titleEn    String
+  titleAr    String
+  frequencyEn String?
+  frequencyAr String?
+  /// ASSESSMENT (with sourceId) | MANUAL
+  source     String
+  sourceId   String?
+  /// OPEN | DONE | CANCELLED
+  status     String    @default("OPEN")
+  createdById String
+  createdAt  DateTime  @default(now())
+  closedAt   DateTime?
+  closedById String?
+
+  @@index([tenantId, patientId, code])
+  @@index([tenantId, patientId, status])
+}
+
+/// N02 — a wound followed over time (site, kind, stage) with dated measurements and photos.
+model Wound {
+  id          String             @id @default(cuid())
+  tenantId    String
+  patientId   String
+  site        String
+  side        String?
+  /// PRESSURE_INJURY | DIABETIC_FOOT | VENOUS | ARTERIAL | SURGICAL | TRAUMATIC | BURN | OTHER
+  kind        String
+  /// Pressure injuries: STAGE_1..STAGE_4 | UNSTAGEABLE | DEEP_TISSUE; otherwise null.
+  stage       String?
+  onsetOn     DateTime?          @db.Date
+  /// OPEN | HEALED | CLOSED
+  status      String             @default("OPEN")
+  healedAt    DateTime?
+  createdById String
+  createdAt   DateTime           @default(now())
+  measurements WoundMeasurement[]
+
+  @@index([tenantId, patientId, status])
+}
+
+model WoundMeasurement {
+  id             String   @id @default(cuid())
+  tenantId       String
+  woundId        String
+  wound          Wound    @relation(fields: [woundId], references: [id], onDelete: Cascade)
+  appointmentId  String?
+  lengthMm       Int
+  widthMm        Int
+  depthMm        Int?
+  /// Elliptical area estimate (pi/4 x length x width), mm2.
+  areaMm2        Int
+  /// NONE | LOW | MODERATE | HIGH
+  exudate        String
+  /// Percentages of the wound bed (granulation, slough, necrotic, epithelial), summing to 100 when given.
+  tissueJson     Json     @default("{}")
+  infectionSigns Boolean  @default(false)
+  painScore      Int?
+  note           String?
+  /// [{ key, contentType, sizeBytes, sha256 }] stored outside the database (upload storage, malware-scanned).
+  photosJson     Json     @default("[]")
+  measuredById   String
+  measuredAt     DateTime @default(now())
+  clientRef      String?  @unique
+
+  @@index([tenantId, woundId, measuredAt])
+}
+
+/// N06 — versioned amendment (addendum) to a SIGNED visit record. The original stays visible; the current view applies amendments in order.
+model VisitRecordAmendment {
+  id            String   @id @default(cuid())
+  tenantId      String
+  visitRecordId String
+  version       Int
+  /// [{ field, before, after }] for note fields, checklist, or { vitalsId, field, before, after } for a corrected vital sign.
+  changesJson   Json
+  reason        String
+  authorId      String
+  createdAt     DateTime @default(now())
+
+  @@unique([visitRecordId, version])
+  @@index([tenantId, visitRecordId])
+}
+
+/// N03 — visit verification: start and end time, coarse location (about 1 km) and the patient's or family's confirmation (one-time code or signature).
+model VisitVerification {
+  id               String    @id @default(cuid())
+  tenantId         String
+  appointmentId    String    @unique
+  nurseId          String
+  startedAt        DateTime?
+  startLat         Float?
+  startLng         Float?
+  endedAt          DateTime?
+  endLat           Float?
+  endLng           Float?
+  /// CODE | SIGNATURE
+  method           String?
+  codeHash         String?
+  codeExpiresAt    DateTime?
+  codeAttempts     Int       @default(0)
+  /// PATIENT | FAMILY
+  confirmedByRole  String?
+  confirmerName    String?
+  signatureKey     String?
+  confirmedAt      DateTime?
+  /// PENDING | CONFIRMED | DECLINED
+  status           String    @default("PENDING")
+  declineReason    String?
+  createdAt        DateTime  @default(now())
+
+  @@index([tenantId, nurseId])
+}
+
+/// N07 — an open shift offered to the agency's nurses; the first verified nurse in zone accepts (exactly once) and a ShiftBooking is created.
+model ShiftOffer {
+  id                String    @id @default(cuid())
+  tenantId          String
+  patientId         String
+  startsAt          DateTime
+  endsAt            DateTime
+  durationHours     Int
+  zone              String?
+  note              String?
+  /// OPEN | ACCEPTED | CANCELLED | EXPIRED
+  status            String    @default("OPEN")
+  offeredById       String
+  expiresAt         DateTime
+  acceptedByNurseId String?
+  acceptedAt        DateTime?
+  shiftBookingId    String?   @unique
+  createdAt         DateTime  @default(now())
+
+  @@index([tenantId, status, startsAt])
+}
+
+/// N08 — one procedure checklist run (IV/cannula, catheter, NG tube, tracheostomy, injection) with the details recorded and the next change date.
+model ProcedureChecklistRun {
+  id              String    @id @default(cuid())
+  tenantId        String
+  patientId       String
+  appointmentId   String?
+  template        String
+  templateVersion Int
+  itemsJson       Json
+  detailsJson     Json      @default("{}")
+  /// IN_PROGRESS | COMPLETED
+  status          String    @default("IN_PROGRESS")
+  nextDueOn       DateTime? @db.Date
+  performedById   String
+  startedAt       DateTime  @default(now())
+  completedAt     DateTime?
+  clientRef       String?   @unique
+
+  @@index([tenantId, patientId, template])
+}
+

@@ -11,4 +11,6 @@ export type UploadKind =
   | "kiorly-payments"
   | "clinicians"
   | "marketplace-profiles"
-  | "imports";
+  | "imports"
+  /** Wave 2 (S26 for Nurse and Physio): wound photos, doctor-order photos, exercise images and videos. Keys from @kiorex/engines objectKey: no patient data. */
+  | "clinical-media";
