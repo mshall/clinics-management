@@ -12,9 +12,10 @@ import { recordInstrumentLicence } from "../clinical/instruments/instrument-lice
 import { PrismaService } from "../prisma/prisma.service";
 import { AssessmentsService } from "./assessments.service";
 import { IncidentsService } from "./incidents.service";
-import { AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
+import { AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
 import { VisitRecordAmendmentsService } from "./visit-record-amendments.service";
 import { WoundsService } from "./wounds.service";
+import { NurseWcShouldService } from "./nurse-wc-should.service";
 import type { Answers } from "../clinical/instruments/instruments";
 
 /**
@@ -33,6 +34,7 @@ export class NurseWcController {
     private readonly assessments: AssessmentsService,
     private readonly wounds: WoundsService,
     private readonly prisma: PrismaService,
+    private readonly should: NurseWcShouldService,
   ) {}
 
   // ---- N05 incident register (no flag, safety) ----
@@ -160,5 +162,104 @@ export class NurseWcController {
   @HttpCode(200)
   closeWound(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: CloseWoundBodyDto) {
     return this.wounds.close(requireTenantId(u), u, id, b.outcome);
+  }
+
+  // ---- N03 visit verification (nurse.visit_verification) ----
+  @Post("visits/:appointmentId/verification/start")
+  @HttpCode(200)
+  verificationStart(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VerificationPointBodyDto) {
+    return this.should.verificationStart(requireTenantId(u), u, id, b);
+  }
+
+  @Post("visits/:appointmentId/verification/end")
+  @HttpCode(200)
+  @ApiOperation({ summary: "N03: end the visit; a one-time code goes to the patient's (or consented family member's) phone, or a signature is captured" })
+  verificationEnd(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VerificationEndBodyDto) {
+    return this.should.verificationEnd(requireTenantId(u), u, id, b);
+  }
+
+  @Post("visits/:appointmentId/verification/code")
+  @HttpCode(200)
+  verificationCode(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VerificationCodeBodyDto) {
+    return this.should.verificationConfirmCode(requireTenantId(u), u, id, b.code);
+  }
+
+  @Post("visits/:appointmentId/verification/signature")
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({ schema: { type: "object", properties: { file: { type: "string", format: "binary" } } } })
+  @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: MEDIA_ROUTE_LIMIT.CLINICAL_PHOTO } }))
+  verificationSignature(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Query() q: VerificationSignatureQueryDto, @UploadedFile() file?: Express.Multer.File) {
+    return this.should.verificationSignature(requireTenantId(u), u, id, q, file);
+  }
+
+  @Get("visits/:appointmentId/verification")
+  verification(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string) {
+    return this.should.verificationGet(requireTenantId(u), u, id);
+  }
+
+  // ---- N07 shift offers (nurse.shift_offers) ----
+  @Post("shift-offers")
+  offerShift(@CurrentUser() u: JwtUser, @Body() b: ShiftOfferBodyDto) {
+    return this.should.offerCreate(requireTenantId(u), u, b);
+  }
+
+  @Get("shift-offers")
+  shiftOffers(@CurrentUser() u: JwtUser) {
+    return this.should.offersList(requireTenantId(u), u);
+  }
+
+  @Get("shift-offers/mine")
+  myShiftOffers(@CurrentUser() u: JwtUser) {
+    return this.should.offersForMe(requireTenantId(u), u);
+  }
+
+  @Post("shift-offers/:id/accept")
+  @HttpCode(200)
+  @ApiOperation({ summary: "N07: take an open shift (first verified nurse in zone wins; 409 OFFER_TAKEN otherwise)" })
+  acceptShift(@CurrentUser() u: JwtUser, @Param("id") id: string) {
+    return this.should.offerAccept(requireTenantId(u), u, id);
+  }
+
+  @Post("shift-offers/:id/cancel")
+  @HttpCode(200)
+  cancelShift(@CurrentUser() u: JwtUser, @Param("id") id: string) {
+    return this.should.offerCancel(requireTenantId(u), u, id);
+  }
+
+  // ---- N08 procedure checklists (nurse.procedure_checklists) ----
+  @Get("checklists/drafts")
+  checklistDrafts() {
+    return this.should.checklistDrafts();
+  }
+
+  @Get("checklists/templates")
+  checklistTemplates(@CurrentUser() u: JwtUser, @Query("status") status?: string) {
+    return this.should.templates(requireTenantId(u), status);
+  }
+
+  @Post("checklists/templates")
+  createChecklist(@CurrentUser() u: JwtUser, @Body() b: ChecklistTemplateBodyDto) {
+    return this.should.templateSave(requireTenantId(u), u, null, b);
+  }
+
+  @Post("checklists/templates/:id")
+  updateChecklist(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: ChecklistTemplateBodyDto) {
+    return this.should.templateSave(requireTenantId(u), u, id, b);
+  }
+
+  @Post("checklists/templates/:id/publish")
+  @HttpCode(200)
+  publishChecklist(@CurrentUser() u: JwtUser, @Param("id") id: string) {
+    return this.should.templatePublish(requireTenantId(u), u, id);
+  }
+
+  @Post("checklists/runs")
+  runChecklist(@CurrentUser() u: JwtUser, @Body() b: ChecklistRunBodyDto) {
+    return this.should.runChecklist(requireTenantId(u), u, b);
+  }
+
+  @Get("patients/:patientId/checklists")
+  checklistHistory(@CurrentUser() u: JwtUser, @Param("patientId") patientId: string) {
+    return this.should.checklistHistory(requireTenantId(u), patientId);
   }
 }

@@ -280,3 +280,154 @@ export class CloseWoundBodyDto {
   @IsIn(["HEALED", "CLOSED"])
   outcome!: "HEALED" | "CLOSED";
 }
+
+/** N03 — visit start or end with a coarse location. */
+@Lenient()
+export class VerificationPointBodyDto {
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  lat?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  lng?: number;
+}
+
+@Lenient()
+export class VerificationEndBodyDto extends VerificationPointBodyDto {
+  @ApiProperty({ enum: ["CODE", "SIGNATURE"] })
+  @IsIn(["CODE", "SIGNATURE"])
+  method!: "CODE" | "SIGNATURE";
+
+  @ApiPropertyOptional({ enum: ["PATIENT", "FAMILY"] })
+  @IsOptional()
+  @IsIn(["PATIENT", "FAMILY"])
+  sendTo?: "PATIENT" | "FAMILY";
+}
+
+@Lenient()
+export class VerificationCodeBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  code!: string;
+}
+
+@Lenient()
+export class VerificationSignatureQueryDto {
+  @ApiProperty({ enum: ["PATIENT", "FAMILY"] })
+  @IsIn(["PATIENT", "FAMILY"])
+  role!: "PATIENT" | "FAMILY";
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  name?: string;
+}
+
+/** N07 — offer an open shift to the agency's nurses. */
+@Lenient()
+export class ShiftOfferBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  patientId!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  startsAt!: string;
+
+  @ApiProperty({ enum: [8, 12, 24] })
+  @Type(() => Number)
+  @IsInt()
+  durationHours!: number;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  zone?: string;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  expiresInHours?: number;
+}
+
+/** N08 — agency checklist template. */
+@Lenient()
+export class ChecklistTemplateBodyDto {
+  @ApiProperty({ enum: ["IV_CANNULA", "URINARY_CATHETER", "NG_TUBE", "TRACHEOSTOMY", "INJECTION", "OTHER"] })
+  @IsString()
+  procedure!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  titleEn!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  titleAr!: string;
+
+  @ApiProperty({ type: Object, isArray: true, description: "[{ en, ar }]" })
+  @IsArray()
+  @Allow()
+  items!: { en: string; ar: string }[];
+
+  @ApiPropertyOptional({ type: Object, isArray: true, description: "[{ key, en, ar, kind TEXT | NUMBER | DATE }]" })
+  @IsOptional()
+  @IsArray()
+  @Allow()
+  fields?: { key: string; en: string; ar: string; kind: "TEXT" | "NUMBER" | "DATE" }[];
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @Allow()
+  nextDueDays?: number | null;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  copiedFrom?: string;
+}
+
+@Lenient()
+export class ChecklistRunBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  templateId!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  patientId!: string;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  appointmentId?: string;
+
+  @ApiProperty({ type: Object, isArray: true, description: "[{ done, note? }] in template order" })
+  @IsArray()
+  @Allow()
+  items!: { done: boolean; note?: string }[];
+
+  @ApiPropertyOptional({ type: Object })
+  @IsOptional()
+  @IsObject()
+  details?: Record<string, string | number>;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  clientRef?: string;
+}
+

@@ -7736,3 +7736,29 @@ model PhysioAuthorisation {
   @@index([tenantId, planId, status])
 }
 
+/// N08 — a procedure checklist the agency authored (or copied from a built-in draft and reviewed): items and detail fields, versioned; a manager publishes it.
+model NurseChecklistTemplate {
+  id               String   @id @default(cuid())
+  tenantId         String
+  /// IV_CANNULA | URINARY_CATHETER | NG_TUBE | TRACHEOSTOMY | INJECTION | OTHER
+  procedure        String
+  titleEn          String
+  titleAr          String
+  /// [{ en, ar }]
+  itemsJson        Json
+  /// [{ key, en, ar, kind: TEXT | NUMBER | DATE }]
+  detailFieldsJson Json     @default("[]")
+  /// Days until the next change (catheter, cannula, NG tube), null when not applicable.
+  nextDueDays      Int?
+  version          Int      @default(1)
+  /// DRAFT | PUBLISHED | RETIRED
+  status           String   @default("DRAFT")
+  copiedFrom       String?
+  createdById      String
+  publishedById    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([tenantId, status, procedure])
+}
+

@@ -10,7 +10,7 @@ import { SubscriptionAccessAction } from "../subscriptions/subscription-access-p
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { APPOINTMENTS_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
 import { VisitPlanService } from "./visit-plan.service";
-import { VisitPlanAvailabilityBodyDto, VisitPlanBookBodyDto } from "./visit-plans.dto";
+import { VisitPlanAvailabilityBodyDto, VisitPlanBookBodyDto, VisitPlanExtendBodyDto, VisitPlanPauseBodyDto, VisitPlanResumeBodyDto } from "./visit-plans.dto";
 
 /** Visit plans (nurse and physiotherapy): availability from the clinician's calendar, booking the picked times, stopping a subscription's renewal. Same rights as booking appointments. */
 @ApiTags("visit-plans")
@@ -48,5 +48,31 @@ export class VisitPlansController {
   async cancelRenewal(@CurrentUser() u: JwtUser, @Param("id") id: string) {
     await this.mutate(u);
     return this.plans.cancelRenewal(requireTenantId(u), u, id);
+  }
+
+  @Post(":id/pause")
+  @HttpCode(200)
+  @ApiOperation({ summary: "N09: pause a plan (future visits released; a subscription does not renew while paused)" })
+  async pause(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: VisitPlanPauseBodyDto) {
+    await this.mutate(u);
+    return this.plans.pause(requireTenantId(u), u, id, b.reason);
+  }
+
+  @Post(":id/resume")
+  @HttpCode(200)
+  @RequiresSubscriptionAccess(SubscriptionAccessAction.SCHEDULING_WRITE)
+  @ApiOperation({ summary: "N09: resume a paused plan from a date; the owed visits are booked on the usual pattern (unscheduled ones are reported)" })
+  async resume(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: VisitPlanResumeBodyDto) {
+    await this.mutate(u);
+    return this.plans.resume(requireTenantId(u), u, id, b);
+  }
+
+  @Post(":id/extend")
+  @HttpCode(200)
+  @RequiresSubscriptionAccess(SubscriptionAccessAction.SCHEDULING_WRITE)
+  @ApiOperation({ summary: "N09: extend an active plan by weeks or sessions, booked after the last visit on the same pattern" })
+  async extend(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: VisitPlanExtendBodyDto) {
+    await this.mutate(u);
+    return this.plans.extend(requireTenantId(u), u, id, b);
   }
 }
