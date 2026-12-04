@@ -66,7 +66,7 @@ describe("FF04 per-flag OFF contract: 403 FEATURE_DISABLED {key, scope}", () => 
 
   it("ON (inherit) passes; no decorator passes; reads are unaffected by design", async () => {
     const guard = new FeatureGuard(new Reflector(), flagsWith([]));
-    assert.equal(await guard.canActivate(ctx("clinic.ai_scribe", { tenantId: "t1" }) as never), true);
+    assert.equal(await guard.canActivate(ctx("clinic.payers_tpa", { tenantId: "t1" }) as never), true);
     assert.equal(await guard.canActivate(ctx(undefined, { tenantId: "t1" }) as never), true);
     assert.equal(typeof REQUIRES_FEATURE_KEY, "string");
   });

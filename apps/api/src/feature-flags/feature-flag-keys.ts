@@ -165,6 +165,8 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   }),
   clinic({
     key: "ai_assistant",
+    launchLocked: true,
+    gate: "Founder rule: AI features stay OFF until the founder approves each one (contracts 1.70.1); enabled only through a Kiorex snapshot with the gate recorded",
     scopes: GMO,
     class: "AI",
     dependsOn: [],
@@ -175,6 +177,8 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   }),
   clinic({
     key: "clinic.ai_scribe",
+    launchLocked: true,
+    gate: "Founder rule: AI features stay OFF until the founder approves each one (contracts 1.70.1); enabled only through a Kiorex snapshot with the gate recorded",
     scopes: GMO,
     class: "AI",
     dependsOn: [],
@@ -221,6 +225,8 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   }),
   clinic({
     key: "clinic.no_show_risk",
+    launchLocked: true,
+    gate: "Founder rule: AI features stay OFF until the founder approves each one (contracts 1.70.1); enabled only through a Kiorex snapshot with the gate recorded",
     scopes: GMO,
     class: "AI",
     dependsOn: [],
@@ -396,6 +402,8 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   }),
   clinic({
     key: "patients.voice_draft",
+    launchLocked: true,
+    gate: "Founder rule: AI features stay OFF until the founder approves each one (contracts 1.70.1); enabled only through a Kiorex snapshot with the gate recorded",
     scopes: GMO,
     class: "AI",
     dependsOn: [],
@@ -406,6 +414,8 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   }),
   clinic({
     key: "patients.id_ocr_draft",
+    launchLocked: true,
+    gate: "Founder rule: AI features stay OFF until the founder approves each one (contracts 1.70.1); enabled only through a Kiorex snapshot with the gate recorded",
     scopes: GMO,
     class: "AI",
     dependsOn: [],
@@ -698,6 +708,12 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   dental({ key: "dental.self_checkin", scopes: GMO, class: "Module", dependsOn: [], launchLocked: false, gate: null, descriptionEn: "Patient self check-in (QR or kiosk) for dental visits", descriptionAr: "تسجيل وصول المريض بنفسه (رمز QR أو جهاز خدمة ذاتية) لزيارات الأسنان", whenOffEn: "Front-desk check-in only", whenOffAr: "تسجيل الوصول عبر الاستقبال فقط" }),
   dental({ key: "dental.provider_splits", scopes: GMO, class: "Module", dependsOn: [], launchLocked: false, gate: null, descriptionEn: "Production per provider and provider split reports", descriptionAr: "الإنتاج لكل مقدم خدمة وتقارير توزيع الحصص", whenOffEn: "No split reports", whenOffAr: "لا تقارير توزيع" }),
   dental({ key: "dental.rx_templates", scopes: GMO, class: "Module", dependsOn: [], launchLocked: false, gate: null, descriptionEn: "Dental prescription templates", descriptionAr: "قوالب وصفات الأسنان", whenOffEn: "Free-text prescriptions only", whenOffAr: "وصفات بنص حر فقط" }),
+  // ---- contracts 1.71.0: founder-approved Clinic modifications (CM list, 4 Dec 2026), launch-locked so they are OFF until enabled per organisation ----
+  clinic({ key: "clinic.branch_hours_v2", scopes: GMO, class: "Launch-locked", dependsOn: [], launchLocked: true, gate: "Founder-approved Clinic modification (CM list, 4 Dec 2026): OFF until enabled per organisation through a Kiorex snapshot with the gate recorded", descriptionEn: "Per-weekday branch hours and a holiday/closure calendar (CM03)", descriptionAr: "ساعات عمل لكل فرع حسب اليوم وتقويم للعطلات والإغلاق (CM03)", whenOffEn: "Opening and closing time for the whole week, as today", whenOffAr: "وقت فتح وإغلاق واحد لكل الأسبوع كما هو اليوم" }),
+  clinic({ key: "clinic.patient_profile_v2", scopes: GMO, class: "Launch-locked", dependsOn: [], launchLocked: true, gate: "Founder-approved Clinic modification (CM list, 4 Dec 2026): OFF until enabled per organisation through a Kiorex snapshot with the gate recorded", descriptionEn: "Optional patient address, emergency contact, preferred language and channel, insurance memberships (CM04)", descriptionAr: "عنوان المريض وجهة اتصال للطوارئ واللغة والقناة المفضلة وعضويات التأمين، اختيارية (CM04)", whenOffEn: "Patient record fields as today", whenOffAr: "حقول سجل المريض كما هي اليوم" }),
+  clinic({ key: "clinic.insurance_v2", scopes: GMO, class: "Launch-locked", dependsOn: [], launchLocked: true, gate: "Founder-approved Clinic modification (CM list, 4 Dec 2026): OFF until enabled per organisation through a Kiorex snapshot with the gate recorded", descriptionEn: "Insurance on the shared insurance core: plans, coded denials and a denial queue (CM06)", descriptionAr: "التأمين على النواة المشتركة: الخطط وأسباب الرفض المرمّزة وقائمة متابعة الرفض (CM06)", whenOffEn: "The existing payer and claims workspace only", whenOffAr: "مساحة جهات الدفع والمطالبات الحالية فقط" }),
+  clinic({ key: "clinic.invoice_lifecycle", scopes: GMO, class: "Launch-locked", dependsOn: [], launchLocked: true, gate: "Founder-approved Clinic modification (CM list, 4 Dec 2026): OFF until enabled per organisation through a Kiorex snapshot with the gate recorded", descriptionEn: "Invoice status and balance due, patient statement, void through a credit note (CM07)", descriptionAr: "حالة الفاتورة والرصيد المستحق وكشف حساب المريض والإلغاء عبر إشعار دائن (CM07)", whenOffEn: "Invoices as today (receipt-like, no status)", whenOffAr: "الفواتير كما هي اليوم (إيصال بلا حالة)" }),
+  clinic({ key: "clinic.accountant_export", scopes: GMO, class: "Launch-locked", dependsOn: [], launchLocked: true, gate: "Founder-approved Clinic modification (CM list, 4 Dec 2026): OFF until enabled per organisation through a Kiorex snapshot with the gate recorded", descriptionEn: "Accountant ledger export (invoices, credit notes, payments, VAT lines); no submission to any authority (CM10)", descriptionAr: "تصدير دفتر للمحاسب (الفواتير والإشعارات الدائنة والمدفوعات وبنود الضريبة)؛ دون أي تقديم لأي جهة (CM10)", whenOffEn: "Existing reports and exports only", whenOffAr: "التقارير والتصدير الحالية فقط" }),
   // ---- contracts 1.64.0: one launch-locked switch per product for emitting the six vertical events (contracts 1.59.0) to Kiorex ----
   clinic({
     key: "clinic.vertical_events",
