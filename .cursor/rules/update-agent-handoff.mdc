@@ -1,0 +1,37 @@
+---
+description: After every Kiorex/Kiorly feature, refresh the shared LLM agent handoff so all agents stay aligned.
+alwaysApply: true
+---
+
+# Update shared AI agent handoff after every feature
+
+Founder standing order: whenever you finish work on the Kiorex / Kiorly platform (any vertical or shared package), **close the task by updating the shared agent documentation** so other AI agents have the same current understanding.
+
+## Canonical files (workspace root)
+
+`/Users/shall/Documents/Peraonal/Work/kiorex-v2/` (repo `kiorex-workspace`):
+
+1. **`_docs/LLM_HANDOFF.md`** — primary handoff every agent reads first.
+2. **`AGENT_ONBOARDING_PROMPT.md`** — only if the first-read summary or product list changed.
+3. **`platform/traceability/`** — regenerate/update registries when engines, events, flows, adoption, or gaps changed (`platform/traceability/README.md`).
+4. Relevant handbook / launch / payments / vertical docs under `_docs/` when that area moved.
+5. Product-local docs (e.g. Clinic `Docs/*.md`) in the same change when the product owns the feature.
+
+## What to update in `LLM_HANDOFF.md`
+
+Per the file’s refresh protocol:
+
+- **Always after a finished feature:** sections **2** (repos/tips/versions), **7** (environments / deploy state), **11** (open gaps / next steps), **12** (decisions and sessions log — newest first).
+- **Only when the founder changed them:** sections **1**, **8** (flags), **9** (standing rules).
+- Use evidence labels only (BUILT, FIXTURE_TESTED, LOCAL_E2E_TESTED, DEPLOYED, ENABLED, UNVERIFIED, …). Commit SHAs and test counts; never claim “complete” without proof.
+- Where handoff and code disagree, code wins; where handoff and founder disagree, founder wins.
+
+## Finish checklist
+
+1. Feature code + tests green in the owning repo(s).
+2. Update handoff (+ registries/handbook as needed) in `kiorex-v2`.
+3. `cd /Users/shall/Documents/Peraonal/Work/kiorex-v2/platform && npm test` when registries or fitness rules were touched.
+4. Fetch, rebase, and push the handoff/docs commit on `kiorex-workspace` `main` (and product repos per their rules; Clinic needs `[skip ci]` unless the founder asked to deploy).
+5. In the task summary, state that the agent handoff was updated (or explicitly why not, e.g. aborted mid-feature).
+
+Do **not** skip this step because the feature lived only in Clinic, Pharmacy, Lab, Radiology, Dental, Passport, Pay, or mobile — all of those are part of the same platform story other agents must see.
