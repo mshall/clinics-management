@@ -10,11 +10,13 @@ import { ProfessionReverificationScheduler } from "./profession-reverification.s
 import { ProfessionReverificationService } from "./profession-reverification.service";
 import { LicenceExpiryScheduler } from "./licence-expiry.scheduler";
 import { LicenceExpiryService } from "./licence-expiry.service";
+import { CredentialLifecycleService } from "./credential-lifecycle.service";
+import { OnboardingWorkflowModule } from "../onboarding/workflow/onboarding-workflow.module";
 
 @Module({
-  imports: [StorageModule, AuditModule, FeatureFlagsModule],
+  imports: [StorageModule, AuditModule, FeatureFlagsModule, OnboardingWorkflowModule],
   controllers: [ClinicianVerificationController, PlatformVerificationsController, ProfessionController],
-  providers: [ClinicianVerificationService, ProfessionReverificationService, ProfessionReverificationScheduler, LicenceExpiryService, LicenceExpiryScheduler],
+  providers: [ClinicianVerificationService, ProfessionReverificationService, ProfessionReverificationScheduler, LicenceExpiryService, LicenceExpiryScheduler, CredentialLifecycleService],
   exports: [ClinicianVerificationService, ProfessionReverificationService],
 })
 export class ClinicianVerificationModule {}

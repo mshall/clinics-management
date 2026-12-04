@@ -18,5 +18,6 @@ test.describe("OB-22 provider policy OFF", () => {
     await expect(page.getByTestId("setup-progressbar")).toBeVisible();
     await expect(page.getByTestId("setup-provider-policy")).toHaveCount(0);
     await expect(page.getByTestId("setup-doc-intel")).toHaveCount(0);
+    await expect(page.getByTestId("setup-application")).toHaveCount(0); // wave 3 clinic.onboarding_engine is launch-locked OFF
   });
 });

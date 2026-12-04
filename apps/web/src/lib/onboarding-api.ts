@@ -76,6 +76,15 @@ export type OnboardingProgressDto = {
     straightThroughEligible: boolean;
     productionVerificationRequired: true;
   };
+  /** Wave 3 (clinic.onboarding_engine): the organisation's onboarding record from the shared engine. Absent while OFF. */
+  application?: {
+    applicationId: string;
+    status: string;
+    tasks: Array<{ key: string; kind: "DOCUMENT" | "CREDENTIAL"; mandatory: boolean; status: string }>;
+    gates: Record<string, boolean>;
+    restrictedCapabilities: string[];
+    platformMirror: "MOCK" | "LIVE";
+  };
 };
 
 export function fetchOnboardingProgress() {

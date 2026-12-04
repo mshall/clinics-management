@@ -6,6 +6,7 @@ import {
   GoneException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PlanKey, Prisma, UserRole, type Invitation } from "@prisma/client";
@@ -22,6 +23,10 @@ import { ENTITLEMENT_MIN_PLAN } from "../../entitlements/plans-matrix";
 import { PlanUpgradeRequiredException } from "../../entitlements/plan-upgrade-required.exception";
 import { OutboxEventService, OUTBOX_TARGET_INTERNAL } from "../../messaging/outbox-event.service";
 import { PrismaService } from "../../prisma/prisma.service";
+import { FeatureFlagsService } from "../../feature-flags/feature-flags-public";
+import { CREDENTIAL_LED_CAPABILITIES } from "../../clinician-verification/clinical-capabilities.contract";
+
+const CLINICAL_ROLES: UserRole[] = [UserRole.PHYSICIAN, UserRole.NURSE];
 
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const INVITE_ROLES = [UserRole.GROUP_ADMIN, UserRole.CLINIC_ADMIN, UserRole.BRANCH_MANAGER] as const;
@@ -63,7 +68,14 @@ export class InvitationsService {
     private readonly outbox: OutboxEventService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {}
+
+  /** Wave 3 (clinic.onboarding_engine, OFF): a clinical invite carries the credential requirement; privileges wait for a verified licence. */
+  private async credentialRequirement(tenantId: string, roles: UserRole[]) {
+    if (!roles.some((r) => CLINICAL_ROLES.includes(r)) || !this.flags || !(await this.flags.isEnabled(tenantId, "clinic.onboarding_engine"))) return null;
+    return { licenceRequired: true as const, withheldUntilVerified: [...CREDENTIAL_LED_CAPABILITIES] };
+  }
 
   private webBaseUrl(): string {
     return (
@@ -239,7 +251,8 @@ export class InvitationsService {
       resourceId: inv.id,
       metadata: { channel, roles },
     });
-    return this.dto(inv, url);
+    const requirement = await this.credentialRequirement(tenantId, roles);
+    return { ...this.dto(inv, url), ...(requirement ? { credentialRequirement: requirement } : {}) };
   }
 
   private async findOwned(tenantId: string, id: string): Promise<Invitation> {
@@ -371,6 +384,12 @@ export class InvitationsService {
       resourceId: inv.id,
       metadata: { roles: inv.roles },
     });
+    // Wave 3: the new clinician starts with an open licence verification; prescribing and listing wait for it (clinical-capabilities)
+    const requirement = await this.credentialRequirement(inv.tenantId, inv.roles);
+    if (requirement) {
+      await this.prisma.clinicianVerification.upsert({ where: { userId: user.id }, create: { userId: user.id, tenantId: inv.tenantId, documentKeys: [] }, update: {} });
+      return { ok: true as const, email, credentialRequirement: requirement };
+    }
     return { ok: true as const, email };
   }
 }

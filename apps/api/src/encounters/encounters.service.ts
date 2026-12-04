@@ -1223,7 +1223,7 @@ export class EncountersService {
         ctlTenant?.market?.clinicalConfig,
       );
       gate = await applyPrescriberGate(
-        { prisma: this.prisma, audit: this.audit },
+        { prisma: this.prisma, audit: this.audit, flags: this.featureFlags },
         { tenantId, clinicId: enc.clinicId, encounterId, prescriberUserId: viewer.userId, actorId: viewer.userId, action: "SIGN" },
       );
       // D-1 (30 Nov 2026): minimum signature trust level per market, fail closed. Off unless ERX_TRUST_ENFORCE is set (no key exists yet), so no extra query by default.
