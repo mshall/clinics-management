@@ -15,6 +15,7 @@ import { MobileUpgradeService } from "./mobile-upgrade.service";
 import { MobileService } from "./mobile.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import { ensureMobileDemoTenants } from "./ensure-mobile-demo.fixture";
+import { buildWorld, cleanup } from "../home-visits/hv-test-kit";
 
 /** Self-seeding: `ensureMobileDemoTenants` runs `db:seed:demo` + `db:seed:mobile` when the tenants are missing (demo tenants na = PRO, bs = BASIC, nsolo = NURSE_PRO, Kiorly Clinic Group = ENTERPRISE). */
 const prisma = createPrismaClient();
@@ -65,15 +66,14 @@ describe("Kiorly backend (real DB)", () => {
     assert.deepEqual([basic.enabled, basic.reason, basic.plan], [false, "PLAN_BELOW_PRO", "BASIC"]);
     assert.equal((await ent.evaluate("demo_t_na")).enabled, true);
     assert.equal((await ent.evaluate("demo_t_nsolo")).plan, "PRO");
-    const e = await prisma.tenant.findFirstOrThrow({ where: { name: "Kiorly Clinic Group (Demo)" } });
-    // Shared-DB hygiene: earlier suites (PL-03/04) mutate the oldest seed tenant to LITE without always restoring.
-    const enterprise = await prisma.plan.findUniqueOrThrow({ where: { key: PlanKey.ENTERPRISE } });
-    await prisma.subscription.update({
-      where: { tenantId: e.id },
-      data: { planId: enterprise.id, status: "ACTIVE", trialPlanId: null },
-    });
-    const big = await ent.evaluate(e.id);
-    assert.deepEqual([big.enabled, big.plan], [true, "ENTERPRISE"]);
+    // self-contained: its own ENTERPRISE organisation (never the shared seeded group, whose row and subscription other suites change)
+    const own = await buildWorld(prisma, `mobent${Date.now().toString(36)}`, { plan: PlanKey.ENTERPRISE });
+    try {
+      const big = await ent.evaluate(own.tenantId);
+      assert.deepEqual([big.enabled, big.plan], [true, "ENTERPRISE"]);
+    } finally {
+      await cleanup(prisma, own.tenantId);
+    }
   });
 
   it("Kiorex org-scope OFF switches a PRO org off (FLAG_OFF); other orgs unaffected", async () => {
