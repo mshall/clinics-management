@@ -8201,6 +8201,915 @@
         ]
       }
     },
+    "/clinical/physio/wc/workspace": {
+      "get": {
+        "operationId": "PhysioWcController_workspace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "T01: what the physiotherapy workspace may show for this organisation",
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/patients/{patientId}/episodes": {
+      "get": {
+        "operationId": "PhysioWcController_episodes",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/plans/{planId}": {
+      "get": {
+        "operationId": "PhysioWcController_episode",
+        "parameters": [
+          {
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/assessments/{id}/body-chart": {
+      "put": {
+        "operationId": "PhysioWcController_bodyChart",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysioBodyChartBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "T04: save the body chart (pain map) with the assessment",
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/outcomes/instruments": {
+      "get": {
+        "operationId": "PhysioWcController_instruments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/outcomes": {
+      "post": {
+        "operationId": "PhysioWcController_recordScore",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysioOutcomeScoreBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/outcomes/invites": {
+      "post": {
+        "operationId": "PhysioWcController_invite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysioOutcomeInviteBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "T02: one-use self-completion link for the patient's phone (7 days)",
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/patients/{patientId}/outcomes": {
+      "get": {
+        "operationId": "PhysioWcController_outcomes",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/exercises": {
+      "get": {
+        "operationId": "PhysioWcController_library",
+        "parameters": [
+          {
+            "name": "region",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      },
+      "post": {
+        "operationId": "PhysioWcController_createExercise",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseLibraryItemBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/exercises/{id}": {
+      "put": {
+        "operationId": "PhysioWcController_updateExercise",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseLibraryItemBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/exercises/{id}/media": {
+      "post": {
+        "operationId": "PhysioWcController_exerciseMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/media": {
+      "get": {
+        "operationId": "PhysioWcController_media",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/plans/{planId}/home-programme": {
+      "put": {
+        "operationId": "PhysioWcController_programme",
+        "parameters": [
+          {
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgrammeFromLibraryBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "T03: build the home programme from library exercises (adherence history kept per exercise)",
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/plans/{planId}/adherence": {
+      "get": {
+        "operationId": "PhysioWcController_adherence",
+        "parameters": [
+          {
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/groups": {
+      "post": {
+        "operationId": "PhysioWcController_createGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSessionBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      },
+      "get": {
+        "operationId": "PhysioWcController_groups",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/groups/{id}/seats": {
+      "post": {
+        "operationId": "PhysioWcController_book",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSeatBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/groups/{id}/seats/cancel": {
+      "post": {
+        "operationId": "PhysioWcController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSeatBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/groups/{id}/attendance": {
+      "post": {
+        "operationId": "PhysioWcController_attendance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupAttendanceBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/plans/{planId}/authorisations": {
+      "post": {
+        "operationId": "PhysioWcController_addAuth",
+        "parameters": [
+          {
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysioAuthorisationBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/authorisations/{id}/revoke": {
+      "post": {
+        "operationId": "PhysioWcController_revokeAuth",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/plans/{planId}/discharge-letter": {
+      "get": {
+        "operationId": "PhysioWcController_letter",
+        "parameters": [
+          {
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/plans/{planId}/discharge-letter.pdf": {
+      "get": {
+        "operationId": "PhysioWcController_letterPdf",
+        "parameters": [
+          {
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/public/physio/outcome/{token}": {
+      "get": {
+        "operationId": "PhysioWcPublicController_outcome",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "operationId": "PhysioWcPublicController_submit",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhysioPublicOutcomeSubmitBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/physio/hep/{token}/today": {
+      "get": {
+        "operationId": "PhysioWcPublicController_today",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/physio/hep/{token}/done": {
+      "post": {
+        "operationId": "PhysioWcPublicController_done",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HepDoneBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/physio/hep/{token}/media": {
+      "get": {
+        "operationId": "PhysioWcPublicController_media",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/patients/{id}/record-share-consent": {
       "get": {
         "operationId": "RecordShareClinicController_getRecordShareConsent",
@@ -39922,6 +40831,266 @@
         },
         "required": [
           "exercises"
+        ]
+      },
+      "PhysioBodyChartBodyDto": {
+        "type": "object",
+        "properties": {
+          "marks": {
+            "description": "[{ region, side LEFT|RIGHT|CENTRE, view FRONT|BACK, kind PAIN|RADIATING|NUMBNESS|STIFFNESS, intensity 0-10 }]",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "marks"
+        ]
+      },
+      "PhysioOutcomeScoreBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string"
+          },
+          "instrument": {
+            "type": "string",
+            "example": "PSFS"
+          },
+          "answers": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "patientId",
+          "instrument",
+          "answers"
+        ]
+      },
+      "PhysioOutcomeInviteBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string"
+          },
+          "instrument": {
+            "type": "string",
+            "example": "PSFS"
+          }
+        },
+        "required": [
+          "patientId",
+          "instrument"
+        ]
+      },
+      "ExerciseLibraryItemBodyDto": {
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "instructionsEn": {
+            "type": "string"
+          },
+          "instructionsAr": {
+            "type": "string"
+          },
+          "bodyRegion": {
+            "type": "string",
+            "example": "KNEE"
+          },
+          "defaultSets": {
+            "type": "number"
+          },
+          "defaultReps": {
+            "type": "number"
+          },
+          "defaultHoldSeconds": {
+            "type": "number"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nameEn",
+          "nameAr",
+          "instructionsEn",
+          "instructionsAr",
+          "bodyRegion",
+          "defaultSets",
+          "defaultReps"
+        ]
+      },
+      "ProgrammeItemDto": {
+        "type": "object",
+        "properties": {
+          "libraryItemId": {
+            "type": "string"
+          },
+          "sets": {
+            "type": "number"
+          },
+          "reps": {
+            "type": "number"
+          },
+          "holdSeconds": {
+            "type": "number"
+          },
+          "timesPerDay": {
+            "type": "number"
+          },
+          "notesEn": {
+            "type": "string"
+          },
+          "notesAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "libraryItemId"
+        ]
+      },
+      "ProgrammeFromLibraryBodyDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgrammeItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "GroupSessionBodyDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string"
+          },
+          "clinicianId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "feeAmount": {
+            "type": "string",
+            "example": "150.00"
+          }
+        },
+        "required": [
+          "clinicId",
+          "clinicianId",
+          "title",
+          "startsAt",
+          "endsAt",
+          "capacity"
+        ]
+      },
+      "GroupSeatBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "patientId"
+        ]
+      },
+      "GroupAttendanceBodyDto": {
+        "type": "object",
+        "properties": {
+          "marks": {
+            "description": "[{ patientId, attended }]",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "marks"
+        ]
+      },
+      "PhysioAuthorisationBodyDto": {
+        "type": "object",
+        "properties": {
+          "payerName": {
+            "type": "string"
+          },
+          "authRef": {
+            "type": "string"
+          },
+          "authorisedSessions": {
+            "type": "number"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validTo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "payerName",
+          "authRef",
+          "authorisedSessions"
+        ]
+      },
+      "PhysioPublicOutcomeSubmitBodyDto": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "answers"
+        ]
+      },
+      "HepDoneBodyDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD, today or yesterday"
+          },
+          "setsDone": {
+            "type": "number"
+          },
+          "painDuring": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ref"
         ]
       },
       "RecordShareClinicPutRecordShareConsentBodyDto": {

@@ -232,9 +232,7 @@ export class FeatureFlagsService {
       legacyMarket.set(k, row ? row.enabled : this.marketDefaultFromJson(tenant.market?.featureDefaults, k));
     }
     const ent = await this.entitlements.resolve(tenantId);
-    const packRows = (await this.prisma.tenantEntitlementOverride?.findMany({ where: { tenantId, key: { startsWith: "pack_" } } })) ?? [];
-    const now = new Date();
-    const activePacks = packRows.filter((r) => !(r.expiresAt && r.expiresAt <= now) && entitlementTruthy(parseEntitlementValue(r.valueJson))).map((r) => r.key);
+    const activePacks = await activePacksFor(this.prisma, tenantId);
     return {
       tenantId,
       edition: (tenant as { edition?: string }).edition,
@@ -368,3 +366,14 @@ export function orgInScope(scope: NonNullable<FlagDefinitionLike["orgScope"]>, c
   return packs.some((p) => (ctx.activePacks ?? []).includes(p));
 }
 type FlagDefinitionLike = { orgScope?: { readonly editions?: readonly string[]; readonly packs?: readonly string[] } };
+
+/**
+ * Specialty packs the organisation has EXPLICITLY enabled (unexpired, truthy tenant entitlement override such as pack_physio). The one rule used by flag
+ * orgScope and by the physiotherapy workspace: a pack merely included in the plan (Enterprise includes pack_physio) does not count.
+ */
+export async function activePacksFor(prisma: Pick<PrismaService, "tenantEntitlementOverride">, tenantId: string): Promise<string[]> {
+  const rows = (await prisma.tenantEntitlementOverride?.findMany({ where: { tenantId, key: { startsWith: "pack_" } } })) ?? [];
+  const now = new Date();
+  return rows.filter((r) => !(r.expiresAt && r.expiresAt <= now) && entitlementTruthy(parseEntitlementValue(r.valueJson))).map((r) => r.key);
+}
+

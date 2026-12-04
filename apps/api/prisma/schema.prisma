@@ -5363,6 +5363,8 @@ model PhysioAssessment {
   specialTests    Json     @default("[]")
   functionalGoals Json     @default("[]")
   createdAt       DateTime @default(now())
+  /// T04 body chart (pain map): [{ region, side, view FRONT|BACK, kind PAIN|RADIATING|NUMBNESS|STIFFNESS, intensity 0-10 }]
+  bodyChartJson   Json     @default("[]")
 
   @@index([tenantId, patientId])
 }
@@ -7600,5 +7602,137 @@ model ProcedureChecklistRun {
   clientRef       String?   @unique
 
   @@index([tenantId, patientId, template])
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Wave 2 world-class Physiotherapy rows (contracts 1.56.0). Additive; every feature is scoped to organisations that enabled pack_physio.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// T02 — a scored outcome measure (shared instrument registry), clinician-entered or completed by the patient on the phone.
+model PhysioOutcomeScore {
+  id                String   @id @default(cuid())
+  tenantId          String
+  patientId         String
+  planId            String?
+  instrument        String
+  instrumentVersion Int
+  answersJson       Json
+  score             Decimal  @db.Decimal(6, 1)
+  band              String
+  /// PATIENT | CLINICIAN
+  completedBy       String
+  completedById     String?
+  inviteId          String?  @unique
+  scoredAt          DateTime @default(now())
+
+  @@index([tenantId, patientId, instrument, scoredAt])
+}
+
+/// T02 — a one-use link the patient opens to complete a questionnaire (hashed token; the page shows the questions and clinic name only).
+model PhysioOutcomeInvite {
+  id          String    @id @default(cuid())
+  tenantId    String
+  patientId   String
+  planId      String?
+  instrument  String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  completedAt DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId, patientId])
+}
+
+/// T03 — the clinic's own exercise library (text, sets, reps, images or videos stored outside the database).
+model ExerciseLibraryItem {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  nameEn             String
+  nameAr             String
+  instructionsEn     String
+  instructionsAr     String
+  bodyRegion         String
+  defaultSets        Int
+  defaultReps        Int
+  defaultHoldSeconds Int?
+  /// [{ key, contentType, sizeBytes, sha256 }]
+  mediaJson          Json     @default("[]")
+  active             Boolean  @default(true)
+  createdById        String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([tenantId, active, bodyRegion])
+}
+
+/// T03 — the patient ticks an exercise done for a day (from the programme page); one row per exercise per day.
+model HepAdherenceLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  planId      String
+  exerciseRef String
+  doneOn      DateTime @db.Date
+  setsDone    Int?
+  painDuring  Int?
+  createdAt   DateTime @default(now())
+
+  @@unique([planId, exerciseRef, doneOn])
+  @@index([tenantId, planId, doneOn])
+}
+
+/// T05 — a group class (Pilates, hydrotherapy, post-op group) with a capacity; extra patients join the waitlist in order.
+model GroupSession {
+  id          String             @id @default(cuid())
+  tenantId    String
+  clinicId    String
+  clinicianId String
+  title       String
+  startsAt    DateTime
+  endsAt      DateTime
+  capacity    Int
+  feeAmount   Decimal?           @db.Decimal(14, 2)
+  /// SCHEDULED | CANCELLED | COMPLETED
+  status      String             @default("SCHEDULED")
+  createdById String
+  createdAt   DateTime           @default(now())
+  seats       GroupSessionSeat[]
+
+  @@index([tenantId, startsAt])
+}
+
+model GroupSessionSeat {
+  id             String       @id @default(cuid())
+  tenantId       String
+  groupSessionId String
+  group          GroupSession @relation(fields: [groupSessionId], references: [id], onDelete: Cascade)
+  patientId      String
+  /// BOOKED | WAITLISTED | CANCELLED | ATTENDED | NO_SHOW
+  status         String
+  waitlistedAt   DateTime?
+  promotedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([groupSessionId, patientId])
+  @@index([tenantId, patientId])
+}
+
+/// T07 — sessions an insurer (manual or mock payer) authorised for one treatment episode; a session beyond the cap needs an explicit self-pay acknowledgement.
+model PhysioAuthorisation {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  planId             String
+  payerName          String
+  authRef            String
+  authorisedSessions Int
+  validFrom          DateTime? @db.Date
+  validTo            DateTime? @db.Date
+  /// ACTIVE | REVOKED
+  status             String    @default("ACTIVE")
+  createdById        String
+  createdAt          DateTime  @default(now())
+
+  @@index([tenantId, planId, status])
 }
 
