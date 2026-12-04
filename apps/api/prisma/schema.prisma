@@ -7847,3 +7847,63 @@ model VerticalPlanAcceptance {
   @@index([tenantId, patientId])
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Nurse and Physio side of shared rows S05, S08, S19 (staff operations). Additive; NURSE edition or pack_physio organisations only.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// S05 — instalment schedule recorded against an invoice (no stored money, no automatic charge); instalments are marked paid by staff.
+model InstalmentPlan {
+  id           String   @id @default(cuid())
+  tenantId     String
+  invoiceId    String   @unique
+  patientId    String
+  currency     String
+  totalMinor   Int
+  /// [{ index, dueOn, amountMinor, paidMinor, paidAt?, method? }]
+  scheduleJson Json
+  /// ACTIVE | COMPLETED | CANCELLED
+  status       String   @default("ACTIVE")
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tenantId, status])
+}
+
+/// S08 — post-visit feedback (engines feedback rules); a low score opens one complaint ticket per visit with SLA dates.
+model VisitFeedback {
+  id            String    @id @default(cuid())
+  tenantId      String
+  appointmentId String    @unique
+  patientId     String
+  nps           Int?
+  rating        Int?
+  comment       String?
+  lowScore      Boolean   @default(false)
+  /// null | OPEN | ACKNOWLEDGED | RESOLVED | CLOSED
+  ticketState   String?
+  ticketAckDue  DateTime?
+  ticketResolveDue DateTime?
+  ticketHistory Json      @default("[]")
+  submittedAt   DateTime  @default(now())
+
+  @@index([tenantId, ticketState])
+}
+
+/// S19 — patient data request (access, portability, correction, erasure, objection) on the engines data-protection workflow.
+model PatientDataRequest {
+  id          String   @id @default(cuid())
+  tenantId    String
+  patientId   String
+  kind        String
+  state       String
+  dueOn       String
+  extended    Boolean  @default(false)
+  requestJson Json
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, state])
+}
+

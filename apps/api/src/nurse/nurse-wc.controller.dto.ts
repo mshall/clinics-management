@@ -443,3 +443,46 @@ export class VisitPhotoBodyDto {
   consent!: unknown;
 }
 
+@Lenient()
+export class InstalmentPlanBodyDto {
+  @ApiProperty({ type: String }) @IsString() invoiceId!: string;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() count!: number;
+  @ApiProperty({ type: String }) @IsString() firstDueOn!: string;
+  @ApiProperty({ enum: [7, 14, 30] }) @Type(() => Number) @IsInt() intervalDays!: number;
+}
+
+@Lenient()
+export class InstalmentPaymentBodyDto {
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() index!: number;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() amountMinor!: number;
+  @ApiProperty({ enum: ["CASH", "CARD", "TRANSFER", "WALLET"] }) @IsString() method!: string;
+}
+
+@Lenient()
+export class VisitFeedbackBodyDto {
+  @ApiProperty({ type: Number, minimum: 0, maximum: 10 }) @Type(() => Number) @IsInt() nps!: number;
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 5 }) @IsOptional() @Type(() => Number) @IsInt() rating?: number;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(2000) comment?: string;
+}
+
+@Lenient()
+export class TicketMoveBodyDto {
+  @ApiProperty({ enum: ["ACKNOWLEDGED", "RESOLVED", "CLOSED", "OPEN"] }) @IsString() to!: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+
+@Lenient()
+export class DataRequestBodyDto {
+  @ApiProperty({ type: String }) @IsString() patientId!: string;
+  @ApiProperty({ enum: ["ACCESS", "PORTABILITY", "CORRECTION", "ERASURE", "OBJECTION"] }) @IsString() kind!: string;
+}
+
+@Lenient()
+export class DataRequestMoveBodyDto {
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() to?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() identityMethod?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @ApiPropertyOptional({ type: Object }) @IsOptional() @Allow() outcome?: { fulfilled: string[]; withheld: { recordType: string; reason: string }[] };
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(500) extendReason?: string;
+}
+
