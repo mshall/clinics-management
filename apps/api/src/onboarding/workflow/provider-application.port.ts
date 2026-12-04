@@ -1,30 +1,124 @@
 import { Injectable, Logger } from "@nestjs/common";
-import type { providerOnboardingWorkflow as wf } from "@kiorex/engines";
+import { signKiorlyRequest } from "@kiorex/contracts";
+import { providerOnboarding as po, type providerOnboardingWorkflow as wf } from "@kiorex/engines";
+import { kiorexApiBase } from "../../marketplace/kiorex-connect.service";
 
 /**
- * Wave 3: the Clinic mirrors its onboarding record to Kiorex's saved provider application (close-platform wave 2, OB-09 ProviderApplication API).
- * That API is not built yet, so the port is MOCK: it keeps the last snapshot per organisation in memory and logs ids and statuses only (no PHI). The
- * real adapter will send ids, statuses and task states through the signed platform call once OB-09 is published.
+ * Wave 3: the Clinic mirrors its onboarding record to Kiorex's saved provider application (OB-09, contracts 1.72.0 openapi/kiorex-provider-onboarding.v1)
+ * and reads back the server-side activation gates (OB-11). The Clinic only creates, submits and points at its own evidence; a task becomes VERIFIED
+ * only by a Kiorex person, and only Kiorex decides activation. Ids, statuses and codes travel; never a name, phone, licence number or document.
  */
-export type ApplicationSnapshot = { applicationId: string; orgRef: string; status: wf.OnboardingRecord["status"]; revision: number; tasks: Record<string, string>; restrictedCapabilities: string[]; policyVersion: string };
+export type ContractGate = { gate: string; scope: { level: string; ref: string }; open: boolean; blockedBy?: string[]; policyPackVersion?: string; evaluatedAt: string };
+export type PlatformSync = { platformApplicationId: string; platformStatus: string; gates: ContractGate[] };
+export type SyncInput = { orgRef: string; record: wf.OnboardingRecord; platformApplicationId: string | null };
 
-export abstract class ProviderApplicationPort {
-  abstract readonly mode: "MOCK" | "LIVE";
-  abstract mirror(s: ApplicationSnapshot): Promise<void>;
-}
-
-@Injectable()
-export class MockProviderApplicationPort extends ProviderApplicationPort {
-  readonly mode = "MOCK" as const;
-  private readonly log = new Logger("ProviderApplicationPort(MOCK)");
-  readonly last = new Map<string, ApplicationSnapshot>();
-  async mirror(s: ApplicationSnapshot): Promise<void> {
-    this.last.set(s.orgRef, s);
-    this.log.debug(`mirror ${s.applicationId} ${s.status} r${s.revision}`);
+export class PlatformApplicationError extends Error {
+  constructor(readonly code: string, message: string, readonly status?: number) {
+    super(message);
   }
 }
 
-export const snapshotOf = (r: wf.OnboardingRecord): ApplicationSnapshot => ({
-  applicationId: r.applicationId, orgRef: r.orgRef, status: r.status, revision: r.revision, policyVersion: r.policyVersion,
-  tasks: Object.fromEntries(Object.values(r.tasks).map((t) => [t.key, t.status])), restrictedCapabilities: r.restrictedCapabilities,
-});
+export abstract class ProviderApplicationPort {
+  abstract readonly mode: "MOCK" | "LIVE";
+  abstract sync(i: SyncInput): Promise<PlatformSync>;
+}
+
+/** The contract's gate names for the engine's five gates. */
+export const CONTRACT_GATE: Record<keyof po.ActivationGates, string> = {
+  softwareSubscription: "SOFTWARE_SUBSCRIPTION", marketplaceParticipation: "MARKETPLACE_PARTICIPATION", paymentAcceptance: "PAYMENT_ACCEPTANCE", payoutEligibility: "PAYOUT_ELIGIBILITY", regulatedClinical: "REGULATED_CLINICAL",
+};
+
+/** Tests and development (default): no network. Gates as the engine decides them for the record, labelled per the contract. */
+@Injectable()
+export class MockProviderApplicationPort extends ProviderApplicationPort {
+  readonly mode = "MOCK" as const;
+  async sync(i: SyncInput): Promise<PlatformSync> {
+    const pack = po.packFor(i.record.countryCode);
+    const draft = { applicationId: i.record.applicationId, countryCode: i.record.countryCode, verticals: i.record.verticals, organizationType: i.record.organizationType, operatingMode: i.record.operatingMode, status: i.record.status, verificationMode: i.record.verificationMode, tasks: Object.fromEntries(Object.values(i.record.tasks).map((t) => [t.key, t.status])), riskSignals: i.record.riskSignals, ...i.record.facts, policyVersion: i.record.policyVersion } as po.ProviderApplicationDraft;
+    const d = po.activationDecision(draft, po.assessRisk(draft, pack), pack);
+    const at = new Date().toISOString();
+    return {
+      platformApplicationId: i.platformApplicationId ?? `pap_mock_${i.orgRef.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100) || "org"}`,
+      platformStatus: i.record.status,
+      gates: (Object.keys(CONTRACT_GATE) as Array<keyof po.ActivationGates>).map((g) => ({ gate: CONTRACT_GATE[g], scope: { level: "ORGANISATION", ref: i.orgRef }, open: d.gates[g], blockedBy: d.reasons[g].map((r) => r.code), policyPackVersion: i.record.policyVersion, evaluatedAt: at })),
+    };
+  }
+}
+
+type Fetch = typeof fetch;
+type LiveConfig = { base: string; clientKey: string; clientSecret: string; fetch?: Fetch; timeoutMs?: number };
+
+/**
+ * LIVE: the platform application API with the Kiorly partner request signature (contracts signKiorlyRequest: client key, timestamp, single-use nonce,
+ * HMAC over method, full path and body hash) and `X-Kiorly-Org-Ref` = this organisation, as Kiorex verifies partner calls (verifyKiorlyRequest).
+ * Creation and submission carry an Idempotency-Key, so a retry never creates a second application.
+ */
+export class LiveProviderApplicationPort extends ProviderApplicationPort {
+  readonly mode = "LIVE" as const;
+  private readonly log = new Logger("ProviderApplicationPort(LIVE)");
+  constructor(private readonly cfg: LiveConfig) {
+    super();
+  }
+
+  private async call<T>(orgRef: string, method: "GET" | "POST", path: string, body?: unknown, idempotencyKey?: string): Promise<{ status: number; json: T }> {
+    const url = new URL(`${this.cfg.base}${path}`);
+    const raw = body === undefined ? "" : JSON.stringify(body);
+    const signed = signKiorlyRequest({ clientKey: this.cfg.clientKey, clientSecret: this.cfg.clientSecret, method, path: url.pathname, body: raw });
+    const headers: Record<string, string> = { ...signed.headers, "x-kiorly-org-ref": orgRef, accept: "application/json", ...(raw ? { "content-type": "application/json" } : {}), ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) };
+    const res = await (this.cfg.fetch ?? fetch)(url, { method, headers, ...(raw ? { body: raw } : {}), signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 8000) });
+    const text = await res.text();
+    let json: unknown = null;
+    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+    if (res.status >= 400) {
+      const code = (json as { code?: string } | null)?.code ?? `HTTP_${res.status}`;
+      throw new PlatformApplicationError(code, `provider application ${method} ${url.pathname} answered ${res.status}`, res.status);
+    }
+    return { status: res.status, json: json as T };
+  }
+
+  async sync(i: SyncInput): Promise<PlatformSync> {
+    const r = i.record;
+    let app: { applicationId: string; status: string; tasks?: Array<{ taskKey: string; status: string }> };
+    if (!i.platformApplicationId) {
+      const created = await this.call<typeof app>(i.orgRef, "POST", "/provider-applications", { market: r.countryCode, verticals: r.verticals, organizationType: r.organizationType, operatingMode: r.operatingMode }, `kiorly-clinic:create:${i.orgRef}`);
+      app = created.json;
+    } else {
+      app = (await this.call<typeof app>(i.orgRef, "GET", `/provider-applications/${encodeURIComponent(i.platformApplicationId)}`)).json;
+    }
+    const id = app.applicationId;
+    // the Clinic submits once its own record is submitted (the platform refuses an illegal transition with 409: already past it)
+    if (r.status !== "DRAFT" && (app.status === "DRAFT" || app.status === "AWAITING_SUBMISSION")) {
+      try {
+        app = (await this.call<typeof app>(i.orgRef, "POST", `/provider-applications/${encodeURIComponent(id)}/submit`, undefined, `kiorly-clinic:submit:${i.orgRef}`)).json;
+      } catch (e) {
+        if (!(e instanceof PlatformApplicationError && e.status === 409)) throw e;
+      }
+    }
+    // evidence: a pointer to the Clinic's own PRVER review of that task (opaque; the documents stay in the Clinic)
+    const local = Object.values(r.tasks).filter((t) => ["SUBMITTED", "PROCESSING", "VERIFIED"].includes(t.status));
+    for (const t of local) {
+      const remote = app.tasks?.find((x) => x.taskKey === t.key);
+      if (!remote || remote.status !== "REQUIRED") continue;
+      try {
+        app = (await this.call<typeof app>(i.orgRef, "POST", `/provider-applications/${encodeURIComponent(id)}/tasks/${encodeURIComponent(t.key)}/evidence`, { evidenceRef: `kiorly-clinic:${i.orgRef}:prver:${t.key}` }, `kiorly-clinic:evidence:${i.orgRef}:${t.key}`)).json;
+      } catch (e) {
+        if (!(e instanceof PlatformApplicationError && (e.status === 409 || e.status === 404))) throw e; // TASK_CLOSED / unknown task: nothing to add
+      }
+    }
+    const gatesRes = (await this.call<unknown>(i.orgRef, "GET", `/provider-applications/${encodeURIComponent(id)}/activation-gates`)).json;
+    // the contract answers an array of gates; kiorex-platform 1361a1a3 answers { gates: [...] } (reported drift): both are read
+    const gates = (Array.isArray(gatesRes) ? gatesRes : ((gatesRes as { gates?: unknown[] } | null)?.gates ?? [])) as ContractGate[];
+    this.log.debug(`synced ${id} ${app.status} (${gates.filter((g) => g.open).length} gates open)`);
+    return { platformApplicationId: id, platformStatus: app.status, gates };
+  }
+}
+
+/** LIVE only when explicitly configured (KIOREX_PROVIDER_APPLICATIONS_MODE=live) with the Kiorex API base and the partner signing key; else MOCK. */
+export function providerApplicationPortFromEnv(env: Record<string, string | undefined> = process.env): ProviderApplicationPort {
+  if ((env.KIOREX_PROVIDER_APPLICATIONS_MODE ?? "").trim().toLowerCase() !== "live") return new MockProviderApplicationPort();
+  const base = kiorexApiBase(env);
+  const clientKey = env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim();
+  const clientSecret = env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
+  if (!base || !clientKey || !clientSecret) return new MockProviderApplicationPort();
+  return new LiveProviderApplicationPort({ base, clientKey, clientSecret });
+}
