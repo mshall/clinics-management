@@ -12,6 +12,8 @@ import { AuditService } from "../audit/audit.service";
 import { buildKit, buildWorld, cleanup, snapshotFor, type World } from "../home-visits/hv-test-kit";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
+import { validateEvent } from "@kiorex/contracts";
+import { OutboxEventService } from "../messaging/outbox-event.service";
 import { WcFormsService } from "./wc-forms.service";
 
 const prisma = createPrismaClient();
@@ -52,7 +54,7 @@ describe("S03 digital forms for every clinic: approval, versions, signed submiss
     const base = { kind: "MEDICAL_HISTORY", titleEn: "Medical history", titleAr: "التاريخ الطبي", fields: FIELDS };
     assert.equal(await code(off.saveTemplate(g.tenantId, g.admin.jwt, base)), "FEATURE_DISABLED");
     assert.equal(await code(svc.saveTemplate(g.tenantId, g.clinician.jwt, base)), "MANAGER_REQUIRED");
-    assert.equal(await code(svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, fields: [{ id: "x", kind: "CHOICE", labelEn: "a", labelAr: "ب", options: [] }] })), 400);
+    assert.equal(await code(svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, fields: [{ id: "x", kind: "CHOICE", labelEn: "a", labelAr: "ب", options: [] }] })), "INVALID_INPUT", "KVF checkTemplate (HTTP 400)");
     assert.equal(await code(svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, kind: "CONSENT", fields: FIELDS.slice(0, 1) })), "CONSENT_WORDING_REQUIRED");
     const consent = await svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, kind: "CONSENT", titleEn: "Consent", titleAr: "موافقة", bodyEn: "I agree to the examination.", bodyAr: "أوافق على الفحص.", fields: FIELDS.slice(0, 1) });
     assert.equal(await code(svc.submitAtClinic(g.tenantId, g.admin.jwt, { patientId: g.patient.id, templateId: consent.id, digest: consent.digest, answers: { allergies: false }, signature: SIG, idempotencyKey: `c0-${suffix}` })), "FORM_NOT_APPROVED");
@@ -107,5 +109,30 @@ describe("S03 digital forms for every clinic: approval, versions, signed submiss
     await prisma.clinicFormLink.update({ where: { id: l2.linkId }, data: { expiresAt: new Date(Date.now() - 1000) } });
     assert.equal(await code(svc.publicForm(l2.path.split("/").pop()!)), "LINK_EXPIRED");
     assert.equal(await code(svc.publicForm("not-a-real-token-at-all-xyz")), 404);
+  });
+
+  it("KVF rules: a minor's consent is signed by a guardian; a Nurse organisation's submission emits FormSubmitted (KVF payload, valid against the contract, no answers)", async () => {
+    const consent = await svc.saveTemplate(g.tenantId, g.admin.jwt, { kind: "CONSENT", titleEn: "Consent minor", titleAr: "موافقة قاصر", bodyEn: "I agree.", bodyAr: "أوافق.", fields: FIELDS.slice(0, 1) });
+    await svc.approveTemplate(g.tenantId, g.admin.jwt, consent.id, { legalReviewRef: "Counsel memo" });
+    const minor = await prisma.patient.update({ where: { id: g.patient.id }, data: { dob: new Date(Date.now() - 10 * 365 * 86_400_000) } }); // a ten-year-old
+    const sign = (by: "PATIENT" | "GUARDIAN", key: string) => svc.submitAtClinic(g.tenantId, g.admin.jwt, { patientId: minor.id, templateId: consent.id, digest: consent.digest, answers: { allergies: false }, signature: { ...SIG, signedBy: by, signerName: "Parent Name" }, idempotencyKey: key });
+    assert.equal(await code(sign("PATIENT", `m1-${suffix}`)), "GUARDIAN_REQUIRED");
+    assert.equal((await sign("GUARDIAN", `m2-${suffix}`)).replayed, false);
+
+    const n = await buildWorld(prisma, `${suffix}fn`, { edition: "NURSE", kind: "AGENCY", plan: PlanKey.NURSE_AGENCY });
+    try {
+      const nsvc = new WcFormsService(p, new AuditService(p), (await buildKit(prisma)).flags, new OutboxEventService(p));
+      const t = await nsvc.saveTemplate(n.tenantId, n.admin.jwt, { kind: "INTAKE", titleEn: "Nurse intake", titleAr: "استقبال التمريض", fields: FIELDS });
+      await nsvc.approveTemplate(n.tenantId, n.admin.jwt, t.id, {});
+      const r = await nsvc.submitAtClinic(n.tenantId, n.admin.jwt, { patientId: n.patient.id, templateId: t.id, digest: t.digest, answers: { allergies: true, allergy_details: "Latex", smoker: "never" }, signature: SIG, idempotencyKey: `n1-${suffix}` });
+      const ev = await prisma.outboxEvent.findFirstOrThrow({ where: { tenantId: n.tenantId, type: "FormSubmitted", aggregateId: r.id } });
+      const v = validateEvent("FormSubmitted", { eventId: ev.id, type: ev.type, aggregateType: ev.aggregateType, aggregateId: ev.aggregateId, target: ev.target, occurredAt: ev.createdAt.toISOString(), data: ev.payload });
+      assert.ok(v.valid, v.valid ? "" : v.errors.join("; "));
+      assert.equal((ev.payload as { product: string }).product, "NURSE");
+      assert.equal((ev.payload as { channel: string }).channel, "KIOSK");
+      assert.doesNotMatch(JSON.stringify(ev.payload), /Latex|never|allergies/);
+    } finally {
+      await cleanup(prisma, n.tenantId);
+    }
   });
 });

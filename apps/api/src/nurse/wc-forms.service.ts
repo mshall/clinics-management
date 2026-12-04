@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import * as kvf from "@kiorly/vertical-framework";
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma, UserRole } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
@@ -13,66 +14,52 @@ import { type Product, wcProduct } from "./wc-shared-rows.service";
 import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 /**
- * FC-WC S03 digital forms for every clinic (contracts 1.62.0 `clinic.digital_forms`; Nurse `nurse.digital_forms`, physio `clinic.physio_digital_forms`).
- * Same rules as the Dental consent forms (until the shared KVF forms engine exists): a DRAFT can never be filled in; approval is a manager's, and consent
- * wording also needs the reference of the legal review (counsel); a change to an approved form is a new DRAFT version; the patient signs against the digest
- * of exactly the wording and questions they saw; a signed submission never changes; staff see which answers differ from the previous submission.
- * Filled in on a clinic tablet (staff open it for the patient) or at home through a one-use link (7 days, hashed token, no patient data on the page).
+ * FC-WC S03 digital forms for every clinic (contracts 1.62.0 `clinic.digital_forms`; Nurse `nurse.digital_forms`, physio `clinic.physio_digital_forms`),
+ * on the shared KVF forms core (@kiorly/vertical-framework, the same rules as Radiology, Pharmacy and Dental): template checks, publishing (a signed form
+ * needs the legal review reference), versions, answer checks, the submission with its signature digest bound to the wording, changed answers and the
+ * FormSubmitted payload. Clinic keeps only its storage, its API shape and the wording text (KVF templates carry no long wording, so the digest the patient
+ * signs against is KVF's template digest plus the wording). Consent is the signed kind (KVF requiresSignature); every other form keeps the typed attestation.
+ * Filled in on a clinic tablet (KVF channel KIOSK) or at home through a one-use link (PATIENT_APP; 7 days, hashed token, no patient data on the page).
  */
 export const FORM_FLAGS: Record<Product, string> = { CLINIC: "clinic.digital_forms", NURSE: "nurse.digital_forms", PHYSIO: "clinic.physio_digital_forms" };
-export const FORM_KINDS = ["INTAKE", "MEDICAL_HISTORY", "QUESTIONNAIRE", "CONSENT"] as const;
+export const FORM_KINDS = kvf.FORM_KINDS;
+/** The Clinic API's question shape (unchanged for the web and stored as is). */
 export type FormField = { id: string; kind: "TEXT" | "YES_NO" | "CHOICE" | "DATE"; labelEn: string; labelAr: string; required?: boolean; options?: { value: string; labelEn: string; labelAr: string }[] };
-type Answers = Record<string, string | boolean>;
+type Answers = kvf.Answers;
 const LINK_DAYS = 7;
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+const KIND_TO_KVF = { TEXT: "LONG_TEXT", YES_NO: "YES_NO", CHOICE: "SINGLE_CHOICE", DATE: "DATE" } as const;
+const STATUS_TO_KVF = { DRAFT: "DRAFT", APPROVED: "PUBLISHED", RETIRED: "RETIRED" } as const;
 
-export function formDigest(t: { familyRef: string; version: number; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; fieldsJson: unknown }) {
-  return sha(canonicalJson({ f: t.familyRef, v: t.version, te: t.titleEn, ta: t.titleAr, be: t.bodyEn, ba: t.bodyAr, q: t.fieldsJson }));
+/** KVF errors keep the Clinic's codes: answer problems are INVALID_ANSWERS / ANSWER_REQUIRED, shape problems 400, state problems 409. */
+function fromKvf(e: unknown, invalidCode = "INVALID_INPUT"): never {
+  if (e instanceof kvf.DomainError) {
+    if (e.code === "INVALID_INPUT") throw new BadRequestException({ code: invalidCode, message: e.message });
+    if (e.code === "ANSWER_REQUIRED") throw new BadRequestException({ code: "ANSWER_REQUIRED", message: e.message });
+    if (e.code === "SIGNATURE_REQUIRED" || e.code === "GUARDIAN_REQUIRED") throw new BadRequestException({ code: e.code, message: e.message });
+    if (e.code === "TEMPLATE_NOT_PUBLISHED") throw new ConflictException({ code: "FORM_NOT_APPROVED", message: "This form has not been approved and cannot be filled in" });
+    throw new ConflictException({ code: e.code, message: e.message });
+  }
+  throw e;
 }
 
-/** Validates the questions a clinic writes (ids unique, labels in both languages, choices with options). */
-export function validateFields(raw: unknown): FormField[] {
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 60) throw new BadRequestException("1-60 questions");
-  const seen = new Set<string>();
+/** A stored Clinic template as the KVF template (the shared rules run on this). */
+export function toKvf(t: { familyRef: string; version: number; kind: string; titleEn: string; titleAr: string; fieldsJson: unknown; status: string; tenantId: string; legalReviewRef?: string | null }, product: Product): kvf.FormTemplate {
+  const fields = (t.fieldsJson as FormField[]).map((f) => ({ id: f.id, kind: KIND_TO_KVF[f.kind], label: { en: f.labelEn, ar: f.labelAr }, ...(f.required ? { required: true } : {}), ...(f.kind === "CHOICE" ? { options: (f.options ?? []).map((o) => ({ value: o.value, en: o.labelEn, ar: o.labelAr })) } : {}) })) as kvf.FormField[];
+  return { templateRef: t.familyRef, version: t.version, product, orgRef: t.tenantId, kind: t.kind as kvf.FormKind, title: { en: t.titleEn, ar: t.titleAr }, fields, requiresSignature: t.kind === "CONSENT", status: STATUS_TO_KVF[t.status as keyof typeof STATUS_TO_KVF] ?? "DRAFT", authoredBy: "PROVIDER", ...(t.legalReviewRef ? { legalReviewRef: t.legalReviewRef } : {}) };
+}
+
+/** What the patient signs against: KVF's template digest (ref, version, title, questions) plus the wording text, which KVF templates do not carry. */
+export const formDigest = (t: kvf.FormTemplate, bodyEn: string, bodyAr: string) => sha(canonicalJson({ kvf: kvf.templateDigest(t), be: bodyEn, ba: bodyAr }));
+
+/** The Clinic API's questions, trimmed into the stored shape; the rules are KVF's (checkTemplate). */
+function cleanFields(raw: unknown): FormField[] {
+  if (!Array.isArray(raw)) throw new BadRequestException("fields must be a list");
   return raw.map((f: Partial<FormField>) => {
-    const id = trimText(f?.id, 40);
-    if (!/^[a-z][a-z0-9_]{0,39}$/.test(id) || seen.has(id)) throw new BadRequestException(`question id "${id}" must be unique, lower case letters, digits or _`);
-    seen.add(id);
-    if (!["TEXT", "YES_NO", "CHOICE", "DATE"].includes(f.kind as string)) throw new BadRequestException(`question ${id}: kind must be TEXT, YES_NO, CHOICE or DATE`);
-    const labelEn = trimText(f.labelEn, 300), labelAr = trimText(f.labelAr, 300);
-    if (!labelEn || !labelAr) throw new BadRequestException(`question ${id}: a label in English and Arabic`);
-    const out: FormField = { id, kind: f.kind as FormField["kind"], labelEn, labelAr, required: Boolean(f.required) };
-    if (f.kind === "CHOICE") {
-      if (!Array.isArray(f.options) || f.options.length < 2 || f.options.length > 20) throw new BadRequestException(`question ${id}: 2-20 options`);
-      out.options = f.options.map((o) => ({ value: trimText(o?.value, 40), labelEn: trimText(o?.labelEn, 120), labelAr: trimText(o?.labelAr, 120) }));
-      if (out.options.some((o) => !o.value || !o.labelEn || !o.labelAr) || new Set(out.options.map((o) => o.value)).size !== out.options.length) throw new BadRequestException(`question ${id}: options need a unique value and labels in both languages`);
-    }
-    return out;
+    if (!["TEXT", "YES_NO", "CHOICE", "DATE"].includes(f?.kind as string)) throw new BadRequestException(`question ${String(f?.id)}: kind must be TEXT, YES_NO, CHOICE or DATE`);
+    return { id: trimText(f.id, 40), kind: f.kind as FormField["kind"], labelEn: trimText(f.labelEn, 500), labelAr: trimText(f.labelAr, 500), required: Boolean(f.required), ...(f.kind === "CHOICE" ? { options: (Array.isArray(f.options) ? f.options : []).map((o) => ({ value: trimText(o?.value, 40), labelEn: trimText(o?.labelEn, 120), labelAr: trimText(o?.labelAr, 120) })) } : {}) };
   });
 }
-
-/** Checks answers against the questions: required ones present, the right type, choices from the list; unknown answers refused. */
-export function validateAnswers(fields: FormField[], raw: unknown): Answers {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new BadRequestException({ code: "INVALID_ANSWERS", message: "answers must be an object" });
-  const a = raw as Record<string, unknown>;
-  const out: Answers = {};
-  for (const k of Object.keys(a)) if (!fields.some((f) => f.id === k)) throw new BadRequestException({ code: "INVALID_ANSWERS", message: `unknown question ${k}` });
-  for (const f of fields) {
-    const v = a[f.id];
-    if (v === undefined || v === null || v === "") {
-      if (f.required) throw new BadRequestException({ code: "ANSWER_REQUIRED", message: `${f.id} is required` });
-      continue;
-    }
-    if (f.kind === "YES_NO") { if (typeof v !== "boolean") throw new BadRequestException({ code: "INVALID_ANSWERS", message: `${f.id} is yes or no` }); out[f.id] = v; continue; }
-    if (typeof v !== "string") throw new BadRequestException({ code: "INVALID_ANSWERS", message: `${f.id} must be text` });
-    if (f.kind === "DATE" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new BadRequestException({ code: "INVALID_ANSWERS", message: `${f.id} must be a date` });
-    if (f.kind === "CHOICE" && !f.options!.some((o) => o.value === v)) throw new BadRequestException({ code: "INVALID_ANSWERS", message: `${f.id}: not one of the options` });
-    out[f.id] = v.trim().slice(0, 2000);
-  }
-  return out;
-}
-
-export const changedFields = (prev: Answers | null, next: Answers) => (prev ? [...new Set([...Object.keys(prev), ...Object.keys(next)])].filter((k) => prev[k] !== next[k]).sort() : []);
 
 type Signature = { signedBy: "PATIENT" | "GUARDIAN"; signerName: string; method: "TYPED" | "DRAWN"; signature: string; locale: "en" | "ar" };
 
@@ -103,15 +90,25 @@ export class WcFormsService {
     if (!titleEn || !titleAr) throw new BadRequestException("A title in English and Arabic");
     const bodyEn = trimText(b.bodyEn, 20000), bodyAr = trimText(b.bodyAr, 20000);
     if (b.kind === "CONSENT" && (!bodyEn || !bodyAr)) throw new BadRequestException({ code: "CONSENT_WORDING_REQUIRED", message: "Consent forms need the wording in English and Arabic" });
-    const fields = validateFields(b.fields);
+    const fields = cleanFields(b.fields);
+    const product = await wcProduct(this.prisma, tenantId);
     return this.prisma.$transaction(async (tx) => {
       const familyRef = trimText(b.familyRef, 40) || `frm_${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`form:${tenantId}:${familyRef}`}))`;
       const latest = await tx.clinicFormTemplate.findFirst({ where: { tenantId, familyRef }, orderBy: { version: "desc" } });
       if (b.familyRef && !latest) throw new NotFoundException("Form not found");
       if (latest && latest.kind !== b.kind) throw new BadRequestException({ code: "KIND_FIXED", message: "A form keeps its kind across versions" });
-      const version = latest ? (latest.status === "DRAFT" ? latest.version : latest.version + 1) : 1;
-      const digest = formDigest({ familyRef, version, titleEn, titleAr, bodyEn, bodyAr, fieldsJson: fields });
+      // KVF: a change to a published form is the next DRAFT version (the published one stays as it was); an unpublished draft is edited in place
+      const base = { familyRef, version: 1, kind: b.kind, titleEn, titleAr, fieldsJson: fields, status: "DRAFT", tenantId };
+      let candidate = toKvf(latest?.status === "DRAFT" ? { ...base, version: latest.version } : base, product);
+      if (latest && latest.status !== "DRAFT") candidate = kvf.nextVersion(toKvf(latest, product), { title: candidate.title, fields: candidate.fields, requiresSignature: candidate.requiresSignature });
+      try {
+        kvf.checkTemplate(candidate);
+      } catch (e) {
+        fromKvf(e);
+      }
+      const version = candidate.version;
+      const digest = formDigest(candidate, bodyEn, bodyAr);
       const data = { kind: b.kind, titleEn, titleAr, bodyEn, bodyAr, fieldsJson: fields as unknown as Prisma.InputJsonValue, digest };
       const row = latest?.status === "DRAFT"
         ? await tx.clinicFormTemplate.update({ where: { id: latest.id }, data })
@@ -130,10 +127,18 @@ export class WcFormsService {
       const t = await tx.clinicFormTemplate.findFirst({ where: { id, tenantId } });
       if (!t) throw new NotFoundException("Form not found");
       if (t.status !== "DRAFT") throw new ConflictException({ code: "NOT_A_DRAFT", message: "Only a draft is approved" });
-      const legalReviewRef = trimText(b?.legalReviewRef, 120) || null;
-      if (t.kind === "CONSENT" && !legalReviewRef) throw new ConflictException({ code: "LEGAL_REVIEW_REQUIRED", message: "Consent wording needs the reference of the legal review before patients can sign it" });
-      await tx.clinicFormTemplate.updateMany({ where: { tenantId, familyRef: t.familyRef, status: "APPROVED" }, data: { status: "RETIRED" } });
-      const row = await tx.clinicFormTemplate.update({ where: { id }, data: { status: "APPROVED", approvedById: user.userId, approvedAt: new Date(), legalReviewRef } });
+      const legalReviewRef = trimText(b?.legalReviewRef, 120) || undefined;
+      const product = await wcProduct(this.prisma, tenantId);
+      try {
+        kvf.publishTemplate(toKvf(t, product), { by: user.userId, at: new Date().toISOString(), legalReviewRef }); // KVF: a signed (consent) form needs the legal review reference
+      } catch (e) {
+        fromKvf(e);
+      }
+      for (const prev of await tx.clinicFormTemplate.findMany({ where: { tenantId, familyRef: t.familyRef, status: "APPROVED" } })) {
+        kvf.retireTemplate(toKvf(prev, product));
+        await tx.clinicFormTemplate.update({ where: { id: prev.id }, data: { status: "RETIRED" } });
+      }
+      const row = await tx.clinicFormTemplate.update({ where: { id }, data: { status: "APPROVED", approvedById: user.userId, approvedAt: new Date(), legalReviewRef: legalReviewRef ?? null } });
       await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "forms.template_approved", resource: "ClinicFormTemplate", resourceId: id, metadata: { version: t.version, kind: t.kind, legalReview: Boolean(legalReviewRef) } });
       return this.view(row);
     });
@@ -151,18 +156,33 @@ export class WcFormsService {
     if (prior) return { id: prior.id, changedFieldIds: prior.changedFieldIds as string[], replayed: true };
     const t = await tx.clinicFormTemplate.findFirst({ where: { id: i.templateId, tenantId } });
     if (!t) throw new NotFoundException("Form not found");
-    if (t.status !== "APPROVED") throw new ConflictException({ code: "FORM_NOT_APPROVED", message: "This form has not been approved and cannot be filled in" });
+    const product = await wcProduct(this.prisma, tenantId);
+    const tpl = toKvf(t, product);
+    if (tpl.status !== "PUBLISHED") fromKvf(new kvf.DomainError("TEMPLATE_NOT_PUBLISHED", "not published"));
     if (i.digest !== t.digest) throw new ConflictException({ code: "FORM_CHANGED", message: "The form changed: reload it and read it again" });
-    const answers = validateAnswers(t.fieldsJson as FormField[], i.answers);
     const s = i.sig;
     if (!["PATIENT", "GUARDIAN"].includes(s?.signedBy) || !["TYPED", "DRAWN"].includes(s?.method) || !["en", "ar"].includes(s?.locale)) throw new BadRequestException({ code: "SIGNATURE_REQUIRED", message: "Who signs, how, and in which language" });
     const signerName = trimText(s.signerName, 120);
     const signature = typeof s.signature === "string" ? s.signature : "";
     if (!signerName || signature.length < 2 || signature.length > 200_000) throw new BadRequestException({ code: "SIGNATURE_REQUIRED", message: "The signer's name and signature" });
     const last = await tx.clinicFormSubmission.findFirst({ where: { tenantId, patientId: i.patientId, familyRef: t.familyRef }, orderBy: { submittedAt: "desc" } });
-    const changed = changedFields((last?.answersJson as Answers) ?? null, answers);
-    const row = await tx.clinicFormSubmission.create({ data: { tenantId, patientId: i.patientId, templateId: t.id, familyRef: t.familyRef, templateVersion: t.version, digest: t.digest, answersJson: answers as Prisma.InputJsonValue, changedFieldIds: changed, signedBy: s.signedBy, signerName, signatureMethod: s.method, signatureDigest: sha(signature), channel: i.channel, locale: s.locale, recordedById: i.recordedById, idempotencyKey: i.idempotencyKey } });
-    await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.FORM_SUBMITTED, aggregateId: row.id, data: { submissionId: row.id, templateRef: t.familyRef, templateVersion: t.version, kind: t.kind, channel: i.channel === "HOME_LINK" ? "PATIENT_APP" : "KIOSK", patientRef: i.patientId, answersSha256: sha(canonicalJson(answers)), submittedAt: row.submittedAt.toISOString() } }, tx);
+    const patient = await tx.patient.findFirst({ where: { id: i.patientId, tenantId }, select: { dob: true, approxAgeYears: true } });
+    const minor = patient?.dob ? Date.now() - patient.dob.getTime() < 18 * 365.25 * 86_400_000 : (patient?.approxAgeYears ?? 99) < 18;
+    const at = new Date().toISOString();
+    const raw = i.answers && typeof i.answers === "object" && !Array.isArray(i.answers) ? Object.fromEntries(Object.entries(i.answers as Record<string, unknown>).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])) : i.answers;
+    let sub: kvf.FormSubmission;
+    try {
+      sub = kvf.submitForm(tpl, {
+        submissionId: randomUUID(), patientRef: i.patientId, channel: i.channel === "HOME_LINK" ? "PATIENT_APP" : "KIOSK", answers: raw as Answers, at, patientIsMinor: minor,
+        ...(tpl.requiresSignature ? { signature: { by: s.signedBy, signerName, ...(s.signedBy === "GUARDIAN" ? { guardianRef: `typed:${sha(signerName).slice(0, 16)}` } : {}), data: signature } } : {}),
+      });
+    } catch (e) {
+      fromKvf(e, "INVALID_ANSWERS");
+    }
+    const answers = sub.answers;
+    const changed = last ? kvf.diffAnswers(last.answersJson as Answers, answers).map((d) => d.field) : [];
+    const row = await tx.clinicFormSubmission.create({ data: { id: sub.submissionId, tenantId, patientId: i.patientId, templateId: t.id, familyRef: t.familyRef, templateVersion: t.version, digest: t.digest, answersJson: answers as Prisma.InputJsonValue, changedFieldIds: changed, signedBy: s.signedBy, signerName, signatureMethod: s.method, signatureDigest: sub.signature?.sha256 ?? sha(signature), channel: i.channel, locale: s.locale, recordedById: i.recordedById, idempotencyKey: i.idempotencyKey, submittedAt: new Date(at) } });
+    await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.FORM_SUBMITTED, aggregateId: row.id, data: kvf.formSubmittedData(tpl, sub) }, tx);
     await this.audit.recordEvent({ tenantId, actorId: i.recordedById, clinicId: null, action: "forms.submitted", resource: "ClinicFormSubmission", resourceId: row.id, metadata: { kind: t.kind, version: t.version, channel: i.channel, changed: changed.length } });
     return { id: row.id, changedFieldIds: changed, replayed: false };
   }
