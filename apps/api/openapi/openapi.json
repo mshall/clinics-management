@@ -30559,6 +30559,206 @@
         ]
       }
     },
+    "/clinic/wc/feedback/summary": {
+      "get": {
+        "operationId": "ClinicWcController_feedbackSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S08: quality dashboard (NPS, satisfaction, open complaints) for the last 90 days",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/feedback/{id}/ticket": {
+      "post": {
+        "operationId": "ClinicWcController_ticketMove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketMoveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/visits/{appointmentId}/survey-link": {
+      "post": {
+        "operationId": "ClinicWcController_surveyLink",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyLinkBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S08: signed link to the shared Kiorex survey page for a finished visit (sent by the Kiorex hub; nothing is sent here)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/credentials/alerts": {
+      "get": {
+        "operationId": "ClinicWcController_credentialAlerts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/data-requests": {
+      "post": {
+        "operationId": "ClinicWcController_dataRequest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      },
+      "get": {
+        "operationId": "ClinicWcController_dataRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/data-requests/{id}/move": {
+      "post": {
+        "operationId": "ClinicWcController_dataRequestMove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestMoveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -32537,6 +32737,72 @@
             "description": ""
           }
         },
+        "tags": [
+          "vertical"
+        ]
+      }
+    },
+    "/vertical/v1/surveys/{surveyRef}/responses": {
+      "post": {
+        "operationId": "VerticalV1Controller_surveyResponse",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "surveyRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerticalSurveyResponseBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "S08 (contracts 1.63.0): the patient's answer from the shared Kiorex survey page; idempotent on responseId, 409 ALREADY_ANSWERED; every clinic (FC-WC)",
         "tags": [
           "vertical"
         ]
@@ -50616,6 +50882,18 @@
           "kind"
         ]
       },
+      "SurveyLinkBodyDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          }
+        }
+      },
       "PublicSignupRequestOtpBodyDto": {
         "type": "object",
         "properties": {
@@ -51045,6 +51323,34 @@
           "answers",
           "answersSha256",
           "submittedAt"
+        ]
+      },
+      "VerticalSurveyResponseBodyDto": {
+        "type": "object",
+        "properties": {
+          "responseId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
+          },
+          "nps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "responseId",
+          "nps",
+          "answeredAt"
         ]
       },
       "VerticalPlanAcceptanceBodyDto": {

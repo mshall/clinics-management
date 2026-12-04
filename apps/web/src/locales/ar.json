@@ -6721,5 +6721,91 @@
         "ANKLE_FOOT": "الكاحل والقدم"
       }
     }
+  },
+  "quality": {
+    "title": "آراء المرضى",
+    "subtitle": "تقييمات استبيان كيوركس بعد كل زيارة والشكاوى التي تحتاج متابعة",
+    "nps": "صافي نقاط الترويج",
+    "responses_zero": "{{count}} إجابة",
+    "responses_one": "إجابة واحدة",
+    "responses_two": "إجابتان",
+    "responses_few": "{{count}} إجابات",
+    "responses_many": "{{count}} إجابة",
+    "responses_other": "{{count}} إجابة",
+    "satisfaction": "المرضى الراضون",
+    "lastDays": "آخر {{days}} يومًا",
+    "lowScores": "التقييمات المنخفضة",
+    "fromKiorex_zero": "{{count}} من استبيان كيوركس",
+    "fromKiorex_one": "واحدة من استبيان كيوركس",
+    "fromKiorex_two": "اثنتان من استبيان كيوركس",
+    "fromKiorex_few": "{{count}} من استبيان كيوركس",
+    "fromKiorex_many": "{{count}} من استبيان كيوركس",
+    "fromKiorex_other": "{{count}} من استبيان كيوركس",
+    "openComplaints": "الشكاوى المفتوحة",
+    "noComplaints": "لا توجد شكاوى مفتوحة",
+    "state": {
+      "OPEN": "مفتوحة",
+      "ACKNOWLEDGED": "تم الاستلام",
+      "RESOLVED": "تم الحل",
+      "CLOSED": "مغلقة"
+    },
+    "score": "التقييم {{score}} من 10",
+    "ackOverdue": "لم يتم الاستلام خلال 24 ساعة",
+    "resolveOverdue": "لم تُحل خلال 72 ساعة",
+    "note": "ما الذي تم",
+    "acknowledge": "تأكيد الاستلام",
+    "resolve": "تم الحل",
+    "ticketMoved": "تم تحديث الشكوى",
+    "kiorexNote": "يقيّم المرضى الزيارة مرة واحدة على كيوركس، ويصل التقييم والتعليق إلى هنا؛ التقييم 6 أو أقل يفتح شكوى.",
+    "nav": "آراء المرضى"
+  },
+  "credentialAlerts": {
+    "title": "انتهاء التراخيص",
+    "subtitle": "تراخيص الأطباء التي تنتهي خلال 90 يومًا أو انتهت",
+    "none": "لا ينتهي أي ترخيص خلال 90 يومًا",
+    "unknownStaff": "أحد أفراد الفريق",
+    "expiresOn": "ينتهي في {{date}}",
+    "expired": "منتهٍ",
+    "daysLeft_zero": "{{count}} يوم متبقٍ",
+    "daysLeft_one": "يوم واحد متبقٍ",
+    "daysLeft_two": "يومان متبقيان",
+    "daysLeft_few": "{{count}} أيام متبقية",
+    "daysLeft_many": "{{count}} يومًا متبقيًا",
+    "daysLeft_other": "{{count}} يوم متبقٍ",
+    "blockNote": "الطبيب الذي انتهى ترخيصه لا يمكنه التوقيع، وهذا الحظر مطبق دائمًا.",
+    "nav": "انتهاء التراخيص"
+  },
+  "dataRequests": {
+    "title": "طلبات بيانات المرضى",
+    "subtitle": "طلبات الحصول على نسخة من بيانات المريض أو تصحيحها أو حذفها",
+    "new": "تسجيل طلب",
+    "patient": "المريض",
+    "kind": "الطلب",
+    "kinds": {
+      "ACCESS": "نسخة من السجل",
+      "PORTABILITY": "تصدير البيانات",
+      "CORRECTION": "تصحيح",
+      "ERASURE": "حذف",
+      "OBJECTION": "اعتراض على الاستخدام"
+    },
+    "states": {
+      "RECEIVED": "مستلم",
+      "IDENTITY_VERIFIED": "تم التحقق من الهوية",
+      "IN_PROGRESS": "قيد التنفيذ",
+      "FULFILLED": "تم التنفيذ",
+      "REFUSED": "مرفوض",
+      "CLOSED": "مغلق"
+    },
+    "log": "تسجيل الطلب",
+    "logged": "تم تسجيل الطلب",
+    "none": "لا توجد طلبات بيانات",
+    "overdue": "متأخر",
+    "received": "استُلم في {{date}}",
+    "due": "موعده {{date}}",
+    "extended": "مُدد مرة واحدة",
+    "verifyIdentity": "تم التحقق من الهوية (تمت رؤية البطاقة)",
+    "verified": "تم تسجيل التحقق من الهوية",
+    "counselNote": "لا يُسلَّم أي شيء قبل التحقق من هوية المريض. مدد الرد تتبع قواعد السوق (30 يومًا افتراضيًا حتى يؤكد المستشار القانوني).",
+    "nav": "طلبات البيانات"
   }
 }

@@ -71,8 +71,9 @@ export async function buildKit(prisma: PrismaClient, snapshot: FlagSnapshot | nu
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;
 
-export async function buildWorld(prisma: PrismaClient, suffix: string, opts: { plan?: PlanKey; edition?: "CLINIC" | "NURSE"; kind?: "SOLO" | "AGENCY"; safetyContact?: boolean } = {}) {
-  const market = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
+export async function buildWorld(prisma: PrismaClient, suffix: string, opts: { plan?: PlanKey; edition?: "CLINIC" | "NURSE"; kind?: "SOLO" | "AGENCY"; safetyContact?: boolean; marketId?: string } = {}) {
+  // a test that needs its own market settings passes a private market (an organisation's market can never change, and the shared EG row is read by other tests)
+  const market = opts.marketId ? await prisma.market.findUniqueOrThrow({ where: { id: opts.marketId } }) : await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
   const plan = await prisma.plan.findFirstOrThrow({ where: { key: opts.plan ?? PlanKey.PRO } });
   const tenant = await prisma.tenant.create({
     data: {

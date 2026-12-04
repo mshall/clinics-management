@@ -1,7 +1,7 @@
 # Wave 2: world-class Nurse and Physiotherapy rows (Kiorly Clinic)
 
 Source of truth: `kiorex-v2/_docs/verticals/WORLD_CLASS_GAP_AUDIT_2026-12-04.md` and `gap-table.json` (status key `wc-clinic-nurse-physio`).
-Pins: `@kiorex/contracts` 1.62.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
+Pins: `@kiorex/contracts` 1.63.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
 
 ## Scope rule: general clinics see no change
 
@@ -12,8 +12,12 @@ Pins: `@kiorex/contracts` 1.62.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
 * Rows without a flag (safety and record integrity: incident register N05, amendments N06) check the edition: a general clinic gets `403 NURSE_EDITION_REQUIRED`.
 * FC-WC exception (founder, 4 Dec 2026, contracts 1.62.0: "For the clinic gaps apply them as well for the new features"): `clinic.group_sessions` (T05)
   has no org scope any more and reaches every clinic (a "Group classes" menu entry for general clinics; the physiotherapy workspace itself stays pack-only).
-  `clinic.digital_forms`, `clinic.insurance_claims`, `clinic.feedback`, `clinic.credential_alerts` and `clinic.data_requests` are registered as ON Modules for
-  general clinics; their general-clinic capability is not built here yet (enforcement `pending`), so nothing else changes for a general clinic.
+  `clinic.digital_forms`, `clinic.insurance_claims`, `clinic.feedback`, `clinic.credential_alerts` and `clinic.data_requests` are ON Modules for general clinics.
+  Built for general clinics (new routes `/clinic/wc/*` and manager pages under `/quality`, on the same service as Nurse/Physio with product CLINIC):
+  S08 quality (answers only from the shared Kiorex survey page, contracts 1.63.0 `POST /vertical/v1/surveys/{surveyRef}/responses`: one answer per finished
+  visit, the same responseId replays, another is 409 ALREADY_ANSWERED; a score of 6 or less opens a complaint; staff-recorded feedback stays Nurse/Physio),
+  S12 licence expiry alerts, S19 data requests. Not built yet: S03 digital forms and S06 insurance (enforcement `pending`). No existing screen or route changed;
+  the survey link is signed (`POST /clinic/wc/visits/{id}/survey-link`) but not added to the existing review invitation (an existing-feature change).
   Unchanged: dictation, live payments, controlled drugs, eRx validity, `clinic.session_plans` (GKN1).
 * Proof: `apps/api/src/feature-flags/wc-org-scope.node.test.ts` (36 org-scoped flags since 1.62.0, parity with the pinned contracts and its `evaluateFlag`, red under the old
   plan-entitlement rule), the integration tests below, and `apps/web/e2e/wc2-world-class-rows.spec.ts` (the demo copy of Dr Ahmed's practice: no physio nav,

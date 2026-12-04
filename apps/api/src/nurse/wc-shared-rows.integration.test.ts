@@ -2,7 +2,7 @@
  * Nurse and Physio side of shared rows S05, S07, S08, S12, S19 (real Postgres, shared engines rules):
  *  S05 instalments split exactly, recorded payments never above an instalment (also in parallel), completed when all paid; S07 physiotherapy next-session due
  *  list; S08 feedback with one complaint ticket on a low score and the manager's ticket moves; S12 credential expiry alerts for managers; S19 data requests
- *  that release nothing before identity is verified, one extension, overdue flag. A general clinic gets 403 on all of them.
+ *  that release nothing before identity is verified, one extension, overdue flag. A general clinic gets 403 on S05 and S07 (S08, S12, S19 opened by FC-WC).
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -43,10 +43,10 @@ describe("shared rows, Nurse and Physio side: S05, S07, S08, S12, S19", () => {
     await prisma.$disconnect();
   });
 
-  it("a general clinic gets 403 on every shared row", async () => {
+  it("a general clinic gets 403 on the Nurse/Physio-only rows (instalments, follow-ups); feedback, credential alerts and data requests are open to it since FC-WC (wc-general-clinic-rows test)", async () => {
     const g = general.tenantId;
     const r = await Promise.all([() => svc.instalmentsDue(g), () => svc.followupsDue(g), () => svc.feedbackSummary(g), () => svc.credentialAlerts(g, general.admin.jwt), () => svc.dataRequests(g)].map((f) => code(f())));
-    assert.deepEqual(r, Array(5).fill("VERTICAL_SCOPE_REQUIRED"));
+    assert.deepEqual(r, ["VERTICAL_SCOPE_REQUIRED", "VERTICAL_SCOPE_REQUIRED", "OK", "OK", "OK"]);
   });
 
   it("S05: an exact split; payments never above an instalment, even in parallel; completed when all are paid", async () => {

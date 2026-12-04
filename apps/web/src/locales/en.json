@@ -6700,5 +6700,79 @@
         "ANKLE_FOOT": "Ankle and foot"
       }
     }
+  },
+  "quality": {
+    "title": "Patient feedback",
+    "subtitle": "Scores from the Kiorex survey after each visit, and complaints to follow up",
+    "nps": "Net promoter score",
+    "responses_one": "{{count}} answer",
+    "responses_other": "{{count}} answers",
+    "satisfaction": "Satisfied patients",
+    "lastDays": "Last {{days}} days",
+    "lowScores": "Low scores",
+    "fromKiorex_one": "{{count}} from the Kiorex survey",
+    "fromKiorex_other": "{{count}} from the Kiorex survey",
+    "openComplaints": "Open complaints",
+    "noComplaints": "No open complaints",
+    "state": {
+      "OPEN": "Open",
+      "ACKNOWLEDGED": "Acknowledged",
+      "RESOLVED": "Resolved",
+      "CLOSED": "Closed"
+    },
+    "score": "Score {{score}} of 10",
+    "ackOverdue": "Not acknowledged within 24 hours",
+    "resolveOverdue": "Not resolved within 72 hours",
+    "note": "What was done",
+    "acknowledge": "Acknowledge",
+    "resolve": "Mark resolved",
+    "ticketMoved": "Complaint updated",
+    "kiorexNote": "Patients rate visits once, on Kiorex. Their score and comment arrive here; a score of 6 or less opens a complaint.",
+    "nav": "Patient feedback"
+  },
+  "credentialAlerts": {
+    "title": "Licence expiry",
+    "subtitle": "Clinician licences that expire within 90 days or have expired",
+    "none": "No licence expires in the next 90 days",
+    "unknownStaff": "Staff member",
+    "expiresOn": "Expires {{date}}",
+    "expired": "Expired",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "blockNote": "A clinician whose licence has expired cannot sign; that block always applies.",
+    "nav": "Licence expiry"
+  },
+  "dataRequests": {
+    "title": "Patient data requests",
+    "subtitle": "Requests for a copy, correction or deletion of a patient's data",
+    "new": "Log a request",
+    "patient": "Patient",
+    "kind": "Request",
+    "kinds": {
+      "ACCESS": "Copy of the record",
+      "PORTABILITY": "Data export",
+      "CORRECTION": "Correction",
+      "ERASURE": "Deletion",
+      "OBJECTION": "Objection to use"
+    },
+    "states": {
+      "RECEIVED": "Received",
+      "IDENTITY_VERIFIED": "Identity verified",
+      "IN_PROGRESS": "In progress",
+      "FULFILLED": "Fulfilled",
+      "REFUSED": "Refused",
+      "CLOSED": "Closed"
+    },
+    "log": "Log request",
+    "logged": "Request logged",
+    "none": "No data requests",
+    "overdue": "Overdue",
+    "received": "Received {{date}}",
+    "due": "Due {{date}}",
+    "extended": "Extended once",
+    "verifyIdentity": "Identity verified (ID seen)",
+    "verified": "Identity recorded",
+    "counselNote": "Nothing is released before the patient's identity is verified. Response periods follow the market's rules (default 30 days until counsel confirms).",
+    "nav": "Data requests"
   }
 }
