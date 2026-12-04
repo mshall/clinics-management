@@ -561,7 +561,7 @@ export class PhysioWcService {
   }
 }
 
-function programmeOf(json: Prisma.JsonValue): (Exercise & { ref: string })[] {
+export function programmeOf(json: Prisma.JsonValue): (Exercise & { ref: string })[] {
   const list = Array.isArray(json) ? (json as unknown as Exercise[]) : [];
   return list.map((e, i) => ({ ...e, ref: e.ref ?? `legacy-${i}` }));
 }

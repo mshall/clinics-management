@@ -7675,6 +7675,9 @@ model HepAdherenceLog {
   doneOn      DateTime @db.Date
   setsDone    Int?
   painDuring  Int?
+  /// contracts 1.57.0 (POST /vertical/v1/programmes/{ref}/adherence): rounds done that day (1..perDay); Kiorex's tick reference for idempotent replays.
+  rounds      Int      @default(1)
+  tickRef     String?
   createdAt   DateTime @default(now())
 
   @@unique([planId, exerciseRef, doneOn])
