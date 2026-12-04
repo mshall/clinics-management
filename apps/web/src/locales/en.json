@@ -5993,6 +5993,14 @@
         "extend": "Extend",
         "done": "Plan updated",
         "unscheduled": "{{n}} visit(s) could not be placed in the calendar"
+      },
+      "order": {
+        "attachPhoto": "Attach photo of the paper order",
+        "photoSaved": "Order photo saved"
+      },
+      "timesheet": {
+        "month": "Month",
+        "download": "Download timesheet (CSV)"
       }
     }
   },

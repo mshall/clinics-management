@@ -262,4 +262,28 @@ export class NurseWcController {
   checklistHistory(@CurrentUser() u: JwtUser, @Param("patientId") patientId: string) {
     return this.should.checklistHistory(requireTenantId(u), patientId);
   }
+
+  // ---- N10 doctor-order photo (nurse.mar) and agency timesheet ----
+  @Post("mar/orders/:id/photo")
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({ schema: { type: "object", properties: { file: { type: "string", format: "binary" } } } })
+  @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: MEDIA_ROUTE_LIMIT.DOCUMENT } }))
+  orderPhoto(@CurrentUser() u: JwtUser, @Param("id") id: string, @UploadedFile() file?: Express.Multer.File) {
+    return this.should.orderPhoto(requireTenantId(u), u, id, file);
+  }
+
+  @Get("mar/orders/:id/photo")
+  async orderPhotoRead(@CurrentUser() u: JwtUser, @Param("id") id: string) {
+    return new StreamableFile(await this.should.orderPhotoRead(requireTenantId(u), id));
+  }
+
+  @Get("agency/timesheet")
+  @ApiOperation({ summary: "N10: monthly timesheet CSV (shifts with worked hours, finished visits per nurse; no patient data)" })
+  async timesheet(@CurrentUser() u: JwtUser, @Query("month") month: string, @Res({ passthrough: true }) res: Response) {
+    const csv = await this.should.timesheet(requireTenantId(u), u, month);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="timesheet-${month}.csv"`);
+    return csv;
+  }
 }
+

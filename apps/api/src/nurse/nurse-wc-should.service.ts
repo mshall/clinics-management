@@ -3,14 +3,14 @@ import { createHash, randomInt } from "node:crypto";
 import { MessageChannel, Prisma, VerificationStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
-import { storeClinicalMedia } from "../clinical/clinical-media";
+import { readClinicalMedia, storeClinicalMedia } from "../clinical/clinical-media";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
 import { FAMILY_UPDATES_CONSENT_PURPOSE } from "./family-update.service";
 import { ShiftService } from "./shift.service";
-import { assertAgencyManager, assertClinicalWriter, isAgencyManager, trimText } from "./wc-nurse-scope";
+import { assertAgencyManager, assertClinicalWriter, assertNurseEdition, isAgencyManager, trimText } from "./wc-nurse-scope";
 
 export const NURSE_SHOULD_FLAGS = { verification: "nurse.visit_verification", offers: "nurse.shift_offers", checklists: "nurse.procedure_checklists" } as const;
 const CODE_TTL_MS = 15 * 60_000;
@@ -302,5 +302,52 @@ export class NurseWcShouldService {
       items: runs.map((r) => ({ id: r.id, template: tpls.find((x) => x.id === r.template) ?? null, version: r.templateVersion, details: r.detailsJson, nextDueOn: r.nextDueOn?.toISOString().slice(0, 10) ?? null, completedAt: r.completedAt?.toISOString() ?? null })),
       due: [...latestDue.entries()].map(([tid, d]) => ({ template: tpls.find((x) => x.id === tid) ?? null, dueOn: d.toISOString().slice(0, 10), overdue: d.getTime() < Date.now() })),
     };
+  }
+
+  // ---------------------------------------------------------------- N10 doctor-order photo and agency timesheet
+  /** N10 — attach the photo (or PDF scan) of the doctor's paper order to a PHOTO_UPLOAD order, from the web or the phone (flag nurse.mar). */
+  async orderPhoto(tenantId: string, user: JwtUser, orderId: string, file: { buffer?: Buffer } | undefined) {
+    await this.gate(tenantId, "nurse.mar");
+    assertClinicalWriter(user);
+    const o = await this.prisma.doctorOrder.findFirst({ where: { id: orderId, tenantId } });
+    if (!o) throw new NotFoundException("Order not found");
+    if (o.source !== "PHOTO_UPLOAD") throw new ConflictException({ code: "NOT_A_PAPER_ORDER", message: "Only a paper order takes a photo" });
+    const stored = await storeClinicalMedia(this.storage, tenantId, "DOCUMENT", file);
+    await this.prisma.doctorOrder.update({ where: { id: o.id }, data: { documentKey: stored.key } });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "doctor_order.photo_attached", resource: "DoctorOrder", resourceId: o.id, metadata: { contentType: stored.contentType, sizeBytes: stored.sizeBytes } });
+    return { orderId: o.id, contentType: stored.contentType, sizeBytes: stored.sizeBytes };
+  }
+
+  async orderPhotoRead(tenantId: string, orderId: string) {
+    await this.gate(tenantId, "nurse.mar");
+    const o = await this.prisma.doctorOrder.findFirst({ where: { id: orderId, tenantId }, select: { documentKey: true } });
+    if (!o?.documentKey || !o.documentKey.startsWith(`${tenantId}/`)) throw new NotFoundException("No photo for this order");
+    return readClinicalMedia(this.storage, tenantId, o.documentKey);
+  }
+
+  /**
+   * N10 — agency timesheet for a month (manager only, Nurse edition): one CSV row per completed shift and a per-nurse total of shift hours (from check-in to
+   * check-out) and finished home visits. Staff names only; no patient names, addresses or clinical content.
+   */
+  async timesheet(tenantId: string, user: JwtUser, month: string) {
+    await assertNurseEdition(this.prisma, tenantId, "Timesheets");
+    assertAgencyManager(user, "export timesheets");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month ?? "")) throw new BadRequestException("month must be YYYY-MM");
+    const from = new Date(`${month}-01T00:00:00Z`);
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+    const [shifts, visits] = await Promise.all([
+      this.prisma.shiftBooking.findMany({ where: { tenantId, status: "COMPLETED", checkOutAt: { gte: from, lt: to } }, orderBy: [{ nurseId: "asc" }, { startsAt: "asc" }] }),
+      this.prisma.homeVisit.groupBy({ by: ["clinicianId"], where: { tenantId, state: "FINISHED", finishedAt: { gte: from, lt: to } }, _count: true }),
+    ]);
+    const ids = [...new Set([...shifts.map((x) => x.nurseId), ...visits.map((v) => v.clinicianId).filter((x): x is string => Boolean(x))])];
+    const users = await this.prisma.user.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, displayName: true } });
+    const name = (id: string) => (users.find((u) => u.id === id)?.displayName ?? id).replace(/[",\n]/g, " ");
+    const hours = (s: { checkInAt: Date | null; checkOutAt: Date | null; durationHours: number }) => (s.checkInAt && s.checkOutAt ? Math.round(((s.checkOutAt.getTime() - s.checkInAt.getTime()) / 3_600_000) * 100) / 100 : s.durationHours);
+    const lines = ["nurse,date,start,end,planned_hours,worked_hours"];
+    for (const s of shifts) lines.push([name(s.nurseId), s.startsAt.toISOString().slice(0, 10), s.checkInAt?.toISOString() ?? "", s.checkOutAt?.toISOString() ?? "", s.durationHours, hours(s)].join(","));
+    lines.push("", "nurse,total_shift_hours,finished_home_visits");
+    for (const id of ids) lines.push([name(id), shifts.filter((x) => x.nurseId === id).reduce((a, x) => a + hours(x), 0).toFixed(2), visits.find((v) => v.clinicianId === id)?._count ?? 0].join(","));
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "timesheet.exported", resource: "Tenant", resourceId: tenantId, metadata: { month, rows: shifts.length } });
+    return lines.join("\n") + "\n";
   }
 }

@@ -147,4 +147,27 @@ describe("wave 2 SHOULD Nurse rows: N03 verification, N07 shift offers, N08 chec
     assert.equal(v2.version, 2);
     assert.equal(v2.status, "DRAFT", "a change to a published checklist must be published again");
   });
+
+  it("N10: a photo of the doctor's paper order is attached (type sniffed, stored outside the database); the agency timesheet CSV has staff only, no patient data", async () => {
+    const o = await prisma.doctorOrder.create({ data: { tenantId: w.tenantId, patientId: w.patient.id, source: "PHOTO_UPLOAD", prescriberName: "Dr Paper", orderedOn: new Date(), expiresOn: new Date(Date.now() + 30 * 86_400_000), linesJson: [] } });
+    const shared = await prisma.doctorOrder.create({ data: { tenantId: w.tenantId, patientId: w.patient.id, source: "SHARED_KIORLY", prescriberName: "Dr Shared", orderedOn: new Date(), expiresOn: new Date(Date.now() + 30 * 86_400_000), linesJson: [], externalRef: `ext-${suffix}` } });
+    const r = await svc.orderPhoto(w.tenantId, w.clinician.jwt, o.id, { buffer: PNG });
+    assert.equal(r.contentType, "image/png");
+    assert.equal(await code(svc.orderPhoto(w.tenantId, w.clinician.jwt, shared.id, { buffer: PNG })), "NOT_A_PAPER_ORDER");
+    assert.equal(await code(svc.orderPhoto(w.tenantId, w.clinician.jwt, o.id, { buffer: Buffer.from("plain text") })), "UNSUPPORTED_FILE_TYPE");
+    const chunks: Buffer[] = [];
+    for await (const c of await svc.orderPhotoRead(w.tenantId, o.id)) chunks.push(c as Buffer);
+    assert.deepEqual(Buffer.concat(chunks), PNG);
+
+    const start = new Date(); start.setUTCDate(1); start.setUTCHours(8, 0, 0, 0);
+    await prisma.shiftBooking.create({ data: { tenantId: w.tenantId, patientId: w.patient.id, nurseId: nurses[0]!.userId, startsAt: start, endsAt: new Date(start.getTime() + 8 * 3_600_000), durationHours: 8, status: "COMPLETED", checkInAt: start, checkOutAt: new Date(start.getTime() + 7.5 * 3_600_000) } });
+    const month = start.toISOString().slice(0, 7);
+    assert.equal(await code(svc.timesheet(w.tenantId, nurses[0]!, month)), "MANAGER_REQUIRED");
+    assert.equal(await code(svc.timesheet(g.tenantId, g.admin.jwt, month)), "NURSE_EDITION_REQUIRED");
+    const csv = await svc.timesheet(w.tenantId, w.admin.jwt, month);
+    assert.match(csv, /^nurse,date,start,end,planned_hours,worked_hours/);
+    assert.match(csv, /Nurse 1,.*,8,7\.5/);
+    assert.doesNotMatch(csv, /Test|Patient|nasr-city|Example St/, "no patient names or addresses");
+  });
 });
+
