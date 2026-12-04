@@ -167,8 +167,23 @@ export class WcInsuranceV2Service {
     const excluded = plan.excludedServices.includes(b.catalogItemId);
     if (!usable) return { on, contracted: true, priceMinor: price.priceMinor, priceSource: price.source, currency: price.currency, eligibility: null, reason: "ELIGIBILITY_NOT_USABLE" as const, preauthRequired, share: { payerMinor: 0, patientMinor: price.priceMinor } };
     if (usable.coveragePercent != null) coverageBps = Math.min(coverageBps, usable.coveragePercent * 100);
-    const share = insuranceCore.splitShare({ amountMinor: price.priceMinor, coverageBps: Math.max(0, coverageBps), copayMinor: usable.copayMinor ?? plan.copayMinor ?? 0, excluded });
-    return { on, contracted: true, priceMinor: price.priceMinor, priceSource: price.source, currency: price.currency, eligibility: { checkId: usable.checkId, status: usable.status, coveragePercent: usable.coveragePercent ?? null }, preauthRequired, share };
+    const limit = plan.annualLimitMinor != null ? await this.remainingLimit(tenantId, b.patientId, plan.payerCompanyId, plan.annualLimitMinor, on) : null;
+    const share = insuranceCore.splitShare({ amountMinor: price.priceMinor, coverageBps: Math.max(0, coverageBps), copayMinor: usable.copayMinor ?? plan.copayMinor ?? 0, excluded, ...(limit ? { remainingLimitMinor: limit.remainingMinor } : {}) });
+    return { on, contracted: true, priceMinor: price.priceMinor, priceSource: price.source, currency: price.currency, eligibility: { checkId: usable.checkId, status: usable.status, coveragePercent: usable.coveragePercent ?? null }, preauthRequired, ...(limit ? { annualLimit: limit } : {}), share };
+  }
+
+  /**
+   * CM06 annual limit: the plan's yearly benefit less what this payer already approved for the patient in the calendar year of the service date
+   * (accepted or paid claim lines; a resubmitted line counts once through its resubmission). Never below zero.
+   */
+  private async remainingLimit(tenantId: string, patientId: string, payerCompanyId: string, annualLimitMinor: number, on: string) {
+    const year = on.slice(0, 4);
+    const lines = await this.prisma.claimLine.findMany({
+      where: { tenantId, patientId, status: { in: ["ACCEPTED", "PAID"] }, batch: { payerCompanyId }, createdAt: { gte: new Date(`${year}-01-01T00:00:00Z`), lt: new Date(`${Number(year) + 1}-01-01T00:00:00Z`) } },
+      select: { amountApproved: true, amountPaid: true },
+    });
+    const usedMinor = lines.reduce((x, l) => x + minor(l.amountApproved ?? l.amountPaid ?? 0), 0);
+    return { year, limitMinor: annualLimitMinor, usedMinor, remainingMinor: Math.max(0, annualLimitMinor - usedMinor) };
   }
 
   // ---------------------------------------------------------------- coverage at booking and check-in

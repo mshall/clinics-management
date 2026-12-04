@@ -136,4 +136,23 @@ describe("CM06 insurance v2: plans, estimate by plan, coverage at check-in, deni
     assert.deepEqual(await prisma.claimLine.findUniqueOrThrow({ where: { id: old.id } }), before, "the claim line itself is not changed");
     assert.equal(await code(v2.workDenial(other.tenantId, other.admin.jwt, old.id, { status: "CLOSED" })), 404, "another organisation cannot see it");
   });
+
+  it("annual limit: the payer share is capped at the plan's yearly benefit less what this payer already approved for the patient this year", async () => {
+    const plan = await v2.createPlan(g.tenantId, g.admin.jwt, payerId, { planRef: "CAP", nameEn: "Capped", coverageBps: 10000, annualLimitMinor: 100000 });
+    const p2 = await prisma.patient.create({ data: { tenantId: g.tenantId, mrn: `MRN-L-${suffix}`, firstNameEn: "Lim", lastNameEn: "It", gender: "F", phone: `+2013${suffix}` } });
+    await prisma.patientInsuranceMembership.create({ data: { tenantId: g.tenantId, patientId: p2.id, payerCompanyId: payerId, planRef: "CAP", memberNumber: "L-1", isPrimary: true, createdById: g.admin.row.id } });
+    await v2.checkCoverage(g.tenantId, reception, p2.id, { mode: "MANUAL", manual: { status: "ELIGIBLE" } });
+    await v2.setPlanPrice(g.tenantId, g.admin.jwt, plan.id, { catalogItemId: itemId, amountMinor: 80000, effectiveFrom: "2026-01-01" });
+    const before = await v2.estimate(g.tenantId, { patientId: p2.id, planId: plan.id, catalogItemId: itemId });
+    assert.deepEqual([before.share, before.annualLimit?.remainingMinor], [{ payerMinor: 80000, patientMinor: 0 }, 100000], "nothing used yet: fully covered");
+    const clinic = await prisma.clinic.findUniqueOrThrow({ where: { id: g.clinicId } });
+    const batch = await prisma.claimBatch.create({ data: { tenantId: g.tenantId, payerCompanyId: payerId, periodFrom: new Date(), periodTo: new Date(), status: "SUBMITTED", currency: "EGP" } });
+    const inv = await prisma.invoice.create({ data: { tenantId: g.tenantId, clinicId: g.clinicId, patientId: p2.id, invoiceNumber: `LIM-${suffix}`, currency: "EGP", backgroundColor: "#fff", sectionsSnapshot: {}, patientName: "x", clinicNameEn: clinic.nameEn, clinicNameAr: clinic.nameAr, clinicAddressEn: "a", clinicAddressAr: "a", clinicPhone: "1", clinicEmail: "e@x.test", clinicLicenseNumber: "L", lines: { create: [{ purpose: "Visit", amountPaid: 900 }] } } });
+    await prisma.claimLine.create({ data: { tenantId: g.tenantId, batchId: batch.id, invoiceId: inv.id, patientId: p2.id, externalRef: inv.invoiceNumber, amountClaimed: new Prisma.Decimal("900"), amountApproved: new Prisma.Decimal("900"), status: "ACCEPTED" } });
+    const after = await v2.estimate(g.tenantId, { patientId: p2.id, planId: plan.id, catalogItemId: itemId });
+    assert.deepEqual(after.annualLimit, { year: after.on.slice(0, 4), limitMinor: 100000, usedMinor: 90000, remainingMinor: 10000 });
+    assert.deepEqual(after.share, { payerMinor: 10000, patientMinor: 70000, limitedBy: "ANNUAL_LIMIT" });
+    const noLimit = await v2.estimate(g.tenantId, { patientId: p2.id, planId: (await v2.registry(g.tenantId)).payers.find((x) => x.id === payerId)!.plans.find((x) => x.planRef === "DEFAULT")!.id, catalogItemId: itemId });
+    assert.equal(noLimit.annualLimit, undefined, "a plan without a limit is unchanged");
+  });
 });
