@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  analyseOnboardingDocument,
   dismissOnboarding,
   skipOnboardingStep,
   type OnboardingEntityDto,
@@ -274,6 +275,29 @@ export function OnboardingChecklist({ variant = "card", onDismiss }: Props) {
           </div>
         ) : null}
         <p className="sr-only" role="status" aria-live="polite">{t("onboarding.progressLabel", { percent: data.progressPercent })}</p>
+        {data.providerPolicy ? (
+          <div className="mt-3 rounded-lg border bg-muted/40 px-3 py-2" data-testid="setup-provider-policy">
+            <p className="text-xs font-medium">{t("onboarding.policy.title")}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("onboarding.policy.hint")}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+              <span className="rounded-md bg-background px-2 py-0.5 tabular-nums" dir="ltr">
+                {t("onboarding.policy.risk", { tier: data.providerPolicy.risk.tier })}
+              </span>
+              {data.providerPolicy.risk.forceManualReview ? (
+                <span className="rounded-md bg-background px-2 py-0.5">{t("onboarding.policy.manualReview")}</span>
+              ) : null}
+              <span className="rounded-md bg-background px-2 py-0.5" dir="ltr">{data.providerPolicy.operatingMode}</span>
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground" dir="ltr" data-testid="setup-policy-docs">
+              {t("onboarding.policy.documents")}: {data.providerPolicy.documents.filter((d) => d.required).map((d) => d.key).join(", ")}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground" dir="ltr" data-testid="setup-policy-creds">
+              {t("onboarding.policy.credentials")}: {data.providerPolicy.credentials.filter((c) => c.required).map((c) => c.registry ? `${c.key}(${c.registry})` : c.key).join(", ")}
+            </p>
+            <p className="mt-2 text-[11px] text-amber-800 dark:text-amber-300">{t("onboarding.policy.govHuman")}</p>
+            <DocIntelHint />
+          </div>
+        ) : null}
       </CardHeader>
 
       {data.allDone ? (
@@ -489,6 +513,36 @@ export function OnboardingChecklist({ variant = "card", onDismiss }: Props) {
         initialKey={wizardKey}
       />
     </Card>
+  );
+}
+
+/** E09 document-intelligence fixture — advisory quality check for verification uploads. */
+function DocIntelHint() {
+  const { t } = useTranslation();
+  const [last, setLast] = useState<string | null>(null);
+  const analyse = useMutation({
+    mutationFn: () =>
+      analyseOnboardingDocument({
+        documentRef: `clinic-${Date.now()}`,
+        mimeType: "application/pdf",
+        byteLength: 48_000,
+        label: "ems-licence.pdf",
+      }),
+    onSuccess: (r) => setLast(`${r.classification} · ${r.quality} · ${r.recommendation}`),
+  });
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="setup-doc-intel">
+      <Button type="button" size="sm" variant="outline" disabled={analyse.isPending} onClick={() => analyse.mutate()} data-testid="setup-doc-intel-run">
+        {t("onboarding.policy.docIntelRun")}
+      </Button>
+      {last ? (
+        <span className="text-[11px] text-muted-foreground" dir="ltr" data-testid="setup-doc-intel-result">
+          {last} · {t("onboarding.policy.manualReview")}
+        </span>
+      ) : (
+        <span className="text-[11px] text-muted-foreground">{t("onboarding.policy.docIntelHint")}</span>
+      )}
+    </div>
   );
 }
 

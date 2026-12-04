@@ -26,6 +26,7 @@ import {
   type SetupStepDto,
   type SetupViewer,
 } from "./onboarding-plan";
+import { clinicProviderPolicy, type ClinicProviderPolicyDto } from "./provider-policy";
 
 export type OnboardingStepDto = SetupStepDto & {
   /** Legacy fields kept for older clients. */
@@ -44,6 +45,11 @@ export type OnboardingProgressDto = SetupPlanDto & {
   dismissedAt: string | null;
   /** Clinics the plan was computed for (id + names) so the UI can label entities. */
   entityCount: number;
+  /**
+   * E09 / ADR-109 policy advice (documents, credentials, activation gates).
+   * Informative only — CR-01 activation and ops go-live remain authoritative.
+   */
+  providerPolicy: ClinicProviderPolicyDto;
 };
 
 const DISMISSED_KEY = "_dismissedAt";
@@ -142,6 +148,17 @@ export class OnboardingService {
       });
     }
 
+    const edition = snap?.edition ?? "CLINIC";
+    const providerPolicy = clinicProviderPolicy({
+      edition,
+      marketCode: snap?.marketCode ?? "EG",
+      kiorexConnectStatus: snap?.kiorexConnectStatus ?? null,
+      clinicCount: snap?.clinics.length ?? 0,
+      doctorVerified: Boolean(snap?.doctorVerified),
+      agreementsSigned: Boolean(snap?.kiorexConnectStatus && snap.kiorexConnectStatus !== "STANDALONE"),
+      subscriptionReady: true,
+    });
+
     return {
       ...plan,
       steps: plan.steps.map((s) => ({ ...s, completedAt: s.completedAt ?? stamped[s.key] ?? null })).map((s) => ({ ...s, completedAt: s.status === "done" && s.completedAt !== SKIPPED_STEP_VALUE ? s.completedAt : null })),
@@ -150,9 +167,10 @@ export class OnboardingService {
       activationJustAchieved,
       celebrateActivation: Boolean(row.activatedAt),
       primaryClinicId: snap?.clinics[0]?.id ?? null,
-      edition: snap?.edition ?? "CLINIC",
+      edition,
       dismissedAt: plan.allDone && stamped[DISMISSED_KEY] ? stamped[DISMISSED_KEY]! : null,
       entityCount: snap?.clinics.length ?? 0,
+      providerPolicy,
     };
   }
 
@@ -213,7 +231,7 @@ export class OnboardingService {
 
   private emptySnapshot(): SetupSnapshot {
     return {
-      edition: "CLINIC", nurseKind: null, planKey: "LITE", whatsAppEntitled: false, clinics: [], whatsAppRemindersEnabled: false,
+      edition: "CLINIC", nurseKind: null, planKey: "LITE", marketCode: "EG", whatsAppEntitled: false, clinics: [], whatsAppRemindersEnabled: false,
       staffInvited: false, patientCount: 0, appointmentCount: 0, checkedInCount: 0, doctorVerified: false, kiorexConnectStatus: null,
       nurse: { verified: false, zones: false, services: false, prices: false, availability: false, safetyContact: false },
     };
@@ -228,6 +246,7 @@ export class OnboardingService {
         whatsAppRemindersEnabled: true,
         safetyContactPhone: true,
         providerSettings: true,
+        market: { select: { code: true } },
         clinics: {
           where: { disabledAt: null },
           orderBy: { createdAt: "asc" },
@@ -300,6 +319,7 @@ export class OnboardingService {
       edition: tenant.edition === "NURSE" ? "NURSE" : "CLINIC",
       nurseKind: tenant.nurseTenantKind === "AGENCY" ? "AGENCY" : tenant.nurseTenantKind === "SOLO" ? "SOLO" : null,
       planKey,
+      marketCode: tenant.market?.code ?? "EG",
       whatsAppEntitled: entitlementTruthy(ents.entitlements.whatsapp_reminders),
       clinics,
       whatsAppRemindersEnabled: tenant.whatsAppRemindersEnabled,

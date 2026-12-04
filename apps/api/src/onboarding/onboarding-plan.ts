@@ -49,6 +49,8 @@ export type SetupSnapshot = {
   edition: SetupEdition;
   nurseKind: "SOLO" | "AGENCY" | null;
   planKey: string;
+  /** ISO market code for E09 policy pack resolution (never hard-code Egypt in callers). */
+  marketCode?: string | null;
   /** Plan entitlement for WhatsApp reminders. */
   whatsAppEntitled: boolean;
   clinics: SetupClinicSnap[];

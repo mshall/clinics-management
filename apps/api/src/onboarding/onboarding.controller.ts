@@ -1,12 +1,21 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { IsInt, IsOptional, IsString, MaxLength, Min } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { PatchOnboardingStepDto } from "./dto/patch-onboarding-step.dto";
+import { analyseClinicDocument } from "./document-intelligence";
 import { OnboardingService, viewerFromUser } from "./onboarding.service";
 import { SampleDataService } from "./sample-data.service";
+
+class DocumentIntelligenceBody {
+  @IsString() @MaxLength(120) documentRef!: string;
+  @IsString() @MaxLength(80) mimeType!: string;
+  @IsInt() @Min(0) byteLength!: number;
+  @IsOptional() @IsString() @MaxLength(200) label?: string;
+}
 
 @ApiTags("onboarding")
 @ApiBearerAuth("bearer")
@@ -54,5 +63,14 @@ export class OnboardingController {
   @ApiOperation({ summary: "Dismiss the finished checklist for the organisation" })
   dismiss(@CurrentUser() user: JwtUser) {
     return this.onboarding.dismiss(requireTenantId(user), user.userId, viewerFromUser(user));
+  }
+
+  @Post("document-intelligence")
+  @ApiOperation({
+    summary: "E09 document-intelligence fixture (advisory only). Never verifies a clinician credential.",
+  })
+  documentIntelligence(@CurrentUser() user: JwtUser, @Body() body: DocumentIntelligenceBody) {
+    requireTenantId(user);
+    return analyseClinicDocument(body);
   }
 }
