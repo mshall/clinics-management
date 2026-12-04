@@ -61,13 +61,15 @@ export class WhatsAppSendService {
       renderedBody?: string;
       /** Mock mode: OutboundMessage.id the dev-inbox row mirrors. */
       relatedId?: string;
+      /** CM04: the patient's preferred language (picks the market's "<key>:<language>" template when one exists). */
+      language?: string | null;
     },
   ): Promise<WhatsAppSendResult> {
     if (!templateKey?.trim()) {
       throw new BadRequestException("WhatsApp requires an approved template key");
     }
     const waConfig = await this.loadMarketWaConfig(tenantId);
-    const marketTpl = resolveMarketTemplate(waConfig, templateKey);
+    const marketTpl = resolveMarketTemplate(waConfig, templateKey, options?.language ?? null);
     if (isMock("whatsapp")) {
       // Mock mode (default): same template/variable resolution as real, rendered into the dev inbox instead of Meta.
       const providerMessageId = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

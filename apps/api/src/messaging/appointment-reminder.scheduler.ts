@@ -71,15 +71,27 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
         patient: { phone: { not: "" }, isSample: false },
       },
       include: {
-        patient: { select: { id: true, phone: true, firstNameEn: true, lastNameEn: true } },
+        patient: { select: { id: true, phone: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true } },
         clinic: { select: { nameEn: true, nameAr: true, timezone: true } },
       },
       take: 50,
     });
 
+    // CM04 (clinic.patient_profile_v2): the patient's preferred language and channel; while the flag is OFF nothing below changes
+    const prefs = new Map<string, { preferredLanguage: string | null; preferredChannel: string | null }>();
+    if (appointments.length && (await this.featureFlags.isEnabled(tenantId, "clinic.patient_profile_v2"))) {
+      const rows = await this.prisma.patientProfileDetails.findMany({ where: { tenantId, patientId: { in: appointments.map((a) => a.patient.id) } }, select: { patientId: true, preferredLanguage: true, preferredChannel: true } });
+      for (const r of rows) prefs.set(r.patientId, r);
+    }
+
     for (const apt of appointments) {
       const phone = apt.patient.phone?.trim();
       if (!phone) continue;
+      const pref = prefs.get(apt.patient.id);
+      if (pref?.preferredChannel === "SMS") {
+        await this.queueSmsPreferred(tenantId, apt, phone, pref.preferredLanguage, hours, marketCtx.timezone);
+        continue;
+      }
       const existing = await this.prisma.outboundMessage.findFirst({
         where: {
           tenantId,
@@ -106,13 +118,15 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
           active: true,
         },
       });
-      const bodyTemplate =
-        tpl?.bodyEn ??
-        "Reminder: appointment on {{time}} at {{clinic}}. Reply CONFIRM or CANCEL.";
+      const arabic = pref?.preferredLanguage === "ar";
+      const bodyTemplate = arabic
+        ? tpl?.bodyAr || "مرحباً {{name}}، تذكير من {{clinic}}: موعدكم {{time}}."
+        : tpl?.bodyEn ??
+          "Reminder: appointment on {{time}} at {{clinic}}. Reply CONFIRM or CANCEL.";
       const timeZone = apt.clinic.timezone?.trim() || marketCtx.timezone;
-      const when = apt.startsAt.toLocaleString("en-EG", { timeZone });
-      const name = `${apt.patient.firstNameEn} ${apt.patient.lastNameEn}`.trim();
-      const clinicName = apt.clinic.nameEn;
+      const when = apt.startsAt.toLocaleString(arabic ? "ar-EG" : "en-EG", { timeZone });
+      const name = (arabic && apt.patient.firstNameAr ? `${apt.patient.firstNameAr} ${apt.patient.lastNameAr ?? ""}` : `${apt.patient.firstNameEn} ${apt.patient.lastNameEn}`).trim();
+      const clinicName = arabic ? apt.clinic.nameAr || apt.clinic.nameEn : apt.clinic.nameEn;
       const variables = { name, clinic: clinicName, time: when };
       const body = bodyTemplate
         .replace(/\{\{name\}\}/g, name)
@@ -130,9 +144,33 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
           body,
           variablesJson: variables,
           status: "QUEUED",
-          metadata: { hoursBefore: hours, scheduledStart: apt.startsAt.toISOString() },
+          metadata: { hoursBefore: hours, scheduledStart: apt.startsAt.toISOString(), ...(pref?.preferredLanguage ? { language: pref.preferredLanguage } : {}) },
         },
       });
     }
+  }
+
+  /** CM04: a patient who prefers SMS gets the reminder by SMS (the default SMS reminder template), in their language, once per appointment, with SMS consent. */
+  private async queueSmsPreferred(
+    tenantId: string,
+    apt: { id: string; startsAt: Date; patient: { id: string; firstNameEn: string; lastNameEn: string; firstNameAr: string | null; lastNameAr: string | null }; clinic: { nameEn: string; nameAr: string | null; timezone: string | null } },
+    phone: string,
+    language: string | null,
+    hours: number,
+    marketTimezone: string,
+  ): Promise<void> {
+    const key = "appointment_reminder_24h";
+    if (await this.prisma.outboundMessage.findFirst({ where: { tenantId, appointmentId: apt.id, templateKey: key, channel: MessageChannel.SMS }, select: { id: true } })) return;
+    if (!(await this.consent.isGranted(tenantId, apt.patient.id, MessageChannel.SMS, MESSAGING_CONSENT_TRANSACTIONAL))) return;
+    const tpl = await this.prisma.messageTemplate.findFirst({ where: { tenantId, key, channel: MessageChannel.SMS, active: true } });
+    const arabic = language === "ar";
+    const when = apt.startsAt.toLocaleString(arabic ? "ar-EG" : "en-EG", { timeZone: apt.clinic.timezone?.trim() || marketTimezone });
+    const clinicName = arabic ? apt.clinic.nameAr || apt.clinic.nameEn : apt.clinic.nameEn;
+    const name = (arabic && apt.patient.firstNameAr ? `${apt.patient.firstNameAr} ${apt.patient.lastNameAr ?? ""}` : `${apt.patient.firstNameEn} ${apt.patient.lastNameEn}`).trim();
+    const template = (arabic ? tpl?.bodyAr : tpl?.bodyEn) || (arabic ? "تذكير: موعدكم {{time}} في {{clinic}}." : "Reminder: your appointment is on {{time}} at {{clinic}}.");
+    const body = template.replace(/\{\{name\}\}/g, name).replace(/\{\{clinic\}\}/g, clinicName).replace(/\{\{time\}\}/g, when);
+    await this.prisma.outboundMessage.create({
+      data: { tenantId, patientId: apt.patient.id, appointmentId: apt.id, channel: MessageChannel.SMS, templateKey: key, toPhone: phone, body, variablesJson: { name, clinic: clinicName, time: when }, status: "QUEUED", metadata: { hoursBefore: hours, scheduledStart: apt.startsAt.toISOString(), preferredChannel: "SMS", ...(language ? { language } : {}) } },
+    });
   }
 }

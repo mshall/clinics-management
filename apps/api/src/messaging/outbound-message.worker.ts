@@ -200,7 +200,9 @@ export class OutboundMessageWorker implements OnModuleInit, OnModuleDestroy {
     const variables = this.whatsapp.buildVariablesForOutbound(row.templateKey, row.variablesJson, row.body);
     const ctx = await resolveMarketForTenant(this.prisma, row.tenantId);
     const waConfig = whatsAppConfigFromMarket(ctx.providerConfig);
-    const marketTpl = resolveMarketTemplate(waConfig, row.templateKey);
+    const rowMeta = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Record<string, unknown>) : {};
+    const language = typeof rowMeta.language === "string" ? rowMeta.language : null; // CM04: set only when clinic.patient_profile_v2 chose it
+    const marketTpl = resolveMarketTemplate(waConfig, row.templateKey, language);
     const attempt = row.attemptCount + 1;
     const quickReplies =
       row.templateKey === "appointment_reminder_whatsapp"
@@ -213,6 +215,7 @@ export class OutboundMessageWorker implements OnModuleInit, OnModuleDestroy {
         ? (row.metadata as Record<string, unknown>)
         : {};
     const result = await this.whatsapp.sendTemplateForTenant(row.tenantId, row.templateKey, row.toPhone, variables, {
+      ...(language ? { language } : {}),
       quickReplies,
       documentLink: typeof meta.documentLink === "string" ? meta.documentLink : undefined,
       documentFilename: typeof meta.documentFilename === "string" ? meta.documentFilename : undefined,
