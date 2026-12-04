@@ -535,7 +535,19 @@
         "REVOKED": "Revoked",
         "NOT_REQUESTED": "Not needed"
       },
-      "restricted": "Some services are paused until a licence is renewed. Everything else keeps working."
+      "restricted": "Some services are paused until a licence is renewed. Everything else keeps working.",
+      "kiorexDecision": "Kiorex decision",
+      "mock": "test mode",
+      "open": "Open",
+      "closed": "Not yet",
+      "syncError": "Kiorex could not be reached; showing the last known decision.",
+      "gate": {
+        "SOFTWARE_SUBSCRIPTION": "Software subscription",
+        "MARKETPLACE_PARTICIPATION": "Kiorex marketplace",
+        "PAYMENT_ACCEPTANCE": "Taking payments",
+        "PAYOUT_ELIGIBILITY": "Payouts",
+        "REGULATED_CLINICAL": "Clinical services"
+      }
     }
   },
   "kiorex": {

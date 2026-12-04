@@ -541,7 +541,19 @@
         "REVOKED": "ملغى",
         "NOT_REQUESTED": "غير مطلوب"
       },
-      "restricted": "بعض الخدمات متوقفة حتى تجديد الترخيص. كل شيء آخر يعمل."
+      "restricted": "بعض الخدمات متوقفة حتى تجديد الترخيص. كل شيء آخر يعمل.",
+      "kiorexDecision": "قرار كيوركس",
+      "mock": "وضع الاختبار",
+      "open": "مفتوح",
+      "closed": "ليس بعد",
+      "syncError": "تعذر الوصول إلى كيوركس؛ يظهر آخر قرار معروف.",
+      "gate": {
+        "SOFTWARE_SUBSCRIPTION": "اشتراك البرنامج",
+        "MARKETPLACE_PARTICIPATION": "سوق كيوركس",
+        "PAYMENT_ACCEPTANCE": "تحصيل المدفوعات",
+        "PAYOUT_ELIGIBILITY": "التحويلات",
+        "REGULATED_CLINICAL": "الخدمات السريرية"
+      }
     }
   },
   "kiorex": {

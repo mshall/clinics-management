@@ -8330,13 +8330,18 @@ model RecordLegalHold {
 /// Wave 3 (flag clinic.onboarding_engine): the organisation's provider-onboarding record from the engines 0.14.0 durable workflow (the one state
 /// machine for onboarding state and gates). recordJson is the engine OnboardingRecord; revision is its optimistic-concurrency counter.
 model ProviderOnboardingRecord {
-  id            String   @id @default(cuid())
-  tenantId      String   @unique
-  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  applicationId String   @unique
-  status        String
-  revision      Int
-  recordJson    Json
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                    String    @id @default(cuid())
+  tenantId              String    @unique
+  tenant                Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  applicationId         String    @unique
+  status                String
+  revision              Int
+  recordJson            Json
+  /// Kiorex saved application (OB-09) this record is mirrored to, and the server-side gates Kiorex last returned (OB-11).
+  platformApplicationId String?
+  platformGatesJson     Json?
+  platformSyncedAt      DateTime?
+  platformSyncError     String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 }

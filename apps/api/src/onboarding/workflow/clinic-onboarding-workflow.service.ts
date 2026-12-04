@@ -6,7 +6,7 @@ import { activePacksFor, FeatureFlagsService } from "../../feature-flags/feature
 import { PrismaService } from "../../prisma/prisma.service";
 import { clinicOrganizationType, clinicVerticals } from "../provider-policy";
 import { PrismaOnboardingStore } from "./onboarding-record.store";
-import { MockProviderApplicationPort, ProviderApplicationPort, snapshotOf } from "./provider-application.port";
+import { MockProviderApplicationPort, ProviderApplicationPort, type ContractGate } from "./provider-application.port";
 
 /** Wave 3 gate (pending contracts; see Docs/WAVE3_CLINIC_ONBOARDING.md). OFF: nothing is created or changed and onboarding works exactly as today. */
 export const ONBOARDING_ENGINE_FLAG = "clinic.onboarding_engine";
@@ -22,9 +22,13 @@ export type ApplicationSummary = {
   gates: po.ActivationGates;
   gateReasons: po.ActivationDecision["reasons"];
   restrictedCapabilities: string[];
-  /** The saved application on Kiorex (wave 2, OB-09) is not built yet: the mirror is MOCK. */
+  /** How the record reaches Kiorex's saved application (OB-09): LIVE (signed API) or MOCK (tests, development, not configured). */
   platformMirror: "MOCK" | "LIVE";
+  /** Kiorex's server-side decision (OB-11): the application there and its activation gates, as last read; null before the first sync. */
+  platform: { applicationId: string | null; gates: ContractGate[]; syncedAt: string | null; error: string | null };
 };
+
+const RESYNC_MS = 10 * 60_000;
 
 /**
  * Wave 3: the organisation's onboarding state and gates live in the engines 0.14.0 durable workflow, the ONE state machine (no Clinic-local copy):
@@ -68,7 +72,7 @@ export class ClinicOnboardingWorkflowService {
       operatingMode: "KIORLY_STANDALONE", verificationMode: "FIXTURE", at: new Date().toISOString(), by: "kiorly-clinic",
     }, pack);
     const saved = await this.flow(tenantId).create(rec);
-    await this.port.mirror(snapshotOf(saved));
+    await this.syncPlatform(tenantId, saved);
     return saved;
   }
 
@@ -114,10 +118,26 @@ export class ClinicOnboardingWorkflowService {
       } else {
         for (const c of creds) r = await this.dispatch(tenantId, r, `${ctx.eventRef}:${c.key}:${change}`, ctx.actorId, { type: "CREDENTIAL_LAPSED", taskKey: c.key, to: change });
       }
-      await this.port.mirror(snapshotOf(r));
+      await this.syncPlatform(tenantId, r);
     } catch (e) {
       this.log.warn(`onboarding workflow (${change}) not applied: ${e instanceof Error ? e.message.slice(0, 160) : "error"}`);
       await this.audit.recordEvent({ tenantId, actorId: ctx.actorId, clinicId: null, action: "onboarding.workflow_failed", resource: "ProviderOnboardingRecord", resourceId: null, metadata: { change, code: (e as { code?: string }).code ?? "ERROR" } });
+    }
+  }
+
+  /**
+   * Mirror the record to Kiorex's saved application and keep the server-side gates it returns. Never throws: a failure keeps the last known result
+   * and records an error code (no PHI), and the next change or the next ON-04 view (after 10 minutes) tries again.
+   */
+  async syncPlatform(tenantId: string, record: wf.OnboardingRecord): Promise<void> {
+    const row = await this.prisma.providerOnboardingRecord.findUnique({ where: { tenantId }, select: { platformApplicationId: true } });
+    try {
+      const r = await this.port.sync({ orgRef: tenantId, record, platformApplicationId: row?.platformApplicationId ?? null });
+      await this.prisma.providerOnboardingRecord.update({ where: { tenantId }, data: { platformApplicationId: r.platformApplicationId, platformGatesJson: r.gates as unknown as object, platformSyncedAt: new Date(), platformSyncError: null } });
+    } catch (e) {
+      const code = ((e as { code?: string }).code ?? "SYNC_FAILED").slice(0, 60);
+      this.log.warn(`provider application sync failed: ${code}`);
+      await this.prisma.providerOnboardingRecord.update({ where: { tenantId }, data: { platformSyncError: code } }).catch(() => undefined);
     }
   }
 
@@ -125,6 +145,11 @@ export class ClinicOnboardingWorkflowService {
   async summary(tenantId: string): Promise<ApplicationSummary | null> {
     if (!(await this.enabled(tenantId))) return null;
     const r = await this.ensure(tenantId);
+    let row = await this.prisma.providerOnboardingRecord.findUnique({ where: { tenantId }, select: { platformApplicationId: true, platformGatesJson: true, platformSyncedAt: true, platformSyncError: true } });
+    if (!row?.platformSyncedAt || Date.now() - row.platformSyncedAt.getTime() > RESYNC_MS) {
+      await this.syncPlatform(tenantId, r);
+      row = await this.prisma.providerOnboardingRecord.findUnique({ where: { tenantId }, select: { platformApplicationId: true, platformGatesJson: true, platformSyncedAt: true, platformSyncError: true } });
+    }
     const pack = po.packFor(r.countryCode);
     const draft = wf.toDraft(r);
     const d = po.activationDecision(draft, po.assessRisk(draft, pack), pack);
@@ -132,6 +157,7 @@ export class ClinicOnboardingWorkflowService {
       applicationId: r.applicationId, status: r.status, policyVersion: r.policyVersion, verificationMode: r.verificationMode,
       tasks: Object.values(r.tasks).map((t) => ({ key: t.key, kind: t.kind, mandatory: t.mandatory, status: t.status, capabilities: t.capabilities })),
       gates: d.gates, gateReasons: d.reasons, restrictedCapabilities: r.restrictedCapabilities, platformMirror: this.port.mode,
+      platform: { applicationId: row?.platformApplicationId ?? null, gates: (row?.platformGatesJson as ContractGate[] | null) ?? [], syncedAt: row?.platformSyncedAt?.toISOString() ?? null, error: row?.platformSyncError ?? null },
     };
   }
 }

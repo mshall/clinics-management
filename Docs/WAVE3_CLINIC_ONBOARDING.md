@@ -59,11 +59,42 @@ The backlog's "unbuilt" was outdated. OB-25 now puts it behind `clinic.org_impor
 rollback and provisions nothing. An organisation the receiver already provisioned is evaluated as itself; a first chunk is evaluated globally. With no
 flag service the receiver is OFF.
 
-## Waiting for close-platform wave 2 (built against contracts, with a mock)
-- **Saved provider application (OB-09).** The Clinic mirrors its record through `ProviderApplicationPort`. It is MOCK today: it keeps the last
-  snapshot and logs ids and statuses only. The LIVE adapter needs the OB-09 API.
-- **Go-live gates (OB-11).** The Clinic shows the engine gates; enforcing go-live is Kiorex's.
-- **Ops centre (OB-15).** Nothing in the Clinic until then.
+## Kiorex saved application and server-side gates (OB-09, OB-11)
+`ProviderApplicationPort` mirrors the organisation's record to Kiorex's provider application API (contracts 1.72.0
+`openapi/kiorex-provider-onboarding.v1`), still under `clinic.onboarding_engine`.
+
+**LIVE adapter.** It signs every call like other Kiorex partner calls (contracts `signKiorlyRequest` plus `X-Kiorly-Org-Ref`; the platform
+verifies with `verifyKiorlyRequest`). The Clinic:
+- creates the application with an Idempotency-Key;
+- submits it once its own record is submitted;
+- attaches an opaque evidence pointer per task (`kiorly-clinic:<org>:prver:<task>`; the documents stay in the Clinic);
+- reads the server-side activation gates.
+
+Only a Kiorex person verifies a task, and only Kiorex decides activation. The adapter is LIVE only with
+`KIOREX_PROVIDER_APPLICATIONS_MODE=live` plus the Kiorex API base and the partner key and secret; otherwise it is MOCK (tests and development).
+
+**Sync.** The Clinic syncs after every change, and when ON-04 is opened and the last sync is more than 10 minutes old. It stores the platform
+application id, the gates and the sync time. A failure keeps the last known gates and records only an error code; it never breaks the Clinic's own record.
+
+**ON-04.** Shows "Kiorex decision": the five gates, open or not yet.
+
+**Contract test** (`provider-application-contract.node.test.ts`). An in-process Kiorex:
+- verifies every signature;
+- checks every call is an operation of the OpenAPI;
+- validates request and response bodies against its schemas.
+
+It covers create, submit, evidence and gates, a second sync that reads instead of creating, and a wrong secret (401).
+
+**Platform drift found (reported).** kiorex-platform 1361a1a3 against the contract:
+1. The routes are ops-only (`@OpsOnly`); there is no partner-signed path yet, so LIVE calls are refused until the platform accepts signed product calls.
+2. Create requires `orgRef` in the body; the contract forbids extra fields. The Clinic sends the contract body and the org in `X-Kiorly-Org-Ref`.
+3. The application view adds `orgRef`, `revision`, `dependsOn` and `expiresAt`, which the contract does not allow.
+4. Activation gates come back as `{ gates: [...] }`, not the contract array. The adapter reads both.
+5. `policyPackVersion` is the engine's composed version (171 characters); the contract caps it at 60.
+
+## Waiting for close-platform
+- **Ops centre (OB-15):** being built by the super-admin session; the Clinic stays on the contracts.
+- **The partner-signed route on the application API** (drift item 1).
 
 ## Tests
 - `apps/api/src/onboarding/workflow/wave3-onboarding-engine.integration.test.ts`:

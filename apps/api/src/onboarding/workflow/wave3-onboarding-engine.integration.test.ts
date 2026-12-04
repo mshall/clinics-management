@@ -133,4 +133,20 @@ describe("wave 3: onboarding on the engine workflow (clinic.onboarding_engine)",
     const u = await prisma.user.findFirstOrThrow({ where: { tenantId: w.tenantId, email: `newdoc${suffix}@x.test` } });
     assert.equal((await prisma.clinicianVerification.findUnique({ where: { userId: u.id } }))?.status, VerificationStatus.UNVERIFIED);
   });
+
+  it("Kiorex's server-side gates are stored and shown (MOCK by default); a failing platform keeps onboarding working and records only an error code", async () => {
+    const s = (await on.summary(w.tenantId))!;
+    assert.equal(s.platformMirror, "MOCK");
+    assert.match(s.platform.applicationId ?? "", /^pap_/);
+    assert.deepEqual(s.platform.gates.map((g) => g.gate).sort(), ["MARKETPLACE_PARTICIPATION", "PAYMENT_ACCEPTANCE", "PAYOUT_ELIGIBILITY", "REGULATED_CLINICAL", "SOFTWARE_SUBSCRIPTION"]);
+    assert.ok(s.platform.gates.every((g) => g.open === false), "fixture verification opens nothing");
+    assert.equal(s.platform.error, null);
+    const failing = new ClinicOnboardingWorkflowService(p, new AuditService(p), onFlags, { mode: "LIVE", sync: async () => { throw Object.assign(new Error("down"), { code: "HTTP_503" }); } } as never);
+    await prisma.providerOnboardingRecord.update({ where: { tenantId: w.tenantId }, data: { platformSyncedAt: new Date(0) } });
+    const f = (await failing.summary(w.tenantId))!;
+    assert.equal(f.platform.error, "HTTP_503");
+    assert.equal(f.platform.gates.length, 5, "the last known gates stay");
+    await failing.onPrincipalCredential(w.tenantId, w.admin.row.id, "SUBMITTED", { actorId: w.admin.row.id, eventRef: "prver:9:submit" });
+    assert.equal(await prisma.auditLog.count({ where: { tenantId: w.tenantId, action: "onboarding.workflow_failed" } }), 0, "a platform outage never fails the Clinic's own record");
+  });
 });

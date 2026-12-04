@@ -284,6 +284,20 @@ export function OnboardingChecklist({ variant = "card", onDismiss }: Props) {
               ))}
             </ul>
             {data.application.restrictedCapabilities.length ? <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">{t("onboarding.application.restricted")}</p> : null}
+            {data.application.platform.gates.length ? (
+              <div className="mt-2" data-testid="setup-kiorex-gates">
+                <p className="text-[11px] font-medium">{t("onboarding.application.kiorexDecision")}{data.application.platformMirror === "MOCK" ? ` (${t("onboarding.application.mock")})` : ""}</p>
+                <ul className="mt-0.5 space-y-0.5 text-[11px] text-muted-foreground">
+                  {data.application.platform.gates.map((g) => (
+                    <li key={g.gate} className="flex justify-between gap-2">
+                      <span>{t(`onboarding.application.gate.${g.gate}`, { defaultValue: g.gate })}</span>
+                      <span className={g.open ? "text-emerald-700 dark:text-emerald-400" : ""}>{g.open ? t("onboarding.application.open") : t("onboarding.application.closed")}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {data.application.platform.error ? <p className="mt-1 text-[11px] text-muted-foreground">{t("onboarding.application.syncError")}</p> : null}
           </div>
         ) : null}
         {data.providerPolicy ? (
