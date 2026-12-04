@@ -95,7 +95,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.invoice_lifecycle": { kind: "service", files: ["invoices/invoice-statement.service.ts"] },
   "clinic.accountant_export": { kind: "service", files: ["reports/accountant-export.service.ts"] },
   "clinic.credential_expiry_v2": { kind: "service", files: ["clinician-verification/licence-expiry.service.ts"] },
-  "clinic.data_retention_v2": { kind: "pending", note: "contracts 1.73.0 CM09 flag (launch-locked OFF); built under it next" },
+  "clinic.data_retention_v2": { kind: "service", files: ["compliance/retention.service.ts"] },
   "clinic.onboarding_provider_policy": { kind: "service", files: ["onboarding/onboarding.service.ts", "onboarding/onboarding.controller.ts"] },
   "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
