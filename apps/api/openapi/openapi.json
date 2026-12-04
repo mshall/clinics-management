@@ -27316,6 +27316,723 @@
         ]
       }
     },
+    "/nurse/incidents": {
+      "post": {
+        "operationId": "NurseWcController_reportIncident",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIncidentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N05: report an incident (fall, medication error, near miss...)",
+        "tags": [
+          "nurse"
+        ]
+      },
+      "get": {
+        "operationId": "NurseWcController_listIncidents",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/incidents/{id}": {
+      "get": {
+        "operationId": "NurseWcController_getIncident",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/incidents/{id}/review": {
+      "post": {
+        "operationId": "NurseWcController_startReview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N05: a manager who did not report it starts the review",
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/incidents/{id}/review/update": {
+      "post": {
+        "operationId": "NurseWcController_updateReview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIncidentReviewBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/incidents/{id}/close": {
+      "post": {
+        "operationId": "NurseWcController_closeIncident",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/record/amendments": {
+      "post": {
+        "operationId": "NurseWcController_amend",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendVisitRecordBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N06: amend a signed visit record (versioned; the original stays visible; reason mandatory)",
+        "tags": [
+          "nurse"
+        ]
+      },
+      "get": {
+        "operationId": "NurseWcController_amendmentHistory",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/assessments/instruments": {
+      "get": {
+        "operationId": "NurseWcController_instruments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/assessments": {
+      "post": {
+        "operationId": "NurseWcController_recordAssessment",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAssessmentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N01: record a scored assessment; triggered prompts add care tasks; a critical prompt needs an escalation entry before signing",
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/patients/{patientId}/assessments": {
+      "get": {
+        "operationId": "NurseWcController_listAssessments",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "instrument",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/assessments/{id}/escalation": {
+      "post": {
+        "operationId": "NurseWcController_escalateAssessment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentEscalationBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/patients/{patientId}/care-tasks": {
+      "get": {
+        "operationId": "NurseWcController_careTasks",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/care-tasks/{id}/close": {
+      "post": {
+        "operationId": "NurseWcController_closeCareTask",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseCareTaskBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/assessments/instruments/{code}/licence": {
+      "post": {
+        "operationId": "NurseWcController_recordLicence",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordInstrumentLicenceBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Platform super admin: record the licence clearance (evidence reference) of an instrument that needs one",
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/wounds": {
+      "post": {
+        "operationId": "NurseWcController_createWound",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWoundBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/patients/{patientId}/wounds": {
+      "get": {
+        "operationId": "NurseWcController_listWounds",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/wounds/{id}/measurements": {
+      "post": {
+        "operationId": "NurseWcController_measureWound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasureWoundBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/wounds/{id}/measurements/{measurementId}/photos": {
+      "post": {
+        "operationId": "NurseWcController_addWoundPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "measurementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/wounds/{id}/photo": {
+      "get": {
+        "operationId": "NurseWcController_woundPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/wounds/{id}/close": {
+      "post": {
+        "operationId": "NurseWcController_closeWound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseWoundBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -45438,6 +46155,326 @@
           "plan",
           "patientId",
           "starts"
+        ]
+      },
+      "ReportIncidentBodyDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "FALL",
+              "MEDICATION_ERROR",
+              "NEAR_MISS",
+              "PRESSURE_INJURY",
+              "EQUIPMENT",
+              "VIOLENCE",
+              "OTHER"
+            ]
+          },
+          "harm": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "MINOR",
+              "MODERATE",
+              "SEVERE",
+              "DEATH"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "When it happened (ISO date-time)"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 2000
+          },
+          "summaryAr": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "immediateAction": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "clientRef": {
+            "type": "string",
+            "description": "Idempotency reference from the field app (offline replays)"
+          }
+        },
+        "required": [
+          "category",
+          "harm",
+          "occurredAt",
+          "summary"
+        ]
+      },
+      "IncidentActionInputDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "ownerUserId": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "UpdateIncidentReviewBodyDto": {
+        "type": "object",
+        "properties": {
+          "reviewNote": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "addActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentActionInputDto"
+            }
+          },
+          "doneActionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AmendVisitRecordBodyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000
+          },
+          "changes": {
+            "description": "[{ field: assessment | intervention | evaluation | freeText | medicationFreeText | checklist, after }]",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "vitals": {
+            "description": "[{ vitalsId, field: systolic | diastolic | pulse | temperatureC | spo2 | respiratoryRate | glucoseMgDl | painScore, after }]",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "RecordAssessmentBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "instrument": {
+            "type": "string",
+            "example": "NORTON"
+          },
+          "answers": {
+            "type": "object",
+            "description": "Item id -> answer (option value, number, or [{ name, rating }] for activity items)"
+          },
+          "clientRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "patientId",
+          "instrument",
+          "answers"
+        ]
+      },
+      "AssessmentEscalationBodyDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "CALLED_DOCTOR",
+              "CALLED_123",
+              "MONITORING",
+              "OTHER"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "CloseCareTaskBodyDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DONE",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "RecordInstrumentLicenceBodyDto": {
+        "type": "object",
+        "properties": {
+          "evidenceRef": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "description": "Licence agreement or permission letter reference"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "evidenceRef"
+        ]
+      },
+      "CreateWoundBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string",
+            "example": "left heel"
+          },
+          "side": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PRESSURE_INJURY",
+              "DIABETIC_FOOT",
+              "VENOUS",
+              "ARTERIAL",
+              "SURGICAL",
+              "TRAUMATIC",
+              "BURN",
+              "OTHER"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "STAGE_1",
+              "STAGE_2",
+              "STAGE_3",
+              "STAGE_4",
+              "UNSTAGEABLE",
+              "DEEP_TISSUE"
+            ]
+          },
+          "onsetOn": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "patientId",
+          "site",
+          "kind"
+        ]
+      },
+      "MeasureWoundBodyDto": {
+        "type": "object",
+        "properties": {
+          "lengthMm": {
+            "type": "number"
+          },
+          "widthMm": {
+            "type": "number"
+          },
+          "depthMm": {
+            "type": "number"
+          },
+          "exudate": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LOW",
+              "MODERATE",
+              "HIGH"
+            ]
+          },
+          "tissue": {
+            "type": "object",
+            "description": "{ granulation, slough, necrotic, epithelial } percentages summing to 100"
+          },
+          "infectionSigns": {
+            "type": "boolean"
+          },
+          "painScore": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "clientRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lengthMm",
+          "widthMm",
+          "exudate"
+        ]
+      },
+      "CloseWoundBodyDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "HEALED",
+              "CLOSED"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "PublicSignupRequestOtpBodyDto": {
