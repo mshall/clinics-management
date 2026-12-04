@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { Allow, ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min, ValidateNested } from "class-validator";
+import { Lenient } from "../common/lenient-dto";
 import { PLAN_KINDS, type PlanKind } from "./visit-plan";
 
 /** The plan a patient chooses: one visit, 1-3 weeks, a monthly subscription or a number of sessions (rules in visit-plan.ts). */
@@ -30,3 +31,37 @@ export class VisitPlanBookBodyDto extends VisitPlanAvailabilityBodyDto {
   @ApiPropertyOptional({ description: "Monthly subscription: renew period after period (default true)" }) @IsOptional() @IsBoolean() autoRenew?: boolean;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() servicePackageId?: string | null;
 }
+
+/** N09 — pause a visit plan. */
+@Lenient()
+export class VisitPlanPauseBodyDto {
+  @ApiPropertyOptional({ type: String, maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+/** N09 — resume a paused plan from a date (clinic-local YYYY-MM-DD). */
+@Lenient()
+export class VisitPlanResumeBodyDto {
+  @ApiProperty({ type: String, example: "2026-12-20" })
+  @IsString()
+  startDate!: string;
+}
+
+/** N09 — extend an active plan: weeks (WEEKS plans) or sessions (SESSIONS and one-visit plans). */
+@Lenient()
+export class VisitPlanExtendBodyDto {
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  weeks?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  sessions?: number;
+}
+

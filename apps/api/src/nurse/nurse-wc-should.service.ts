@@ -1,0 +1,306 @@
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { createHash, randomInt } from "node:crypto";
+import { MessageChannel, Prisma, VerificationStatus } from "@prisma/client";
+import { AuditService } from "../audit/audit.service";
+import type { JwtUser } from "../auth/jwt-user";
+import { storeClinicalMedia } from "../clinical/clinical-media";
+import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
+import { MessagingService } from "../messaging/messaging.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
+import { FAMILY_UPDATES_CONSENT_PURPOSE } from "./family-update.service";
+import { ShiftService } from "./shift.service";
+import { assertAgencyManager, assertClinicalWriter, isAgencyManager, trimText } from "./wc-nurse-scope";
+
+export const NURSE_SHOULD_FLAGS = { verification: "nurse.visit_verification", offers: "nurse.shift_offers", checklists: "nurse.procedure_checklists" } as const;
+const CODE_TTL_MS = 15 * 60_000;
+const MAX_CODE_ATTEMPTS = 5;
+const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+/** About 1 km: verification proves presence at the area, never the exact door (privacy). */
+export const coarse = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+
+export const PROCEDURES = ["IV_CANNULA", "URINARY_CATHETER", "NG_TUBE", "TRACHEOSTOMY", "INJECTION", "OTHER"] as const;
+type L = { en: string; ar: string };
+type Field = { key: string; en: string; ar: string; kind: "TEXT" | "NUMBER" | "DATE" };
+
+/**
+ * Built-in checklist DRAFTS (structure only). Clinical content stays OFF until the CMO reviews it (contracts note for nurse.procedure_checklists): a draft can be
+ * copied into the agency's own template, where the agency's manager reviews and publishes it; a draft is never run directly.
+ */
+export const CHECKLIST_DRAFTS: Record<(typeof PROCEDURES)[number], { title: L; items: L[]; fields: Field[]; nextDueDays: number | null }> = {
+  IV_CANNULA: { title: { en: "Peripheral IV cannula", ar: "قسطرة وريدية طرفية" }, items: [{ en: "Identity and order checked", ar: "التحقق من الهوية والأمر الطبي" }, { en: "Hand hygiene and gloves", ar: "نظافة اليدين والقفازات" }, { en: "Site chosen and cleaned", ar: "اختيار الموضع وتنظيفه" }, { en: "Cannula secured and flushed", ar: "تثبيت القسطرة وغسلها" }, { en: "Site, size and date recorded", ar: "تسجيل الموضع والمقاس والتاريخ" }], fields: [{ key: "gauge", en: "Gauge", ar: "المقاس", kind: "TEXT" }, { key: "site", en: "Site", ar: "الموضع", kind: "TEXT" }], nextDueDays: 3 },
+  URINARY_CATHETER: { title: { en: "Urinary catheter change", ar: "تغيير القسطرة البولية" }, items: [{ en: "Identity and order checked", ar: "التحقق من الهوية والأمر الطبي" }, { en: "Aseptic technique", ar: "تقنية معقمة" }, { en: "Balloon filled with the stated volume", ar: "ملء البالون بالحجم المحدد" }, { en: "Urine drains; bag below bladder", ar: "تصريف البول؛ الكيس أسفل المثانة" }], fields: [{ key: "size", en: "Size (Fr)", ar: "المقاس (Fr)", kind: "NUMBER" }, { key: "balloonMl", en: "Balloon (ml)", ar: "البالون (مل)", kind: "NUMBER" }], nextDueDays: 28 },
+  NG_TUBE: { title: { en: "Nasogastric tube", ar: "أنبوب أنفي معدي" }, items: [{ en: "Identity and order checked", ar: "التحقق من الهوية والأمر الطبي" }, { en: "Length measured", ar: "قياس الطول" }, { en: "Position confirmed before use", ar: "التأكد من الموضع قبل الاستخدام" }, { en: "Tube secured; mark recorded", ar: "تثبيت الأنبوب وتسجيل العلامة" }], fields: [{ key: "size", en: "Size (Fr)", ar: "المقاس (Fr)", kind: "NUMBER" }, { key: "markCm", en: "Mark at nostril (cm)", ar: "العلامة عند فتحة الأنف (سم)", kind: "NUMBER" }], nextDueDays: 30 },
+  TRACHEOSTOMY: { title: { en: "Tracheostomy care", ar: "العناية بفغر الرغامى" }, items: [{ en: "Emergency equipment at bedside", ar: "معدات الطوارئ بجانب السرير" }, { en: "Suction as needed", ar: "الشفط عند الحاجة" }, { en: "Stoma cleaned; dressing changed", ar: "تنظيف الفتحة وتغيير الضماد" }, { en: "Ties checked", ar: "التحقق من الأربطة" }], fields: [{ key: "tubeSize", en: "Tube size", ar: "مقاس الأنبوب", kind: "TEXT" }], nextDueDays: null },
+  INJECTION: { title: { en: "Injection", ar: "حقنة" }, items: [{ en: "Identity, order, dose and route checked", ar: "التحقق من الهوية والأمر والجرعة والطريق" }, { en: "Allergies asked", ar: "السؤال عن الحساسية" }, { en: "Site chosen and cleaned", ar: "اختيار الموضع وتنظيفه" }, { en: "Sharps disposed of safely", ar: "التخلص الآمن من الأدوات الحادة" }], fields: [{ key: "site", en: "Site", ar: "الموضع", kind: "TEXT" }], nextDueDays: null },
+  OTHER: { title: { en: "Procedure", ar: "إجراء" }, items: [{ en: "Identity and order checked", ar: "التحقق من الهوية والأمر الطبي" }], fields: [], nextDueDays: null },
+};
+
+/**
+ * Wave 2 SHOULD Nurse rows: N03 visit verification (time, coarse location, patient or family confirmation by one-time code or signature),
+ * N07 open shift offers (first verified nurse accepts, exactly once), N08 procedure checklists (agency-authored templates, runs with details and the next change date).
+ * Each is behind its org-scoped flag (general clinics: FEATURE_DISABLED).
+ */
+@Injectable()
+export class NurseWcShouldService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly messaging: MessagingService,
+    private readonly shifts: ShiftService,
+    @Inject(UPLOAD_BLOB_STORAGE) private readonly storage: UploadBlobStorage,
+    @Optional() private readonly flags?: FeatureFlagsService,
+  ) {}
+
+  private async gate(tenantId: string, key: string) {
+    if (this.flags) await requireFeature(this.flags, tenantId, key);
+  }
+  private async myVisit(tenantId: string, nurse: JwtUser, appointmentId: string) {
+    const a = await this.prisma.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { id: true, patientId: true, clinicianId: true, clinicId: true } });
+    if (!a) throw new NotFoundException("Visit not found");
+    if (a.clinicianId !== nurse.userId) throw new ForbiddenException("This visit is not assigned to you");
+    return a;
+  }
+
+  // ---------------------------------------------------------------- N03 visit verification
+  async verificationStart(tenantId: string, nurse: JwtUser, appointmentId: string, b: { lat?: number; lng?: number }) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.verification);
+    await this.myVisit(tenantId, nurse, appointmentId);
+    const v = await this.prisma.visitVerification.upsert({
+      where: { appointmentId },
+      create: { tenantId, appointmentId, nurseId: nurse.userId, startedAt: new Date(), startLat: coarse(b.lat), startLng: coarse(b.lng) },
+      update: {},
+    });
+    return this.vview(v);
+  }
+
+  /** End of visit: records the end time and sends a one-time code to the patient's phone (or the family contact) for confirmation. */
+  async verificationEnd(tenantId: string, nurse: JwtUser, appointmentId: string, b: { lat?: number; lng?: number; method: "CODE" | "SIGNATURE"; sendTo?: "PATIENT" | "FAMILY" }) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.verification);
+    const a = await this.myVisit(tenantId, nurse, appointmentId);
+    const v = await this.prisma.visitVerification.findUnique({ where: { appointmentId } });
+    if (!v?.startedAt) throw new ConflictException({ code: "VERIFICATION_NOT_STARTED", message: "Record the visit start first" });
+    if (v.status === "CONFIRMED") throw new ConflictException({ code: "ALREADY_CONFIRMED", message: "This visit is already confirmed" });
+    if (!["CODE", "SIGNATURE"].includes(b.method)) throw new BadRequestException("method must be CODE or SIGNATURE");
+    let codeHash: string | null = null;
+    let codeExpiresAt: Date | null = null;
+    let sent = false;
+    if (b.method === "CODE") {
+      const patient = await this.prisma.patient.findFirst({ where: { id: a.patientId, tenantId }, select: { phone: true, isSample: true } });
+      const phone = (b.sendTo === "FAMILY" ? await this.consentedFamilyPhone(tenantId, a.patientId) : patient?.phone)?.trim();
+      if (!phone) throw new ConflictException({ code: "NO_PHONE", message: "No phone number to send the confirmation code to; use a signature instead" });
+      if (patient?.isSample) throw new ConflictException({ code: "SAMPLE_PATIENT", message: "Sample patients are never messaged" });
+      const raw = String(randomInt(0, 1_000_000)).padStart(6, "0");
+      codeHash = sha(`${appointmentId}:${raw}`);
+      codeExpiresAt = new Date(Date.now() + CODE_TTL_MS);
+      // the message carries the code only: no clinical content, no names
+      await this.messaging.queueMessage(tenantId, { patientId: a.patientId, appointmentId, channel: MessageChannel.WHATSAPP, toPhone: phone, templateKey: "visit_verification_code", body: `Kiorly: ${raw}`, variables: { code: raw }, metadata: { kind: "VISIT_VERIFICATION" } });
+      sent = true;
+    }
+    const row = await this.prisma.visitVerification.update({ where: { appointmentId }, data: { endedAt: new Date(), endLat: coarse(b.lat), endLng: coarse(b.lng), method: b.method, codeHash, codeExpiresAt, codeAttempts: 0, confirmedByRole: b.method === "CODE" ? (b.sendTo === "FAMILY" ? "FAMILY" : "PATIENT") : null } });
+    await this.audit.recordEvent({ tenantId, actorId: nurse.userId, clinicId: a.clinicId, action: "visit_verification.ended", resource: "VisitVerification", resourceId: row.id, metadata: { method: b.method, codeSent: sent } });
+    return this.vview(row);
+  }
+
+  /** The patient or family member reads the code to the nurse (or types it on the nurse's phone). 5 attempts, 15 minutes. */
+  async verificationConfirmCode(tenantId: string, nurse: JwtUser, appointmentId: string, code: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.verification);
+    await this.myVisit(tenantId, nurse, appointmentId);
+    const v = await this.prisma.visitVerification.findUnique({ where: { appointmentId } });
+    if (!v || v.method !== "CODE" || !v.codeHash) throw new ConflictException({ code: "NO_CODE_SENT", message: "End the visit with a code first" });
+    if (v.status === "CONFIRMED") return this.vview(v);
+    if (!v.codeExpiresAt || v.codeExpiresAt.getTime() < Date.now()) throw new ConflictException({ code: "CODE_EXPIRED", message: "The code expired; send a new one" });
+    const bumped = await this.prisma.visitVerification.updateMany({ where: { id: v.id, codeAttempts: { lt: MAX_CODE_ATTEMPTS } }, data: { codeAttempts: { increment: 1 } } });
+    if (!bumped.count) throw new ConflictException({ code: "TOO_MANY_ATTEMPTS", message: "Too many wrong codes; send a new one or use a signature" });
+    if (sha(`${appointmentId}:${String(code ?? "").trim()}`) !== v.codeHash) throw new BadRequestException({ code: "WRONG_CODE", message: "The code does not match" });
+    const row = await this.prisma.visitVerification.update({ where: { id: v.id }, data: { status: "CONFIRMED", confirmedAt: new Date(), codeHash: null } });
+    await this.audit.recordEvent({ tenantId, actorId: nurse.userId, clinicId: null, action: "visit_verification.confirmed", resource: "VisitVerification", resourceId: v.id, metadata: { method: "CODE", by: v.confirmedByRole } });
+    return this.vview(row);
+  }
+
+  async verificationSignature(tenantId: string, nurse: JwtUser, appointmentId: string, b: { role: "PATIENT" | "FAMILY"; name?: string }, file: { buffer?: Buffer } | undefined) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.verification);
+    await this.myVisit(tenantId, nurse, appointmentId);
+    const v = await this.prisma.visitVerification.findUnique({ where: { appointmentId } });
+    if (!v?.endedAt || v.method !== "SIGNATURE") throw new ConflictException({ code: "VERIFICATION_NOT_ENDED", message: "End the visit with a signature first" });
+    if (v.status === "CONFIRMED") throw new ConflictException({ code: "ALREADY_CONFIRMED", message: "Already confirmed" });
+    if (!["PATIENT", "FAMILY"].includes(b.role)) throw new BadRequestException("role must be PATIENT or FAMILY");
+    const stored = await storeClinicalMedia(this.storage, tenantId, "CLINICAL_PHOTO", file);
+    const row = await this.prisma.visitVerification.update({ where: { id: v.id }, data: { status: "CONFIRMED", confirmedAt: new Date(), confirmedByRole: b.role, confirmerName: trimText(b.name, 80) || null, signatureKey: stored.key } });
+    await this.audit.recordEvent({ tenantId, actorId: nurse.userId, clinicId: null, action: "visit_verification.confirmed", resource: "VisitVerification", resourceId: v.id, metadata: { method: "SIGNATURE", by: b.role } });
+    return this.vview(row);
+  }
+
+  /** A family contact who granted the family-updates WhatsApp consent (consent is per contact, explicit, default not granted). */
+  private async consentedFamilyPhone(tenantId: string, patientId: string): Promise<string | null> {
+    const links = await this.prisma.patientFamilyLink.findMany({ where: { tenantId, fromPatientId: patientId }, include: { toPatient: { select: { id: true, phone: true } } } });
+    const consents = await this.prisma.messagingConsent.findMany({ where: { tenantId, patientId: { in: links.map((l) => l.toPatient.id) }, channel: MessageChannel.WHATSAPP, purpose: FAMILY_UPDATES_CONSENT_PURPOSE, granted: true } });
+    return links.find((l) => consents.some((c) => c.patientId === l.toPatient.id) && l.toPatient.phone)?.toPatient.phone ?? null;
+  }
+
+  async verificationGet(tenantId: string, user: JwtUser, appointmentId: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.verification);
+    const v = await this.prisma.visitVerification.findFirst({ where: { appointmentId, tenantId } });
+    if (!v) return null;
+    if (v.nurseId !== user.userId && !isAgencyManager(user)) throw new ForbiddenException("Not your visit");
+    return this.vview(v);
+  }
+
+  private vview(v: Prisma.VisitVerificationGetPayload<object>) {
+    const minutes = v.startedAt && v.endedAt ? Math.round((v.endedAt.getTime() - v.startedAt.getTime()) / 60_000) : null;
+    return { appointmentId: v.appointmentId, status: v.status, method: v.method, startedAt: v.startedAt?.toISOString() ?? null, endedAt: v.endedAt?.toISOString() ?? null, minutes, start: v.startLat != null ? { lat: v.startLat, lng: v.startLng } : null, end: v.endLat != null ? { lat: v.endLat, lng: v.endLng } : null, confirmedByRole: v.confirmedByRole, confirmerName: v.confirmerName, confirmedAt: v.confirmedAt?.toISOString() ?? null, signature: v.signatureKey != null, codeExpiresAt: v.codeExpiresAt?.toISOString() ?? null };
+  }
+
+  // ---------------------------------------------------------------- N07 shift offers
+  async offerCreate(tenantId: string, user: JwtUser, b: { patientId: string; startsAt: string; durationHours: number; zone?: string; note?: string; expiresInHours?: number }) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.offers);
+    assertAgencyManager(user, "offer shifts");
+    if (![8, 12, 24].includes(b.durationHours)) throw new BadRequestException("durationHours must be 8, 12 or 24");
+    const startsAt = new Date(b.startsAt);
+    if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now()) throw new BadRequestException("startsAt must be in the future");
+    const p = await this.prisma.patient.findFirst({ where: { id: b.patientId, tenantId, deletedAt: null }, select: { id: true } });
+    if (!p) throw new NotFoundException("Patient not found");
+    const expH = b.expiresInHours ?? 24;
+    if (!Number.isInteger(expH) || expH < 1 || expH > 168) throw new BadRequestException("expiresInHours must be 1-168");
+    const expiresAt = new Date(Math.min(Date.now() + expH * 3_600_000, startsAt.getTime()));
+    const o = await this.prisma.shiftOffer.create({ data: { tenantId, patientId: b.patientId, startsAt, endsAt: new Date(startsAt.getTime() + b.durationHours * 3_600_000), durationHours: b.durationHours, zone: trimText(b.zone, 60) || null, note: trimText(b.note, 500) || null, offeredById: user.userId, expiresAt } });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "shift_offer.created", resource: "ShiftOffer", resourceId: o.id, metadata: { durationHours: b.durationHours } });
+    return o;
+  }
+
+  /** Open offers a nurse may take: verified nurses only, and only offers in their zones (an offer without a zone is open to all). */
+  async offersForMe(tenantId: string, nurse: JwtUser) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.offers);
+    const verified = await this.prisma.clinicianVerification.findFirst({ where: { userId: nurse.userId, tenantId, status: VerificationStatus.VERIFIED }, select: { id: true } });
+    const zones = await this.myZones(tenantId, nurse.userId);
+    const rows = await this.prisma.shiftOffer.findMany({ where: { tenantId, status: "OPEN", expiresAt: { gt: new Date() } }, orderBy: { startsAt: "asc" } });
+    return { verified: Boolean(verified), items: rows.filter((o) => !o.zone || zones.includes(o.zone)).map((o) => ({ id: o.id, startsAt: o.startsAt.toISOString(), endsAt: o.endsAt.toISOString(), durationHours: o.durationHours, zone: o.zone, note: o.note, expiresAt: o.expiresAt.toISOString() })) };
+  }
+
+  async offersList(tenantId: string, user: JwtUser) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.offers);
+    assertAgencyManager(user, "see all shift offers");
+    return { items: await this.prisma.shiftOffer.findMany({ where: { tenantId }, orderBy: { startsAt: "desc" }, take: 200 }) };
+  }
+
+  /** First verified nurse in zone wins: the offer is claimed atomically, then the private-duty shift is booked for that nurse. */
+  async offerAccept(tenantId: string, nurse: JwtUser, id: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.offers);
+    const o = await this.prisma.shiftOffer.findFirst({ where: { id, tenantId } });
+    if (!o) throw new NotFoundException("Offer not found");
+    const verified = await this.prisma.clinicianVerification.findFirst({ where: { userId: nurse.userId, tenantId, status: VerificationStatus.VERIFIED }, select: { id: true } });
+    if (!verified) throw new ForbiddenException({ code: "NURSE_NOT_VERIFIED", message: "Only a verified nurse can take a shift" });
+    if (o.zone && !(await this.myZones(tenantId, nurse.userId)).includes(o.zone)) throw new ForbiddenException({ code: "OUT_OF_ZONE", message: "This shift is outside your zones" });
+    const claimed = await this.prisma.shiftOffer.updateMany({ where: { id, tenantId, status: "OPEN", expiresAt: { gt: new Date() } }, data: { status: "ACCEPTED", acceptedByNurseId: nurse.userId, acceptedAt: new Date() } });
+    if (!claimed.count) throw new ConflictException({ code: "OFFER_TAKEN", message: "Another nurse took this shift, or it expired" });
+    try {
+      const shift = (await this.shifts.book(tenantId, nurse, { patientId: o.patientId, nurseId: nurse.userId, startsAt: o.startsAt.toISOString(), durationHours: o.durationHours })) as { id: string };
+      await this.prisma.shiftOffer.update({ where: { id }, data: { shiftBookingId: shift.id } });
+      await this.audit.recordEvent({ tenantId, actorId: nurse.userId, clinicId: null, action: "shift_offer.accepted", resource: "ShiftOffer", resourceId: id, metadata: { shiftBookingId: shift.id } });
+      return { offerId: id, shiftBookingId: shift.id };
+    } catch (e) {
+      // the booking failed (calendar clash): give the offer back so another nurse can take it
+      await this.prisma.shiftOffer.updateMany({ where: { id, acceptedByNurseId: nurse.userId, shiftBookingId: null }, data: { status: "OPEN", acceptedByNurseId: null, acceptedAt: null } });
+      throw e;
+    }
+  }
+
+  async offerCancel(tenantId: string, user: JwtUser, id: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.offers);
+    assertAgencyManager(user, "cancel shift offers");
+    const n = await this.prisma.shiftOffer.updateMany({ where: { id, tenantId, status: "OPEN" }, data: { status: "CANCELLED" } });
+    if (!n.count) throw new ConflictException({ code: "OFFER_NOT_OPEN", message: "Only an open offer can be cancelled" });
+    return { id, status: "CANCELLED" };
+  }
+
+  private async myZones(tenantId: string, userId: string): Promise<string[]> {
+    const prof = await this.prisma.nurseRosterProfile.findFirst({ where: { tenantId, userId } }).catch(() => null);
+    const z = (prof as { zones?: unknown } | null)?.zones;
+    const home = await this.prisma.clinicianHomeSettings.findFirst({ where: { tenantId, clinicianId: userId }, select: { coverageDistrictIds: true } }).catch(() => null);
+    return [...(Array.isArray(z) ? (z as string[]) : []), ...((home?.coverageDistrictIds as string[] | undefined) ?? [])];
+  }
+
+  // ---------------------------------------------------------------- N08 procedure checklists
+  checklistDrafts() {
+    return { cmoReviewed: false, note: "Built-in drafts are structure only; copy one into your agency's template, review it and publish it before use.", items: PROCEDURES.map((p) => ({ procedure: p, ...CHECKLIST_DRAFTS[p] })) };
+  }
+
+  async templateSave(tenantId: string, user: JwtUser, id: string | null, b: { procedure: string; titleEn: string; titleAr: string; items: L[]; fields?: Field[]; nextDueDays?: number | null; copiedFrom?: string }) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.checklists);
+    assertAgencyManager(user, "author checklists");
+    if (!(PROCEDURES as readonly string[]).includes(b.procedure)) throw new BadRequestException(`procedure must be one of ${PROCEDURES.join(", ")}`);
+    const titleEn = trimText(b.titleEn, 120), titleAr = trimText(b.titleAr, 120);
+    if (!titleEn || !titleAr) throw new BadRequestException("English and Arabic titles are required");
+    if (!Array.isArray(b.items) || !b.items.length || b.items.length > 40 || b.items.some((i) => !trimText(i?.en, 300) || !trimText(i?.ar, 300))) throw new BadRequestException("1 to 40 items, each in English and Arabic");
+    const fields = b.fields ?? [];
+    if (fields.length > 10 || fields.some((f) => !/^[a-zA-Z][a-zA-Z0-9]{0,30}$/.test(f?.key ?? "") || !f.en || !f.ar || !["TEXT", "NUMBER", "DATE"].includes(f.kind))) throw new BadRequestException("fields: up to 10 { key, en, ar, kind TEXT | NUMBER | DATE }");
+    if (b.nextDueDays != null && (!Number.isInteger(b.nextDueDays) || b.nextDueDays < 1 || b.nextDueDays > 365)) throw new BadRequestException("nextDueDays must be 1-365");
+    const data = { procedure: b.procedure, titleEn, titleAr, itemsJson: b.items.map((i) => ({ en: trimText(i.en, 300), ar: trimText(i.ar, 300) })) as unknown as Prisma.InputJsonValue, detailFieldsJson: fields as unknown as Prisma.InputJsonValue, nextDueDays: b.nextDueDays ?? null };
+    if (id) {
+      const cur = await this.prisma.nurseChecklistTemplate.findFirst({ where: { id, tenantId } });
+      if (!cur) throw new NotFoundException("Template not found");
+      // a change to a published template is a new version (runs keep the version they used)
+      return this.prisma.nurseChecklistTemplate.update({ where: { id }, data: { ...data, version: cur.status === "PUBLISHED" ? cur.version + 1 : cur.version, status: "DRAFT", publishedById: null } });
+    }
+    return this.prisma.nurseChecklistTemplate.create({ data: { tenantId, ...data, copiedFrom: b.copiedFrom ?? null, createdById: user.userId } });
+  }
+
+  async templatePublish(tenantId: string, user: JwtUser, id: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.checklists);
+    assertAgencyManager(user, "publish checklists");
+    const n = await this.prisma.nurseChecklistTemplate.updateMany({ where: { id, tenantId, status: "DRAFT" }, data: { status: "PUBLISHED", publishedById: user.userId } });
+    if (!n.count) throw new ConflictException({ code: "TEMPLATE_NOT_DRAFT", message: "Only a draft can be published" });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "checklist_template.published", resource: "NurseChecklistTemplate", resourceId: id });
+    return this.prisma.nurseChecklistTemplate.findUniqueOrThrow({ where: { id } });
+  }
+
+  async templates(tenantId: string, status?: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.checklists);
+    return { items: await this.prisma.nurseChecklistTemplate.findMany({ where: { tenantId, ...(status ? { status } : { status: { not: "RETIRED" } }) }, orderBy: [{ procedure: "asc" }, { titleEn: "asc" }] }) };
+  }
+
+  /** Run a published checklist for a patient: every item answered, required details filled, the next change date computed from the template. */
+  async runChecklist(tenantId: string, user: JwtUser, b: { templateId: string; patientId: string; appointmentId?: string; items: { done: boolean; note?: string }[]; details?: Record<string, string | number>; clientRef?: string }) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.checklists);
+    assertClinicalWriter(user);
+    if (b.clientRef) {
+      const dup = await this.prisma.procedureChecklistRun.findUnique({ where: { clientRef: b.clientRef } });
+      if (dup) return dup;
+    }
+    const tpl = await this.prisma.nurseChecklistTemplate.findFirst({ where: { id: b.templateId, tenantId } });
+    if (!tpl) throw new NotFoundException("Checklist not found");
+    if (tpl.status !== "PUBLISHED") throw new ConflictException({ code: "TEMPLATE_NOT_PUBLISHED", message: "Only a published checklist can be used" });
+    const p = await this.prisma.patient.findFirst({ where: { id: b.patientId, tenantId, deletedAt: null }, select: { id: true } });
+    if (!p) throw new NotFoundException("Patient not found");
+    const items = tpl.itemsJson as unknown as L[];
+    if (!Array.isArray(b.items) || b.items.length !== items.length) throw new BadRequestException(`Answer all ${items.length} items`);
+    const undone = b.items.filter((i) => !i.done && !trimText(i.note, 300));
+    if (undone.length) throw new BadRequestException({ code: "ITEM_NOT_DONE_WITHOUT_NOTE", message: "An item not done needs a note saying why" });
+    const fields = tpl.detailFieldsJson as unknown as Field[];
+    const details: Record<string, string | number> = {};
+    for (const f of fields) {
+      const v = b.details?.[f.key];
+      if (v === undefined || v === "") throw new BadRequestException(`${f.en} is required`);
+      if (f.kind === "NUMBER" && (typeof v !== "number" || !Number.isFinite(v))) throw new BadRequestException(`${f.en} must be a number`);
+      if (f.kind === "DATE" && Number.isNaN(Date.parse(String(v)))) throw new BadRequestException(`${f.en} must be a date`);
+      details[f.key] = typeof v === "string" ? v.slice(0, 120) : v;
+    }
+    const nextDueOn = tpl.nextDueDays ? new Date(Date.now() + tpl.nextDueDays * 86_400_000) : null;
+    const run = await this.prisma.procedureChecklistRun.create({ data: { tenantId, patientId: b.patientId, appointmentId: b.appointmentId ?? null, template: tpl.id, templateVersion: tpl.version, itemsJson: items.map((it, k) => ({ ...it, done: b.items[k]!.done, note: trimText(b.items[k]!.note, 300) || undefined })) as unknown as Prisma.InputJsonValue, detailsJson: details, status: "COMPLETED", nextDueOn, performedById: user.userId, completedAt: new Date(), clientRef: b.clientRef ?? null } });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "procedure_checklist.completed", resource: "ProcedureChecklistRun", resourceId: run.id, metadata: { procedure: tpl.procedure, version: tpl.version } });
+    return run;
+  }
+
+  /** Per patient: checklists done and what is due next (catheter, cannula, NG tube changes). */
+  async checklistHistory(tenantId: string, patientId: string) {
+    await this.gate(tenantId, NURSE_SHOULD_FLAGS.checklists);
+    const runs = await this.prisma.procedureChecklistRun.findMany({ where: { tenantId, patientId }, orderBy: { startedAt: "desc" }, take: 100 });
+    const tpls = await this.prisma.nurseChecklistTemplate.findMany({ where: { tenantId, id: { in: [...new Set(runs.map((r) => r.template))] } }, select: { id: true, procedure: true, titleEn: true, titleAr: true } });
+    const latestDue = new Map<string, Date>();
+    for (const r of runs) if (r.nextDueOn && !latestDue.has(r.template)) latestDue.set(r.template, r.nextDueOn);
+    return {
+      items: runs.map((r) => ({ id: r.id, template: tpls.find((x) => x.id === r.template) ?? null, version: r.templateVersion, details: r.detailsJson, nextDueOn: r.nextDueOn?.toISOString().slice(0, 10) ?? null, completedAt: r.completedAt?.toISOString() ?? null })),
+      due: [...latestDue.entries()].map(([tid, d]) => ({ template: tpls.find((x) => x.id === tid) ?? null, dueOn: d.toISOString().slice(0, 10), overdue: d.getTime() < Date.now() })),
+    };
+  }
+}

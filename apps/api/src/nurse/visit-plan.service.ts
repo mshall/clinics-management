@@ -233,6 +233,113 @@ export class VisitPlanService {
     return { renewed, incomplete };
   }
 
+  /**
+   * N09 (wave 2) — pause a visit plan (patient travelling, in hospital): future visits are released, a subscription stops renewing while paused.
+   * Visits already done stay. Same gate as booking (nurse.care_plans / clinic.session_plans).
+   */
+  async pause(tenantId: string, actor: JwtUser, id: string, reason?: string) {
+    await this.gate(tenantId);
+    const p = await this.visitPlan(tenantId, id);
+    if (p.status !== "ACTIVE") throw new ConflictException({ code: "PLAN_NOT_ACTIVE", message: "Only an active plan can be paused" });
+    const r = await this.carePlans.pause(tenantId, actor, id);
+    await this.audit.recordEvent({ tenantId, actorId: actor.userId, clinicId: p.clinicId, action: "visit_plan.paused", resource: "CarePlan", resourceId: id, metadata: { released: r.cancelledAppointmentIds.length, reason: reason?.slice(0, 200) ?? null } });
+    return { ...(await this.view(tenantId, id)), releasedAppointmentIds: r.cancelledAppointmentIds };
+  }
+
+  /**
+   * N09 — resume from a date: the visits the plan still owes (one visit, weeks, sessions) or a fresh 4-week period (subscription) are booked automatically in the
+   * clinician's free time on the patient's usual weekdays and time. Visits that cannot be placed are reported (`unscheduled`), never silently dropped.
+   */
+  async resume(tenantId: string, actor: JwtUser, id: string, b: { startDate: string }, now = new Date()) {
+    await this.gate(tenantId);
+    const p = await this.visitPlan(tenantId, id);
+    if (p.status !== "PAUSED") throw new ConflictException({ code: "PLAN_NOT_PAUSED", message: "Only a paused plan can be resumed" });
+    const spec = p.planSpecJson as unknown as VisitPlanSpec;
+    const tz = await resolveClinicTimezone(this.prisma, tenantId, p.clinicId);
+    const kept = await this.keptVisits(tenantId, id);
+    const monthly = p.planKind === "MONTHLY";
+    const owed = monthly ? null : Math.max(0, this.shape(spec, tz).visitsWanted - kept.length);
+    if (owed === 0) throw new ConflictException({ code: "PLAN_NOTHING_OWED", message: "Every visit of this plan is already done or booked; end the plan or extend it" });
+    const next: VisitPlanSpec = monthly ? { ...spec, startDate: b.startDate } : { kind: "SESSIONS", startDate: b.startDate, sessions: owed!, ...(spec.visitsPerWeek ? { visitsPerWeek: spec.visitsPerWeek } : {}) };
+    const r = await this.autoBook(tenantId, actor, p, { ...next, ...(await this.pattern(spec, id, tz)) }, tz, now);
+    await this.prisma.carePlan.update({ where: { id }, data: { status: "ACTIVE", visitsTotal: p.visitsTotal + r.booked, ...(monthly ? { periodStart: new Date(r.shape.from), periodEnd: new Date(r.shape.to) } : {}) } });
+    await this.audit.recordEvent({ tenantId, actorId: actor.userId, clinicId: p.clinicId, action: "visit_plan.resumed", resource: "CarePlan", resourceId: id, metadata: { from: r.shape.from, booked: r.booked, unscheduled: r.unscheduled } });
+    return { ...(await this.view(tenantId, id)), booked: r.booked, unscheduled: r.unscheduled };
+  }
+
+  /** N09 — extend an active plan: more weeks (WEEKS) or more sessions (SESSIONS, ONE_TIME), booked after the last visit on the same pattern. */
+  async extend(tenantId: string, actor: JwtUser, id: string, b: { weeks?: number; sessions?: number }, now = new Date()) {
+    await this.gate(tenantId);
+    const p = await this.visitPlan(tenantId, id);
+    if (p.status !== "ACTIVE") throw new ConflictException({ code: "PLAN_NOT_ACTIVE", message: "Only an active plan can be extended" });
+    if (p.planKind === "MONTHLY") throw new ConflictException({ code: "PLAN_IS_SUBSCRIPTION", message: "A monthly subscription renews by itself" });
+    const spec = p.planSpecJson as unknown as VisitPlanSpec;
+    let extra: number;
+    let nextSpec: VisitPlanSpec;
+    if (p.planKind === "WEEKS") {
+      if (!Number.isInteger(b.weeks) || b.weeks! < 1 || b.weeks! > 3) throw new BadRequestException({ code: "PLAN_WEEKS_INVALID", message: "Extend by 1 to 3 weeks" });
+      extra = b.weeks! * (spec.visitsPerWeek ?? 1);
+      nextSpec = { ...spec, weeks: (spec.weeks ?? 0) + b.weeks! };
+    } else {
+      if (!Number.isInteger(b.sessions) || b.sessions! < 1 || b.sessions! > 30) throw new BadRequestException({ code: "PLAN_SESSIONS_INVALID", message: "Extend by 1 to 30 sessions" });
+      extra = b.sessions!;
+      nextSpec = { ...spec, kind: "SESSIONS", sessions: (spec.kind === "SESSIONS" ? spec.sessions ?? 0 : 1) + b.sessions! };
+    }
+    const tz = await resolveClinicTimezone(this.prisma, tenantId, p.clinicId);
+    const kept = await this.keptVisits(tenantId, id);
+    const last = kept.map((a) => a.startsAt.getTime()).reduce((m, x) => Math.max(m, x), now.getTime());
+    const startDate = DateTime.fromMillis(last, { zone: tz }).plus({ days: 1 }).toISODate()!;
+    const r = await this.autoBook(tenantId, actor, p, { kind: "SESSIONS", startDate, sessions: extra, ...(spec.visitsPerWeek ? { visitsPerWeek: spec.visitsPerWeek } : {}), ...(await this.pattern(spec, id, tz)) }, tz, now);
+    await this.prisma.carePlan.update({ where: { id }, data: { visitsTotal: p.visitsTotal + r.booked, planSpecJson: nextSpec as unknown as Prisma.InputJsonValue, ...(p.planKind === "ONE_TIME" ? { planKind: "SESSIONS" } : {}) } });
+    await this.audit.recordEvent({ tenantId, actorId: actor.userId, clinicId: p.clinicId, action: "visit_plan.extended", resource: "CarePlan", resourceId: id, metadata: { extra, booked: r.booked, unscheduled: r.unscheduled } });
+    return { ...(await this.view(tenantId, id)), booked: r.booked, unscheduled: r.unscheduled };
+  }
+
+  private async visitPlan(tenantId: string, id: string) {
+    const p = await this.prisma.carePlan.findFirst({ where: { id, tenantId } });
+    if (!p) throw new NotFoundException("Plan not found");
+    if (!p.planKind) throw new ConflictException({ code: "NOT_A_VISIT_PLAN", message: "Use the care-plan actions for this plan" });
+    return p;
+  }
+
+  /** Visits of the plan that happened or are still booked (cancelled ones excluded). */
+  private async keptVisits(tenantId: string, id: string) {
+    const links = await this.prisma.carePlanVisit.findMany({ where: { carePlanId: id } });
+    return this.prisma.appointment.findMany({ where: { tenantId, id: { in: links.map((l) => l.appointmentId) }, status: { not: AppointmentStatus.CANCELLED } }, select: { id: true, startsAt: true } });
+  }
+
+  /** The patient's usual pattern: the weekdays and time chosen for the plan; otherwise those of the plan's visits (including the ones a pause released). */
+  private async pattern(spec: VisitPlanSpec, planId: string, tz: string) {
+    if (spec.weekdays?.length && spec.timeOfDay) return { weekdays: spec.weekdays, timeOfDay: spec.timeOfDay };
+    const links = await this.prisma.carePlanVisit.findMany({ where: { carePlanId: planId }, select: { appointmentId: true } });
+    const appts = await this.prisma.appointment.findMany({ where: { id: { in: links.map((l) => l.appointmentId) } }, select: { startsAt: true } });
+    const p = patternOf(appts.map((a) => a.startsAt.toISOString()), tz);
+    return { weekdays: spec.weekdays?.length ? spec.weekdays : p.weekdays, timeOfDay: spec.timeOfDay ?? p.timeOfDay };
+  }
+
+  /** Books a plan window automatically from the clinician's free time (pause/resume and extend); each booked visit is linked to the plan in order. */
+  private async autoBook(tenantId: string, actor: JwtUser, p: Prisma.CarePlanGetPayload<object>, spec: VisitPlanSpec, tz: string, now: Date) {
+    const typeId = (p.itemsJson as { appointmentTypeId: string }[])[0]!.appointmentTypeId;
+    const t = { clinicId: p.clinicId, clinicianId: p.nurseId!, typeId };
+    const shape = this.shape(spec, tz);
+    const { picks, shortfall } = suggestVisits(shape, spec, availabilityByDay(shape, await this.free(tenantId, t, shape, tz, SLOT_CHANNEL.INTERNAL), tz, now), tz);
+    const home = p.serviceLocation === "HOME";
+    const address = home ? decryptVisitAddress(p.visitAddressCiphertext, tenantId) : null;
+    const seq0 = await this.prisma.carePlanVisit.count({ where: { carePlanId: p.id } });
+    let booked = 0, failed = shortfall;
+    for (const pick of picks) {
+      try {
+        const b = await this.bookOne(tenantId, actor, home, { ...t, patientId: p.patientId, startsAt: pick.startsAt, endsAt: pick.endsAt, address, addressConfirmed: true, followUp: true });
+        await this.prisma.carePlanVisit.create({ data: { carePlanId: p.id, appointmentId: b.appointmentId, sequence: seq0 + booked + 1 } });
+        booked += 1;
+      } catch (e) {
+        failed += 1;
+        this.log.warn(`visit for plan ${p.id} not booked: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    return { shape, booked, unscheduled: failed };
+  }
+
   /** Live future visits of a plan (used by views and tests). */
   async futureVisits(tenantId: string, id: string, now = new Date()) {
     const links = await this.prisma.carePlanVisit.findMany({ where: { carePlanId: id } });
