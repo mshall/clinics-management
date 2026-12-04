@@ -1,3 +1,4 @@
+import { PATIENT_HAS_NO_CLINICAL_DATA } from "../../common/clinical-data-guard";
 import { randomBytes, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
@@ -39,14 +40,8 @@ const CHUNK = 1000;
 const PREVIEW_ROWS = 20;
 const ERROR_PREVIEW = 500;
 
-/** A patient created by an import may only be rolled back while nothing clinical or financial hangs off it. Every relation below must be empty. */
-const NO_CLINICAL_DATA = {
-  encounters: { none: {} }, appointments: { none: {} }, operations: { none: {} }, documents: { none: {} }, invoices: { none: {} }, supportTickets: { none: {} },
-  allergies: { none: {} }, clinicalLetters: { none: {} }, activeProblems: { none: {} }, clinicalPhotos: { none: {} }, waitlistEntries: { none: {} }, appointmentSeries: { none: {} },
-  clinicalOrders: { none: {} }, dentalChartTeeth: { none: {} }, servicePackages: { none: {} }, billingPayments: { none: {} },
-  satisfactionSurveys: { none: {} }, kiorexCommissionCharges: { none: {} }, externalLabOrders: { none: {} }, externalLabClaimCodes: { none: {} },
-  familyLinksFrom: { none: {} }, familyLinksTo: { none: {} },
-} as const;
+/** A patient created by an import may only be rolled back while nothing clinical or financial hangs off it (shared rule, common/clinical-data-guard). */
+const NO_CLINICAL_DATA = PATIENT_HAS_NO_CLINICAL_DATA;
 
 export type ImportActor = { tenantId: string; userId: string; actingRepUserId?: string | null };
 

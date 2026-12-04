@@ -2,10 +2,28 @@ import type { PrismaClient } from "@prisma/client";
 import { PILOT_TENANT_SPECS, PILOT_TIERS, type PilotTier } from "./pilot-tenant-catalog";
 import { assertSalesDemoResetAllowed } from "./staging-profile";
 
+/**
+ * Staging only: the signed lab and radiology snapshots of the demo organisation are removed explicitly before the purge, because they are never
+ * deleted otherwise (BEFORE DELETE triggers, also against cascades). This is the only code that switches a transaction to replication mode, and it
+ * runs only after assertSalesDemoResetAllowed (refused in production). The database role must be allowed to set session_replication_role.
+ */
+async function purgeSalesDemoSignedSnapshots(prisma: PrismaClient, tenantId: string): Promise<void> {
+  assertSalesDemoResetAllowed();
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe("SET LOCAL session_replication_role = replica");
+    await tx.labOrderVerificationToken.deleteMany({ where: { tenantId } });
+    await tx.labOrderSnapshot.deleteMany({ where: { tenantId } });
+    await tx.radiologyReferralVerificationToken.deleteMany({ where: { tenantId } });
+    await tx.radiologyReferralSnapshot.deleteMany({ where: { tenantId } });
+  });
+}
+
 export async function purgeSalesDemoTransactionalData(
   prisma: PrismaClient,
   tenantId: string,
 ): Promise<void> {
+  assertSalesDemoResetAllowed();
+  await purgeSalesDemoSignedSnapshots(prisma, tenantId);
   await prisma.$transaction(async (tx) => {
     await tx.fiscalSubmission.deleteMany({ where: { tenantId } });
     await tx.fiscalDocument.deleteMany({ where: { tenantId } });

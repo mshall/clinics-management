@@ -1,3 +1,4 @@
+import { ENCOUNTER_HAS_NO_SIGNED_RECORDS, PATIENT_HAS_NO_CLINICAL_DATA } from "../common/clinical-data-guard";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, UnprocessableEntityException } from "@nestjs/common";
 import { AppointmentStatus, EncounterStatus, Gender, Prisma, PlanKey, UserRole } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
@@ -331,6 +332,7 @@ export class KiorexImportService {
     const org = await this.prisma.kiorexImportOrg.findUnique({ where: { clientId_kiorexOrgId: { clientId: client.id, kiorexOrgId: orgId } } });
     const batch = org ? await this.prisma.kiorexImportBatch.findUnique({ where: { clientId_kiorexBatchId: { clientId: client.id, kiorexBatchId } } }) : null;
     if (!org || !batch || batch.orgRowId !== org.id) return { removed: 0 }; // nothing was ever committed: idempotent no-op
+    const kept: Partial<Record<"patients" | "visits", number>> = {};
     const removed = await this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`kx-import:${org.tenantId}`}))`;
@@ -343,10 +345,20 @@ export class KiorexImportService {
           if (!ids.length) continue;
           const where = { id: { in: ids }, tenantId: org.tenantId };
           if (entity === "billing") n += (await tx.invoice.deleteMany({ where })).count;
-          else if (entity === "visits") n += (await tx.encounter.deleteMany({ where })).count;
+          else if (entity === "visits") {
+            // never a visit that got something signed after the import (prescription snapshot, lab/radiology order, amendment, letter)
+            const c = (await tx.encounter.deleteMany({ where: { ...where, ...ENCOUNTER_HAS_NO_SIGNED_RECORDS } })).count;
+            n += c;
+            if (ids.length - c) kept.visits = (kept.visits ?? 0) + ids.length - c;
+          }
           else if (entity === "appointments") n += (await tx.appointment.deleteMany({ where })).count;
           else if (entity === "documents") { n += (await tx.patientDocument.deleteMany({ where })).count; for (const i of items) if (i.entity === "documents" && i.storageKey) blobs.push(i.storageKey); }
-          else n += (await tx.patient.deleteMany({ where })).count;
+          else {
+            // never a patient with clinical data since the import: deleting it would cascade to signed lab/radiology snapshots and prescriptions
+            const c = (await tx.patient.deleteMany({ where: { ...where, ...PATIENT_HAS_NO_CLINICAL_DATA } })).count;
+            n += c;
+            if (ids.length - c) kept.patients = (kept.patients ?? 0) + ids.length - c;
+          }
         }
         await tx.kiorexImportItem.deleteMany({ where: { batchRowId: batch.id } });
         for (const key of blobs) await this.uploads.deleteObject("patients", key).catch(() => undefined);
@@ -354,8 +366,8 @@ export class KiorexImportService {
       },
       { timeout: 120_000, maxWait: 10_000 },
     );
-    await this.audit.recordEvent({ tenantId: org.tenantId, actorId: null, clinicId: org.clinicId, action: "KIOREX_IMPORT_ROLLBACK", resource: "Import", resourceId: batch.id, metadata: { removed } });
-    this.log.log(`rollback batch=${batch.id} removed=${removed}`);
-    return { removed };
+    await this.audit.recordEvent({ tenantId: org.tenantId, actorId: null, clinicId: org.clinicId, action: "KIOREX_IMPORT_ROLLBACK", resource: "Import", resourceId: batch.id, metadata: { removed, kept } });
+    this.log.log(`rollback batch=${batch.id} removed=${removed} kept=${JSON.stringify(kept)}`);
+    return { removed, ...(Object.keys(kept).length ? { kept } : {}) };
   }
 }

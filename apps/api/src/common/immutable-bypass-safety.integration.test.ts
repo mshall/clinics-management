@@ -3,6 +3,7 @@
  *  - it adds no trigger condition: the bypass is PostgreSQL's own `session_replication_role = replica`, which only a superuser (or a role explicitly
  *    granted it) may set; no migration mentions it and no shipped source runs it (the fixture file is excluded from the production build);
  *  - with the production migration set, an ordinary (non-superuser) role cannot set it, and an UPDATE on an immutable snapshot is still refused for it.
+ * The staging sales-demo reset is the one shipped route that uses it, after its staging guard (refused in production).
  * The live API must therefore connect with an ordinary role (a superuser or the table owner can switch any trigger off anyway, bypass or not).
  */
 import assert from "node:assert/strict";
@@ -34,6 +35,13 @@ describe("immutability bypass is test-only", () => {
       // the organisation SQL export only WRITES this line into the downloaded file (for an import elsewhere); nothing in the API executes it
       if (f.endsWith(join("admin", "data-explorer", "tenant-sql-export.ts"))) {
         assert.doesNotMatch(s, /\$(executeRaw|queryRaw)[A-Za-z]*\s*\(?[`"'][^`"']*session_replication_role/, f);
+        continue;
+      }
+      // the staging sales-demo reset is the one shipped route: it must check the staging guard before it switches a transaction to replication mode
+      if (f.endsWith(join("staging", "sales-demo-reset.ts"))) {
+        const fn = s.slice(s.indexOf("async function purgeSalesDemoSignedSnapshots"));
+        assert.ok(fn.indexOf("assertSalesDemoResetAllowed()") >= 0 && fn.indexOf("assertSalesDemoResetAllowed()") < fn.indexOf("session_replication_role"), "staging guard first");
+        assert.doesNotMatch(s, /bypassImmutable|test-immutable-bypass/, f);
         continue;
       }
       assert.doesNotMatch(s, /session_replication_role|bypassImmutable|test-immutable-bypass/, f);
