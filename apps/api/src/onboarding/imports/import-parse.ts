@@ -1,3 +1,4 @@
+import { csvWriter } from "@kiorex/engines";
 import { strFromU8, unzipSync } from "fflate";
 
 export type SheetRows = string[][];
@@ -189,12 +190,7 @@ export function parseTimeOfDay(raw: string): number | null {
   return h * 60 + min;
 }
 
-export function csvEscape(value: string): string {
-  return /[",\r\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
-/** UTF-8 BOM so Excel opens Arabic headers correctly. */
+/** Import templates and error reports on the shared engines csvWriter: UTF-8 BOM (Excel opens Arabic headers correctly), CRLF lines. */
 export function toCsv(rows: string[][]): Buffer {
-  const body = rows.map((r) => r.map(csvEscape).join(",")).join("\r\n");
-  return Buffer.from(`\uFEFF${body}\r\n`, "utf8");
+  return csvWriter.csvBytes(csvWriter.toCsv(rows));
 }
