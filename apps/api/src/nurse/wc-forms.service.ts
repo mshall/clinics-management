@@ -8,17 +8,15 @@ import { hasAnyRole } from "../common/effective-roles";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { canonicalJson } from "./vertical-v1.service";
 import { isAgencyManager, trimText } from "./wc-nurse-scope";
 import { type Product, wcProduct } from "./wc-shared-rows.service";
 import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 /**
  * FC-WC S03 digital forms for every clinic (contracts 1.62.0 `clinic.digital_forms`; Nurse `nurse.digital_forms`, physio `clinic.physio_digital_forms`),
- * on the shared KVF forms core (@kiorly/vertical-framework, the same rules as Radiology, Pharmacy and Dental): template checks, publishing (a signed form
- * needs the legal review reference), versions, answer checks, the submission with its signature digest bound to the wording, changed answers and the
- * FormSubmitted payload. Clinic keeps only its storage, its API shape and the wording text (KVF templates carry no long wording, so the digest the patient
- * signs against is KVF's template digest plus the wording). Consent is the signed kind (KVF requiresSignature); every other form keeps the typed attestation.
+ * entirely on the shared KVF forms core (@kiorly/vertical-framework 1.10.0, contracts 1.69.0; the same rules as Radiology, Pharmacy and Dental): template
+ * checks, the wording body, publishing, per-form legal review (consent always; other forms are signed without it), versions, answer checks, the signature
+ * digest bound to KVF's template digest (title, questions and wording), changed answers and the FormSubmitted payload. Clinic keeps only its storage and API.
  * Filled in on a clinic tablet (KVF channel KIOSK) or at home through a one-use link (PATIENT_APP; 7 days, hashed token, no patient data on the page).
  */
 export const FORM_FLAGS: Record<Product, string> = { CLINIC: "clinic.digital_forms", NURSE: "nurse.digital_forms", PHYSIO: "clinic.physio_digital_forms" };
@@ -44,13 +42,13 @@ function fromKvf(e: unknown, invalidCode = "INVALID_INPUT"): never {
 }
 
 /** A stored Clinic template as the KVF template (the shared rules run on this). */
-export function toKvf(t: { familyRef: string; version: number; kind: string; titleEn: string; titleAr: string; fieldsJson: unknown; status: string; tenantId: string; legalReviewRef?: string | null }, product: Product): kvf.FormTemplate {
+export function toKvf(t: { familyRef: string; version: number; kind: string; titleEn: string; titleAr: string; bodyEn?: string; bodyAr?: string; fieldsJson: unknown; status: string; tenantId: string; legalReviewRef?: string | null }, product: Product): kvf.FormTemplate {
   const fields = (t.fieldsJson as FormField[]).map((f) => ({ id: f.id, kind: KIND_TO_KVF[f.kind], label: { en: f.labelEn, ar: f.labelAr }, ...(f.required ? { required: true } : {}), ...(f.kind === "CHOICE" ? { options: (f.options ?? []).map((o) => ({ value: o.value, en: o.labelEn, ar: o.labelAr })) } : {}) })) as kvf.FormField[];
-  return { templateRef: t.familyRef, version: t.version, product, orgRef: t.tenantId, kind: t.kind as kvf.FormKind, title: { en: t.titleEn, ar: t.titleAr }, fields, requiresSignature: t.kind === "CONSENT", status: STATUS_TO_KVF[t.status as keyof typeof STATUS_TO_KVF] ?? "DRAFT", authoredBy: "PROVIDER", ...(t.legalReviewRef ? { legalReviewRef: t.legalReviewRef } : {}) };
+  return { templateRef: t.familyRef, version: t.version, product, orgRef: t.tenantId, kind: t.kind as kvf.FormKind, title: { en: t.titleEn, ar: t.titleAr }, fields, ...(t.bodyEn && t.bodyAr ? { body: { en: t.bodyEn, ar: t.bodyAr } } : {}), requiresSignature: true, ...(t.kind === "CONSENT" ? {} : { requiresLegalReview: false }), status: STATUS_TO_KVF[t.status as keyof typeof STATUS_TO_KVF] ?? "DRAFT", authoredBy: "PROVIDER", ...(t.legalReviewRef ? { legalReviewRef: t.legalReviewRef } : {}) };
 }
 
-/** What the patient signs against: KVF's template digest (ref, version, title, questions) plus the wording text, which KVF templates do not carry. */
-export const formDigest = (t: kvf.FormTemplate, bodyEn: string, bodyAr: string) => sha(canonicalJson({ kvf: kvf.templateDigest(t), be: bodyEn, ba: bodyAr }));
+/** What the patient signs against: KVF's template digest (ref, version, title, questions and the wording body). */
+export const formDigest = (t: kvf.FormTemplate) => kvf.templateDigest(t);
 
 /** The Clinic API's questions, trimmed into the stored shape; the rules are KVF's (checkTemplate). */
 function cleanFields(raw: unknown): FormField[] {
@@ -90,6 +88,7 @@ export class WcFormsService {
     if (!titleEn || !titleAr) throw new BadRequestException("A title in English and Arabic");
     const bodyEn = trimText(b.bodyEn, 20000), bodyAr = trimText(b.bodyAr, 20000);
     if (b.kind === "CONSENT" && (!bodyEn || !bodyAr)) throw new BadRequestException({ code: "CONSENT_WORDING_REQUIRED", message: "Consent forms need the wording in English and Arabic" });
+    if (Boolean(bodyEn) !== Boolean(bodyAr)) throw new BadRequestException({ code: "WORDING_BOTH_LANGUAGES", message: "The wording is given in English and Arabic, or not at all" });
     const fields = cleanFields(b.fields);
     const product = await wcProduct(this.prisma, tenantId);
     return this.prisma.$transaction(async (tx) => {
@@ -99,16 +98,16 @@ export class WcFormsService {
       if (b.familyRef && !latest) throw new NotFoundException("Form not found");
       if (latest && latest.kind !== b.kind) throw new BadRequestException({ code: "KIND_FIXED", message: "A form keeps its kind across versions" });
       // KVF: a change to a published form is the next DRAFT version (the published one stays as it was); an unpublished draft is edited in place
-      const base = { familyRef, version: 1, kind: b.kind, titleEn, titleAr, fieldsJson: fields, status: "DRAFT", tenantId };
+      const base = { familyRef, version: 1, kind: b.kind, titleEn, titleAr, bodyEn, bodyAr, fieldsJson: fields, status: "DRAFT", tenantId };
       let candidate = toKvf(latest?.status === "DRAFT" ? { ...base, version: latest.version } : base, product);
-      if (latest && latest.status !== "DRAFT") candidate = kvf.nextVersion(toKvf(latest, product), { title: candidate.title, fields: candidate.fields, requiresSignature: candidate.requiresSignature });
+      if (latest && latest.status !== "DRAFT") candidate = kvf.nextVersion(toKvf(latest, product), { title: candidate.title, fields: candidate.fields, requiresSignature: candidate.requiresSignature, body: candidate.body, requiresLegalReview: candidate.requiresLegalReview });
       try {
         kvf.checkTemplate(candidate);
       } catch (e) {
         fromKvf(e);
       }
       const version = candidate.version;
-      const digest = formDigest(candidate, bodyEn, bodyAr);
+      const digest = formDigest(candidate);
       const data = { kind: b.kind, titleEn, titleAr, bodyEn, bodyAr, fieldsJson: fields as unknown as Prisma.InputJsonValue, digest };
       const row = latest?.status === "DRAFT"
         ? await tx.clinicFormTemplate.update({ where: { id: latest.id }, data })
@@ -174,14 +173,14 @@ export class WcFormsService {
     try {
       sub = kvf.submitForm(tpl, {
         submissionId: randomUUID(), patientRef: i.patientId, channel: i.channel === "HOME_LINK" ? "PATIENT_APP" : "KIOSK", answers: raw as Answers, at, patientIsMinor: minor,
-        ...(tpl.requiresSignature ? { signature: { by: s.signedBy, signerName, ...(s.signedBy === "GUARDIAN" ? { guardianRef: `typed:${sha(signerName).slice(0, 16)}` } : {}), data: signature } } : {}),
+        signature: { by: s.signedBy, signerName, ...(s.signedBy === "GUARDIAN" ? { guardianRef: `typed:${sha(signerName).slice(0, 16)}` } : {}), data: signature },
       });
     } catch (e) {
       fromKvf(e, "INVALID_ANSWERS");
     }
     const answers = sub.answers;
     const changed = last ? kvf.diffAnswers(last.answersJson as Answers, answers).map((d) => d.field) : [];
-    const row = await tx.clinicFormSubmission.create({ data: { id: sub.submissionId, tenantId, patientId: i.patientId, templateId: t.id, familyRef: t.familyRef, templateVersion: t.version, digest: t.digest, answersJson: answers as Prisma.InputJsonValue, changedFieldIds: changed, signedBy: s.signedBy, signerName, signatureMethod: s.method, signatureDigest: sub.signature?.sha256 ?? sha(signature), channel: i.channel, locale: s.locale, recordedById: i.recordedById, idempotencyKey: i.idempotencyKey, submittedAt: new Date(at) } });
+    const row = await tx.clinicFormSubmission.create({ data: { id: sub.submissionId, tenantId, patientId: i.patientId, templateId: t.id, familyRef: t.familyRef, templateVersion: t.version, digest: t.digest, answersJson: answers as Prisma.InputJsonValue, changedFieldIds: changed, signedBy: s.signedBy, signerName, signatureMethod: s.method, signatureDigest: sub.signature!.sha256, channel: i.channel, locale: s.locale, recordedById: i.recordedById, idempotencyKey: i.idempotencyKey, submittedAt: new Date(at) } });
     await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.FORM_SUBMITTED, aggregateId: row.id, data: kvf.formSubmittedData(tpl, sub) }, tx);
     await this.audit.recordEvent({ tenantId, actorId: i.recordedById, clinicId: null, action: "forms.submitted", resource: "ClinicFormSubmission", resourceId: row.id, metadata: { kind: t.kind, version: t.version, channel: i.channel, changed: changed.length } });
     return { id: row.id, changedFieldIds: changed, replayed: false };
