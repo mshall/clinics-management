@@ -153,6 +153,62 @@ test.describe("FC-WC shared rows for general clinics", () => {
     }
   });
 
+  test("patient forms: the manager writes and approves a form; the patient signs it on the tablet and through a one-use home link", async ({ page, browser }) => {
+    const ADMIN = "admin@drahmedshall.com";
+    const user = await prisma.user.findFirstOrThrow({ where: { email: ADMIN }, select: { tenantId: true } });
+    const tenantId = user.tenantId!;
+    const patient = await prisma.patient.findFirstOrThrow({ where: { tenantId }, select: { id: true, firstNameEn: true } });
+    const title = `E2E intake ${Date.now()}`;
+    try {
+      await login(page, ADMIN);
+      await page.getByTestId("nav-quality-forms").click();
+      await page.getByRole("button", { name: /New form|نموذج جديد/ }).click();
+      await page.locator("#frm-te").fill(title);
+      await page.locator("#frm-ta").fill("استقبال تجريبي");
+      await page.locator("#frm-le-0").fill("Reason for the visit");
+      await page.locator("#frm-la-0").fill("سبب الزيارة");
+      await page.getByRole("button", { name: /Save draft|حفظ المسودة/ }).click();
+      const row = page.getByTestId("form-template").filter({ hasText: title });
+      await row.getByRole("button", { name: /^Approve$|^اعتماد$/ }).click();
+      await row.getByRole("link", { name: /Fill at the clinic|الملء في العيادة/ }).click();
+      await page.locator("#fill-patient").fill(patient.firstNameEn.slice(0, 4));
+      await page.getByTestId("nurse-patient-option").first().click();
+      await page.locator("#tab-q1").fill("Back pain");
+      await page.locator("#tab-signer").fill("Test Signer");
+      await page.getByRole("checkbox").check();
+      await page.getByRole("button", { name: /Sign and send|التوقيع والإرسال/ }).click();
+      await expect(page.getByRole("status").filter({ hasText: /signed|توقيع/ })).toBeVisible();
+
+      await page.goto("/quality/forms");
+      const row2 = page.getByTestId("form-template").filter({ hasText: title });
+      await row2.getByRole("button", { name: /Send to patient|إرسال للمريض/ }).click();
+      await row2.locator("input[id^='send-']").fill(patient.firstNameEn.slice(0, 4));
+      await page.getByTestId("nurse-patient-option").first().click();
+      await row2.getByRole("button", { name: /Create link|إنشاء رابط/ }).click();
+      const url = (await page.getByTestId("form-link").textContent())!.trim();
+      const phone = await browser.newPage();
+      await phone.goto(new URL(url).pathname);
+      await expect(phone.getByTestId("public-form-page")).toBeVisible();
+      await expect(phone.getByText(patient.firstNameEn)).toHaveCount(0);
+      await phone.locator("#pub-q1").fill("Knee pain");
+      await phone.locator("#pub-signer").fill("Test Signer");
+      await phone.getByRole("checkbox").check();
+      await phone.getByRole("button", { name: /Sign and send|التوقيع والإرسال/ }).click();
+      await expect(phone.getByRole("status")).toBeVisible();
+      await phone.reload();
+      await expect(phone.getByRole("alert")).toBeVisible();
+      await phone.close();
+      const tpl = await prisma.clinicFormTemplate.findFirstOrThrow({ where: { tenantId, titleEn: title } });
+      const subs = await prisma.clinicFormSubmission.findMany({ where: { tenantId, templateId: tpl.id }, orderBy: { submittedAt: "asc" } });
+      expect(subs.map((s) => s.channel)).toEqual(["CLINIC_TABLET", "HOME_LINK"]);
+    } finally {
+      const tpl = await prisma.clinicFormTemplate.findMany({ where: { tenantId, titleEn: title }, select: { id: true } });
+      await prisma.clinicFormSubmission.deleteMany({ where: { tenantId, templateId: { in: tpl.map((x) => x.id) } } });
+      await prisma.clinicFormLink.deleteMany({ where: { tenantId, templateId: { in: tpl.map((x) => x.id) } } });
+      await prisma.clinicFormTemplate.deleteMany({ where: { tenantId, titleEn: title } });
+    }
+  });
+
   test("a doctor of the demo practice does not see the manager pages in the menu", async ({ page }) => {
     await login(page, OWNER);
     await expect(page.getByTestId("nav-group-classes")).toBeVisible();

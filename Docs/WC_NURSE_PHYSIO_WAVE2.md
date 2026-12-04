@@ -18,7 +18,10 @@ Pins: `@kiorex/contracts` 1.63.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
   visit, the same responseId replays, another is 409 ALREADY_ANSWERED; a score of 6 or less opens a complaint; staff-recorded feedback stays Nurse/Physio),
   S12 licence expiry alerts, S19 data requests, S06 insurance checks (eligibility answers MANUAL, MOCK only outside production, REAL refused; patient-share
   estimate from the contracted price; pre-authorisation workflow in its own table; denial report read from the existing claim lines, which stay unchanged).
-  Not built yet: S03 digital forms for general clinics (enforcement `pending`). No existing screen or route changed;
+  S03 patient forms (clinic-authored intake, history, questionnaire and consent forms; a draft is never filled in; consent wording needs the legal review
+  reference; a change to an approved form is a new version; the patient signs against the digest of what they saw; changed answers are listed; clinic
+  tablet or one-use home link `/form/:token`, 7 days). Same rules as the Dental consent forms, in Clinic until the shared KVF forms engine exists.
+  No existing screen or route changed;
   the survey link is signed (`POST /clinic/wc/visits/{id}/survey-link`) but not added to the existing review invitation (an existing-feature change).
   Unchanged: dictation, live payments, controlled drugs, eRx validity, `clinic.session_plans` (GKN1).
 * Proof: `apps/api/src/feature-flags/wc-org-scope.node.test.ts` (36 org-scoped flags since 1.62.0, parity with the pinned contracts and its `evaluateFlag`, red under the old

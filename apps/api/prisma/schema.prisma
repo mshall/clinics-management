@@ -8042,3 +8042,75 @@ model InsurancePreauthorisation {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, patientId, status])
 }
+
+/// FC-WC S03 (contracts 1.62.0 clinic.digital_forms): clinic-authored intake, medical-history, questionnaire and consent forms. A template is versioned
+/// (a change to an approved template is a new DRAFT version); only APPROVED versions can be filled in; consent wording needs a legal-review reference.
+model ClinicFormTemplate {
+  id              String    @id @default(cuid())
+  tenantId        String
+  /// stable across versions
+  familyRef       String
+  version         Int
+  /// INTAKE | MEDICAL_HISTORY | QUESTIONNAIRE | CONSENT
+  kind            String
+  titleEn         String
+  titleAr         String
+  bodyEn          String    @default("")
+  bodyAr          String    @default("")
+  fieldsJson      Json
+  /// DRAFT | APPROVED | RETIRED
+  status          String    @default("DRAFT")
+  digest          String
+  approvedById    String?
+  legalReviewRef  String?
+  approvedAt      DateTime?
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, familyRef, version])
+  @@index([tenantId, status])
+}
+
+/// A filled-in and signed form. Immutable; `changedFieldIds` lists the answers that differ from the patient's previous submission of the same form.
+model ClinicFormSubmission {
+  id               String   @id @default(cuid())
+  tenantId         String
+  patientId        String
+  templateId       String
+  familyRef        String
+  templateVersion  Int
+  digest           String
+  answersJson      Json
+  changedFieldIds  Json     @default("[]")
+  /// PATIENT | GUARDIAN
+  signedBy         String
+  signerName       String
+  /// TYPED | DRAWN
+  signatureMethod  String
+  signatureDigest  String
+  /// CLINIC_TABLET | HOME_LINK
+  channel          String
+  locale           String
+  recordedById     String?
+  idempotencyKey   String
+  submittedAt      DateTime @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, patientId, familyRef, submittedAt])
+}
+
+/// One-use link for the patient to fill a form at home (hashed token, 7 days).
+model ClinicFormLink {
+  id          String    @id @default(cuid())
+  tenantId    String
+  patientId   String
+  templateId  String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId, patientId])
+}

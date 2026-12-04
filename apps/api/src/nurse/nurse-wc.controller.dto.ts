@@ -472,6 +472,51 @@ export class TicketMoveBodyDto {
 }
 
 @Lenient()
+export class FormTemplateBodyDto {
+  @ApiPropertyOptional({ type: String, description: "existing form: saves a new draft version" }) @IsOptional() @IsString() @MaxLength(40) familyRef?: string;
+  @ApiProperty({ enum: ["INTAKE", "MEDICAL_HISTORY", "QUESTIONNAIRE", "CONSENT"] }) @IsString() kind!: string;
+  @ApiProperty({ type: String }) @IsString() @MaxLength(160) titleEn!: string;
+  @ApiProperty({ type: String }) @IsString() @MaxLength(160) titleAr!: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(20000) bodyEn?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(20000) bodyAr?: string;
+  @ApiProperty({ type: [Object], description: "questions: {id, kind TEXT|YES_NO|CHOICE|DATE, labelEn, labelAr, required?, options?}" }) @IsArray() fields!: unknown[];
+}
+
+@Lenient()
+export class FormApproveBodyDto {
+  @ApiPropertyOptional({ type: String, description: "reference of the legal review (required for consent wording)" }) @IsOptional() @IsString() @MaxLength(120) legalReviewRef?: string;
+}
+
+@Lenient()
+export class FormSignatureDto {
+  @ApiProperty({ enum: ["PATIENT", "GUARDIAN"] }) @IsString() signedBy!: "PATIENT" | "GUARDIAN";
+  @ApiProperty({ type: String }) @IsString() @MaxLength(120) signerName!: string;
+  @ApiProperty({ enum: ["TYPED", "DRAWN"] }) @IsString() method!: "TYPED" | "DRAWN";
+  @ApiProperty({ type: String, description: "typed name or the drawn signature (stored as a digest)" }) @IsString() @MaxLength(200000) signature!: string;
+  @ApiProperty({ enum: ["en", "ar"] }) @IsString() locale!: "en" | "ar";
+}
+
+@Lenient()
+export class FormPublicSubmitBodyDto {
+  @ApiProperty({ type: String }) @IsString() digest!: string;
+  @ApiProperty({ type: Object }) @IsObject() answers!: Record<string, string | boolean>;
+  @ApiProperty({ type: FormSignatureDto }) @IsObject() signature!: FormSignatureDto;
+}
+
+@Lenient()
+export class FormClinicSubmitBodyDto extends FormPublicSubmitBodyDto {
+  @ApiProperty({ type: String }) @IsString() patientId!: string;
+  @ApiProperty({ type: String }) @IsString() templateId!: string;
+  @ApiProperty({ type: String }) @IsString() @MaxLength(80) idempotencyKey!: string;
+}
+
+@Lenient()
+export class FormLinkBodyDto {
+  @ApiProperty({ type: String }) @IsString() patientId!: string;
+  @ApiProperty({ type: String }) @IsString() templateId!: string;
+}
+
+@Lenient()
 export class EligibilityAnswerDto {
   @ApiProperty({ enum: ["ELIGIBLE", "NOT_ELIGIBLE", "PARTIAL", "UNKNOWN", "ERROR"] }) @IsString() status!: string;
   @ApiPropertyOptional({ type: Number }) @IsOptional() @Type(() => Number) @IsInt() coveragePercent?: number;

@@ -30977,6 +30977,234 @@
         ]
       }
     },
+    "/clinic/wc/forms/templates": {
+      "get": {
+        "operationId": "ClinicWcController_formTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      },
+      "post": {
+        "operationId": "ClinicWcController_saveForm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormTemplateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S03: a new form or a new draft version (managers); questions in English and Arabic",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/forms/templates/{id}/approve": {
+      "post": {
+        "operationId": "ClinicWcController_approveForm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormApproveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S03: approve a draft (managers); consent wording needs the legal review reference (409 LEGAL_REVIEW_REQUIRED)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/forms/submissions": {
+      "post": {
+        "operationId": "ClinicWcController_submitForm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormClinicSubmitBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S03: the patient fills and signs an approved form on a clinic tablet (409 FORM_CHANGED when the wording moved)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/forms/patients/{patientId}": {
+      "get": {
+        "operationId": "ClinicWcController_patientForms",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/forms/links": {
+      "post": {
+        "operationId": "ClinicWcController_formLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormLinkBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S03: a one-use link for the patient to fill an approved form at home (7 days)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/public/forms/{token}": {
+      "get": {
+        "operationId": "PublicFormsController_form",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "operationId": "PublicFormsController_submit",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormPublicSubmitBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -51279,6 +51507,163 @@
         },
         "required": [
           "to"
+        ]
+      },
+      "FormTemplateBodyDto": {
+        "type": "object",
+        "properties": {
+          "familyRef": {
+            "type": "string",
+            "description": "existing form: saves a new draft version"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INTAKE",
+              "MEDICAL_HISTORY",
+              "QUESTIONNAIRE",
+              "CONSENT"
+            ]
+          },
+          "titleEn": {
+            "type": "string"
+          },
+          "titleAr": {
+            "type": "string"
+          },
+          "bodyEn": {
+            "type": "string"
+          },
+          "bodyAr": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "questions: {id, kind TEXT|YES_NO|CHOICE|DATE, labelEn, labelAr, required?, options?}",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "titleEn",
+          "titleAr",
+          "fields"
+        ]
+      },
+      "FormApproveBodyDto": {
+        "type": "object",
+        "properties": {
+          "legalReviewRef": {
+            "type": "string",
+            "description": "reference of the legal review (required for consent wording)"
+          }
+        }
+      },
+      "FormSignatureDto": {
+        "type": "object",
+        "properties": {
+          "signedBy": {
+            "type": "string",
+            "enum": [
+              "PATIENT",
+              "GUARDIAN"
+            ]
+          },
+          "signerName": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "TYPED",
+              "DRAWN"
+            ]
+          },
+          "signature": {
+            "type": "string",
+            "description": "typed name or the drawn signature (stored as a digest)"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ar"
+            ]
+          }
+        },
+        "required": [
+          "signedBy",
+          "signerName",
+          "method",
+          "signature",
+          "locale"
+        ]
+      },
+      "FormClinicSubmitBodyDto": {
+        "type": "object",
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "object"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/FormSignatureDto"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "answers",
+          "signature",
+          "patientId",
+          "templateId",
+          "idempotencyKey"
+        ]
+      },
+      "FormLinkBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "patientId",
+          "templateId"
+        ]
+      },
+      "FormPublicSubmitBodyDto": {
+        "type": "object",
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "object"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/FormSignatureDto"
+          }
+        },
+        "required": [
+          "digest",
+          "answers",
+          "signature"
         ]
       },
       "PublicSignupRequestOtpBodyDto": {

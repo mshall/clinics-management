@@ -4,7 +4,8 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
-import { DataRequestBodyDto, DataRequestMoveBodyDto, EligibilityBodyDto, InsuranceEstimateBodyDto, PreauthBodyDto, PreauthMoveBodyDto, SurveyLinkBodyDto, TicketMoveBodyDto } from "./nurse-wc.controller.dto";
+import { DataRequestBodyDto, DataRequestMoveBodyDto, EligibilityBodyDto, FormApproveBodyDto, FormClinicSubmitBodyDto, FormLinkBodyDto, FormPublicSubmitBodyDto, FormTemplateBodyDto, InsuranceEstimateBodyDto, PreauthBodyDto, PreauthMoveBodyDto, SurveyLinkBodyDto, TicketMoveBodyDto } from "./nurse-wc.controller.dto";
+import { WcFormsService } from "./wc-forms.service";
 import { WcInsuranceService } from "./wc-insurance.service";
 import { assertAgencyManager } from "./wc-nurse-scope";
 import { WcSharedRowsService } from "./wc-shared-rows.service";
@@ -20,7 +21,7 @@ import { WcSharedRowsService } from "./wc-shared-rows.service";
 @Controller("clinic/wc")
 @UseGuards(JwtAuthGuard)
 export class ClinicWcController {
-  constructor(private readonly shared: WcSharedRowsService, private readonly insurance: WcInsuranceService) {}
+  constructor(private readonly shared: WcSharedRowsService, private readonly insurance: WcInsuranceService, private readonly forms: WcFormsService) {}
 
   @Get("feedback/summary")
   @ApiOperation({ summary: "S08: quality dashboard (NPS, satisfaction, open complaints) for the last 90 days" })
@@ -107,5 +108,59 @@ export class ClinicWcController {
   denials(@CurrentUser() u: JwtUser, @Query("from") from?: string, @Query("to") to?: string) {
     assertAgencyManager(u, "see insurance denials");
     return this.insurance.denials(requireTenantId(u), { from, to });
+  }
+
+  // S03 digital forms
+  @Get("forms/templates")
+  formTemplates(@CurrentUser() u: JwtUser) {
+    return this.forms.templates(requireTenantId(u));
+  }
+
+  @Post("forms/templates")
+  @ApiOperation({ summary: "S03: a new form or a new draft version (managers); questions in English and Arabic" })
+  saveForm(@CurrentUser() u: JwtUser, @Body() b: FormTemplateBodyDto) {
+    return this.forms.saveTemplate(requireTenantId(u), u, b);
+  }
+
+  @Post("forms/templates/:id/approve")
+  @HttpCode(200)
+  @ApiOperation({ summary: "S03: approve a draft (managers); consent wording needs the legal review reference (409 LEGAL_REVIEW_REQUIRED)" })
+  approveForm(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: FormApproveBodyDto) {
+    return this.forms.approveTemplate(requireTenantId(u), u, id, b);
+  }
+
+  @Post("forms/submissions")
+  @ApiOperation({ summary: "S03: the patient fills and signs an approved form on a clinic tablet (409 FORM_CHANGED when the wording moved)" })
+  submitForm(@CurrentUser() u: JwtUser, @Body() b: FormClinicSubmitBodyDto) {
+    return this.forms.submitAtClinic(requireTenantId(u), u, b);
+  }
+
+  @Get("forms/patients/:patientId")
+  patientForms(@CurrentUser() u: JwtUser, @Param("patientId") patientId: string) {
+    return this.forms.patientSubmissions(requireTenantId(u), patientId);
+  }
+
+  @Post("forms/links")
+  @ApiOperation({ summary: "S03: a one-use link for the patient to fill an approved form at home (7 days)" })
+  formLink(@CurrentUser() u: JwtUser, @Body() b: FormLinkBodyDto) {
+    return this.forms.createLink(requireTenantId(u), u, b);
+  }
+}
+
+/** S03 home link: no sign-in; hashed one-use token; the page shows the clinic's name and the form, never patient data. */
+@ApiTags("public")
+@Controller("public/forms")
+export class PublicFormsController {
+  constructor(private readonly forms: WcFormsService) {}
+
+  @Get(":token")
+  form(@Param("token") token: string) {
+    return this.forms.publicForm(token);
+  }
+
+  @Post(":token")
+  @HttpCode(200)
+  submit(@Param("token") token: string, @Body() b: FormPublicSubmitBodyDto) {
+    return this.forms.publicSubmit(token, b);
   }
 }
