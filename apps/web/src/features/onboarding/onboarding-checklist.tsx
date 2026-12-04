@@ -275,6 +275,17 @@ export function OnboardingChecklist({ variant = "card", onDismiss }: Props) {
           </div>
         ) : null}
         <p className="sr-only" role="status" aria-live="polite">{t("onboarding.progressLabel", { percent: data.progressPercent })}</p>
+        {data.application ? (
+          <div className="mt-3 rounded-lg border px-3 py-2" data-testid="setup-application">
+            <p className="text-xs font-medium">{t("onboarding.application.title")}: <span data-testid="setup-application-status">{t(`onboarding.application.status.${data.application.status}`, { defaultValue: data.application.status })}</span></p>
+            <ul className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+              {data.application.tasks.filter((x) => x.mandatory).map((x) => (
+                <li key={x.key} className="flex justify-between gap-2"><span dir="ltr">{x.key}</span><span>{t(`onboarding.application.task.${x.status}`, { defaultValue: x.status })}</span></li>
+              ))}
+            </ul>
+            {data.application.restrictedCapabilities.length ? <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">{t("onboarding.application.restricted")}</p> : null}
+          </div>
+        ) : null}
         {data.providerPolicy ? (
           <div className="mt-3 rounded-lg border bg-muted/40 px-3 py-2" data-testid="setup-provider-policy">
             <p className="text-xs font-medium">{t("onboarding.policy.title")}</p>

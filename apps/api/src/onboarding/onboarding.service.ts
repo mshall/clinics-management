@@ -28,6 +28,7 @@ import {
   type SetupViewer,
 } from "./onboarding-plan";
 import { clinicProviderPolicy, type ClinicProviderPolicyDto } from "./provider-policy";
+import { ClinicOnboardingWorkflowService, type ApplicationSummary } from "./workflow/clinic-onboarding-workflow.service";
 
 export type OnboardingStepDto = SetupStepDto & {
   /** Legacy fields kept for older clients. */
@@ -51,6 +52,8 @@ export type OnboardingProgressDto = SetupPlanDto & {
    * Informative only — CR-01 activation and ops go-live remain authoritative.
    */
   providerPolicy?: ClinicProviderPolicyDto;
+  /** Wave 3 (clinic.onboarding_engine): the organisation's onboarding record from the shared engine (status, tasks, gates). Absent while OFF. */
+  application?: ApplicationSummary;
 };
 
 /** OB-22 (contracts 1.73.0, launch-locked OFF): the E09 provider-policy advice and document reading. OFF = the ON-04 checklist exactly as before. */
@@ -96,6 +99,7 @@ export class OnboardingService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     @Optional() private readonly flags?: FeatureFlagsService,
+    @Optional() private readonly workflow?: ClinicOnboardingWorkflowService,
   ) {
     this.entitlements = new EntitlementsService(prisma);
   }
@@ -154,6 +158,8 @@ export class OnboardingService {
     }
 
     const edition = snap?.edition ?? "CLINIC";
+    // Wave 3: the engine record (state and gates); null while clinic.onboarding_engine is OFF, and a failure never breaks the checklist
+    const application = this.workflow ? await this.workflow.summary(tenantId).catch(() => null) : null;
     // OB-22: without the flag (or without a flag service) the response is exactly the pre-E09 checklist
     const policyOn = this.flags ? await this.flags.isEnabled(tenantId, ONBOARDING_PROVIDER_POLICY_FLAG) : false;
     const providerPolicy = policyOn ? await this.policyAdvice(tenantId, {
@@ -180,6 +186,7 @@ export class OnboardingService {
       dismissedAt: plan.allDone && stamped[DISMISSED_KEY] ? stamped[DISMISSED_KEY]! : null,
       entityCount: snap?.clinics.length ?? 0,
       ...(providerPolicy ? { providerPolicy } : {}),
+      ...(application ? { application } : {}),
     };
   }
 

@@ -1,6 +1,7 @@
 import { ForbiddenException } from "@nestjs/common";
 import { ErxPrescriberGate, VerificationStatus, type PrismaClient } from "@prisma/client";
 import type { AuditService } from "../audit/audit.service";
+import { clinicianRestriction } from "../clinician-verification/clinical-capabilities.contract";
 
 /**
  * ERX P0-2 (E-07) — a prescription may only be signed or issued by a practitioner who is VERIFIED for their profession and whose
@@ -50,13 +51,23 @@ export async function erxGateMode(db: Pick<PrismaClient, "tenant">, tenantId: st
  * Apply the gate for `prescriberUserId` (the clinician who signs / whose Rx is issued).
  * Returns the verification state to store on the snapshot and any non-blocking warnings.
  */
+export const CREDENTIAL_RESTRICTED = "CREDENTIAL_RESTRICTED";
+
 export async function applyPrescriberGate(
-  deps: { prisma: PrismaClient; audit: Pick<AuditService, "recordEvent"> },
+  deps: { prisma: PrismaClient; audit: Pick<AuditService, "recordEvent">; flags?: { isEnabled(tenantId: string, key: string): Promise<boolean> } },
   args: { tenantId: string; clinicId: string; encounterId: string; prescriberUserId: string; actorId: string; action: "SIGN" | "PRINT" | "SEND" | "HANDOFF" },
 ): Promise<{ verification: string; warnings: ErxWarning[] }> {
   const mode = await erxGateMode(deps.prisma, args.tenantId);
   const elig = await prescriberEligibility(deps.prisma, args.tenantId, args.prescriberUserId);
   const verification = elig.eligible ? "VERIFIED" : elig.status;
+  // Wave 3 (clinic.onboarding_engine, OFF): a lapsed or rejected licence, or an invited clinician not verified yet, cannot prescribe (only this
+  // capability, only this clinician), whatever the organisation's eRx gate setting. OFF: exactly today's gate.
+  if (!elig.eligible && args.action === "SIGN" && typeof deps.flags?.isEnabled === "function" && (await deps.flags.isEnabled(args.tenantId, "clinic.onboarding_engine"))) {
+    const r = await clinicianRestriction(deps.prisma, args.tenantId, args.prescriberUserId);
+    if (r.restricted.includes("clinical.prescribe")) {
+      throw new ForbiddenException({ message: "Your licence must be verified and in date to prescribe. Everything else in the visit still works.", errorCode: CREDENTIAL_RESTRICTED, reason: r.reason });
+    }
+  }
   if (elig.eligible || mode === ErxPrescriberGate.OFF) return { verification, warnings: [] };
   if (mode === ErxPrescriberGate.ENFORCE) {
     throw new ForbiddenException({

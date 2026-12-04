@@ -515,6 +515,27 @@
       "docIntelRun": "Check sample document",
       "docIntelHint": "Fixture OCR quality only — never verifies your licence.",
       "govHuman": "EMS / government registry APIs stay off until founder confirmation — licences are verified by a person."
+    },
+    "application": {
+      "title": "Provider application",
+      "status": {
+        "DRAFT": "Not submitted",
+        "SUBMITTED": "Submitted",
+        "AWAITING_MANUAL_REVIEW": "In review",
+        "ACTIVATED": "Active",
+        "RESTRICTED": "Restricted"
+      },
+      "task": {
+        "REQUIRED": "Needed",
+        "SUBMITTED": "Sent",
+        "PROCESSING": "In review",
+        "VERIFIED": "Verified",
+        "REJECTED": "Rejected",
+        "EXPIRED": "Expired",
+        "REVOKED": "Revoked",
+        "NOT_REQUESTED": "Not needed"
+      },
+      "restricted": "Some services are paused until a licence is renewed. Everything else keeps working."
     }
   },
   "kiorex": {

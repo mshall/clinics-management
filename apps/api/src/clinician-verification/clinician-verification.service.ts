@@ -35,6 +35,7 @@ import {
 import { applyReverification } from "./reverify";
 import { decryptClinicianNationalId, encryptClinicianNationalId } from "./field-crypto";
 import { tenantHasVerifiedPhysician, KIOREX_VERIFICATION_REQUIRED } from "./kiorex-marketplace-gate";
+import { CredentialLifecycleService } from "./credential-lifecycle.service";
 import {
   parseVerificationDocuments,
   VERIFICATION_DOCUMENT_KINDS,
@@ -182,6 +183,7 @@ export class ClinicianVerificationService {
     @Inject(UPLOAD_BLOB_STORAGE) private readonly uploads: UploadBlobStorage,
     private readonly audit: AuditService,
     @Optional() private readonly flags?: FeatureFlagsService,
+    @Optional() private readonly lifecycle?: CredentialLifecycleService,
   ) {}
 
   /** Market pack (profession verification rules) for a tenant. */
@@ -408,6 +410,7 @@ export class ClinicianVerificationService {
         resourceId: row.id,
         metadata: { status: VerificationStatus.PENDING, profession },
       });
+      await this.lifecycle?.changed(tenantId, user.userId, "SUBMITTED", { actorId: user.userId, eventRef: `prver:${row.id}:submit:${Date.now()}` });
     }
 
     return this.dtoFor(row);
@@ -675,6 +678,7 @@ export class ClinicianVerificationService {
         resourceId: row.id,
         metadata: { reason, rejectReasonCode, checklist, reviewDurationMs },
       });
+      await this.lifecycle?.changed(row.tenantId, row.userId, "REJECTED", { actorId: user.userId, eventRef: `prver:${row.id}:reject:${reviewedAt.getTime()}` });
       return this.dtoFor(updated);
     }
 
@@ -728,6 +732,7 @@ export class ClinicianVerificationService {
       resourceId: row.id,
       metadata: { checklist, reviewDurationMs, profession, nextReverifyAt: nextReverifyAt.toISOString() },
     });
+    await this.lifecycle?.changed(row.tenantId, row.userId, "VERIFIED", { actorId: user.userId, eventRef: `prver:${row.id}:approve:${reviewedAt.getTime()}` });
     return this.dtoFor(updated);
   }
 
@@ -752,6 +757,7 @@ export class ClinicianVerificationService {
       resourceId: row.id,
       metadata: { reason },
     });
+    if (expired) await this.lifecycle?.changed(row.tenantId, userId, "EXPIRED", { actorId, eventRef: `prver:${row.id}:expire:${Date.now()}` });
     return { changed: true };
   }
 

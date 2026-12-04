@@ -5,9 +5,10 @@ import { ImportsService } from "./imports/imports.service";
 import { OnboardingController } from "./onboarding.controller";
 import { OnboardingService } from "./onboarding.service";
 import { SampleDataService } from "./sample-data.service";
+import { OnboardingWorkflowModule } from "./workflow/onboarding-workflow.module";
 
 @Module({
-  imports: [AuditModule],
+  imports: [AuditModule, OnboardingWorkflowModule],
   controllers: [OnboardingController, ImportsController],
   providers: [OnboardingService, ImportsService, SampleDataService],
   exports: [OnboardingService, ImportsService],

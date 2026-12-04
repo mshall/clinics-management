@@ -521,6 +521,27 @@
       "docIntelRun": "فحص مستند تجريبي",
       "docIntelHint": "جودة OCR للاختبار فقط — لا يتحقق من ترخيصك.",
       "govHuman": "واجهات EMS / السجلات الحكومية تبقى مغلقة حتى تأكيد المؤسس — التحقق من التراخيص يبقى بشريا."
+    },
+    "application": {
+      "title": "طلب مقدم الخدمة",
+      "status": {
+        "DRAFT": "لم يُرسل",
+        "SUBMITTED": "مُرسل",
+        "AWAITING_MANUAL_REVIEW": "قيد المراجعة",
+        "ACTIVATED": "نشط",
+        "RESTRICTED": "مقيّد"
+      },
+      "task": {
+        "REQUIRED": "مطلوب",
+        "SUBMITTED": "مُرسل",
+        "PROCESSING": "قيد المراجعة",
+        "VERIFIED": "موثّق",
+        "REJECTED": "مرفوض",
+        "EXPIRED": "منتهي",
+        "REVOKED": "ملغى",
+        "NOT_REQUESTED": "غير مطلوب"
+      },
+      "restricted": "بعض الخدمات متوقفة حتى تجديد الترخيص. كل شيء آخر يعمل."
     }
   },
   "kiorex": {

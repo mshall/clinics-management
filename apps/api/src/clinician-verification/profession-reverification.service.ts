@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { CredentialLifecycleService } from "./credential-lifecycle.service";
 import { VerificationStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -18,6 +19,7 @@ export class ProfessionReverificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly lifecycle?: CredentialLifecycleService,
   ) {}
 
   async runDaily(now = new Date()): Promise<{ reminded: number; expired: number }> {
@@ -49,6 +51,7 @@ export class ProfessionReverificationService {
             metadata: { reason },
           });
           await this.notify(r.tenantId, r.userId, r.user.displayName, "expired", 0);
+          await this.lifecycle?.changed(r.tenantId, r.userId, "EXPIRED", { actorId: null, eventRef: `prver:${r.id}:expire:${now.toISOString().slice(0, 10)}` });
         }
         continue;
       }
