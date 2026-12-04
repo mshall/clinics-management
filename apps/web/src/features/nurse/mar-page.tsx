@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { apiGet, apiPost } from "@/lib/http";
+import { apiGet, apiPost, apiPostFormData } from "@/lib/http";
 import { allergyLabel, type PatientAllergyCode } from "@/lib/patient-allergies";
 import { EmptyBlock, ErrorBlock, Field, GateNotice, LoadingBlock, PageShell, PatientPicker, selectClass, StatusPill, type PatientLite } from "./nurse-shared";
-import { errorBody, errorCode, fmtDate, fmtDateTime, isGateError, todayIso, useNurseContext } from "./nurse-shared-utils";
+import { errorBody, errorCode, fmtDate, fmtDateTime, isGateError, todayIso, useErrorText, useNurseContext } from "./nurse-shared-utils";
 
 type OrderLine = { medicineName: string; dose?: string; route?: string; frequency?: string; minIntervalMinutes?: number };
 type Order = { id: string; patientId: string; source: "PHOTO_UPLOAD" | "SHARED_KIORLY"; prescriberName: string; orderedOn: string; expiresOn: string; controlled: boolean; lines: OrderLine[]; status: "ACTIVE" | "REVOKED" };
@@ -114,6 +114,7 @@ export function MarPage() {
                         </span>
                       </div>
                       <p className="text-muted-foreground">{t("nurse.mar.expires", { date: fmtDate(o.expiresOn) })}</p>
+                      {o.source === "PHOTO_UPLOAD" ? <OrderPhotoUpload orderId={o.id} /> : null}
                       <ul className="mt-2 space-y-1">
                         {o.lines.map((l, i) => (
                           <li key={i} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2">
@@ -263,3 +264,21 @@ function PhotoOrderDialog({ patientId, onClose }: { patientId: string; onClose: 
     </Dialog>
   );
 }
+
+/** N10 — attach the photo or scan of the doctor's paper order (web or phone camera). */
+function OrderPhotoUpload({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
+  const errText = useErrorText();
+  const up = useMutation({
+    mutationFn: (f: File) => { const fd = new FormData(); fd.append("file", f); return apiPostFormData(`/api/v1/nurse/mar/orders/${orderId}/photo`, fd); },
+    onSuccess: () => toast.success(t("nurse.wc.order.photoSaved")),
+    onError: (e) => toast.error(errText(e)),
+  });
+  return (
+    <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm underline">
+      {t("nurse.wc.order.attachPhoto")}
+      <input type="file" className="sr-only" accept="image/jpeg,image/png,application/pdf" capture="environment" onChange={(e) => { const f = e.target.files?.[0]; if (f) up.mutate(f); }} />
+    </label>
+  );
+}
+

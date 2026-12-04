@@ -5,7 +5,8 @@ import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { apiGet, apiPut } from "@/lib/http";
+import { apiDownload, apiGet, apiPut } from "@/lib/http";
+import { Button } from "@/components/ui/button";
 import { EmptyBlock, ErrorBlock, Field, GateNotice, LoadingBlock, PageShell, PatientPicker, StatusPill, type PatientLite, type RosterItem } from "./nurse-shared";
 import { money, todayIso, useIsAgency, useNurseContext, useErrorText } from "./nurse-shared-utils";
 
@@ -88,7 +89,7 @@ export function NurseReportsPage() {
       ]
     : [];
   return (
-    <PageShell title={t("nurse.reports.title")} subtitle={t("nurse.reports.subtitle")} testId="nurse-reports">
+    <PageShell title={t("nurse.reports.title")} subtitle={t("nurse.reports.subtitle")} testId="nurse-reports" actions={<TimesheetButton />}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t("nurse.reports.from")} htmlFor="rp-from"><Input id="rp-from" type="date" className="min-h-11" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label={t("nurse.reports.to")} htmlFor="rp-to"><Input id="rp-to" type="date" className="min-h-11" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
@@ -143,3 +144,18 @@ export function FamilySummaryPage() {
     </main>
   );
 }
+
+/** N10 — the agency's monthly timesheet (CSV: shifts with worked hours and finished visits per nurse; no patient data). Managers only (the API refuses others). */
+function TimesheetButton() {
+  const { t } = useTranslation();
+  const agency = useIsAgency();
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  if (!agency) return null;
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="text-xs">{t("nurse.wc.timesheet.month")}<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+      <Button variant="outline" className="min-h-11" onClick={() => void apiDownload(`/api/v1/nurse/agency/timesheet?month=${month}`, `timesheet-${month}.csv`).catch((e) => toast.error(String((e as Error).message)))}>{t("nurse.wc.timesheet.download")}</Button>
+    </div>
+  );
+}
+
