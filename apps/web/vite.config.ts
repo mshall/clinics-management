@@ -64,6 +64,9 @@ export default defineConfig({
     "import.meta.env.VITE_DEV_API_PORT": JSON.stringify(String(apiPort)),
   },
   plugins: [
+    // Kiorly Pay threat 5: the document's Content-Security-Policy, with the hash of each inline script, written into the built index.html (scripts/csp.mjs).
+    // Not in dev (Vite's dev server injects its own inline code). Runs after every other HTML transform so the hashes match what ships.
+    { name: "kx-csp", apply: "build", enforce: "post", transformIndexHtml: { order: "post", handler: async (html: string) => (await import("./scripts/csp.mjs")).withCsp(html, process.env) } },
     // The render-blocking stylesheet first, ahead of the ~35 module preloads Vite emits, so first paint is not queued behind JavaScript
     // (on HTTP/1.1 and on congested links the browser would otherwise fetch several preloads before the CSS). UX pass, 3 Dec 2026.
     {

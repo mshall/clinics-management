@@ -1,4 +1,5 @@
 import { payLinkBase } from "../../config/host-config";
+import { guardCheckoutUrl } from "../../common/pay-redirect-allowlist";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from "@nestjs/common";
 import { PaymentMethod, Prisma } from "@prisma/client";
 import {
@@ -193,11 +194,11 @@ export class PayCollectionsService implements OnModuleInit {
     const g = kiorlyPayGateway();
     const intent = await g.api.createIntent({ merchantRef: { orgId: tenantId, branchId: clinicId }, subject: { type: KIORLY_PAY_LINK_SUBJECT, id: linkId }, amount: { amountMinor, currency }, captureMode: "AUTO", method: "card", context: "CLINIC_INVOICE", channel: "web", country: g.cfg.country, returnUrl }, { idempotencyKey: `clinic.link.${linkId}` });
     await this.prisma.clinicPayLink.update({ where: { id: linkId }, data: { kiorlyPayIntentId: intent.id } });
-    return intent.nextAction?.type === "redirect" ? intent.nextAction.url : null;
+    return guardCheckoutUrl(intent.nextAction?.type === "redirect" ? intent.nextAction.url : null, "pay-link intent");
   }
   private async kiorlyPayCheckout(intentId: string | null, orgId: string): Promise<string | null> {
     if (!intentId) return null;
-    try { const v = await kiorlyPayGateway().api.getIntent(intentId, orgId); return v.nextAction?.type === "redirect" ? v.nextAction.url : null; } catch { return null; }
+    try { const v = await kiorlyPayGateway().api.getIntent(intentId, orgId); return guardCheckoutUrl(v.nextAction?.type === "redirect" ? v.nextAction.url : null, "pay-link view"); } catch { return null; }
   }
   /**
    * A VERIFIED Kiorly Pay callback for a pay link (the signature was checked by the receiver). Exactly once: the first delivery claims a match row keyed

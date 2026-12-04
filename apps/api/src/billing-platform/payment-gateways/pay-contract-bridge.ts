@@ -1,4 +1,5 @@
 import { PayNotSupportedError, fromMinor, toMinor, type PayAdapter, type PayCapabilities, type PayEvent } from "@kiorex/pay-contract";
+import { guardCheckoutUrl } from "../../common/pay-redirect-allowlist";
 import type { PaymentGateway } from "./payment-gateway.interface";
 
 /**
@@ -12,7 +13,7 @@ export function gatewayAsPayAdapter(gw: PaymentGateway, o: { decimals?: number }
     name: gw.key, capabilities: caps,
     async createCheckout(i) {
       const r = await gw.createPaymentLink({ tenantId: i.organisationId ?? "", invoiceId: i.subjectId ?? i.paymentId, amount: fromMinor(i.amountMinor, d), currency: i.currency, idempotencyKey: i.paymentId });
-      return { pspRef: r.providerRef, checkoutUrl: r.paymentUrl, ...(r.referenceCode || r.instructionsEn ? { instructions: { reference: r.referenceCode ?? i.paymentId, en: r.instructionsEn ?? "", ar: r.instructionsAr ?? "" } } : {}) };
+      return { pspRef: r.providerRef, checkoutUrl: guardCheckoutUrl(r.paymentUrl, "pay-contract bridge") ?? undefined, ...(r.referenceCode || r.instructionsEn ? { instructions: { reference: r.referenceCode ?? i.paymentId, en: r.instructionsEn ?? "", ar: r.instructionsAr ?? "" } } : {}) };
     },
     verifyWebhook(raw, headers) {
       const sig = String(headers["x-kiorly-signature"] ?? headers["x-signature"] ?? "") || undefined;
