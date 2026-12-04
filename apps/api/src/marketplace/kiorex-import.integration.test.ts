@@ -12,7 +12,9 @@ import type { PlatformIntegrationPrincipal } from "./platform-integration-client
 
 const prisma = createPrismaClient();
 const root = mkdtempSync(path.join(tmpdir(), "kx-import-"));
-const svc = new KiorexImportService(prisma as unknown as PrismaService, new AuditService(prisma as unknown as PrismaService), new LocalUploadBlobStorage(root));
+// OB-25: the receiver is behind clinic.org_import_receiver (OFF answers 403); these tests exercise it switched ON
+const onFlags = { evaluate: async () => ({ effective: true, scope: "global" }), isEnabled: async () => true } as never;
+const svc = new KiorexImportService(prisma as unknown as PrismaService, new AuditService(prisma as unknown as PrismaService), new LocalUploadBlobStorage(root), onFlags);
 const sfx = `${Date.now()}`;
 const client = { id: `cli_${sfx}`, scopes: ["MARKETPLACE", "ONBOARDING_IMPORT"] } as unknown as PlatformIntegrationPrincipal;
 const noScope = { id: `cli_${sfx}`, scopes: ["MARKETPLACE"] } as unknown as PlatformIntegrationPrincipal;

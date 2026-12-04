@@ -1,5 +1,5 @@
 import { ENCOUNTER_HAS_NO_SIGNED_RECORDS, PATIENT_HAS_NO_CLINICAL_DATA } from "../common/clinical-data-guard";
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, UnprocessableEntityException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, Optional, UnprocessableEntityException } from "@nestjs/common";
 import { AppointmentStatus, EncounterStatus, Gender, Prisma, PlanKey, UserRole } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -12,6 +12,7 @@ import { givenNamesAgree, isSamePersonOnSharedPhone, sexConflict } from "../pati
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
 import { ensureTenantSubscription } from "../subscriptions/subscription-provision";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
+import { FeatureDisabledException, FeatureFlagsService } from "../feature-flags/feature-flags-public";
 
 /**
  * Kiorex org-onboarding import receiver (contract: kiorex-contracts docs/ORG_IMPORT.md).
@@ -23,6 +24,7 @@ import type { PlatformIntegrationPrincipal } from "./platform-integration-client
  * - PHI-safe: logs and audit metadata carry ids and counts only, never names, phones, national ids or file names.
  */
 export const KIOREX_IMPORT_SCOPE = "ONBOARDING_IMPORT";
+export const ORG_IMPORT_RECEIVER_FLAG = "clinic.org_import_receiver";
 export const KIOREX_IMPORT_ENTITIES = ["patients", "appointments", "visits", "billing", "documents"] as const;
 export type KiorexImportEntity = (typeof KIOREX_IMPORT_ENTITIES)[number];
 const MAX_ITEMS = 500;
@@ -53,7 +55,19 @@ export class KiorexImportService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     @Inject(UPLOAD_BLOB_STORAGE) private readonly uploads: UploadBlobStorage,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {}
+
+  /**
+   * OB-25 (contracts 1.74.0 clinic.org_import_receiver, launch-locked OFF): the receiver answers 403 unless the flag is ON. An organisation this
+   * receiver already provisioned is evaluated as itself; a first chunk (no organisation yet) is evaluated globally. No flag service: OFF.
+   */
+  private async assertReceiverOn(client: PlatformIntegrationPrincipal, orgId: string) {
+    if (!this.flags) throw new FeatureDisabledException(ORG_IMPORT_RECEIVER_FLAG, "global");
+    const org = await this.prisma.kiorexImportOrg.findUnique({ where: { clientId_kiorexOrgId: { clientId: client.id, kiorexOrgId: orgId } }, select: { tenantId: true } });
+    const e = await this.flags.evaluate(org?.tenantId ?? null, ORG_IMPORT_RECEIVER_FLAG);
+    if (!e.effective) throw new FeatureDisabledException(ORG_IMPORT_RECEIVER_FLAG, e.scope ?? "global");
+  }
 
   private assertScope(client: PlatformIntegrationPrincipal) {
     if (!client.scopes.includes(KIOREX_IMPORT_SCOPE)) {
@@ -137,6 +151,7 @@ export class KiorexImportService {
     this.assertScope(client);
     const orgId = str(body?.orgId, 120);
     if (!orgId) throw new BadRequestException({ code: "ORG_REQUIRED", message: "orgId is required" });
+    await this.assertReceiverOn(client, orgId);
     const entity = body.entity as KiorexImportEntity;
     if (!KIOREX_IMPORT_ENTITIES.includes(entity)) throw new BadRequestException({ code: "ENTITY_INVALID", message: "entity is invalid" });
     const items = Array.isArray(body.items) ? body.items : [];
@@ -329,6 +344,7 @@ export class KiorexImportService {
     this.assertScope(client);
     const orgId = str(body?.orgId, 120);
     if (!orgId) throw new BadRequestException({ code: "ORG_REQUIRED", message: "orgId is required" });
+    await this.assertReceiverOn(client, orgId);
     const org = await this.prisma.kiorexImportOrg.findUnique({ where: { clientId_kiorexOrgId: { clientId: client.id, kiorexOrgId: orgId } } });
     const batch = org ? await this.prisma.kiorexImportBatch.findUnique({ where: { clientId_kiorexBatchId: { clientId: client.id, kiorexBatchId } } }) : null;
     if (!org || !batch || batch.orgRowId !== org.id) return { removed: 0 }; // nothing was ever committed: idempotent no-op

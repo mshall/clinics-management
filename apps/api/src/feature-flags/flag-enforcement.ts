@@ -99,7 +99,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.onboarding_provider_policy": { kind: "service", files: ["onboarding/onboarding.service.ts", "onboarding/onboarding.controller.ts"] },
   "clinic.onboarding_engine": { kind: "service", files: ["onboarding/workflow/clinic-onboarding-workflow.service.ts"] },
   "clinic.credential_events": { kind: "service", files: ["clinician-verification/credential-lifecycle.service.ts"] },
-  "clinic.org_import_receiver": { kind: "pending", note: "pending contracts (wave 3, OB-25); built under it next" },
+  "clinic.org_import_receiver": { kind: "service", files: ["marketplace/kiorex-import.service.ts"] },
   "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
   "clinic.pay_collections": { kind: "controller", files: ["billing/pay/pay-collections.controller.ts"] },
