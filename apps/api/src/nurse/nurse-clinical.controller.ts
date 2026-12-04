@@ -13,7 +13,7 @@ import { NurseReportsService } from "./nurse-reports.service";
 import { ShiftService } from "./shift.service";
 import { VisitRecordService, type VisitRecordPatch } from "./visit-record.service";
 import type { VitalsInput } from "./vitals";
-import { NurseClinicalResumePlanBodyDto, NurseClinicalExtendPlanBodyDto, NurseClinicalEndPlanBodyDto, NurseClinicalDeclinePlanRequestBodyDto, NurseClinicalEscalationBodyDto, NurseClinicalBookShiftBodyDto, NurseClinicalCheckInBodyDto, NurseClinicalCheckOutBodyDto, NurseClinicalSetFamilyConsentBodyDto } from "./nurse-clinical.controller.dto";
+import { NurseClinicalResumePlanBodyDto, NurseClinicalExtendPlanBodyDto, NurseClinicalEndPlanBodyDto, NurseClinicalDeclinePlanRequestBodyDto, NurseClinicalEscalationBodyDto, NurseClinicalBookShiftBodyDto, NurseClinicalCheckInBodyDto, NurseClinicalCheckOutBodyDto, NurseClinicalSetFamilyConsentBodyDto, NurseClinicalSignBodyDto } from "./nurse-clinical.controller.dto";
 
 /** KNCP (care plans), KNREC (visit record, vitals), KNESC (escalation), KNSH (shifts), KNFAM (family), KNRPT (reports). Flags are enforced inside the services (new capabilities only). */
 @ApiTags("nurse")
@@ -113,7 +113,7 @@ export class NurseClinicalController {
   @Post("visits/:appointmentId/record/sign")
   @HttpCode(200)
   @RequiresScope("encounter.sign")
-  sign(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b?: { expectedRev?: number; recordedAt?: string }, @Headers("idempotency-key") idem?: string) {
+  sign(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b?: NurseClinicalSignBodyDto, @Headers("idempotency-key") idem?: string) {
     return this.records.sign(requireTenantId(u), u, id, { idempotencyKey: idem, expectedRev: typeof b?.expectedRev === "number" ? b.expectedRev : undefined, recordedAt: typeof b?.recordedAt === "string" ? b.recordedAt : undefined });
   }
 

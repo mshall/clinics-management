@@ -108,4 +108,18 @@ describe("wave 2: Nurse and Physio flags never reach general clinics (orgScope, 
       }
     }
   });
+
+  it("every nurse.* key (scoped or older edition-only), every clinic.physio_*, clinic.group_sessions and clinic.field_offline is OFF for a general clinic in the /feature-flags/effective payload and in evaluate()", async () => {
+    const keys = CLINIC_FLAG_DEFINITIONS.map((d) => d.key).filter((k) => k.startsWith("nurse.") || k.startsWith("clinic.physio_") || k === "clinic.group_sessions" || k === "clinic.field_offline");
+    assert.ok(keys.length >= 44, String(keys.length));
+    for (const snapshot of [undefined, snapshotFor(CLINIC_FLAG_DEFINITIONS.map((d) => d.key))]) {
+      const svc = service(GENERAL, snapshot);
+      const payload = await svc.listForTenant(GENERAL.id); // what GET /feature-flags/effective serves to the web
+      for (const k of keys) {
+        assert.equal(payload.find((v) => v.key === k)?.effective, false, `payload ${k}`);
+        assert.equal((await svc.evaluate(GENERAL.id, k)).effective, false, `evaluate ${k}`);
+      }
+    }
+  });
 });
+

@@ -431,3 +431,15 @@ export class ChecklistRunBodyDto {
   clientRef?: string;
 }
 
+/** Staff app field photo (multipart fields next to `file`). */
+@Lenient()
+export class VisitPhotoBodyDto {
+  @ApiProperty({ enum: ["WOUND", "OTHER"] })
+  @IsString()
+  kind!: string;
+
+  @ApiProperty({ type: Boolean, description: "The patient agreed to the photo (true or \"true\" in multipart)" })
+  @Allow()
+  consent!: unknown;
+}
+

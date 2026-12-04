@@ -27348,6 +27348,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NurseClinicalSignBodyDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -48534,6 +48544,19 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "NurseClinicalSignBodyDto": {
+        "type": "object",
+        "properties": {
+          "expectedRev": {
+            "type": "number",
+            "description": "The record revision the clinician reviewed; 409 RECORD_CHANGED when stale"
+          },
+          "recordedAt": {
+            "type": "string",
+            "description": "When it was signed in the field (within the last 72 hours)"
           }
         }
       },
