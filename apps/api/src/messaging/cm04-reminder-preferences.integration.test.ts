@@ -24,7 +24,12 @@ async function scheduler(off: boolean) {
   const flags = (await buildKit(prisma, off ? snapshotFor({ off: ["clinic.patient_profile_v2"] }) : snapshotFor({ gates: { "clinic.patient_profile_v2": true } }))).flags;
   const consent = new MessagingConsentService(p, new AuditService(p), {} as never);
   const s = new AppointmentReminderScheduler(p, new MessagingService(p, consent, {} as never), flags, consent);
-  return (tenantId: string) => (s as unknown as { scanTenant(t: string, h: number): Promise<void> }).scanTenant(tenantId, HOURS);
+  return async (tenantId: string) => {
+    await (s as unknown as { scanTenant(t: string, h: number): Promise<void> }).scanTenant(tenantId, HOURS);
+    // test isolation: take this organisation's reminders out of the queue at once, so a worker run by another test file never picks them up
+    // (that worker would meet the organisation after this file deleted it)
+    await prisma.outboundMessage.updateMany({ where: { tenantId, status: "QUEUED" }, data: { status: "SKIPPED" } });
+  };
 }
 
 describe("CM04 reminders honour the preferred language and channel (flag-gated)", () => {
