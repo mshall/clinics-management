@@ -48,7 +48,10 @@ export function whatsAppConfigFromMarket(providerConfig: Record<string, unknown>
 export function resolveMarketTemplate(
   config: WhatsAppMarketConfig | null,
   templateKey: string,
+  /** CM04: the patient's preferred language; a market template "<key>:<language>" wins when the market defines one. Omitted = as before. */
+  language?: string | null,
 ): WhatsAppTemplateMarketDef | null {
   if (!config?.templates) return null;
+  if (language && config.templates[`${templateKey}:${language}`]) return config.templates[`${templateKey}:${language}`]!;
   return config.templates[templateKey] ?? null;
 }

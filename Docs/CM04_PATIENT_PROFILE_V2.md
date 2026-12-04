@@ -5,8 +5,13 @@ Status: BUILT, FIXTURE_TESTED. Flag `clinic.patient_profile_v2` is launch-locked
 ## What it adds
 - **Address** (street and building, district, city, governorate, postal code, landmark) and **emergency contact** (name, phone, relation). Both are
   optional and stored encrypted (AES-256-GCM, the home-visit address key, the tenant and the purpose bound in). Audit rows hold field names only.
-- **Preferred language** (Arabic or English) and **preferred channel** (WhatsApp, SMS, email, phone call). They are stored only; messages do not use
-  them yet (follow-up, behind its own decision).
+- **Preferred language** (Arabic or English) and **preferred channel** (WhatsApp, SMS, email, phone call). Appointment reminders honour them while the
+  flag is ON:
+  - Arabic gives the Arabic body, Arabic names and an Arabic date, and the reminder carries the language. The worker then uses the market's
+    `<key>:ar` WhatsApp template when the market defines one; otherwise it uses the base template.
+  - SMS sends the SMS reminder instead of WhatsApp, with SMS consent, once per appointment.
+  - Email and phone call keep today's reminder (no email reminder template exists; a call is made by staff).
+  - Other messages (confirmations, receipts) are unchanged.
 - **Insurance cards**: insurance company (this organisation's payer list), member number, optional plan reference (for the CM06 plan registry), valid
   from and until. The first card is primary and only one active card is primary. Ending a card keeps it as history; nothing is deleted. Status on today's
   date: Active, Not yet valid, Expired, Ended.
