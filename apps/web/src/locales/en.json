@@ -7121,5 +7121,41 @@
     "soon_one": "Your licence {{code}} (…{{last4}}) expires on {{date}}, in {{count}} day.",
     "soon_other": "Your licence {{code}} (…{{last4}}) expires on {{date}}, in {{count}} days.",
     "note": "You can still sign. Renew the licence and update your profile."
+  },
+  "retention": {
+    "nav": "Records retention",
+    "title": "Records retention and legal holds",
+    "subtitle": "How long records are kept in your market, and holds that stop any removal",
+    "disposalDisabled": "Nothing is ever deleted from here. Removal stays switched off until legal counsel approves the retention periods for your market.",
+    "overview": "What the rules say today",
+    "noApprovedRules": "No retention period is approved for your market yet, so every record is kept.",
+    "types": {
+      "PATIENT": "Patient records",
+      "ENCOUNTER": "Visits",
+      "INVOICE": "Invoices",
+      "PATIENT_DOCUMENT": "Documents",
+      "APPOINTMENT": "Appointments"
+    },
+    "reasons": {
+      "NO_APPROVED_PERIOD": "Kept: no approved period",
+      "PERIOD_RUNNING": "Kept: period running",
+      "LEGAL_HOLD": "Kept: legal hold",
+      "NO_ANCHOR": "Kept: no date",
+      "WOULD_BE_ELIGIBLE": "Period ended (nothing is deleted)"
+    },
+    "holds": "Legal holds",
+    "patientMrn": "Patient MRN (optional)",
+    "patientMrnHint": "Leave empty to hold the whole organisation",
+    "recordType": "Record type",
+    "allTypes": "All record types",
+    "reason": "Reason (case, claim or request)",
+    "placeHold": "Place hold",
+    "holdPlaced": "Hold placed",
+    "noHolds": "No legal holds",
+    "released": "Released",
+    "active": "Active",
+    "onePatient": "One patient",
+    "wholeOrg": "Whole organisation",
+    "release": "Release"
   }
 }
