@@ -1,7 +1,7 @@
 # Wave 2: world-class Nurse and Physiotherapy rows (Kiorly Clinic)
 
 Source of truth: `kiorex-v2/_docs/verticals/WORLD_CLASS_GAP_AUDIT_2026-12-04.md` and `gap-table.json` (status key `wc-clinic-nurse-physio`).
-Pins: `@kiorex/contracts` 1.68.0, `@kiorex/engines` 0.13.2, `@kiorly/vertical-framework` 1.9.0 (vendored tarballs).
+Pins: `@kiorex/contracts` 1.69.0, `@kiorex/engines` 0.13.2, `@kiorly/vertical-framework` 1.10.0 (vendored tarballs).
 
 ## Scope rule: general clinics see no change
 
@@ -20,9 +20,10 @@ Pins: `@kiorex/contracts` 1.68.0, `@kiorex/engines` 0.13.2, `@kiorly/vertical-fr
   estimate from the contracted price; pre-authorisation workflow in its own table; denial report read from the existing claim lines, which stay unchanged).
   S03 patient forms (clinic-authored intake, history, questionnaire and consent forms; a draft is never filled in; consent wording needs the legal review
   reference; a change to an approved form is a new version; the patient signs against the digest of what they saw; changed answers are listed; clinic
-  tablet or one-use home link `/form/:token`, 7 days). On the shared KVF forms core (`@kiorly/vertical-framework` 1.9.0, vendored like Kiorly Dental):
-  template checks, publish/retire/versions, answer checks, signature digest bound to the wording, changed answers, a minor's consent signed by a guardian
-  and the FormSubmitted payload. Clinic keeps its storage and API shape and adds only the wording text to the digest (KVF templates carry no long wording).
+  tablet or one-use home link `/form/:token`, 7 days). Entirely on the shared KVF forms core (`@kiorly/vertical-framework` 1.10.0, contracts 1.69.0,
+  vendored like Kiorly Dental): template checks, the wording body (inside KVF's template digest), publish/retire/versions, legal review per form (consent
+  always; other forms are signed without it), answer checks, signature digest, changed answers, a minor's consent signed by a guardian and the FormSubmitted
+  payload. No local forms rule is left; Clinic keeps its storage and API.
   No existing screen or route changed;
   S08 survey wiring (Nurse, physio and general clinics, the Dental binding as model): one opaque survey per finished visit (`VisitSurvey`, `sv-...`; the
   sv1 link carries no patient or visit id); `POST /clinic/wc/visits/{id}/feedback-invite` queues REVIEW_INVITATION with the link through the hub (PRIMARY

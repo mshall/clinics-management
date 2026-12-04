@@ -135,4 +135,17 @@ describe("S03 digital forms for every clinic: approval, versions, signed submiss
       await cleanup(prisma, n.tenantId);
     }
   });
+
+  it("KVF 1.10: the wording is inside the signed digest; wording comes in both languages or not at all; a non-consent form is signed without legal review", async () => {
+    const base = { kind: "QUESTIONNAIRE", titleEn: "Worded", titleAr: "بنص", fields: FIELDS.slice(0, 1) };
+    assert.equal(await code(svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, bodyEn: "Only English" })), "WORDING_BOTH_LANGUAGES");
+    const a = await svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, bodyEn: "Please answer honestly.", bodyAr: "يرجى الإجابة بصدق." });
+    const b = await svc.saveTemplate(g.tenantId, g.admin.jwt, { ...base, familyRef: a.familyRef, bodyEn: "Please answer honestly and fully.", bodyAr: "يرجى الإجابة بصدق." });
+    assert.equal(b.version, a.version, "an unpublished draft is edited in place");
+    assert.notEqual(b.digest, a.digest, "changing only the wording changes the digest the patient signs");
+    const ok = await svc.approveTemplate(g.tenantId, g.admin.jwt, b.id, {});
+    assert.equal(ok.status, "APPROVED", "no legal review needed for a non-consent form");
+    assert.equal(await code(svc.submitAtClinic(g.tenantId, g.admin.jwt, { patientId: other.patient.id, templateId: b.id, digest: a.digest, answers: { allergies: false }, signature: SIG, idempotencyKey: `w0-${suffix}` })), 404);
+    assert.equal(await code(svc.submitAtClinic(g.tenantId, g.admin.jwt, { patientId: g.patient.id, templateId: b.id, digest: a.digest, answers: { allergies: false }, signature: { ...SIG, signedBy: "GUARDIAN" }, idempotencyKey: `w1-${suffix}` })), "FORM_CHANGED", "the old wording's digest is refused");
+  });
 });
