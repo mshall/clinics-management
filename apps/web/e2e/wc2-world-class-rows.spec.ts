@@ -5,7 +5,7 @@ import { AGENCY, apiBase, apiLogin, prisma, uiLogin } from "./nurse-fixtures";
 
 /**
  * Wave 2 world-class Nurse and Physio rows, in the browser (local demo seed, private stack only):
- *  - a general clinic (the demo copy of Dr Ahmed's practice) sees no physiotherapy nav or workspace and gets 403 from the Nurse rows;
+ *  - a general clinic (the demo copy of Dr Ahmed's practice) sees no physiotherapy nav or workspace and gets 403 from the Nurse rows; it does see group classes (FC-WC);
  *  - with the physiotherapy pack enabled, the workspace appears; the patient completes a questionnaire on the phone page and ticks today's exercise;
  *  - a Nurse agency nurse reports an incident from the incident register.
  * Test-only data is created through the real API (and a pack override / share-token row directly in the local DB), and removed afterwards.
@@ -19,11 +19,17 @@ async function ownerToken(baseURL: string, request: import("@playwright/test").A
 }
 
 test.describe("wave 2 Nurse and Physio", () => {
+  // the general-clinic test and the physiotherapy-pack test switch the pack on the same demo organisation: never run them at the same time
+  test.describe.configure({ mode: "serial" });
   test("a general clinic sees no physiotherapy workspace and the Nurse rows answer 403", async ({ page, request, baseURL }) => {
     const user = await prisma.user.findFirstOrThrow({ where: { email: OWNER }, select: { tenantId: true } });
     await prisma.tenantEntitlementOverride.deleteMany({ where: { tenantId: user.tenantId!, key: "pack_physio" } });
     await login(page, OWNER);
-    await expect(page.getByTestId("nav-physio")).toHaveCount(0);
+    // FC-WC (contracts 1.62.0): group classes reach every clinic, outside the physiotherapy workspace
+    await expect(page.getByTestId("nav-group-classes")).toBeVisible();
+    await page.getByTestId("nav-group-classes").click();
+    await expect(page.getByTestId("physio-groups")).toBeVisible();
+    await expect(page.getByTestId("nav-physio")).toHaveCount(0); // checked once the menu has loaded (the group entry above proves it)
     await page.goto("/physio");
     await expect(page.getByText(/physiotherapy workspace is for organisations|مساحة العلاج الطبيعي للمنشآت/)).toBeVisible();
     const token = await ownerToken(baseURL!, request);

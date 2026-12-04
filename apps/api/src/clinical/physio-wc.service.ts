@@ -76,7 +76,8 @@ export class PhysioWcService {
     if (!packs.includes(PHYSIO_ENTITLEMENT)) throw new ForbiddenException({ code: "PHYSIO_PACK_REQUIRED", message: "The physiotherapy workspace is for organisations that enabled the physiotherapy pack" });
   }
   private async gate(tenantId: string, key: (typeof PHYSIO_FLAGS)[keyof typeof PHYSIO_FLAGS]) {
-    await this.assertPack(tenantId);
+    // FC-WC (contracts 1.62.0): group sessions (T05) reach every clinic; the other physiotherapy rows stay with the pack
+    if (key !== PHYSIO_FLAGS.groups) await this.assertPack(tenantId);
     if (this.flags) await requireFeature(this.flags, tenantId, key);
   }
   private clinical(u: JwtUser) {
