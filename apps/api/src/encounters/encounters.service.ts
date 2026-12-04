@@ -1,3 +1,4 @@
+import { NOTE_PROVENANCE, writeNoteSnapshot } from "./note-snapshot";
 import {
   BadRequestException,
   ConflictException,
@@ -1277,6 +1278,14 @@ export class EncountersService {
           ...followPatch,
         },
         include: encounterIncludeDef,
+      });
+      // CM05: freeze the signed note (SOAP, vitals, diagnoses, template answers) as an immutable version with its SHA-256, in the same transaction
+      await writeNoteSnapshot(tx, {
+        tenantId,
+        encounterId,
+        provenance: enc.status === EncounterStatus.AMENDED ? NOTE_PROVENANCE.RESIGNED : NOTE_PROVENANCE.SIGNED,
+        signedAt: finalizedAt,
+        signedByUserId: viewer.userId,
       });
       // ERX P0-5: freeze the Rx exactly as signed (canonical JSON + SHA-256); an amend + re-sign writes the next version linked to the previous one.
       if (hasManualMeds) {

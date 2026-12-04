@@ -12,6 +12,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  ParseIntPipe,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
@@ -37,6 +38,7 @@ import { UpdateEncounterDto } from "./dto/update-encounter.dto";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { ENCOUNTERS_MUTATE_ROLES, ENCOUNTERS_VIEW_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
 import { EncountersService } from "./encounters.service";
+import { NoteHistoryService } from "./note-history.service";
 import { RequiresScope, ScopeGuard } from "../scope-of-practice/scope-of-practice-public";
 import { EncountersAmendBodyDto } from "./encounters.controller.dto";
 
@@ -50,6 +52,7 @@ export class EncountersController {
   constructor(
     private readonly encounters: EncountersService,
     private readonly navTabAccess: NavTabAccessService,
+    private readonly noteHistory: NoteHistoryService,
   ) {}
 
   private async assertView(user: JwtUser): Promise<void> {
@@ -139,6 +142,24 @@ export class EncountersController {
       type: meta.mimeType,
       disposition: `inline; filename*=UTF-8''${encodeURIComponent(meta.originalFileName)}`,
     });
+  }
+
+  @Get(":id/note-versions")
+  @ApiOperation({ summary: "CM05: signed versions of the visit note (hash, integrity, changes from the previous version)" })
+  async noteVersions(@CurrentUser() user: JwtUser, @Param("id") id: string) {
+    await this.assertView(user);
+    const tenantId = requireTenantId(user);
+    await this.encounters.getById(tenantId, id, user); // same visibility as the encounter itself
+    return this.noteHistory.list(tenantId, id);
+  }
+
+  @Get(":id/note-versions/:version")
+  @ApiOperation({ summary: "CM05: one signed version of the visit note as frozen" })
+  async noteVersion(@CurrentUser() user: JwtUser, @Param("id") id: string, @Param("version", ParseIntPipe) version: number) {
+    await this.assertView(user);
+    const tenantId = requireTenantId(user);
+    await this.encounters.getById(tenantId, id, user);
+    return this.noteHistory.get(tenantId, id, version);
   }
 
   @Get(":id")

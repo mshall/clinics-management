@@ -7007,5 +7007,41 @@
       "EXPIRED": "Expired",
       "ENDED": "Ended"
     }
+  },
+  "noteHistory": {
+    "title": "Note versions",
+    "version": "Version {{n}}",
+    "provenance": {
+      "SIGNED": "Signed",
+      "RESIGNED": "Re-signed after amendment",
+      "CAPTURED_AT_MIGRATION": "Captured at migration"
+    },
+    "intact": "Unchanged since signing",
+    "integrityFailed": "Integrity check failed",
+    "showChanges": "Show changes ({{count}})",
+    "hideChanges": "Hide changes",
+    "noChanges": "No changes to the note",
+    "fields": {
+      "note.chiefComplaint": "Chief complaint",
+      "note.subjective": "Subjective",
+      "note.objective": "Objective",
+      "note.assessment": "Assessment",
+      "note.plan": "Plan",
+      "diagnoses": "Diagnoses",
+      "vitals.heartRate": "Heart rate",
+      "vitals.spo2": "SpO2",
+      "vitals.bpSystolic": "Blood pressure (systolic)",
+      "vitals.bpDiastolic": "Blood pressure (diastolic)",
+      "vitals.temperature": "Temperature",
+      "vitals.weightKg": "Weight",
+      "vitals.heightCm": "Height",
+      "vitals.extra": "Other vitals",
+      "template.answers": "Template answers",
+      "template.clinicalTemplateId": "Template",
+      "followUp.weeks": "Follow-up (weeks)",
+      "followUp.note": "Follow-up note",
+      "noMedications": "No medications",
+      "visitType": "Visit type"
+    }
   }
 }

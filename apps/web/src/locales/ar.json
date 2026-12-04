@@ -7048,5 +7048,41 @@
       "EXPIRED": "منتهية",
       "ENDED": "أُنهيت"
     }
+  },
+  "noteHistory": {
+    "title": "نسخ الملاحظة",
+    "version": "النسخة {{n}}",
+    "provenance": {
+      "SIGNED": "موقّعة",
+      "RESIGNED": "أُعيد توقيعها بعد التعديل",
+      "CAPTURED_AT_MIGRATION": "حُفظت عند الترحيل"
+    },
+    "intact": "لم تتغير منذ التوقيع",
+    "integrityFailed": "فشل التحقق من السلامة",
+    "showChanges": "عرض التغييرات ({{count}})",
+    "hideChanges": "إخفاء التغييرات",
+    "noChanges": "لا تغييرات في الملاحظة",
+    "fields": {
+      "note.chiefComplaint": "الشكوى الرئيسية",
+      "note.subjective": "الأعراض (Subjective)",
+      "note.objective": "الفحص (Objective)",
+      "note.assessment": "التقييم",
+      "note.plan": "الخطة",
+      "diagnoses": "التشخيصات",
+      "vitals.heartRate": "معدل النبض",
+      "vitals.spo2": "تشبع الأكسجين",
+      "vitals.bpSystolic": "ضغط الدم (الانقباضي)",
+      "vitals.bpDiastolic": "ضغط الدم (الانبساطي)",
+      "vitals.temperature": "الحرارة",
+      "vitals.weightKg": "الوزن",
+      "vitals.heightCm": "الطول",
+      "vitals.extra": "علامات حيوية أخرى",
+      "template.answers": "إجابات النموذج",
+      "template.clinicalTemplateId": "النموذج",
+      "followUp.weeks": "المتابعة (أسابيع)",
+      "followUp.note": "ملاحظة المتابعة",
+      "noMedications": "بدون أدوية",
+      "visitType": "نوع الزيارة"
+    }
   }
 }

@@ -9,6 +9,7 @@ import { MessagingModule } from "../messaging/messaging.module";
 import { RecordShareModule } from "../marketplace/record-share.module";
 import { EncountersController } from "./encounters.controller";
 import { EncountersService } from "./encounters.service";
+import { NoteHistoryService } from "./note-history.service";
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { EncountersService } from "./encounters.service";
     MessagingModule,
   ],
   controllers: [EncountersController],
-  providers: [EncountersService],
+  providers: [EncountersService, NoteHistoryService],
   exports: [EncountersService],
 })
 export class EncountersModule {}

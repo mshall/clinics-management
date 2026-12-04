@@ -67,6 +67,7 @@ import { Feature } from "@/features/flags/feature";
 import { EncounterScribePanel } from "@/features/clinical/encounter-scribe-panel";
 import { EncounterOrdersPanel } from "@/features/clinical/encounter-orders-panel";
 import { EncounterSignoffTrail } from "@/features/encounters/encounter-signoff-trail";
+import { NoteHistoryPanel } from "@/features/encounters/note-history-panel";
 import { EntitlementGate } from "@/components/entitlement-gate";
 import { DrugSearchAutocomplete, type DrugSearchHit } from "@/features/clinical/drug-search-autocomplete";
 import { PatientChartAlerts } from "@/components/patient-chart-alerts";
@@ -934,6 +935,8 @@ export function EncounterDetailPage() {
               onResponsesChange={setSpecialtyFormResponses}
             />
             {enc ? <EncounterSignoffTrail encounter={enc} canAmend={canAmend} /> : null}
+            {/* CM05: signed note versions, shown once the history view is switched on */}
+            {enc ? <NoteHistoryPanel encounterId={enc.id} signedAt={enc.signedAt ?? null} /> : null}
             {enc ? (
               <EncounterClinicalTools
                 encounter={enc}
