@@ -10,6 +10,9 @@ import { activePacksFor, FeatureFlagsService } from "../feature-flags/feature-fl
 import { FeatureDisabledException } from "../feature-flags/feature-disabled.exception";
 import { PASSPORT_REF_SYSTEM } from "../patient-onboarding/onboarding-config";
 import { PrismaService } from "../prisma/prisma.service";
+import { signEvidenceRequest } from "../kiorex/attribution-evidence.service";
+import { statementSigningSecret } from "../kiorex/commission-statement-signing.contract";
+import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
 import { SLOT_CHANNEL } from "../scheduling/slot-channel";
 import { SlotService } from "../scheduling/slot.service";
 
@@ -29,17 +32,43 @@ export function canonicalJson(v: unknown): string {
 }
 
 /**
- * N04 family grant check (the product verifies the Kiorex family grant: owner, member, VIEW, unexpired). Contracts 1.57.0 defines no verification route yet,
- * so the real verifier refuses every grant (fail closed: 409 GRANT_NOT_ACTIVE) until Kiorex publishes one. The mock verifier (dev and tests, never production)
- * accepts `kx_cf_mock_<patientRef>` for that patient only.
+ * N04 family grant check (contracts 1.58.0): the Clinic asks Kiorex `POST /api/v1/vertical/grants/verify {grantRef, orgRef, patientRef}`, signed like the
+ * Health Passport partner calls (client key, timestamp, nonce, HMAC; X-Kiorly-Org-Ref = the organisation). The family view answers ONLY when Kiorex says
+ * ACTIVE with the VIEW scope. Everything else fails closed (409 GRANT_NOT_ACTIVE): another status, missing VIEW, 403 (flag off at Kiorex), any other HTTP
+ * status, a timeout or network error, or Kiorex not configured. Mode `KIOREX_FAMILY_GRANTS=mock` (dev and tests, never production) accepts
+ * `kx_cf_mock_<patientRef>` for that patient only.
  */
 export interface FamilyGrantVerifier {
   verify(g: { grantRef: string; orgRef: string; patientRef: string }): Promise<{ active: boolean; reason?: string }>;
 }
-export const familyGrantVerifier = (env = process.env): FamilyGrantVerifier =>
-  env.NODE_ENV !== "production" && env.KIOREX_FAMILY_GRANTS !== "real"
+
+export class KiorexFamilyGrantVerifier implements FamilyGrantVerifier {
+  constructor(private readonly env: Record<string, string | undefined> = process.env, private readonly fetchImpl: typeof fetch = fetch) {}
+  async verify(g: { grantRef: string; orgRef: string; patientRef: string }) {
+    const base = kiorexApiBase(this.env);
+    const secret = statementSigningSecret(this.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "", this.env);
+    if (!base || !secret) return { active: false, reason: "KIOREX_NOT_CONFIGURED" };
+    const url = new URL(`${base}/vertical/grants/verify`);
+    const raw = JSON.stringify({ grantRef: g.grantRef, orgRef: g.orgRef, patientRef: g.patientRef });
+    const headers = signEvidenceRequest({ secret, clientKey: this.env.KIOREX_PASSPORT_CLIENT_KEY?.trim() || this.env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || this.env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim() || "kx_dev_client", method: "POST", path: url.pathname, orgRef: g.orgRef, body: raw });
+    try {
+      const res = await this.fetchImpl(url, { method: "POST", headers: { ...headers, accept: "application/json", "content-type": "application/json" }, body: raw, signal: AbortSignal.timeout(5000) });
+      if (res.status !== 200) return { active: false, reason: `KIOREX_${res.status}` };
+      const b = (await res.json().catch(() => null)) as { status?: unknown; scopes?: unknown; expiresAt?: unknown } | null;
+      const scopes = Array.isArray(b?.scopes) ? (b!.scopes as unknown[]) : [];
+      const notExpired = typeof b?.expiresAt !== "string" || Date.parse(b.expiresAt as string) > Date.now();
+      if (b?.status === "ACTIVE" && scopes.includes("VIEW") && notExpired) return { active: true };
+      return { active: false, reason: typeof b?.status === "string" ? `GRANT_${b.status}` : "GRANT_UNKNOWN" };
+    } catch {
+      return { active: false, reason: "KIOREX_UNREACHABLE" };
+    }
+  }
+}
+
+export const familyGrantVerifier = (env: Record<string, string | undefined> = process.env): FamilyGrantVerifier =>
+  env.NODE_ENV !== "production" && (env.KIOREX_FAMILY_GRANTS ?? "mock").trim().toLowerCase() === "mock"
     ? { verify: async (g) => ({ active: g.grantRef === `kx_cf_mock_${g.patientRef}` }) }
-    : { verify: async () => ({ active: false, reason: "KIOREX_GRANT_CHECK_UNAVAILABLE" }) };
+    : new KiorexFamilyGrantVerifier(env);
 
 /**
  * contracts 1.57.0 patient-side reads Kiorex calls on Kiorly Clinic for NURSE-edition and pack_physio organisations (`/vertical/v1`, HMAC-signed by the
