@@ -151,6 +151,8 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   // S06: the front desk and finance also work with insurance checks
   const insuranceStaff = qualityManager || role === "receptionist" || role === "finance_officer";
   if (orgCtx.data?.edition === "CLINIC" && insuranceStaff && flagOnStrict("clinic.insurance_claims")) qualityLinks.push({ to: "/quality/insurance", on: true, icon: ShieldCheck, label: t("insurance.nav"), testId: "nav-quality-insurance" });
+  // CM06: plans and the denial queue for managers and finance once clinic.insurance_v2 is ON
+  if (orgCtx.data?.edition === "CLINIC" && (qualityManager || role === "finance_officer") && flagOnStrict("clinic.insurance_v2")) qualityLinks.push({ to: "/quality/insurance-plans", on: true, icon: ShieldCheck, label: t("insuranceV2.nav"), testId: "nav-insurance-v2" });
   // S03: managers write and approve forms; the front desk opens them for patients
   // CM03: branch hours for managers once clinic.branch_hours_v2 is ON for the organisation
   if (qualityManager && flagOnStrict("clinic.branch_hours_v2")) qualityLinks.push({ to: "/settings/opening-hours", on: true, icon: CalendarDays, label: t("branchHours.nav"), testId: "nav-branch-hours" });

@@ -58,7 +58,8 @@ export class WcInsuranceService {
   }
 
   // ---------------------------------------------------------------- eligibility
-  async eligibilityRecord(tenantId: string, user: JwtUser, b: { patientId: string; payerCompanyId: string; mode: string; memberRef?: string; validUntil?: string; manual?: { status: string; coveragePercent?: number; copayMinor?: number } }) {
+  /** `plan` (CM06): the card's plan, used by the MOCK answer for its coverage; omitted, the answer is exactly as before. */
+  async eligibilityRecord(tenantId: string, user: JwtUser, b: { patientId: string; payerCompanyId: string; mode: string; memberRef?: string; validUntil?: string; manual?: { status: string; coveragePercent?: number; copayMinor?: number } }, plan?: insuranceCore.Plan) {
     const { currency } = await this.gate(tenantId);
     this.staff(user);
     const mode = this.mode(b.mode);
@@ -79,6 +80,7 @@ export class WcInsuranceService {
       rec = insuranceCore.recordEligibility({
         checkId: id, product: "CLINIC", orgRef: tenantId, patientRef: b.patientId, payer: { payerRef: b.payerCompanyId, mode, ...(memberRef ? { memberRef } : {}) }, currency, checkedAt: new Date().toISOString(),
         ...(b.validUntil ? { validUntil: b.validUntil } : {}),
+        ...(plan ? { plan } : {}),
         ...(mode === "MANUAL" ? { manual: { status: b.manual!.status as insuranceCore.EligibilityStatus, ...(b.manual!.coveragePercent != null ? { coveragePercent: b.manual!.coveragePercent } : {}), ...(b.manual!.copayMinor != null ? { copayMinor: b.manual!.copayMinor } : {}) } } : {}),
       });
     } catch (e) {

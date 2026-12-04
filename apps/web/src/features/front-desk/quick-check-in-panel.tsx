@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
 import type { AppointmentDto } from "@/lib/api-types";
+import { CoverageBadge } from "@/features/front-desk/coverage-badge";
 import { apiPatch, apiPost, ApiError } from "@/lib/http";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import {
@@ -200,6 +201,8 @@ export function QuickCheckInPanel({ appointment, currency = "AED", examRoomOptio
         <CardTitle className="text-base">{t("frontDesk.quickCheckIn", "Quick check-in")}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2">
+        {/* CM06: insurance card and eligibility, only when clinic.insurance_v2 is ON */}
+        <CoverageBadge patientId={appointment.patientId} />
         <div className="space-y-1 sm:col-span-2">
           <Label optional>{t("frontDesk.collectPayment", "Payment today")}</Label>
           <Input

@@ -91,7 +91,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "dental.rx_templates": { kind: "pending", note: "contracts catalogue parity: owned and enforced by Kiorly Dental; the Clinic only mirrors the default" },
   "clinic.branch_hours_v2": { kind: "service", files: ["scheduling/slot.service.ts", "scheduling/branch-hours.service.ts"] },
   "clinic.patient_profile_v2": { kind: "service", files: ["patients/patient-profile.service.ts"] },
-  "clinic.insurance_v2": { kind: "pending", note: "contracts 1.71.0 Clinic modification flag (launch-locked OFF); the capability is built under it next" },
+  "clinic.insurance_v2": { kind: "service", files: ["nurse/wc-insurance-v2.service.ts"] },
   "clinic.invoice_lifecycle": { kind: "pending", note: "contracts 1.71.0 Clinic modification flag (launch-locked OFF); the capability is built under it next" },
   "clinic.accountant_export": { kind: "pending", note: "contracts 1.71.0 Clinic modification flag (launch-locked OFF); the capability is built under it next" },
   "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },

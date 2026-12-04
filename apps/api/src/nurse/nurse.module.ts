@@ -1,4 +1,6 @@
 import { WcInsuranceService } from "./wc-insurance.service";
+import { WcInsuranceV2Service } from "./wc-insurance-v2.service";
+import { ClinicInsuranceV2Controller } from "./clinic-insurance-v2.controller";
 import { ClinicWcController, PublicFormsController } from "./clinic-wc.controller";
 import { WcFormsService } from "./wc-forms.service";
 import { Module } from "@nestjs/common";
@@ -46,8 +48,8 @@ import { SubscriptionsModule } from "../subscriptions/subscriptions.module";
 
 @Module({
   imports: [AppointmentsModule, AuditModule, EncountersModule, EntitlementsModule, FeatureFlagsModule, HomeVisitsModule, MessagingModule, SchedulingModule, ScopeOfPracticeModule, SignupModule, UserNavTabsModule, SubscriptionsModule],
-  controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseLabController, VisitPlansController, NurseWcController, PublicCheckinController, ClinicWcController, PublicFormsController],
-  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseReportsService, LabSampleService, RecordShareService, IncidentsService, VisitRecordAmendmentsService, AssessmentsService, WoundsService, NurseWcShouldService, WcSharedRowsService, WcInsuranceService, WcFormsService, WcOpsRowsService],
+  controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseLabController, VisitPlansController, NurseWcController, PublicCheckinController, ClinicWcController, PublicFormsController, ClinicInsuranceV2Controller],
+  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseReportsService, LabSampleService, RecordShareService, IncidentsService, VisitRecordAmendmentsService, AssessmentsService, WoundsService, NurseWcShouldService, WcSharedRowsService, WcInsuranceService, WcInsuranceV2Service, WcFormsService, WcOpsRowsService],
   exports: [NurseEditionService, CarePlanRequestService, VisitPlanService, DoctorOrderService, FamilyUpdateService, LabSampleService, VisitRecordService],
 })
 export class NurseModule {}

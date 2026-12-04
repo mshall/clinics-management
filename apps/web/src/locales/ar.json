@@ -7084,5 +7084,69 @@
       "noMedications": "بدون أدوية",
       "visitType": "نوع الزيارة"
     }
+  },
+  "insuranceV2": {
+    "nav": "خطط التأمين والرفض",
+    "title": "خطط التأمين والرفض",
+    "subtitle": "الخطط لكل شركة تأمين ومتابعة المطالبات المرفوضة",
+    "tabs": {
+      "denials": "الرفض",
+      "plans": "الخطط"
+    },
+    "noPayers": "لا توجد شركات تأمين بعد",
+    "defaultPlan": "الخطة الافتراضية",
+    "coverage": "التغطية",
+    "copay": "التحمل",
+    "inactive": "غير نشطة",
+    "deactivate": "إيقاف",
+    "activate": "تفعيل",
+    "addPlan": "إضافة خطة",
+    "payer": "شركة التأمين",
+    "choose": "اختر",
+    "planCode": "رمز الخطة",
+    "planName": "اسم الخطة",
+    "coveragePercent": "التغطية (%)",
+    "copayAmount": "مبلغ التحمل (اختياري)",
+    "savePlan": "حفظ الخطة",
+    "planSaved": "تم حفظ الخطة",
+    "bucket": {
+      "0_30": "٠–٣٠ يومًا",
+      "31_60": "٣١–٦٠ يومًا",
+      "61_90": "٦١–٩٠ يومًا",
+      "OVER_90": "أكثر من ٩٠ يومًا"
+    },
+    "uncoded_one": "رفض واحد بلا سبب مرمّز",
+    "uncoded_other": "{{count}} حالات رفض بلا سبب مرمّز",
+    "filterStatus": "الحالة",
+    "all": "الكل",
+    "status": {
+      "OPEN": "مفتوحة",
+      "IN_PROGRESS": "قيد المتابعة",
+      "APPEALED": "تم التظلم",
+      "WRITTEN_OFF": "شُطبت",
+      "CLOSED": "مغلقة",
+      "RESUBMITTED": "أُعيد تقديمها"
+    },
+    "noDenials": "لا توجد حالات رفض",
+    "days_one": "يوم واحد",
+    "days_other": "{{count}} يومًا",
+    "payerReason": "سبب جهة الدفع",
+    "reason": "السبب المرمّز",
+    "uncodedOption": "لم يُرمَّز بعد",
+    "statusLabel": "حالة المتابعة",
+    "note": "ملاحظة"
+  },
+  "coverage": {
+    "state": {
+      "NO_INSURANCE": "بدون تأمين",
+      "CARD_NOT_VALID": "البطاقة غير سارية اليوم",
+      "NEEDS_CHECK": "لم يُتحقق من الأهلية",
+      "ELIGIBLE": "مؤهل",
+      "PARTIAL": "تغطية جزئية",
+      "NOT_ELIGIBLE": "غير مؤهل"
+    },
+    "payerSaysEligible": "جهة الدفع: مؤهل",
+    "payerSaysNot": "جهة الدفع: غير مؤهل",
+    "recorded": "تم تسجيل رد جهة الدفع"
   }
 }
