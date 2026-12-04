@@ -6,11 +6,13 @@ import { KiorexImpactService } from "./kiorex-impact.service";
 import { ReportsController } from "./reports.controller";
 import { ReportsExportService } from "./reports-export.service";
 import { ReportsService } from "./reports.service";
+import { AccountantExportController } from "./accountant-export.controller";
+import { AccountantExportService } from "./accountant-export.service";
 
 @Module({
   imports: [PayrollExpensesModule, UserNavTabsModule, BillingPlatformModule],
-  controllers: [ReportsController],
-  providers: [ReportsService, ReportsExportService, KiorexImpactService],
+  controllers: [ReportsController, AccountantExportController],
+  providers: [ReportsService, ReportsExportService, KiorexImpactService, AccountantExportService],
   exports: [ReportsService, ReportsExportService, KiorexImpactService],
 })
 export class ReportsModule {}
