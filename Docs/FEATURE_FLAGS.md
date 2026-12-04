@@ -61,6 +61,43 @@ dependencies live in code). Scopes: G global · M market · O organization.
 | `nurse.private_duty_shifts` | Module | G M O | nurse.edition | shift booking |
 | `nurse.family_updates` | Integration | G M O | whatsapp_reminders | post-visit family WhatsApp updates |
 | `nurse.individual_kiorex_listing` | Launch-locked | G M | kiorex.home_visits · gate: GKN2 | listing of SOLO nurses on Kiorex (agencies list under `clinic.kiorex_listing`) |
+| `nurse.online_booking` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_online_booking` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_waitlist` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.digital_forms` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_digital_forms` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.instalments` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_instalments` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_insurance` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_followup_reminders` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.feedback` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_feedback` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.analytics` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_analytics` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.inventory` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_inventory` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_equipment` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.credential_alerts` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_credential_alerts` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.telehealth` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_telehealth` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.data_requests` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_data_requests` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_referrer_portal` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.dictation` | Launch-locked | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_dictation` | Launch-locked | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_self_checkin` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.route_planning` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.assessments` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.wound_care` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.visit_verification` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.family_portal` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.shift_offers` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `nurse.procedure_checklists` | Module | G M O | orgScope NURSE edition | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_outcomes` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.physio_hep_app` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.group_sessions` | Module | G M O | orgScope pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
+| `clinic.field_offline` | Module | G M O | orgScope NURSE edition and pack_physio | contracts 1.56.0 world-class row. OFF for every organisation outside its scope (general clinics: reason out_of_org_scope) |
 | `dental.enabled` | Launch-locked | G M O | gate: GDN1 | Kiorly Dental engine (ADR-095). Registered only: no code path is gated yet (`pending`); `dentalAvailability()` in `dental/kde-bridge.ts` also needs `pack_dental`. Existing dental charts stay readable. Sterilization, consent, guardian and pregnancy-screening rules are never flags |
 | `dental.marketplace` | Launch-locked | G M | kiorex.marketplace, dental.enabled · gate: GDN2 | dental services on the clinic's single Kiorex listing (registered only) |
 | `dental.imaging` | Launch-locked | G M O | dental.enabled · gate: GDN1 | dental imaging requests via Radiology referral contracts (registered only) |

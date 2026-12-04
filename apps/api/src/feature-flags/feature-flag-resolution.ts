@@ -37,6 +37,8 @@ export type FlagResolution = {
   scope?: FlagScopeName;
   /** When blocked by a dependency, the first failing parent key. */
   blockedParent?: string;
+  /** contracts 1.56.0: OFF because the organisation is not of the flag's edition or pack (reason out_of_org_scope). */
+  outOfOrgScope?: boolean;
 };
 
 export function resolveFlag(input: FlagResolutionInput): FlagResolution {
