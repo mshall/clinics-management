@@ -6920,5 +6920,44 @@
     "linkInvalid": "This link is not valid, was already used or has expired. Ask the clinic for a new one.",
     "sendFailed": "Could not send. Check your connection and try again.",
     "nav": "Patient forms"
+  },
+  "branchHours": {
+    "title": "Opening hours",
+    "subtitle": "Branch hours per weekday, holidays, closures and special hours (such as Ramadan)",
+    "branch": "Branch",
+    "weekly": "Weekly hours",
+    "weekday": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "useHours": "Set hours",
+    "closed": "Closed",
+    "opens": "Opens",
+    "closes": "Closes",
+    "notConstrained": "Follows each doctor's availability (as today)",
+    "save": "Save hours",
+    "saved": "Hours saved",
+    "exceptions": "Holidays and special hours",
+    "from": "From",
+    "to": "To (optional)",
+    "kind": "Type",
+    "kinds": {
+      "CLOSED": "Closed",
+      "SPECIAL_HOURS": "Special hours"
+    },
+    "label": "Name (for example the holiday)",
+    "allBranches": "All branches",
+    "addException": "Add",
+    "exceptionAdded": "Added",
+    "noExceptions": "No holidays or special hours",
+    "remove": "Remove",
+    "conflicts": "Bookings now in closed time",
+    "conflictsNote": "These bookings were not changed or cancelled. Contact the patients if needed.",
+    "nav": "Opening hours"
   }
 }

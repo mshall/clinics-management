@@ -193,6 +193,7 @@ export const InsurancePage = lazyNamed(() => import("@/features/quality/quality-
 export const FormsPage = lazyNamed(() => import("@/features/quality/forms-pages"), "FormsPage");
 export const FormFillPage = lazyNamed(() => import("@/features/quality/forms-pages"), "FormFillPage");
 export const PublicFormPage = lazyNamed(() => import("@/features/quality/forms-pages"), "PublicFormPage");
+export const BranchHoursPage = lazyNamed(() => import("@/features/quality/branch-hours-page"), "BranchHoursPage");
 export const DischargeLetterPage = lazyNamed(() => import("@/features/physio/physio-pages"), "DischargeLetterPage");
 export const PublicOutcomePage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicOutcomePage");
 export const PublicHepPage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicHepPage");

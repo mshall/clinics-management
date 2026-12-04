@@ -8133,3 +8133,36 @@ model VisitSurvey {
 
   @@index([tenantId, state])
 }
+
+/// CM03 (flag clinic.branch_hours_v2): opening hours of a branch per ISO weekday (1 = Monday). A weekday without a row is not constrained.
+model ClinicOpeningHours {
+  id        String   @id @default(cuid())
+  tenantId  String
+  clinicId  String
+  weekday   Int
+  opensAt   String
+  closesAt  String
+  closed    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@unique([clinicId, weekday])
+  @@index([tenantId])
+}
+
+/// CM03: dated exceptions for one branch (clinicId) or every branch of the organisation (clinicId null): CLOSED (holiday, closure) or SPECIAL_HOURS
+/// (Ramadan hours). Dates are the clinic's local calendar dates, inclusive.
+model ClinicCalendarException {
+  id          String   @id @default(cuid())
+  tenantId    String
+  clinicId    String?
+  startDate   String
+  endDate     String
+  kind        String
+  opensAt     String?
+  closesAt    String?
+  label       String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, clinicId, startDate])
+}
