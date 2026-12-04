@@ -33,6 +33,7 @@ import { PatchClinicPrescriptionSettingsDto } from "../clinics/dto/patch-clinic-
 import { CreateInvoiceDto } from "./dto/create-invoice.dto";
 import { InvoiceDto, InvoiceListItemDto } from "./dto/invoice.dto";
 import { InvoicesService } from "./invoices.service";
+import { InvoiceStatementService } from "./invoice-statement.service";
 
 const LOGO_UPLOAD_LIMIT = 5 * 1024 * 1024;
 
@@ -42,7 +43,7 @@ const LOGO_UPLOAD_LIMIT = 5 * 1024 * 1024;
 @UseGuards(JwtAuthGuard, EntitlementGuard)
 @RequiresEntitlement("mod_invoices")
 export class InvoicesController {
-  constructor(private readonly invoices: InvoicesService) {}
+  constructor(private readonly invoices: InvoicesService, private readonly statements: InvoiceStatementService) {}
 
   @Post("invoices")
   @ApiOperation({ summary: "Generate an invoice linked to an encounter or operation" })
@@ -65,6 +66,12 @@ export class InvoicesController {
       encounterId: encounterId?.trim() || undefined,
       operationId: operationId?.trim() || undefined,
     });
+  }
+
+  @Get("invoices/statement")
+  @ApiOperation({ summary: "CM07: read-only patient account statement with derived status and balance (clinic.invoice_lifecycle, OFF)" })
+  statement(@CurrentUser() user: JwtUser, @Query("patientId") patientId: string) {
+    return this.statements.statement(requireTenantId(user), user, patientId?.trim() ?? "");
   }
 
   @Get("invoices/:id")
