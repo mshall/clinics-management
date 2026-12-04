@@ -12,7 +12,7 @@ import { recordInstrumentLicence } from "../clinical/instruments/instrument-lice
 import { PrismaService } from "../prisma/prisma.service";
 import { AssessmentsService } from "./assessments.service";
 import { IncidentsService } from "./incidents.service";
-import { AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
+import { AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VisitPhotoBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
 import { VisitRecordAmendmentsService } from "./visit-record-amendments.service";
 import { WoundsService } from "./wounds.service";
 import { NurseWcShouldService } from "./nurse-wc-should.service";
@@ -291,7 +291,7 @@ export class NurseWcController {
   @ApiConsumes("multipart/form-data")
   @ApiBody({ schema: { type: "object", properties: { file: { type: "string", format: "binary" }, kind: { type: "string", enum: ["WOUND", "OTHER"] }, consent: { type: "boolean" } } } })
   @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: MEDIA_ROUTE_LIMIT.CLINICAL_PHOTO } }))
-  addVisitPhoto(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: { kind?: string; consent?: unknown }, @Headers("idempotency-key") idem?: string, @UploadedFile() file?: Express.Multer.File) {
+  addVisitPhoto(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VisitPhotoBodyDto, @Headers("idempotency-key") idem?: string, @UploadedFile() file?: Express.Multer.File) {
     return this.should.visitPhotoAdd(requireTenantId(u), u, id, { kind: b?.kind, consent: b?.consent, clientRef: idem?.trim().slice(0, 100) || undefined }, file);
   }
 

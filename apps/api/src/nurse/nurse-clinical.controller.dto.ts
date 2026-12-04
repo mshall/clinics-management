@@ -132,3 +132,19 @@ export class NurseClinicalSetFamilyConsentBodyDto {
   @IsBoolean()
   granted!: boolean;
 }
+
+/** Offline replay safety (staff app): sign a visit record. */
+@Lenient()
+export class NurseClinicalSignBodyDto {
+  @ApiPropertyOptional({ type: Number, description: "The record revision the clinician reviewed; 409 RECORD_CHANGED when stale" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  expectedRev?: number;
+
+  @ApiPropertyOptional({ type: String, description: "When it was signed in the field (within the last 72 hours)" })
+  @IsOptional()
+  @IsString()
+  recordedAt?: string;
+}
+
