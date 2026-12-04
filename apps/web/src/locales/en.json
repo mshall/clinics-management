@@ -5139,7 +5139,11 @@
       "reports": "Reports",
       "safety": "Safety",
       "onboarding": "Set-up",
-      "lab": "Lab samples"
+      "lab": "Lab samples",
+      "wounds": "Wound care",
+      "incidents": "Incidents",
+      "shiftOffers": "Open shifts",
+      "checklists": "Checklists"
     },
     "login": {
       "orEmail": "or sign in with email or phone"
@@ -5780,6 +5784,216 @@
           "help": "Contact the lab and the doctor; a new sample may be needed."
         }
       }
+    },
+    "wc": {
+      "incidents": {
+        "title": "Incident register",
+        "subtitle": "Falls, medication errors and near misses, reviewed by a second person",
+        "report": "Report an incident",
+        "reported": "Incident reported",
+        "category": "What happened",
+        "harm": "Harm to the patient",
+        "occurredAt": "When",
+        "patientOptional": "Patient (optional)",
+        "summary": "Description",
+        "summaryHint": "Facts only: what happened, where, who was involved",
+        "immediateAction": "Immediate action taken",
+        "submit": "Report",
+        "filter": "Filter by status",
+        "all": "All",
+        "empty": "No incidents recorded",
+        "openReview": "Open review",
+        "hideReview": "Hide review",
+        "reviewHint": "A manager who did not report it reviews the incident",
+        "startReview": "Start review",
+        "reviewNote": "Review findings",
+        "actions": "Corrective actions",
+        "newAction": "New corrective action",
+        "addAction": "Add action",
+        "saveReview": "Save review",
+        "close": "Close incident",
+        "categories": {
+          "FALL": "Fall",
+          "MEDICATION_ERROR": "Medication error",
+          "NEAR_MISS": "Near miss",
+          "PRESSURE_INJURY": "Pressure injury",
+          "EQUIPMENT": "Equipment problem",
+          "VIOLENCE": "Violence or threat",
+          "OTHER": "Other"
+        },
+        "harms": {
+          "NONE": "No harm",
+          "MINOR": "Minor",
+          "MODERATE": "Moderate",
+          "SEVERE": "Severe",
+          "DEATH": "Death"
+        },
+        "status": {
+          "OPEN": "Open",
+          "UNDER_REVIEW": "Under review",
+          "CLOSED": "Closed"
+        }
+      },
+      "assess": {
+        "title": "Assessments and scores",
+        "choose": "Assessment",
+        "choosePlaceholder": "Choose a scale",
+        "licencePending": "licence pending",
+        "score": "Score",
+        "critical": "Critical",
+        "prompt": "Action",
+        "tasks": "Care tasks added to the plan"
+      },
+      "amend": {
+        "title": "Amendments",
+        "saved": "Amendment {{v}} saved",
+        "criticalAfter": "The corrected value is critical: log the action taken",
+        "version": "Amendment {{v}}",
+        "reason": "Reason",
+        "none": "No amendments. The signed record is shown as signed.",
+        "field": "What to correct",
+        "reading": "Reading",
+        "readingN": "Reading {{n}} (now {{v}})",
+        "after": "Corrected value",
+        "currentIs": "Current: {{v}}",
+        "submit": "Save amendment",
+        "fields": {
+          "assessment": "Assessment",
+          "intervention": "Intervention",
+          "evaluation": "Evaluation",
+          "freeText": "Notes",
+          "medicationFreeText": "Medication notes",
+          "checklist": "Checklist"
+        }
+      },
+      "wounds": {
+        "title": "Wound care",
+        "subtitle": "Measurements, photos and healing trend",
+        "new": "New wound",
+        "site": "Site",
+        "side": "Side",
+        "left": "Left",
+        "right": "Right",
+        "kind": "Type",
+        "stage": "Stage",
+        "add": "Add wound",
+        "empty": "No wounds recorded for this patient",
+        "area": "Wound area",
+        "infection": "Signs of infection",
+        "length": "Length (mm)",
+        "width": "Width (mm)",
+        "depth": "Depth (mm)",
+        "exudate": "Exudate",
+        "photo": "Photo",
+        "photoAlt": "Wound photo",
+        "note": "Note",
+        "measure": "Save measurement",
+        "markHealed": "Mark healed",
+        "openForPatient": "Wound care for this patient",
+        "kinds": {
+          "PRESSURE_INJURY": "Pressure injury",
+          "DIABETIC_FOOT": "Diabetic foot ulcer",
+          "VENOUS": "Venous ulcer",
+          "ARTERIAL": "Arterial ulcer",
+          "SURGICAL": "Surgical wound",
+          "TRAUMATIC": "Traumatic wound",
+          "BURN": "Burn",
+          "OTHER": "Other"
+        },
+        "stages": {
+          "STAGE_1": "Stage 1",
+          "STAGE_2": "Stage 2",
+          "STAGE_3": "Stage 3",
+          "STAGE_4": "Stage 4",
+          "UNSTAGEABLE": "Unstageable",
+          "DEEP_TISSUE": "Deep tissue injury"
+        },
+        "exudates": {
+          "NONE": "None",
+          "LOW": "Low",
+          "MODERATE": "Moderate",
+          "HIGH": "High"
+        },
+        "status": {
+          "OPEN": "Open",
+          "HEALED": "Healed",
+          "CLOSED": "Closed"
+        },
+        "trend": {
+          "SMALLER": "Smaller by {{pct}}% since the first measurement",
+          "LARGER": "Larger by {{pct}}% since the first measurement",
+          "UNCHANGED": "No change since the first measurement"
+        }
+      },
+      "verify": {
+        "title": "Visit verification",
+        "confirmed": "Confirmed",
+        "minutes": "{{n}} min",
+        "start": "I have arrived",
+        "confirmBy": "Confirmed by",
+        "endCode": "End visit: send code",
+        "endSignature": "End visit: signature",
+        "code": "6-digit code",
+        "confirm": "Confirm",
+        "signHere": "Ask the patient or family member to sign here",
+        "saveSignature": "Save signature",
+        "by": {
+          "PATIENT": "Patient",
+          "FAMILY": "Family member"
+        }
+      },
+      "checklist": {
+        "title": "Procedure checklist",
+        "choose": "Checklist",
+        "whyNot": "Why not done",
+        "complete": "Complete checklist",
+        "saved": "Checklist saved",
+        "due": "Due",
+        "overdue": "Overdue",
+        "templates": "Procedure checklists",
+        "templatesHelp": "Your agency's checklists; a manager publishes each version",
+        "publish": "Publish",
+        "drafts": "Starting drafts",
+        "draftsNote": "Structure only, not yet reviewed by a medical director: copy one, review it with your team, then publish.",
+        "copy": "Copy to my checklists",
+        "status": {
+          "DRAFT": "Draft",
+          "PUBLISHED": "Published",
+          "RETIRED": "Retired"
+        }
+      },
+      "offers": {
+        "title": "Open shifts",
+        "subtitle": "Shifts the agency offers; the first verified nurse in the zone takes it",
+        "post": "Offer a shift",
+        "startsAt": "Starts",
+        "hours": "Hours",
+        "zone": "Zone",
+        "note": "Note",
+        "postButton": "Offer to nurses",
+        "posted": "Shift offered",
+        "forYou": "Shifts you can take",
+        "notVerified": "Your licence must be verified before you can take shifts.",
+        "none": "No open shifts for you now",
+        "take": "Take this shift",
+        "accepted": "The shift is yours",
+        "status": {
+          "OPEN": "Open",
+          "ACCEPTED": "Taken",
+          "CANCELLED": "Cancelled",
+          "EXPIRED": "Expired"
+        }
+      },
+      "plan": {
+        "pause": "Pause plan",
+        "resumeFrom": "Resume from",
+        "resume": "Resume",
+        "moreWeeks": "More weeks",
+        "moreSessions": "More sessions",
+        "extend": "Extend",
+        "done": "Plan updated",
+        "unscheduled": "{{n}} visit(s) could not be placed in the calendar"
+      }
     }
   },
   "kx2": {
@@ -6278,5 +6492,205 @@
     "stopRenewal": "Stop renewal",
     "renewalStopped": "Renewal stopped. The booked visits stay.",
     "renewalShort": "Some visits of the latest period could not be booked: the calendar had no free time. Book them by hand."
+  },
+  "wc": {
+    "instrument": {
+      "submit": "Calculate score",
+      "activity": "Activity {{n}}",
+      "rating": "Rating {{min}}-{{max}}",
+      "removeActivity": "Remove activity {{n}}",
+      "addActivity": "Add an activity"
+    }
+  },
+  "physio": {
+    "title": "Physiotherapy",
+    "subtitle": "Assessment, plan, sessions, outcomes and discharge",
+    "notEnabled": "The physiotherapy workspace is for organisations that enabled the physiotherapy pack.",
+    "templateNotLive": "The built-in physiotherapy template is waiting for its clinical sign-off; new episodes may be refused until then.",
+    "episodes": "Treatment episodes",
+    "sessionsOf": "{{done}} of {{total}} sessions",
+    "newEpisode": "New treatment episode",
+    "referringDoctor": "Referring doctor",
+    "diagnosis": "Diagnosis",
+    "complaint": "Main complaint",
+    "painNrs": "Pain (0-10)",
+    "goal": "Functional goal",
+    "sessionCount": "Number of sessions",
+    "perWeek": "Sessions per week",
+    "startEpisode": "Start episode",
+    "referredBy": "Referred by {{name}}",
+    "assessment": "Initial assessment",
+    "sessions": "Sessions",
+    "painTrend": "Pain",
+    "sessionN": "Session {{n}}",
+    "copy": "Copy",
+    "copied": "Copied",
+    "planStatus": {
+      "ACTIVE": "Active",
+      "DISCHARGED": "Discharged"
+    },
+    "nav": {
+      "workspace": "Physiotherapy",
+      "exercises": "Exercise library",
+      "groups": "Group classes"
+    },
+    "note": {
+      "subjective": "How the patient feels",
+      "intervention": "Treatment given",
+      "response": "Response",
+      "add": "Record session"
+    },
+    "auth": {
+      "title": "Insurer authorisation",
+      "payer": "Insurer",
+      "ref": "Authorisation number",
+      "sessions": "Authorised sessions",
+      "add": "Add authorisation",
+      "summary": "{{payer}}: {{used}} of {{total}} authorised sessions used",
+      "overCap": "This session is beyond what the insurer authorised.",
+      "continueSelfPay": "Continue as self-pay",
+      "manualOnly": "Insurers are recorded manually; no claim is sent to any payer."
+    },
+    "discharge": {
+      "title": "Discharge",
+      "summary": "Discharge summary",
+      "submit": "Discharge",
+      "letter": "Discharge letter",
+      "pdf": "Download PDF (Arabic)"
+    },
+    "outcomes": {
+      "title": "Outcome measures",
+      "choose": "Measure",
+      "licencePending": "licence pending",
+      "sendLink": "Send to the patient's phone",
+      "linkReady": "Link for the patient (valid 7 days, one use):",
+      "better": "better by {{n}}",
+      "worse": "worse by {{n}}"
+    },
+    "hep": {
+      "title": "Home exercise programme",
+      "adherence": "Done on {{pct}}% of days (last {{days}} days)",
+      "daysDone": "{{n}} of {{days}} days",
+      "pick": "Exercises from the library",
+      "libraryEmpty": "The exercise library is empty.",
+      "save": "Save programme",
+      "saved": "Programme saved",
+      "share": "Send to the patient",
+      "shared": "Sent to the patient"
+    },
+    "letter": {
+      "title": "Physiotherapy discharge letter",
+      "print": "Print",
+      "clinic": "Clinic",
+      "patient": "Patient",
+      "to": "To",
+      "directAccess": "Direct access (no referral)",
+      "period": "Treatment period",
+      "sessions": "Sessions",
+      "measure": "Measure",
+      "baseline": "First",
+      "latest": "Last",
+      "change": "Change"
+    },
+    "library": {
+      "title": "Exercise library",
+      "subtitle": "Your clinic's exercises with instructions, images and videos",
+      "add": "Add an exercise",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "instructionsEn": "Instructions (English)",
+      "instructionsAr": "Instructions (Arabic)",
+      "sets": "Sets",
+      "reps": "Repetitions",
+      "media": "Image or short video",
+      "mediaHint": "JPEG, PNG, WebP, MP4 or WebM; up to 60 MB",
+      "save": "Save exercise",
+      "filter": "Body region",
+      "allRegions": "All regions",
+      "empty": "No exercises yet",
+      "hasMedia": "{{n}} file(s)"
+    },
+    "groups": {
+      "title": "Group classes",
+      "subtitle": "Classes with a capacity; extra patients join the waitlist in order",
+      "new": "New class",
+      "name": "Class name",
+      "startsAt": "Starts",
+      "minutes": "Minutes",
+      "capacity": "Capacity",
+      "clinician": "Therapist",
+      "create": "Create class",
+      "empty": "No classes in the next 30 days",
+      "seats": "{{taken}} of {{cap}} places",
+      "cancel": "Cancel",
+      "waitlist": "{{n}} waiting",
+      "book": "Book",
+      "joinWaitlist": "Add to waitlist",
+      "booked": {
+        "BOOKED": "Place booked",
+        "WAITLISTED": "Added to the waitlist"
+      }
+    },
+    "public": {
+      "switchLang": "العربية",
+      "loading": "Loading…",
+      "invalid": "This link has expired or is not valid.",
+      "thanks": "Thank you. Your answers were sent to your therapist.",
+      "send": "Send",
+      "failed": "Sending failed. Please try again.",
+      "todayTitle": "Today's exercises",
+      "last14": "Done on {{pct}}% of days in the last two weeks",
+      "sets": "{{n}} sets",
+      "reps": "{{n}} repetitions",
+      "hold": "hold {{n}} s",
+      "timesPerDay": "{{n}} times a day",
+      "markDone": "I did this today",
+      "doneToday": "Done today"
+    },
+    "body": {
+      "title": "Body chart",
+      "marks": "Marked areas",
+      "remove": "Remove mark",
+      "addMark": "Add mark",
+      "regionLabel": "Body region",
+      "sideLabel": "Side",
+      "viewLabel": "View",
+      "kindLabel": "Symptom",
+      "intensity": "Intensity 0-10",
+      "view": {
+        "FRONT": "Front",
+        "BACK": "Back"
+      },
+      "side": {
+        "LEFT": "Left",
+        "RIGHT": "Right",
+        "CENTRE": "Centre"
+      },
+      "kind": {
+        "PAIN": "Pain",
+        "RADIATING": "Radiating pain",
+        "NUMBNESS": "Numbness",
+        "STIFFNESS": "Stiffness"
+      },
+      "region": {
+        "HEAD": "Head",
+        "NECK": "Neck",
+        "SHOULDER": "Shoulder",
+        "UPPER_ARM": "Upper arm",
+        "ELBOW": "Elbow",
+        "FOREARM": "Forearm",
+        "WRIST_HAND": "Wrist and hand",
+        "UPPER_BACK": "Upper back",
+        "LOWER_BACK": "Lower back",
+        "CHEST": "Chest",
+        "ABDOMEN": "Abdomen",
+        "HIP": "Hip",
+        "BUTTOCK": "Buttock",
+        "THIGH": "Thigh",
+        "KNEE": "Knee",
+        "LOWER_LEG": "Lower leg",
+        "ANKLE_FOOT": "Ankle and foot"
+      }
+    }
   }
 }

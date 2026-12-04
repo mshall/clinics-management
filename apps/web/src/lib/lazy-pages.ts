@@ -177,6 +177,17 @@ export const FamilySummaryPage = lazyNamed(() => import("@/features/nurse/family
 export const NurseOnboardingPage = lazyNamed(() => import("@/features/nurse/onboarding-page"), "NurseOnboardingPage");
 export const NurseLabOrdersPage = lazyNamed(() => import("@/features/nurse/lab-page"), "LabOrdersPage");
 export const NurseLabOrderDetailPage = lazyNamed(() => import("@/features/nurse/lab-page"), "LabOrderDetailPage");
+// Wave 2 world-class Nurse and Physio rows
+export const NurseIncidentsPage = lazyNamed(() => import("@/features/nurse/incidents-page"), "NurseIncidentsPage");
+export const NurseWoundsPage = lazyNamed(() => import("@/features/nurse/wounds-page"), "NurseWoundsPage");
+export const ShiftOffersPage = lazyNamed(() => import("@/features/nurse/shift-offers-page"), "ShiftOffersPage");
+export const ChecklistTemplatesPage = lazyNamed(() => import("@/features/nurse/shift-offers-page"), "ChecklistTemplatesPage");
+export const PhysioWorkspacePage = lazyNamed(() => import("@/features/physio/physio-workspace-page"), "PhysioWorkspacePage");
+export const ExerciseLibraryPage = lazyNamed(() => import("@/features/physio/physio-pages"), "ExerciseLibraryPage");
+export const GroupClassesPage = lazyNamed(() => import("@/features/physio/physio-pages"), "GroupClassesPage");
+export const DischargeLetterPage = lazyNamed(() => import("@/features/physio/physio-pages"), "DischargeLetterPage");
+export const PublicOutcomePage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicOutcomePage");
+export const PublicHepPage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicHepPage");
 
 export const LabOrdersPage = lazyNamed(() => import("@/features/lab-orders/lab-orders-page"), "LabOrdersPage");
 export const LabPolicyPage = lazyNamed(() => import("@/features/lab-orders/lab-policy-page"), "LabPolicyPage");

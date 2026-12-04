@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardList, FileBarChart, Inbox, MapPinned, Pill, ShieldAlert, Tag, Users2, HeartHandshake, Rocket, FlaskConical } from "lucide-react";
+import { CalendarClock, ClipboardList, FileBarChart, Inbox, MapPinned, Pill, ShieldAlert, Tag, Users2, HeartHandshake, Rocket, FlaskConical, Bandage, AlertTriangle, ListChecks, Handshake } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 /** Kiorly Nurse edition navigation (KX-23 §03): field-first order. Safety is always one tap away. */
@@ -8,8 +8,12 @@ export const NURSE_NAV_ITEMS: NurseNavItem[] = [
   { to: "/nurse/inbox", labelKey: "nurse.nav.inbox", icon: Inbox },
   { to: "/nurse/mar", labelKey: "nurse.nav.mar", icon: Pill },
   { to: "/nurse/lab", labelKey: "nurse.nav.lab", icon: FlaskConical },
+  { to: "/nurse/wounds", labelKey: "nurse.nav.wounds", icon: Bandage },
+  { to: "/nurse/incidents", labelKey: "nurse.nav.incidents", icon: AlertTriangle },
   { to: "/nurse/dispatch", labelKey: "nurse.nav.dispatch", icon: Users2, agencyOnly: true },
   { to: "/nurse/shifts", labelKey: "nurse.nav.shifts", icon: CalendarClock },
+  { to: "/nurse/shift-offers", labelKey: "nurse.nav.shiftOffers", icon: Handshake },
+  { to: "/nurse/checklists", labelKey: "nurse.nav.checklists", icon: ListChecks, agencyOnly: true },
   { to: "/nurse/services", labelKey: "nurse.nav.services", icon: Tag },
   { to: "/nurse/family", labelKey: "nurse.nav.family", icon: HeartHandshake },
   { to: "/nurse/reports", labelKey: "nurse.nav.reports", icon: FileBarChart },

@@ -1,0 +1,102 @@
+import { createHash, randomBytes } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+import { AGENCY, apiBase, apiLogin, prisma, uiLogin } from "./nurse-fixtures";
+
+/**
+ * Wave 2 world-class Nurse and Physio rows, in the browser (local demo seed, private stack only):
+ *  - a general clinic (the demo copy of Dr Ahmed's practice) sees no physiotherapy nav or workspace and gets 403 from the Nurse rows;
+ *  - with the physiotherapy pack enabled, the workspace appears; the patient completes a questionnaire on the phone page and ticks today's exercise;
+ *  - a Nurse agency nurse reports an incident from the incident register.
+ * Test-only data is created through the real API (and a pack override / share-token row directly in the local DB), and removed afterwards.
+ */
+const OWNER = "dr.ahmed@drahmedshall.com";
+
+async function ownerToken(baseURL: string, request: import("@playwright/test").APIRequestContext) {
+  const res = await request.post(`${apiBase(baseURL)}/auth/login`, { data: { email: OWNER, password: "demo" } });
+  expect(res.ok()).toBeTruthy();
+  return ((await res.json()) as { accessToken: string }).accessToken;
+}
+
+test.describe("wave 2 Nurse and Physio", () => {
+  test("a general clinic sees no physiotherapy workspace and the Nurse rows answer 403", async ({ page, request, baseURL }) => {
+    const user = await prisma.user.findFirstOrThrow({ where: { email: OWNER }, select: { tenantId: true } });
+    await prisma.tenantEntitlementOverride.deleteMany({ where: { tenantId: user.tenantId!, key: "pack_physio" } });
+    await login(page, OWNER);
+    await expect(page.getByTestId("nav-physio")).toHaveCount(0);
+    await page.goto("/physio");
+    await expect(page.getByText(/physiotherapy workspace is for organisations|مساحة العلاج الطبيعي للمنشآت/)).toBeVisible();
+    const token = await ownerToken(baseURL!, request);
+    const inc = await request.get(`${apiBase(baseURL!)}/nurse/incidents`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(inc.status()).toBe(403);
+    expect(((await inc.json()) as { code: string }).code).toBe("NURSE_EDITION_REQUIRED");
+    const ws = await request.get(`${apiBase(baseURL!)}/clinical/physio/wc/workspace`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(((await ws.json()) as { enabled: boolean }).enabled).toBe(false);
+  });
+
+  test("physiotherapy pack: workspace in the nav; the patient completes a questionnaire and ticks today's exercise", async ({ page, request, baseURL }) => {
+    const user = await prisma.user.findFirstOrThrow({ where: { email: OWNER }, select: { id: true, tenantId: true } });
+    const tenantId = user.tenantId!;
+    await prisma.tenantEntitlementOverride.upsert({ where: { tenantId_key: { tenantId, key: "pack_physio" } }, create: { tenantId, key: "pack_physio", valueJson: true, reason: "E2E wave 2", createdBy: user.id }, update: { valueJson: true } });
+    // physiotherapy actions are inside a physiotherapist's scope of practice: a temporary physiotherapist on the demo tenant (same demo password)
+    const owner = await prisma.user.findFirstOrThrow({ where: { email: OWNER }, select: { passwordHash: true } });
+    const ptEmail = `e2e.pt.${Date.now()}@drahmedshall.com`;
+    const pt = await prisma.user.create({ data: { tenantId, email: ptEmail, passwordHash: owner.passwordHash, displayName: "E2E Physio", role: "PHYSICIAN", profession: "PHYSIOTHERAPIST" } });
+    try {
+      const login1 = await request.post(`${apiBase(baseURL!)}/auth/login`, { data: { email: ptEmail, password: "demo" } });
+      expect(login1.ok()).toBeTruthy();
+      const token = ((await login1.json()) as { accessToken: string }).accessToken;
+      const h = { Authorization: `Bearer ${token}` };
+      const api = apiBase(baseURL!);
+      const patient = await prisma.patient.findFirstOrThrow({ where: { tenantId, deletedAt: null }, select: { id: true } });
+      const ref = await (await request.post(`${api}/clinical/physio/referrals`, { headers: h, data: { patientId: patient.id, source: "ATTACHED_DOCUMENT", referringDoctorName: "E2E Ortho" } })).json();
+      const plan = await (await request.post(`${api}/clinical/physio/plans`, { headers: h, data: { patientId: patient.id, referralId: ref.id, sessionCount: 4, frequencyPerWeek: 2 } })).json();
+      expect(plan.id).toBeTruthy();
+
+      await login(page, OWNER);
+      await expect(page.getByTestId("nav-physio")).toBeVisible();
+      await page.getByTestId("nav-physio").click();
+      await expect(page.getByTestId("physio-workspace")).toBeVisible();
+
+      const inv = await (await request.post(`${api}/clinical/physio/wc/outcomes/invites`, { headers: h, data: { patientId: patient.id, planId: plan.id, instrument: "PSFS" } })).json();
+      const patientPage = await page.context().newPage();
+      await patientPage.goto(inv.path);
+      await patientPage.locator("#pub-activities-n0").fill("Climbing stairs");
+      await patientPage.locator("#pub-activities-r0").fill("4");
+      await patientPage.getByRole("button", { name: /^(Send|إرسال)$/ }).click();
+      await expect(patientPage.getByRole("status")).toContainText(/Thank you|شكرًا/);
+      const scores = await (await request.get(`${api}/clinical/physio/wc/patients/${patient.id}/outcomes`, { headers: h })).json();
+      expect(scores.items[0].points.at(-1).completedBy).toBe("PATIENT");
+
+      const ex = await (await request.post(`${api}/clinical/physio/wc/exercises`, { headers: h, data: { nameEn: "E2E Bridge", nameAr: "الجسر", instructionsEn: "Lift hips", instructionsAr: "ارفع الحوض", bodyRegion: "LOWER_BACK", defaultSets: 3, defaultReps: 10 } })).json();
+      await request.put(`${api}/clinical/physio/wc/plans/${plan.id}/home-programme`, { headers: h, data: { items: [{ libraryItemId: ex.id }] } });
+      const raw = randomBytes(18).toString("base64url");
+      await prisma.physioHepLink.create({ data: { tenantId, planId: plan.id, tokenHash: createHash("sha256").update(raw).digest("hex"), expiresAt: new Date(Date.now() + 86_400_000) } });
+      await patientPage.goto(`/hep/${raw}`);
+      await expect(patientPage.getByText("E2E Bridge")).toBeVisible();
+      await patientPage.getByRole("button", { name: /I did this today|أنجزت هذا اليوم/ }).click();
+      await expect(patientPage.getByRole("button", { name: /Done today|أُنجز اليوم/ })).toBeDisabled();
+      expect(await prisma.hepAdherenceLog.count({ where: { planId: plan.id } })).toBe(1);
+      await prisma.exerciseLibraryItem.delete({ where: { id: ex.id } });
+    } finally {
+      await prisma.tenantEntitlementOverride.deleteMany({ where: { tenantId, key: "pack_physio" } });
+      await prisma.user.delete({ where: { id: pt.id } }).catch(() => undefined);
+    }
+  });
+
+  test("Nurse agency: a nurse reports a fall from the incident register", async ({ page, request, baseURL }) => {
+    const exists = await prisma.user.findFirst({ where: { email: AGENCY.nurse1 }, select: { id: true } });
+    test.skip(!exists, "nurse demo seed not loaded (npm run db:seed:nurse -w api)");
+    await apiLogin(request, baseURL!, AGENCY.nurse1);
+    await uiLogin(page, AGENCY.nurse1);
+    await page.goto("/nurse/incidents");
+    await expect(page.getByTestId("nurse-incidents")).toBeVisible();
+    const text = `E2E fall near the bed ${Date.now()}`;
+    await page.locator("#inc-cat").selectOption("FALL");
+    await page.locator("#inc-harm").selectOption("MINOR");
+    await page.locator("#inc-sum").fill(text);
+    await page.getByRole("button", { name: /^(Report|إبلاغ)$/ }).click();
+    await expect(page.getByText(text)).toBeVisible();
+    await prisma.clinicalIncident.deleteMany({ where: { summaryEn: text } });
+  });
+});

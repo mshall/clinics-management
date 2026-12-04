@@ -28225,6 +28225,123 @@
         ]
       }
     },
+    "/visit-plans/{id}/pause": {
+      "post": {
+        "operationId": "VisitPlansController_pause",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitPlanPauseBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N09: pause a plan (future visits released; a subscription does not renew while paused)",
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
+    "/visit-plans/{id}/resume": {
+      "post": {
+        "operationId": "VisitPlansController_resume",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitPlanResumeBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N09: resume a paused plan from a date; the owed visits are booked on the usual pattern (unscheduled ones are reported)",
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
+    "/visit-plans/{id}/extend": {
+      "post": {
+        "operationId": "VisitPlansController_extend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitPlanExtendBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N09: extend an active plan by weeks or sessions, booked after the last visit on the same pattern",
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
     "/nurse/incidents": {
       "post": {
         "operationId": "NurseWcController_reportIncident",
@@ -28927,6 +29044,532 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/verification/start": {
+      "post": {
+        "operationId": "NurseWcController_verificationStart",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationPointBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/verification/end": {
+      "post": {
+        "operationId": "NurseWcController_verificationEnd",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationEndBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N03: end the visit; a one-time code goes to the patient's (or consented family member's) phone, or a signature is captured",
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/verification/code": {
+      "post": {
+        "operationId": "NurseWcController_verificationCode",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationCodeBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/verification/signature": {
+      "post": {
+        "operationId": "NurseWcController_verificationSignature",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PATIENT",
+                "FAMILY"
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/verification": {
+      "get": {
+        "operationId": "NurseWcController_verification",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/shift-offers": {
+      "post": {
+        "operationId": "NurseWcController_offerShift",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftOfferBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      },
+      "get": {
+        "operationId": "NurseWcController_shiftOffers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/shift-offers/mine": {
+      "get": {
+        "operationId": "NurseWcController_myShiftOffers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/shift-offers/{id}/accept": {
+      "post": {
+        "operationId": "NurseWcController_acceptShift",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "N07: take an open shift (first verified nurse in zone wins; 409 OFFER_TAKEN otherwise)",
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/shift-offers/{id}/cancel": {
+      "post": {
+        "operationId": "NurseWcController_cancelShift",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/checklists/drafts": {
+      "get": {
+        "operationId": "NurseWcController_checklistDrafts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/checklists/templates": {
+      "get": {
+        "operationId": "NurseWcController_checklistTemplates",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      },
+      "post": {
+        "operationId": "NurseWcController_createChecklist",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChecklistTemplateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/checklists/templates/{id}": {
+      "post": {
+        "operationId": "NurseWcController_updateChecklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChecklistTemplateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/checklists/templates/{id}/publish": {
+      "post": {
+        "operationId": "NurseWcController_publishChecklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/checklists/runs": {
+      "post": {
+        "operationId": "NurseWcController_runChecklist",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChecklistRunBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/patients/{patientId}/checklists": {
+      "get": {
+        "operationId": "NurseWcController_checklistHistory",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -47326,6 +47969,38 @@
           "starts"
         ]
       },
+      "VisitPlanPauseBodyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "VisitPlanResumeBodyDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "example": "2026-12-20"
+          }
+        },
+        "required": [
+          "startDate"
+        ]
+      },
+      "VisitPlanExtendBodyDto": {
+        "type": "object",
+        "properties": {
+          "weeks": {
+            "type": "number"
+          },
+          "sessions": {
+            "type": "number"
+          }
+        }
+      },
       "ReportIncidentBodyDto": {
         "type": "object",
         "properties": {
@@ -47644,6 +48319,170 @@
         },
         "required": [
           "outcome"
+        ]
+      },
+      "VerificationPointBodyDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          }
+        }
+      },
+      "VerificationEndBodyDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CODE",
+              "SIGNATURE"
+            ]
+          },
+          "sendTo": {
+            "type": "string",
+            "enum": [
+              "PATIENT",
+              "FAMILY"
+            ]
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "VerificationCodeBodyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "ShiftOfferBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "durationHours": {
+            "type": "number",
+            "enum": [
+              8,
+              12,
+              24
+            ]
+          },
+          "zone": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "expiresInHours": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "patientId",
+          "startsAt",
+          "durationHours"
+        ]
+      },
+      "ChecklistTemplateBodyDto": {
+        "type": "object",
+        "properties": {
+          "procedure": {
+            "type": "string",
+            "enum": [
+              "IV_CANNULA",
+              "URINARY_CATHETER",
+              "NG_TUBE",
+              "TRACHEOSTOMY",
+              "INJECTION",
+              "OTHER"
+            ]
+          },
+          "titleEn": {
+            "type": "string"
+          },
+          "titleAr": {
+            "type": "string"
+          },
+          "items": {
+            "description": "[{ en, ar }]",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "fields": {
+            "description": "[{ key, en, ar, kind TEXT | NUMBER | DATE }]",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "nextDueDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "copiedFrom": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "procedure",
+          "titleEn",
+          "titleAr",
+          "items"
+        ]
+      },
+      "ChecklistRunBodyDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "items": {
+            "description": "[{ done, note? }] in template order",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "details": {
+            "type": "object"
+          },
+          "clientRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "templateId",
+          "patientId",
+          "items"
         ]
       },
       "PublicSignupRequestOtpBodyDto": {

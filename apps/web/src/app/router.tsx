@@ -88,6 +88,16 @@ import {
   NurseOnboardingPage,
   NurseLabOrdersPage,
   NurseLabOrderDetailPage,
+  NurseIncidentsPage,
+  NurseWoundsPage,
+  ShiftOffersPage,
+  ChecklistTemplatesPage,
+  PhysioWorkspacePage,
+  ExerciseLibraryPage,
+  GroupClassesPage,
+  DischargeLetterPage,
+  PublicOutcomePage,
+  PublicHepPage,
 } from "@/lib/lazy-pages";
 
 // Rarely used and public pages load on demand, so the sign-in screen and the app shell download less up front (UX pass, 3 Dec 2026).
@@ -146,6 +156,9 @@ export const router = createBrowserRouter([
   { path: "/lab-order/:token", element: <Suspense fallback={<RouteLoadingFallback />}><PublicLabOrderVerifyPage /></Suspense> },
   // KNFAM01 — public family summary (token-gated, clinically minimal).
   { path: "/f/:token", element: defer(FamilySummaryPage) },
+  // Wave 2 physio patient pages (token links; no sign-in, no patient data shown)
+  { path: "/outcome/:token", element: defer(PublicOutcomePage) },
+  { path: "/hep/:token", element: defer(PublicHepPage) },
   // Mock-provider dev inbox (development tool; the API answers 404 in production unless DEV_INBOX_ENABLED=1).
   { path: "/dev/inbox", element: <Suspense fallback={<RouteLoadingFallback />}><DevInboxPage /></Suspense> },
   { path: "/invite/:token", element: <Suspense fallback={<RouteLoadingFallback />}><AcceptInvitationPage /></Suspense> },
@@ -260,6 +273,15 @@ export const router = createBrowserRouter([
       { path: "nurse/onboarding", element: defer(NurseOnboardingPage) },
       { path: "nurse/lab", element: defer(NurseLabOrdersPage) },
       { path: "nurse/lab/:orderId", element: defer(NurseLabOrderDetailPage) },
+      { path: "nurse/incidents", element: defer(NurseIncidentsPage) },
+      { path: "nurse/wounds", element: defer(NurseWoundsPage) },
+      { path: "nurse/shift-offers", element: defer(ShiftOffersPage) },
+      { path: "nurse/checklists", element: defer(ChecklistTemplatesPage) },
+      { path: "nurse/patients/:patientId/wounds", element: defer(NurseWoundsPage) },
+      { path: "physio", element: defer(PhysioWorkspacePage) },
+      { path: "physio/exercises", element: defer(ExerciseLibraryPage) },
+      { path: "physio/groups", element: defer(GroupClassesPage) },
+      { path: "physio/plans/:planId/letter", element: defer(DischargeLetterPage) },
       { path: "privacy", element: defer(DataPrivacyPage) },
       { path: "profile/verification", element: <NavGate tab="profile">{defer(ClinicianVerificationPage)}</NavGate> },
       { path: "hr", element: <NavGate tab="hr">{defer(HrPage)}</NavGate> },

@@ -1,3 +1,4 @@
+import { VisitPlanControls } from "./should-panels";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -51,9 +52,11 @@ export function CarePlanDetailPage() {
             <Button asChild variant="outline" size="sm" className="min-h-11"><Link to={`/nurse/mar/${p.patientId}`}>{t("nurse.carePlans.doctorOrders")}</Link></Button>
           </div>
           <div className="flex flex-wrap gap-2" data-testid="care-plan-actions">
-            {p.status === "ACTIVE" ? <Button variant="outline" className="min-h-11" disabled={pause.isPending} onClick={() => pause.mutate()}>{t("nurse.carePlans.pause")}</Button> : null}
-            {p.status === "PAUSED" ? <Button variant="outline" className="min-h-11" onClick={() => setAction("resume")}>{t("nurse.carePlans.resume")}</Button> : null}
-            {p.status !== "ENDED" ? <Button variant="outline" className="min-h-11" onClick={() => setAction("extend")}>{t("nurse.carePlans.extend")}</Button> : null}
+            {/* N09: visit plans (one visit, weeks, sessions, subscription) pause, resume and extend through the visit-plan rules */}
+            {p.planKind && p.status !== "ENDED" ? <VisitPlanControls planId={id} status={p.status} kind={p.planKind!} onChange={refresh} /> : null}
+            {!p.planKind && p.status === "ACTIVE" ? <Button variant="outline" className="min-h-11" disabled={pause.isPending} onClick={() => pause.mutate()}>{t("nurse.carePlans.pause")}</Button> : null}
+            {!p.planKind && p.status === "PAUSED" ? <Button variant="outline" className="min-h-11" onClick={() => setAction("resume")}>{t("nurse.carePlans.resume")}</Button> : null}
+            {!p.planKind && p.status !== "ENDED" ? <Button variant="outline" className="min-h-11" onClick={() => setAction("extend")}>{t("nurse.carePlans.extend")}</Button> : null}
             {p.status !== "ENDED" ? <Button variant="destructive" className="min-h-11" onClick={() => setAction("end")} data-testid="care-plan-end">{t("nurse.carePlans.end")}</Button> : null}
             {p.status === "ENDED" ? <Button variant="outline" className="min-h-11" disabled={share.isPending} onClick={() => share.mutate()}>{t("nurse.carePlans.shareDischarge")}</Button> : null}
           </div>
