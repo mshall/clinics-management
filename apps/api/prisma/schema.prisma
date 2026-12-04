@@ -1280,6 +1280,7 @@ model Tenant {
   kioskSessions                              KioskSession[]
   patientCreateIdempotency                   PatientCreateIdempotency[]
   id                                         String                               @id @default(cuid())
+  encounterNoteSnapshots                     EncounterNoteSnapshot[]
   patientProfileDetails                      PatientProfileDetails[]
   patientInsuranceMemberships                PatientInsuranceMembership[]
   name                                       String
@@ -2370,6 +2371,7 @@ model Encounter {
   updatedAt                      DateTime                        @updatedAt
   clinicalOrders                 ClinicalOrder[]
   prescriptionSnapshots          PrescriptionSnapshot[]
+  noteSnapshots                  EncounterNoteSnapshot[]
 
   @@index([tenantId, clinicId, finalizedAt])
   @@index([patientId])
@@ -8211,4 +8213,28 @@ model PatientInsuranceMembership {
   updatedAt      DateTime     @updatedAt
 
   @@index([tenantId, patientId, active])
+}
+
+/// CM05 (record integrity, ADR-025, no flag): the signed visit note frozen at each sign / re-sign (canonical JSON + SHA-256, chained by previous digest).
+/// provenance: SIGNED | RESIGNED | CAPTURED_AT_MIGRATION. Content immutable (trigger EncounterNoteSnapshot_immutable).
+model EncounterNoteSnapshot {
+  id                 String                  @id @default(cuid())
+  tenantId           String
+  tenant             Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  encounterId        String
+  encounter          Encounter               @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  version            Int
+  previousSnapshotId String?
+  previous           EncounterNoteSnapshot?  @relation("NoteSnapshotChain", fields: [previousSnapshotId], references: [id], onDelete: SetNull)
+  next               EncounterNoteSnapshot[] @relation("NoteSnapshotChain")
+  provenance         String
+  /// The exact UTF-8 text that was hashed (sorted keys, no whitespace).
+  canonicalJson      String
+  digestSha256       String
+  signedAt           DateTime
+  signedByUserId     String?
+  createdAt          DateTime                @default(now())
+
+  @@unique([encounterId, version])
+  @@index([tenantId])
 }
