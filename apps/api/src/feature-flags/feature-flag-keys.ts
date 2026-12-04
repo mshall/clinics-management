@@ -71,6 +71,11 @@ function physioOnly(key: string, en: string, ar: string, offEn: string, offAr: s
   return clinic({ key, scopes: GMO, class: "Module", dependsOn: [], descriptionEn: en, descriptionAr: ar, whenOffEn: offEn, whenOffAr: offAr, orgScope: { packs: ["pack_physio"] }, ...x });
 }
 
+/** FC-WC (contracts 1.62.0): a world-class row that is an ON Module for every clinic (no org scope, no gate). */
+function generalModule(key: string, en: string, ar: string, offEn: string, offAr: string): FlagDefinition {
+  return clinic({ key, scopes: GMO, class: "Module", dependsOn: [], descriptionEn: en, descriptionAr: ar, whenOffEn: offEn, whenOffAr: offAr });
+}
+
 /** Kiorly Dental (KDE, ADR-095): dental.* keys, launch-locked, effective OFF. Clinic keeps `pack_dental` and maps it to `dental.access` in `dental/kde-bridge.ts`. */
 function dental(def: ClinicInput): FlagDefinition {
   return { product: "kiorly-dental", launchLocked: true, gate: "GDN1", ...def };
@@ -701,7 +706,14 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
   nurseOnly("nurse.procedure_checklists", "Procedure checklists (IV/cannula, catheter, NG tube, tracheostomy, injections)", "قوائم تحقق الإجراءات (الكانيولا الوريدية والقسطرة والأنبوب الأنفي المعدي وفغر الرغامى والحقن)", "No checklists", "لا قوائم تحقق"),
   physioOnly("clinic.physio_outcomes", "Physiotherapy outcome measures with scoring and patient self-completion", "مقاييس نتائج العلاج الطبيعي مع حساب الدرجات وإكمال المريض لها بنفسه", "No outcome measures", "لا مقاييس نتائج"),
   physioOnly("clinic.physio_hep_app", "Exercise library and home programmes with adherence log in the patient app", "مكتبة التمارين والبرامج المنزلية مع سجل الالتزام في تطبيق المريض", "Printed programmes only", "برامج مطبوعة فقط"),
-  physioOnly("clinic.group_sessions", "Group classes with capacity and waitlist (Pilates, hydrotherapy, post-op groups)", "الحصص الجماعية بسعة محددة وقائمة انتظار (بيلاتس والعلاج المائي ومجموعات ما بعد الجراحة)", "One patient per appointment", "مريض واحد لكل موعد"),
+  // FC-WC (founder, 4 Dec 2026, contracts 1.62.0): "For the clinic gaps apply them as well for the new features". T05 reaches every clinic (no pack scope);
+  // S03/S06/S08/S12/S19 are ON Modules for general clinics, no gate. Unchanged: dictation, live payments, controlled drugs, eRx validity, clinic.session_plans.
+  generalModule("clinic.group_sessions", "Group classes with capacity and waitlist (Pilates, hydrotherapy, post-op groups)", "الحصص الجماعية بسعة محددة وقائمة انتظار (بيلاتس والعلاج المائي ومجموعات ما بعد الجراحة)", "One patient per appointment", "مريض واحد لكل موعد"),
+  generalModule("clinic.digital_forms", "Digital intake and consent forms the patient fills in before the visit (clinic-authored wording)", "نماذج الاستقبال والموافقة الرقمية التي يملؤها المريض قبل الزيارة (بصياغة العيادة)", "Paper or in-app staff entry only; submitted forms stay readable", "ورق أو إدخال الموظفين داخل التطبيق فقط؛ تبقى النماذج المرسلة قابلة للقراءة"),
+  generalModule("clinic.insurance_claims", "Insurance eligibility, pre-authorisation and claims (manual or mock payers)", "التحقق من التغطية التأمينية والموافقة المسبقة والمطالبات (جهات دفع يدوية أو تجريبية)", "Self-pay only; recorded claims stay readable", "الدفع الذاتي فقط؛ تبقى المطالبات المسجلة قابلة للقراءة"),
+  generalModule("clinic.feedback", "Post-visit patient feedback with a follow-up ticket on a low score", "تقييم المريض بعد الزيارة مع تذكرة متابعة عند التقييم المنخفض", "No feedback requests; received feedback stays readable", "لا طلبات تقييم؛ يبقى التقييم المستلم قابلاً للقراءة"),
+  generalModule("clinic.credential_alerts", "Licence and credential expiry alerts for managers", "تنبيهات انتهاء الترخيص والاعتمادات للمديرين", "No expiry alerts; the safety block still applies", "لا تنبيهات انتهاء؛ يبقى الحظر الوقائي مطبقًا"),
+  generalModule("clinic.data_requests", "Patient data access and export requests with identity check and deadlines", "طلبات المريض للاطلاع على بياناته وتصديرها مع التحقق من الهوية والمواعيد النهائية", "Requests are handled by staff offline", "يتعامل الموظفون مع الطلبات خارج النظام"),
 ];
 
 /**

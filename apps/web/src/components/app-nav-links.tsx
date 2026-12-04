@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { tourGroupForRole } from "@/features/help/help-content";
 import { NurseNavLinks } from "@/features/nurse/nurse-nav";
 import { usePhysioWorkspace } from "@/features/physio/physio-api";
+import { useEffectiveFlags } from "@/features/flags/use-effective-flags";
 import { useAuthStore } from "@/stores/auth-store";
 import { useHelpStore } from "@/stores/help-store";
 
@@ -129,6 +130,9 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   // Wave 2 T01: the physiotherapy workspace appears only for organisations that enabled the physiotherapy pack (general clinics see no change)
   const physioWs = usePhysioWorkspace();
   const physioOn = orgCtx.data?.edition !== "NURSE" && physioWs.data?.enabled === true;
+  // FC-WC (contracts 1.62.0): group classes (T05) reach every clinic; shown only once the server says the flag is effective
+  const effFlags = useEffectiveFlags();
+  const groupsOnly = !physioOn && orgCtx.data?.edition === "CLINIC" && effFlags.data?.flags.find((f) => f.key === "clinic.group_sessions")?.effective === true;
   // COM-1: the stand-alone /kiorex-commissions entry is shown only to users the API says may see the figures (same query key as the panel, so it is fetched once)
   const commissionAccess = useQuery({
     queryKey: ["billing", "kiorex-com", "access"],
@@ -375,6 +379,12 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                     <NavLink to="/physio" className={navClass} onClick={go} data-testid="nav-physio">
                       <Activity className="size-4 shrink-0" />
                       {t("physio.nav.workspace")}
+                    </NavLink>
+                  ) : null}
+                  {groupsOnly && (isPhysician || clinicScopedAdmin) ? (
+                    <NavLink to="/physio/groups" className={navClass} onClick={go} data-testid="nav-group-classes">
+                      <Activity className="size-4 shrink-0" />
+                      {t("physio.nav.groups")}
                     </NavLink>
                   ) : null}
                   {homeVisitsOn && isPhysician ? (

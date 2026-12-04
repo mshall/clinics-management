@@ -1,7 +1,7 @@
 # Wave 2: world-class Nurse and Physiotherapy rows (Kiorly Clinic)
 
 Source of truth: `kiorex-v2/_docs/verticals/WORLD_CLASS_GAP_AUDIT_2026-12-04.md` and `gap-table.json` (status key `wc-clinic-nurse-physio`).
-Pins: `@kiorex/contracts` 1.57.0, `@kiorex/engines` 0.12.0 (vendored tarballs).
+Pins: `@kiorex/contracts` 1.62.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
 
 ## Scope rule: general clinics see no change
 
@@ -10,7 +10,12 @@ Pins: `@kiorex/contracts` 1.57.0, `@kiorex/engines` 0.12.0 (vendored tarballs).
 * A pack counts only when the organisation **explicitly enabled** it: an unexpired, truthy tenant entitlement override (`activePacksFor`).
   A pack merely included in the plan (Enterprise includes `pack_physio`) does not put a general clinic in scope.
 * Rows without a flag (safety and record integrity: incident register N05, amendments N06) check the edition: a general clinic gets `403 NURSE_EDITION_REQUIRED`.
-* Proof: `apps/api/src/feature-flags/wc-org-scope.node.test.ts` (37 org-scoped flags, parity with the pinned contracts and its `evaluateFlag`, red under the old
+* FC-WC exception (founder, 4 Dec 2026, contracts 1.62.0: "For the clinic gaps apply them as well for the new features"): `clinic.group_sessions` (T05)
+  has no org scope any more and reaches every clinic (a "Group classes" menu entry for general clinics; the physiotherapy workspace itself stays pack-only).
+  `clinic.digital_forms`, `clinic.insurance_claims`, `clinic.feedback`, `clinic.credential_alerts` and `clinic.data_requests` are registered as ON Modules for
+  general clinics; their general-clinic capability is not built here yet (enforcement `pending`), so nothing else changes for a general clinic.
+  Unchanged: dictation, live payments, controlled drugs, eRx validity, `clinic.session_plans` (GKN1).
+* Proof: `apps/api/src/feature-flags/wc-org-scope.node.test.ts` (36 org-scoped flags since 1.62.0, parity with the pinned contracts and its `evaluateFlag`, red under the old
   plan-entitlement rule), the integration tests below, and `apps/web/e2e/wc2-world-class-rows.spec.ts` (the demo copy of Dr Ahmed's practice: no physio nav,
   `/physio` not enabled, Nurse routes 403).
 
@@ -21,7 +26,7 @@ Pins: `@kiorex/contracts` 1.57.0, `@kiorex/engines` 0.12.0 (vendored tarballs).
 | N01 | Scored nursing assessments; triggered care tasks; critical GCS/AVPU blocks signing until escalated | `nurse/assessments.service.ts`, `clinical/instruments/*` | `nurse.assessments` | Morse, 'MUST' licences (recorded by a platform operator) |
 | N02 | Wound care: measurements, area, healing trend, photos outside the DB | `nurse/wounds.service.ts`, `clinical/clinical-media.ts` | `nurse.wound_care` | Production bucket per environment (S26) |
 | N03 | Visit verification: coarse location, one-time code or signature | `nurse/nurse-wc-should.service.ts` | `nurse.visit_verification` | WhatsApp template approval |
-| N04 | Family view for Kiorex (`GET /vertical/v1/patients/{ref}/family-view`) | `nurse/vertical-v1.service.ts` | `nurse.family_portal` | No Kiorex grant-check route yet: real mode fails closed (409 GRANT_NOT_ACTIVE); counsel on consent |
+| N04 | Family view for Kiorex (`GET /vertical/v1/patients/{ref}/family-view`); each read checks the family grant with Kiorex (`POST /vertical/grants/verify`, contracts 1.58.0, signed) | `nurse/vertical-v1.service.ts` (`KiorexFamilyGrantVerifier`) | `nurse.family_portal` | Fails closed: anything but ACTIVE + VIEW + unexpired, or any error, is 409 GRANT_NOT_ACTIVE; mock only outside production with `KIOREX_FAMILY_GRANTS=mock`; counsel on consent |
 | N05 | Incident register with two-person review | `nurse/incidents.service.ts` | none (ADR-025) | — |
 | N06 | Versioned amendments to signed visit records | `nurse/visit-record-amendments.service.ts` | none | — |
 | N07 | Open shift offers, first verified nurse in zone wins | `nurse/nurse-wc-should.service.ts` | `nurse.shift_offers` | — |
@@ -32,9 +37,32 @@ Pins: `@kiorex/contracts` 1.57.0, `@kiorex/engines` 0.12.0 (vendored tarballs).
 | T02 | Outcome measures and patient self-completion | same | `clinic.physio_outcomes` | Licences for copyrighted questionnaires (not bundled) |
 | T03 | Exercise library, programme, patient ticks and adherence | same | `clinic.physio_hep_app` | Meta approval of `physio_hep_link` |
 | T04 | Body chart | same | part of workspace | — |
-| T05 | Group classes, capacity and waitlist | same | `clinic.group_sessions` | — |
+| T05 | Group classes, capacity and waitlist (every clinic since FC-WC) | same | `clinic.group_sessions` | — |
 | T06 | Discharge letter (print view; Arabic server PDF) | same | part of workspace | Licensed bilingual PDF font (S17) |
 | T07 | Insurer-authorised session cap | same | `clinic.physio_insurance` | Real payers stay off (MANUAL/MOCK only) |
+
+## Shared rows, Nurse and Physio side
+
+| Row | What | Where | Flag (orgScope kept) |
+|---|---|---|---|
+| S01 | Hold a slot for the Kiorex patient app, then confirm | `nurse/vertical-v1.service.ts` | nurse/physio booking flags |
+| S02 | Waitlist: the vertical flag applies to a NURSE organisation or a physiotherapist in a pack_physio clinic | `common/vertical-gates.ts`, scheduling and marketplace waitlists | `clinic.physio_waitlist` |
+| S03 | Form template and submission from the patient app | `nurse/vertical-v1.service.ts` | vertical forms flags |
+| S05 | Instalment plans (recorded, never charged), exact split, never above an instalment | `nurse/wc-shared-rows.service.ts` | nurse/physio instalment flags |
+| S07 | Physiotherapy next-session due list | same | physio follow-up flag |
+| S08 | Post-visit feedback; a low score opens one complaint ticket with SLA dates | same | nurse/physio feedback flags |
+| S09 | Manager dashboard (visits by outcome and clinician, no patient data) | `nurse/wc-ops-rows.service.ts` | vertical analytics flags |
+| S10 | Stock ledger on the engines inventory: FEFO, expired lots never used, a shortage refuses all, idempotent, serialised per organisation | same | `nurse.inventory` |
+| S11 | Physiotherapy equipment: service log, downtime with a reason, overdue service | same | physio equipment flag |
+| S12 | Credential expiry alerts at 90/60/30/7 days for managers | `nurse/wc-shared-rows.service.ts` | nurse/physio credential flags |
+| S15 | Telehealth: the vertical flag applies like S02 | `telehealth/telehealth-availability.ts` | `nurse.telehealth`, `clinic.physio_telehealth` |
+| S16 | Plan acceptance from the patient app | `nurse/vertical-v1.service.ts` | vertical plan flags |
+| S19 | Data requests: nothing released before identity is verified; one extension; overdue flag | `nurse/wc-shared-rows.service.ts` | nurse/physio data-request flags |
+| S21 | Read-only link for the referring doctor (initials only, progress, discharge letter; 60 days, revocable) | `clinical/physio-wc.service.ts` | physio referral flag |
+| S23 | Signed QR self check-in, on the day, 2 h before to 30 min after, once | `nurse/wc-ops-rows.service.ts` | vertical check-in flags |
+| S25 | Route planning for the day's home visits (mock maps) | `nurse/nurse-wc-should.service.ts` | `nurse.route_planning` |
+
+A general clinic gets 403 VERTICAL_SCOPE_REQUIRED on every shared row above; doctors in a physio-pack clinic are unaffected by S02/S15.
 
 ## Kiorex patient side (contracts 1.57.0, `/vertical/v1`)
 
@@ -52,11 +80,13 @@ stored outside the database, replay by key); offline replay safety on vitals, re
 * Unit: `clinical/instruments/instruments.node.test.ts`, `feature-flags/wc-org-scope.node.test.ts`, web `features/physio/physio-i18n.node.test.ts`.
 * Integration (private DB): `nurse/wc-nurse-must.integration.test.ts`, `nurse/wc-nurse-should.integration.test.ts`, `nurse/wc-visit-plan-pause.integration.test.ts`,
   `clinical/wc-physio.integration.test.ts`, `nurse/wc-vertical-v1.integration.test.ts`, `mobile/wc-staff-app-field.integration.test.ts`. Parallel cases: incident review start, amendment versions, outcome self-completion submit, exercise tick,
-  group booking capacity, shift offer accept.
+  group booking capacity, shift offer accept. Shared rows: `nurse/wc-vertical-writes.integration.test.ts`, `nurse/wc-shared-rows.integration.test.ts`,
+  `nurse/wc-ops-rows.integration.test.ts` (parallel instalment payment and parallel stock use), `nurse/family-grant-verifier.node.test.ts` (N04 fail-closed).
 * Browser: `web/e2e/wc2-world-class-rows.spec.ts` (chromium project; needs the demo and nurse seeds).
-* Bugs found and fixed red-then-green: parallel exercise tick (Prisma upsert race, P2002), resumed visit plan lost the usual weekdays, the general-clinic pack rule.
+* Bugs found and fixed red-then-green: parallel exercise tick (Prisma upsert race, P2002), resumed visit plan lost the usual weekdays, the general-clinic pack rule,
+  a replayed stock use not detected (the engine stores one movement per lot as `key:n`), so a retry would have used stock twice.
 
 ## Not built (follow-ups)
 
-N04 real use (Kiorex grant-check route; counsel), the staff app's offline mode (Clinic replay safety done), S25 route planning (flag registered), the Nurse/Physio adoption of the other shared modules
-(S01-S23, flags registered with orgScope), billing a group-class seat (T05), delivering the discharge letter to the referrer (S21).
+The general-clinic side of S03/S06/S08/S12/S19 (flags registered ON by FC-WC, capability not built here), the staff app's offline mode (Clinic replay safety done),
+billing a group-class seat (T05), sending the discharge letter to the referrer by message (S21 gives a link; sending is the hub's job).

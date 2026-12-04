@@ -45,7 +45,7 @@ describe("wave 2: Nurse and Physio flags never reach general clinics (orgScope, 
     const pinned = (FLAG_CATALOGUE as unknown as { key: string; product: string; orgScope?: { editions?: string[]; packs?: string[] }; class: string; scopes: string[]; launchLocked: boolean; dependsOn: string[] }[]).filter(
       (f) => f.orgScope && (f.product === "kiorly-clinic" || f.product === "kiorly-nurse"),
     );
-    assert.equal(pinned.length, 37);
+    assert.equal(pinned.length, 36); // contracts 1.62.0 (FC-WC): clinic.group_sessions left the org-scoped set
     assert.deepEqual(SCOPED.map((d) => d.key).sort(), pinned.map((f) => f.key).sort());
     for (const f of pinned) {
       const d = SCOPED.find((x) => x.key === f.key)!;
@@ -109,9 +109,22 @@ describe("wave 2: Nurse and Physio flags never reach general clinics (orgScope, 
     }
   });
 
-  it("every nurse.* key (scoped or older edition-only), every clinic.physio_*, clinic.group_sessions and clinic.field_offline is OFF for a general clinic in the /feature-flags/effective payload and in evaluate()", async () => {
-    const keys = CLINIC_FLAG_DEFINITIONS.map((d) => d.key).filter((k) => k.startsWith("nurse.") || k.startsWith("clinic.physio_") || k === "clinic.group_sessions" || k === "clinic.field_offline");
-    assert.ok(keys.length >= 44, String(keys.length));
+  it("FC-WC (contracts 1.62.0): group classes, digital forms, insurance claims, feedback, credential alerts and data requests are ON for a general clinic, not out of scope", async () => {
+    const svc = service(GENERAL);
+    const payload = await svc.listForTenant(GENERAL.id);
+    for (const k of ["clinic.group_sessions", "clinic.digital_forms", "clinic.insurance_claims", "clinic.feedback", "clinic.credential_alerts", "clinic.data_requests"]) {
+      const d = CLINIC_FLAG_DEFINITIONS.find((x) => x.key === k)!;
+      assert.equal(d.orgScope, undefined, k);
+      assert.equal(d.launchLocked, false, k);
+      assert.equal(payload.find((v) => v.key === k)?.effective, true, `payload ${k}`);
+      assert.equal((await svc.evaluate(GENERAL.id, k)).effective, true, `evaluate ${k}`);
+    }
+    for (const k of ["clinic.session_plans", "nurse.dictation", "clinic.physio_dictation"]) assert.equal((await svc.evaluate(GENERAL.id, k)).effective, false, `still OFF ${k}`);
+  });
+
+  it("every nurse.* key (scoped or older edition-only), every clinic.physio_* and clinic.field_offline is OFF for a general clinic in the /feature-flags/effective payload and in evaluate()", async () => {
+    const keys = CLINIC_FLAG_DEFINITIONS.map((d) => d.key).filter((k) => k.startsWith("nurse.") || k.startsWith("clinic.physio_") || k === "clinic.field_offline");
+    assert.ok(keys.length >= 43, String(keys.length));
     for (const snapshot of [undefined, snapshotFor(CLINIC_FLAG_DEFINITIONS.map((d) => d.key))]) {
       const svc = service(GENERAL, snapshot);
       const payload = await svc.listForTenant(GENERAL.id); // what GET /feature-flags/effective serves to the web

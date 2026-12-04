@@ -65,12 +65,15 @@ describe("wave 2 Physiotherapy rows T01-T07", () => {
     await prisma.$disconnect();
   });
 
-  it("a general clinic on Enterprise sees no physiotherapy workspace and every new route is refused", async () => {
+  it("a general clinic on Enterprise sees no physiotherapy workspace and every physiotherapy route is refused; group classes (T05) reach every clinic (FC-WC)", async () => {
     const ws = await wc.workspace(g.tenantId);
     assert.equal(ws.enabled, false);
     assert.deepEqual(ws.features, { outcomes: false, hepApp: false, groups: false, insurance: false });
-    const refused = await Promise.all([() => wc.episodes(g.tenantId, g.patient.id), () => wc.instruments(g.tenantId), () => wc.library(g.tenantId, {}), () => wc.listGroups(g.tenantId, {}), () => wc.createGroup(g.tenantId, g.admin.jwt, { clinicId: g.clinicId, clinicianId: g.clinician.row.id, title: "Pilates", startsAt: new Date(Date.now() + 86_400_000).toISOString(), endsAt: new Date(Date.now() + 90_000_000).toISOString(), capacity: 6 })].map((f) => code(f())));
-    assert.deepEqual(refused, Array(5).fill("PHYSIO_PACK_REQUIRED"));
+    const refused = await Promise.all([() => wc.episodes(g.tenantId, g.patient.id), () => wc.instruments(g.tenantId), () => wc.library(g.tenantId, {})].map((f) => code(f())));
+    assert.deepEqual(refused, Array(3).fill("PHYSIO_PACK_REQUIRED"));
+    const grp = await wc.createGroup(g.tenantId, g.admin.jwt, { clinicId: g.clinicId, clinicianId: g.clinician.row.id, title: "Diabetes education", startsAt: new Date(Date.now() + 86_400_000).toISOString(), endsAt: new Date(Date.now() + 90_000_000).toISOString(), capacity: 6 });
+    assert.equal((await wc.book(g.tenantId, g.admin.jwt, grp.id, g.patient.id)).status, "BOOKED");
+    assert.ok((await wc.listGroups(g.tenantId, {})).items.some((x) => x.id === grp.id));
     const physioWs = await wc.workspace(w.tenantId);
     assert.equal(physioWs.enabled, true);
     assert.deepEqual(physioWs.features, { outcomes: true, hepApp: true, groups: true, insurance: true });
