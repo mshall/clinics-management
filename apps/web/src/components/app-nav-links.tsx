@@ -26,6 +26,9 @@ import {
   Wallet,
   MapPinned,
   BarChart3,
+  MessageSquareHeart,
+  BadgeCheck,
+  FileLock2,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Children, useMemo, type ReactNode } from "react";
@@ -133,6 +136,17 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   // FC-WC (contracts 1.62.0): group classes (T05) reach every clinic; shown only once the server says the flag is effective
   const effFlags = useEffectiveFlags();
   const groupsOnly = !physioOn && orgCtx.data?.edition === "CLINIC" && effFlags.data?.flags.find((f) => f.key === "clinic.group_sessions")?.effective === true;
+  // FC-WC: shared rows opened to every clinic, for managers; shown only once the server says the flag is effective (the API enforces both)
+  const isOwner = Boolean(useAuthStore((s) => s.user?.isTenantOwner));
+  const qualityManager = isOwner || isGroupAdmin || clinicScopedAdmin;
+  const flagOnStrict = (k: string) => effFlags.data?.flags.find((f) => f.key === k)?.effective === true;
+  const qualityLinks = orgCtx.data?.edition === "CLINIC" && qualityManager
+    ? [
+        { to: "/quality/feedback", on: flagOnStrict("clinic.feedback"), icon: MessageSquareHeart, label: t("quality.nav"), testId: "nav-quality-feedback" },
+        { to: "/quality/licences", on: flagOnStrict("clinic.credential_alerts"), icon: BadgeCheck, label: t("credentialAlerts.nav"), testId: "nav-quality-licences" },
+        { to: "/quality/data-requests", on: flagOnStrict("clinic.data_requests"), icon: FileLock2, label: t("dataRequests.nav"), testId: "nav-quality-data-requests" },
+      ].filter((l) => l.on)
+    : [];
   // COM-1: the stand-alone /kiorex-commissions entry is shown only to users the API says may see the figures (same query key as the panel, so it is fetched once)
   const commissionAccess = useQuery({
     queryKey: ["billing", "kiorex-com", "access"],
@@ -484,6 +498,12 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   {t("nav.hr")}
                 </NavLink>
               ) : null}
+              {qualityLinks.map((l) => (
+                <NavLink key={l.to} to={l.to} className={navClass} onClick={go} data-testid={l.testId}>
+                  <l.icon className="size-4 shrink-0" />
+                  {l.label}
+                </NavLink>
+              ))}
               {showTab("reports") ? (
                 <NavLink to="/reports" className={navClass} onClick={go}>
                   <Activity className="size-4 shrink-0" />

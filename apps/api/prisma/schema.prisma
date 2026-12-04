@@ -7886,6 +7886,11 @@ model VisitFeedback {
   ticketResolveDue DateTime?
   ticketHistory Json      @default("[]")
   submittedAt   DateTime  @default(now())
+  /// STAFF (recorded in the Clinic) | KIOREX_SURVEY (answer from the shared Kiorex survey page, contracts 1.63.0)
+  source        String    @default("STAFF")
+  /// Kiorex response id: the same id replays, another id for the same survey is 409 ALREADY_ANSWERED
+  responseId    String?   @unique
+  answeredAt    DateTime?
 
   @@index([tenantId, ticketState])
 }

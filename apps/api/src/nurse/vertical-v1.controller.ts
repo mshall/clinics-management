@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Optional, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiHeader, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { Allow, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
@@ -7,6 +7,16 @@ import type { PlatformIntegrationPrincipal } from "../marketplace/platform-integ
 import { Lenient } from "../common/lenient-dto";
 import { MarketplaceAuthGuard } from "../marketplace/marketplace-auth.guard";
 import { VerticalV1Service } from "./vertical-v1.service";
+import { WcSharedRowsService } from "./wc-shared-rows.service";
+
+/** contracts 1.63.0 survey answer from the shared Kiorex survey page. */
+@Lenient()
+export class VerticalSurveyResponseBodyDto {
+  @ApiProperty({ type: String, minLength: 8, maxLength: 64 }) @IsString() @MaxLength(64) responseId!: string;
+  @ApiProperty({ type: Number, minimum: 0, maximum: 10 }) @Type(() => Number) @IsInt() @Min(0) @Max(10) nps!: number;
+  @ApiProperty({ type: String, required: false, maxLength: 1000 }) @IsOptional() @IsString() @MaxLength(1000) comment?: string;
+  @ApiProperty({ type: String, format: "date-time" }) @IsString() answeredAt!: string;
+}
 
 @Lenient()
 export class VerticalAdherenceBodyDto {
@@ -69,7 +79,7 @@ export class VerticalPlanAcceptanceBodyDto {
 @ApiHeader({ name: "X-Kiorly-Nonce", required: true })
 @ApiHeader({ name: "X-Kiorly-Signature", required: true })
 export class VerticalV1Controller {
-  constructor(private readonly v: VerticalV1Service) {}
+  constructor(private readonly v: VerticalV1Service, @Optional() private readonly shared?: WcSharedRowsService) {}
 
   @Get("providers")
   @ApiOperation({ summary: "S01: Nurse or physiotherapy providers with online booking on" })
@@ -137,6 +147,14 @@ export class VerticalV1Controller {
   @HttpCode(201)
   submitForm(@Headers("x-kiorly-org-ref") org: string, @Param("templateRef") templateRef: string, @Body() b: VerticalFormSubmissionBodyDto) {
     return this.v.submitForm(org, templateRef, b);
+  }
+
+  @Post("surveys/:surveyRef/responses")
+  @HttpCode(200)
+  @ApiOperation({ summary: "S08 (contracts 1.63.0): the patient's answer from the shared Kiorex survey page; idempotent on responseId, 409 ALREADY_ANSWERED; every clinic (FC-WC)" })
+  surveyResponse(@Headers("x-kiorly-org-ref") org: string | undefined, @Param("surveyRef") surveyRef: string, @Body() b: VerticalSurveyResponseBodyDto) {
+    if (!this.shared) throw new Error("survey intake is not configured");
+    return this.shared.surveyResponseForOrg(org, surveyRef, b);
   }
 
   @Post("plans/:planRef/acceptance")

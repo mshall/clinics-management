@@ -185,6 +185,10 @@ export const ChecklistTemplatesPage = lazyNamed(() => import("@/features/nurse/s
 export const PhysioWorkspacePage = lazyNamed(() => import("@/features/physio/physio-workspace-page"), "PhysioWorkspacePage");
 export const ExerciseLibraryPage = lazyNamed(() => import("@/features/physio/physio-pages"), "ExerciseLibraryPage");
 export const GroupClassesPage = lazyNamed(() => import("@/features/physio/physio-pages"), "GroupClassesPage");
+// FC-WC shared rows opened to every clinic (S08 quality, S12 licence expiry, S19 data requests)
+export const QualityPage = lazyNamed(() => import("@/features/quality/quality-pages"), "QualityPage");
+export const CredentialAlertsPage = lazyNamed(() => import("@/features/quality/quality-pages"), "CredentialAlertsPage");
+export const DataRequestsPage = lazyNamed(() => import("@/features/quality/quality-pages"), "DataRequestsPage");
 export const DischargeLetterPage = lazyNamed(() => import("@/features/physio/physio-pages"), "DischargeLetterPage");
 export const PublicOutcomePage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicOutcomePage");
 export const PublicHepPage = lazyNamed(() => import("@/features/physio/physio-public-pages"), "PublicHepPage");

@@ -45,19 +45,22 @@ describe("/vertical/v1 writes: S01 holds, S03 form submission, S16 plan acceptan
   let v: VerticalV1Service;
   let client: PlatformIntegrationPrincipal;
   let typeId: string;
-  let marketCfg: unknown;
+  let ownMarketId = "";
   const pref = (w: World) => `kxpr_${w.tenantId.slice(-10)}`;
   const slot = DateTime.now().setZone("Africa/Cairo").plus({ weeks: 1 }).startOf("week").set({ hour: 10 });
 
   before(async () => {
     await prisma.$connect();
-    physio = await buildWorld(prisma, `${suffix}wp`);
+    // a private copy of the Egypt market with physiotherapy direct access: never edit the shared EG row (other test files read it in parallel)
+    const eg = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
+    const own = await prisma.market.create({
+      data: { code: `VW${suffix}`.slice(0, 12), nameEn: `VW ${suffix}`, hostCell: eg.hostCell, defaultCurrency: eg.defaultCurrency, defaultLocale: eg.defaultLocale, defaultTimezone: eg.defaultTimezone, weekendDays: eg.weekendDays as never, enabledLanguages: eg.enabledLanguages as never, defaultPhoneRegion: eg.defaultPhoneRegion, clinicalConfig: { ...((eg.clinicalConfig as object | null) ?? {}), physioDirectAccess: true } },
+    });
+    ownMarketId = own.id;
+    physio = await buildWorld(prisma, `${suffix}wp`, { marketId: own.id });
     general = await buildWorld(prisma, `${suffix}wg`, { plan: PlanKey.ENTERPRISE });
     await prisma.tenantEntitlementOverride.create({ data: { tenantId: physio.tenantId, key: "pack_physio", valueJson: true, reason: "test", createdBy: physio.admin.row.id } });
     for (const w of [physio, general]) await prisma.patientExternalRef.create({ data: { tenantId: w.tenantId, patientId: w.patient.id, system: "kiorex-passport", value: pref(w) } });
-    const market = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
-    marketCfg = market.clinicalConfig;
-    await prisma.market.update({ where: { id: market.id }, data: { clinicalConfig: { ...((market.clinicalConfig as object) ?? {}), physioDirectAccess: true } } });
     const week = emptyAvailabilityWeek("Africa/Cairo");
     for (const d of Object.values(week.days)) d.slots.push({ start: "09:00", end: "17:00" });
     await prisma.clinicianAvailabilityTemplate.create({ data: { tenantId: physio.tenantId, clinicId: physio.clinicId, clinicianId: physio.clinician.row.id, weekJson: week } });
@@ -76,10 +79,9 @@ describe("/vertical/v1 writes: S01 holds, S03 form submission, S16 plan acceptan
     v = new VerticalV1Service(p, slots, audit, kit.flags, holds, bookings, outbox);
   });
   after(async () => {
-    const market = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
-    await prisma.market.update({ where: { id: market.id }, data: { clinicalConfig: (marketCfg ?? {}) as never } });
     await prisma.slotHold.deleteMany({ where: { tenantId: physio.tenantId } }).catch(() => undefined);
     for (const w of [physio, general]) await cleanup(prisma, w.tenantId);
+    await prisma.market.delete({ where: { id: ownMarketId } }).catch(() => undefined);
     await prisma.platformIntegrationClient.deleteMany({ where: { clientKey: `plt_vw_${suffix}` } }).catch(() => undefined);
     await prisma.$disconnect();
   });

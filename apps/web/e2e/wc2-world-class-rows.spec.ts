@@ -18,9 +18,10 @@ async function ownerToken(baseURL: string, request: import("@playwright/test").A
   return ((await res.json()) as { accessToken: string }).accessToken;
 }
 
+// every test here uses the same demo organisation and one of them switches its physiotherapy pack: never run them at the same time
+test.describe.configure({ mode: "serial" });
+
 test.describe("wave 2 Nurse and Physio", () => {
-  // the general-clinic test and the physiotherapy-pack test switch the pack on the same demo organisation: never run them at the same time
-  test.describe.configure({ mode: "serial" });
   test("a general clinic sees no physiotherapy workspace and the Nurse rows answer 403", async ({ page, request, baseURL }) => {
     const user = await prisma.user.findFirstOrThrow({ where: { email: OWNER }, select: { tenantId: true } });
     await prisma.tenantEntitlementOverride.deleteMany({ where: { tenantId: user.tenantId!, key: "pack_physio" } });
@@ -104,5 +105,35 @@ test.describe("wave 2 Nurse and Physio", () => {
     await page.getByRole("button", { name: /^(Report|إبلاغ)$/ }).click();
     await expect(page.getByText(text)).toBeVisible();
     await prisma.clinicalIncident.deleteMany({ where: { summaryEn: text } });
+  });
+});
+
+test.describe("FC-WC shared rows for general clinics", () => {
+  test("a clinic manager of the demo practice sees patient feedback, licence expiry and data requests, and logs a data request", async ({ page }) => {
+    const ADMIN = "admin@drahmedshall.com";
+    const user = await prisma.user.findFirstOrThrow({ where: { email: ADMIN }, select: { tenantId: true } });
+    const patient = await prisma.patient.findFirstOrThrow({ where: { tenantId: user.tenantId! }, select: { id: true, firstNameEn: true } });
+    await login(page, ADMIN);
+    await expect(page.getByTestId("nav-quality-feedback")).toBeVisible();
+    await expect(page.getByTestId("nav-quality-licences")).toBeVisible();
+    await page.getByTestId("nav-quality-feedback").click();
+    await expect(page.getByTestId("quality-page")).toBeVisible();
+    await page.getByTestId("nav-quality-licences").click();
+    await expect(page.getByTestId("credential-alerts-page")).toBeVisible();
+    await page.getByTestId("nav-quality-data-requests").click();
+    await expect(page.getByTestId("data-requests-page")).toBeVisible();
+    const before = await prisma.patientDataRequest.count({ where: { tenantId: user.tenantId! } });
+    await page.locator("#dsr-patient").fill(patient.firstNameEn.slice(0, 4));
+    await page.getByTestId("nurse-patient-option").first().click();
+    await page.getByRole("button", { name: /Log request|تسجيل الطلب/ }).click();
+    await expect(page.getByTestId("data-request").first()).toBeVisible();
+    expect(await prisma.patientDataRequest.count({ where: { tenantId: user.tenantId! } })).toBe(before + 1);
+    await prisma.patientDataRequest.deleteMany({ where: { tenantId: user.tenantId!, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } });
+  });
+
+  test("a doctor of the demo practice does not see the manager pages in the menu", async ({ page }) => {
+    await login(page, OWNER);
+    await expect(page.getByTestId("nav-group-classes")).toBeVisible();
+    await expect(page.getByTestId("nav-quality-feedback")).toHaveCount(0);
   });
 });

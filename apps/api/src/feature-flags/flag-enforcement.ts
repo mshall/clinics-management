@@ -115,8 +115,8 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.group_sessions": { kind: "service", files: ["clinical/physio-wc.service.ts"] },
   "clinic.digital_forms": { kind: "pending", note: "FC-WC (contracts 1.62.0): ON Module for general clinics; the general-clinic capability is not built in Kiorly Clinic yet (the Nurse and Physio versions are), so nothing changes until it is wired" },
   "clinic.insurance_claims": { kind: "pending", note: "FC-WC (contracts 1.62.0): ON Module for general clinics; the general-clinic capability is not built in Kiorly Clinic yet (the Nurse and Physio versions are), so nothing changes until it is wired" },
-  "clinic.feedback": { kind: "pending", note: "FC-WC (contracts 1.62.0): ON Module for general clinics; the general-clinic capability is not built in Kiorly Clinic yet (the Nurse and Physio versions are), so nothing changes until it is wired" },
-  "clinic.credential_alerts": { kind: "pending", note: "FC-WC (contracts 1.62.0): ON Module for general clinics; the general-clinic capability is not built in Kiorly Clinic yet (the Nurse and Physio versions are), so nothing changes until it is wired" },
-  "clinic.data_requests": { kind: "pending", note: "FC-WC (contracts 1.62.0): ON Module for general clinics; the general-clinic capability is not built in Kiorly Clinic yet (the Nurse and Physio versions are), so nothing changes until it is wired" },
+  "clinic.feedback": { kind: "service", files: ["nurse/wc-shared-rows.service.ts"] },
+  "clinic.credential_alerts": { kind: "service", files: ["nurse/wc-shared-rows.service.ts"] },
+  "clinic.data_requests": { kind: "service", files: ["nurse/wc-shared-rows.service.ts"] },
   "clinic.field_offline": { kind: "pending", note: "contracts 1.56.0 world-class row, org-scoped (never effective for general clinics); capability not built yet" },
 };

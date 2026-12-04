@@ -472,6 +472,11 @@ export class TicketMoveBodyDto {
 }
 
 @Lenient()
+export class SurveyLinkBodyDto {
+  @ApiPropertyOptional({ enum: ["ar", "en"] }) @IsOptional() @IsIn(["ar", "en"]) locale?: "ar" | "en";
+}
+
+@Lenient()
 export class DataRequestBodyDto {
   @ApiProperty({ type: String }) @IsString() patientId!: string;
   @ApiProperty({ enum: ["ACCESS", "PORTABILITY", "CORRECTION", "ERASURE", "OBJECTION"] }) @IsString() kind!: string;
