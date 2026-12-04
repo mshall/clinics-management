@@ -16,6 +16,7 @@ import type { PrismaService } from "../prisma/prisma.service";
 import type { UsageMeterService } from "../usage/usage-meter.service";
 import { ErxNoticeService } from "./erx-notices.service";
 import { RxShareService } from "./rx-share.service";
+import { buildWorld, cleanup } from "../home-visits/hv-test-kit";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -44,8 +45,9 @@ describe("eRx doctor notices (cancel, supersede, pharmacy chosen)", () => {
   before(async () => {
     saved = process.env.ERX_DOCTOR_NOTICES;
     await prisma.$connect();
-    const clinic = await prisma.clinic.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
-    tenantId = clinic.tenantId; clinicId = clinic.id;
+    // own organisation (never the shared seeded one): the eRx prescriber gate is a per-organisation setting other test files change in parallel
+    const own = await buildWorld(prisma, `erxn${stamp}`);
+    tenantId = own.tenantId; clinicId = own.clinicId;
     originalGate = (await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } })).erxRequireVerifiedPrescriber;
     await prisma.tenant.update({ where: { id: tenantId }, data: { erxRequireVerifiedPrescriber: "OFF" } });
     const u = await prisma.user.create({ data: { tenantId, email: `erxn-${stamp}@example.test`, passwordHash: "x", displayName: "Dr Notice", role: UserRole.PHYSICIAN, profession: "PHYSICIAN" } });
@@ -67,6 +69,7 @@ describe("eRx doctor notices (cancel, supersede, pharmacy chosen)", () => {
     await prisma.auditLog.deleteMany({ where: { actorId: { in: [docId, supId] } } }).catch(() => undefined);
     await prisma.user.deleteMany({ where: { id: { in: [docId, supId] } } }).catch(() => undefined);
     await prisma.$disconnect();
+    await cleanup(prisma, tenantId).catch(() => undefined);
   });
 
   it("off by default: a supervisor cancelling writes no notice and the inbound event is acknowledged and ignored", async () => {

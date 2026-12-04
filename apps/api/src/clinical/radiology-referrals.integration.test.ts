@@ -14,6 +14,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { RadiologyReferralsService } from "./radiology-referrals.service";
 import { hashRxToken } from "./rx-verification-token";
+import { bypassImmutable } from "../common/test-immutable-bypass.fixture";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -65,7 +66,7 @@ describe("Radiology referrals (Clinic): real database", () => {
   after(async () => {
     for (const t of [A, B]) {
       if (!t) continue;
-      await prisma.$executeRawUnsafe(`ALTER TABLE "RadiologyReferralSnapshot" DISABLE TRIGGER "RadiologyReferralSnapshot_immutable"`).catch(() => undefined);
+      await bypassImmutable(prisma, (tx) => tx.radiologyReferralSnapshot.deleteMany({ where: { tenantId: t.id } })).catch(() => undefined);
       for (const m of ["radiologyReferralVerificationToken", "radiologyReferralSnapshot", "radiologyReferral", "outboxEvent", "auditLog", "patientRecordShareConsent", "clinicianVerification"] as const) {
         await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: t.id } }).catch(() => undefined);
       }
@@ -74,7 +75,6 @@ describe("Radiology referrals (Clinic): real database", () => {
       await prisma.clinic.deleteMany({ where: { tenantId: t.id } }).catch(() => undefined);
       await prisma.tenant.delete({ where: { id: t.id } }).catch(() => undefined);
     }
-    await prisma.$executeRawUnsafe(`ALTER TABLE "RadiologyReferralSnapshot" ENABLE TRIGGER "RadiologyReferralSnapshot_immutable"`).catch(() => undefined);
     await prisma.$disconnect();
   });
 

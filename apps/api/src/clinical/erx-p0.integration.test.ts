@@ -19,6 +19,7 @@ import { loadSnapshotSource, snapshotIntegrityOk } from "./rx-snapshot";
 import { RxShareService } from "./rx-share.service";
 import { RxVerifyRateLimitGuard, RxVerifyThrottle, rxAccessLog, type RxAccessEntry } from "./rx-verify-throttle";
 import { clearRateLimitStore } from "../common/rate-limit";
+import { buildWorld, cleanup } from "../home-visits/hv-test-kit";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -67,9 +68,10 @@ describe("ERX P0 (clinic): snapshot, revocation, prescriber gate, public verify 
 
   before(async () => {
     await prisma.$connect();
-    const clinic = await prisma.clinic.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
-    tenantId = clinic.tenantId;
-    clinicId = clinic.id;
+    // own organisation (never the shared seeded one): the eRx prescriber gate is a per-organisation setting other test files change in parallel
+    const own = await buildWorld(prisma, `erxp0${stamp}`);
+    tenantId = own.tenantId;
+    clinicId = own.clinicId;
     originalGate = (await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } })).erxRequireVerifiedPrescriber;
     const u = await prisma.user.create({
       data: { tenantId, email: `erxp0-${stamp}@example.test`, passwordHash: "x", displayName: "Dr Erx Test", role: UserRole.PHYSICIAN, profession: "PHYSICIAN" },
@@ -88,6 +90,7 @@ describe("ERX P0 (clinic): snapshot, revocation, prescriber gate, public verify 
     await prisma.auditLog.deleteMany({ where: { actorId: docId } }).catch(() => undefined);
     await prisma.user.delete({ where: { id: docId } }).catch(() => undefined);
     await prisma.$disconnect();
+    await cleanup(prisma, tenantId).catch(() => undefined);
   });
 
   it("prescriber gate: OFF is silent, WARN audits and warns, ENFORCE blocks unverified/expired and allows verified", async () => {
