@@ -49,6 +49,16 @@ While `clinic.credential_events` is ON, every clinician's licence that is verifi
 - Every event is validated against the contract before it is queued.
 - A submission is not an event.
 
+## OB-25 org-import receiver
+The receiver was already built (`marketplace/kiorex-import.*`, per kiorex-contracts docs/ORG_IMPORT.md):
+- HMAC-signed client with the `ONBOARDING_IMPORT` scope;
+- `importBatchId` tags, MRN allocation, dedupe by national id or phone and first name;
+- chunk-atomic and idempotent, with rollback that keeps signed clinical records.
+
+The backlog's "unbuilt" was outdated. OB-25 now puts it behind `clinic.org_import_receiver`: OFF answers 403 `FEATURE_DISABLED` for records and
+rollback and provisions nothing. An organisation the receiver already provisioned is evaluated as itself; a first chunk is evaluated globally. With no
+flag service the receiver is OFF.
+
 ## Waiting for close-platform wave 2 (built against contracts, with a mock)
 - **Saved provider application (OB-09).** The Clinic mirrors its record through `ProviderApplicationPort`. It is MOCK today: it keeps the last
   snapshot and logs ids and statuses only. The LIVE adapter needs the OB-09 API.
