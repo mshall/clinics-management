@@ -1,9 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { AppointmentStatus, Prisma, UserRole, VerificationStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { entitlementTruthy } from "../entitlements/entitlement-value";
 import { EntitlementsService } from "../entitlements/entitlements.service";
+import { FeatureFlagsService } from "../feature-flags/feature-flags-public";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   ONBOARDING_STEP_KEYS,
@@ -49,8 +50,11 @@ export type OnboardingProgressDto = SetupPlanDto & {
    * E09 / ADR-109 policy advice (documents, credentials, activation gates).
    * Informative only — CR-01 activation and ops go-live remain authoritative.
    */
-  providerPolicy: ClinicProviderPolicyDto;
+  providerPolicy?: ClinicProviderPolicyDto;
 };
+
+/** OB-22 (contracts 1.73.0, launch-locked OFF): the E09 provider-policy advice and document reading. OFF = the ON-04 checklist exactly as before. */
+export const ONBOARDING_PROVIDER_POLICY_FLAG = "clinic.onboarding_provider_policy";
 
 const DISMISSED_KEY = "_dismissedAt";
 
@@ -91,6 +95,7 @@ export class OnboardingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {
     this.entitlements = new EntitlementsService(prisma);
   }
@@ -149,7 +154,9 @@ export class OnboardingService {
     }
 
     const edition = snap?.edition ?? "CLINIC";
-    const providerPolicy = clinicProviderPolicy({
+    // OB-22: without the flag (or without a flag service) the response is exactly the pre-E09 checklist
+    const policyOn = this.flags ? await this.flags.isEnabled(tenantId, ONBOARDING_PROVIDER_POLICY_FLAG) : false;
+    const providerPolicy = policyOn ? clinicProviderPolicy({
       edition,
       marketCode: snap?.marketCode ?? "EG",
       kiorexConnectStatus: snap?.kiorexConnectStatus ?? null,
@@ -157,7 +164,7 @@ export class OnboardingService {
       doctorVerified: Boolean(snap?.doctorVerified),
       agreementsSigned: Boolean(snap?.kiorexConnectStatus && snap.kiorexConnectStatus !== "STANDALONE"),
       subscriptionReady: true,
-    });
+    }) : undefined;
 
     return {
       ...plan,
@@ -170,7 +177,7 @@ export class OnboardingService {
       edition,
       dismissedAt: plan.allDone && stamped[DISMISSED_KEY] ? stamped[DISMISSED_KEY]! : null,
       entityCount: snap?.clinics.length ?? 0,
-      providerPolicy,
+      ...(providerPolicy ? { providerPolicy } : {}),
     };
   }
 
