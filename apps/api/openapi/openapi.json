@@ -30656,6 +30656,65 @@
         ]
       }
     },
+    "/clinic/wc/feedback/invitable": {
+      "get": {
+        "operationId": "ClinicWcController_invitable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S08: finished visits of the last 7 days that can be invited to the Kiorex review form",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/visits/{appointmentId}/feedback-invite": {
+      "post": {
+        "operationId": "ClinicWcController_feedbackInvite",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyLinkBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S08: invite the patient of a finished visit to the Kiorex review form (REVIEW_INVITATION with the sv1 link through the hub), once per visit",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
     "/clinic/wc/credentials/alerts": {
       "get": {
         "operationId": "ClinicWcController_credentialAlerts",

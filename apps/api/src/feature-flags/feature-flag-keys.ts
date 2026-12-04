@@ -669,6 +669,19 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffEn: "Dental AI suggestions hidden; signed dental records unaffected",
     whenOffAr: "تُخفى اقتراحات الذكاء الاصطناعي للأسنان؛ لا تتأثر السجلات السنية الموقّعة",
   }),
+  // ---- contracts 1.64.0: one launch-locked switch per product for emitting the six vertical events (contracts 1.59.0) to Kiorex ----
+  clinic({
+    key: "clinic.vertical_events",
+    scopes: GMO,
+    class: "Launch-locked",
+    dependsOn: [],
+    launchLocked: true,
+    gate: "VE-WC: the wc-e2e suite proves the Kiorex consumers of the six vertical events (contracts 1.59.0) end to end, plus founder approval",
+    descriptionEn: "Send the six vertical events (visits, plans, programmes, forms) of Nurse and physiotherapy organisations to Kiorex",
+    descriptionAr: "إرسال أحداث القطاعات الستة (الزيارات والخطط والبرامج والنماذج) لمنشآت التمريض والعلاج الطبيعي إلى كيوركس",
+    whenOffEn: "Nothing is sent to Kiorex; the Kiorex patient app reads through /vertical/v1 as before",
+    whenOffAr: "لا يُرسل شيء إلى كيوركس؛ يقرأ تطبيق المريض في كيوركس عبر /vertical/v1 كما كان",
+  }),
   // ---- contracts 1.56.0: world-class Nurse and Physio rows, org-scoped (never effective for general clinics) ----
   nurseOnly("nurse.online_booking", "Online self-booking of nurse visits with a held slot (deposits recorded, never charged)", "الحجز الذاتي عبر الإنترنت لزيارات التمريض مع حجز مؤقت للموعد (تُسجَّل العربون ولا تُخصم)", "Bookings by staff only; booked visits are honoured", "الحجز بواسطة الموظفين فقط؛ تُحترم الزيارات المحجوزة"),
   physioOnly("clinic.physio_online_booking", "Online self-booking of physiotherapy sessions with a held slot", "الحجز الذاتي عبر الإنترنت لجلسات العلاج الطبيعي مع حجز مؤقت للموعد", "Bookings by staff only; booked visits are honoured", "الحجز بواسطة الموظفين فقط؛ تُحترم الزيارات المحجوزة"),

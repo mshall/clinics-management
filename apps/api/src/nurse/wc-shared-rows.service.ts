@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
-import { signSurveyToken } from "@kiorex/contracts";
-import { credentialExpiry, dataProtection, feedback, followupReminders } from "@kiorex/engines";
+import { checkTemplateVariables, signSurveyToken, templateKeyFor } from "@kiorex/contracts";
+import { commsClient, credentialExpiry, dataProtection, feedback, followupReminders } from "@kiorex/engines";
+import { randomBytes } from "node:crypto";
+import { CLINIC_PRODUCT, e164 } from "../comms-hub/comms-hub.mapping";
+import { CommsHubService } from "../comms-hub/comms-hub.service";
 import { Prisma, UserRole } from "@prisma/client";
 import { DateTime } from "luxon";
 import { AuditService } from "../audit/audit.service";
@@ -65,7 +68,7 @@ const TICKET_SLA = { ackHours: 24, resolveHours: 72 };
  */
 @Injectable()
 export class WcSharedRowsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService, @Optional() private readonly hub?: CommsHubService) {}
 
   private async product(tenantId: string): Promise<Product> {
     return wcProduct(this.prisma, tenantId);
@@ -207,29 +210,88 @@ export class WcSharedRowsService {
     return { id, state: to };
   }
 
-  /**
-   * S08 (contracts 1.63.0): a signed link to the shared Kiorex survey page for one finished visit (surveyRef = the appointment). Nothing is sent here: the
-   * link goes out through the Kiorex hub's REVIEW_INVITATION. Signed with the organisation's Kiorex webhook secret; no patient data in the token.
-   */
-  async surveyLink(tenantId: string, appointmentId: string, opts: { locale?: "ar" | "en"; days?: number; now?: Date } = {}) {
-    const product = await this.gate(tenantId, F.feedback);
-    const a = await this.prisma.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { id: true, status: true } });
+  /** One opaque survey per finished visit (sv-<random>, 14 days); the only reference that leaves the Clinic. */
+  private async openSurvey(tenantId: string, appointmentId: string, createdById: string | null, now = new Date()) {
+    const a = await this.prisma.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { id: true, status: true, patientId: true, clinicId: true, bookingSource: true } });
     if (!a) throw new NotFoundException("Visit not found");
     if (a.status !== "COMPLETED") throw new ConflictException({ code: "VISIT_NOT_COMPLETED", message: "A survey is only for a finished visit" });
+    const prior = await this.prisma.visitSurvey.findUnique({ where: { appointmentId } });
+    if (prior) return { survey: prior, appt: a };
+    const survey = await this.prisma.visitSurvey
+      .create({ data: { id: `sv-${randomBytes(9).toString("base64url")}`, tenantId, appointmentId, expiresAt: new Date(now.getTime() + 14 * 86_400_000), createdById } })
+      .catch(async (e: unknown) => {
+        if ((e as { code?: string })?.code === "P2002") return this.prisma.visitSurvey.findUniqueOrThrow({ where: { appointmentId } });
+        throw e;
+      });
+    return { survey, appt: a };
+  }
+
+  private async signSurvey(tenantId: string, product: Product, survey: { id: string; expiresAt: Date }, clinicId: string, locale?: "ar" | "en") {
     const secret = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "";
     if (secret.length < 16) throw new ConflictException({ code: "SURVEY_SECRET_MISSING", message: "The Kiorex webhook secret is not configured" });
-    const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true } });
-    const days = Math.min(Math.max(opts.days ?? 14, 1), 60);
-    const expiresAt = new Date((opts.now ?? new Date()).getTime() + days * 86_400_000);
+    const clinic = await this.prisma.clinic.findFirst({ where: { id: clinicId, tenantId }, select: { nameEn: true, nameAr: true } });
+    const orgName = ((locale === "ar" ? clinic?.nameAr : clinic?.nameEn) || clinic?.nameEn || "").slice(0, 60);
     const clientKey = process.env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim() || process.env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || "kx_dev_client";
-    const token = signSurveyToken(secret, { product, clientKey, orgRef: tenantId, orgName: t.name.slice(0, 60), surveyRef: a.id, expiresAt: expiresAt.toISOString(), ...(opts.locale ? { locale: opts.locale } : {}) });
-    return { surveyRef: a.id, token, expiresAt: expiresAt.toISOString() };
+    // contracts 1.68.0: orgName is optional (Kiorex shows the listing name); tokens up to 512 characters
+    return { token: signSurveyToken(secret, { product, clientKey, orgRef: tenantId, ...(orgName ? { orgName } : {}), surveyRef: survey.id, expiresAt: survey.expiresAt.toISOString(), ...(locale ? { locale } : {}) }), orgName };
+  }
+
+  /** S08 (contracts 1.63.0): the signed sv1 link for one finished visit. The token carries only the opaque survey reference, no patient or visit id. */
+  async surveyLink(tenantId: string, appointmentId: string, opts: { locale?: "ar" | "en" } = {}) {
+    const product = await this.gate(tenantId, F.feedback);
+    const { survey, appt } = await this.openSurvey(tenantId, appointmentId, null);
+    const { token } = await this.signSurvey(tenantId, product, survey, appt.clinicId, opts.locale);
+    return { surveyRef: survey.id, token, expiresAt: survey.expiresAt.toISOString() };
   }
 
   /**
-   * S08 (contracts 1.63.0 POST /vertical/v1/surveys/{surveyRef}/responses): Kiorex sends the patient's answer. The survey must be a finished visit of the
-   * organisation; one answer per visit (the same responseId replays, another is 409 ALREADY_ANSWERED); a low score opens a complaint ticket.
+   * S08: invite the patient of a finished visit to the Kiorex review form through the MessagingHub (REVIEW_INVITATION with the sv1 link), once per visit.
+   * Visits booked through the Kiorex marketplace are invited by Kiorex itself (the existing REVIEW_INVITATION_ELIGIBLE path), so they are not invited twice.
+   * Only when the organisation sends through the hub (PRIMARY); nothing is sent by the legacy senders.
    */
+  async feedbackInvite(tenantId: string, user: JwtUser, appointmentId: string, opts: { locale?: "ar" | "en" } = {}) {
+    const product = await this.gate(tenantId, F.feedback);
+    if (!isAgencyManager(user) && !hasAnyRole(user, [UserRole.RECEPTIONIST])) throw new ForbiddenException({ code: "FRONT_DESK_REQUIRED", message: "The front desk or a manager invites patients" });
+    if (!this.hub || (await this.hub.modeFor(tenantId)) !== "PRIMARY") throw new ConflictException({ code: "HUB_NOT_PRIMARY", message: "Patient messages for this organisation do not go through the Kiorex hub yet" });
+    const { survey, appt } = await this.openSurvey(tenantId, appointmentId, user.userId);
+    if (appt.bookingSource === "KIOREX_MARKETPLACE") throw new ConflictException({ code: "INVITED_BY_KIOREX", message: "Kiorex invites patients who booked through Kiorex" });
+    if (survey.state !== "OPEN") throw new ConflictException({ code: "ALREADY_ANSWERED", message: "This visit already has feedback" });
+    const patient = await this.prisma.patient.findFirst({ where: { id: appt.patientId, tenantId }, select: { phone: true } });
+    const phone = e164(patient?.phone);
+    if (!phone) throw new ConflictException({ code: "NO_MOBILE_NUMBER", message: "The patient has no mobile number in international format" });
+    const locale = opts.locale ?? "ar";
+    const { token, orgName } = await this.signSurvey(tenantId, product, survey, appt.clinicId, locale);
+    const purpose = "REVIEW_INVITATION";
+    const templateKey = templateKeyFor(CLINIC_PRODUCT, purpose);
+    const variables = { org: orgName || "Kiorly", link: token };
+    if (!templateKey || checkTemplateVariables(templateKey, purpose, variables)) throw new ConflictException({ code: "TEMPLATE_REFUSED", message: "The review invitation template does not accept these values" });
+    const req: commsClient.CommsRequest = { idempotencyKey: `survey-invite:${survey.id}`, orgId: tenantId, purpose, templateKey, locale, recipient: { ref: appt.patientId, kind: "PATIENT", phone }, variables, consent: { basis: "OPTED_IN" }, channels: ["WHATSAPP"], deepLink: { kind: "SURVEY" } };
+    const problem = commsClient.localProblem(req);
+    if (problem) throw new ConflictException({ code: problem, message: "The hub would refuse this invitation" });
+    const q = await this.hub.queueRequest(req);
+    if (!survey.invitedAt) await this.prisma.visitSurvey.update({ where: { id: survey.id }, data: { invitedAt: new Date() } });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: appt.clinicId, action: "feedback.survey_invited", resource: "VisitSurvey", resourceId: survey.id, metadata: { duplicate: q.duplicate } });
+    return { surveyRef: survey.id, queued: true, duplicate: q.duplicate };
+  }
+
+  /** S08: finished visits of the last 7 days the front desk can invite (not Kiorex marketplace bookings, not already answered). */
+  async invitable(tenantId: string, now = new Date()) {
+    await this.gate(tenantId, F.feedback);
+    const appts = await this.prisma.appointment.findMany({
+      where: { tenantId, status: "COMPLETED", startsAt: { gte: new Date(now.getTime() - 7 * 86_400_000), lte: now }, NOT: { bookingSource: "KIOREX_MARKETPLACE" } },
+      orderBy: { startsAt: "desc" }, take: 100,
+      select: { id: true, startsAt: true, patient: { select: { firstNameEn: true, firstNameAr: true } }, clinician: { select: { displayName: true } } },
+    });
+    const surveys = await this.prisma.visitSurvey.findMany({ where: { tenantId, appointmentId: { in: appts.map((a) => a.id) } } });
+    const answered = new Set((await this.prisma.visitFeedback.findMany({ where: { tenantId, appointmentId: { in: appts.map((a) => a.id) } }, select: { appointmentId: true } })).map((f) => f.appointmentId));
+    return {
+      items: appts.filter((a) => !answered.has(a.id)).map((a) => {
+        const sv = surveys.find((x) => x.appointmentId === a.id);
+        return { appointmentId: a.id, startsAt: a.startsAt, patientFirstName: a.patient?.firstNameEn ?? null, patientFirstNameAr: a.patient?.firstNameAr ?? null, clinician: a.clinician?.displayName ?? null, invitedAt: sv?.invitedAt ?? null };
+      }),
+    };
+  }
+
   /** The signed route's entry: X-Kiorly-Org-Ref names the organisation (any clinic, FC-WC); an unknown organisation is 404 ORG_NOT_FOUND. */
   async surveyResponseForOrg(orgRef: string | undefined, surveyRef: string, b: { responseId: string; nps: number; comment?: string; answeredAt: string }) {
     const tenantId = orgRef?.trim();
@@ -238,6 +300,10 @@ export class WcSharedRowsService {
     return this.surveyResponse(tenantId, surveyRef, b);
   }
 
+  /**
+   * S08 (contracts 1.63.0 POST /vertical/v1/surveys/{surveyRef}/responses): Kiorex sends the patient's answer for one opaque survey of the organisation.
+   * One answer per survey (the same responseId replays, another is 409 ALREADY_ANSWERED, also in parallel); a low score opens a complaint ticket.
+   */
   async surveyResponse(tenantId: string, surveyRef: string, b: { responseId: string; nps: number; comment?: string; answeredAt: string }) {
     await this.gate(tenantId, F.feedback);
     if (typeof b?.responseId !== "string" || b.responseId.length < 8 || b.responseId.length > 64) throw new BadRequestException({ code: "INVALID_RESPONSE", message: "responseId is 8-64 characters" });
@@ -245,31 +311,24 @@ export class WcSharedRowsService {
     const answeredAt = new Date(b.answeredAt);
     if (Number.isNaN(answeredAt.getTime())) throw new BadRequestException({ code: "INVALID_RESPONSE", message: "answeredAt must be a date-time" });
     if (b.comment != null && (typeof b.comment !== "string" || b.comment.length > 1000)) throw new BadRequestException({ code: "INVALID_RESPONSE", message: "comment is at most 1000 characters" });
-    const replay = async () => {
-      const prior = await this.prisma.visitFeedback.findFirst({ where: { tenantId, appointmentId: surveyRef } });
-      if (!prior) return null;
-      if (prior.responseId === b.responseId) return { surveyRef, recorded: true, replayed: true, lowScore: prior.lowScore };
-      throw new ConflictException({ code: "ALREADY_ANSWERED", message: "Another response was recorded for this survey" });
-    };
-    const done = await replay();
-    if (done) return done;
-    const a = await this.prisma.appointment.findFirst({ where: { id: surveyRef, tenantId }, select: { patientId: true, clinicId: true, status: true } });
-    if (!a || a.status !== "COMPLETED") throw new NotFoundException({ code: "SURVEY_NOT_FOUND", message: "Unknown survey" });
-    const comment = trimText(b.comment, 1000) || null;
-    const r: feedback.SurveyResponse = { responseId: b.responseId, surveyId: "visit", surveyVersion: 1, orgRef: tenantId, visitRef: surveyRef, subjectRef: a.patientId, answers: { nps: b.nps, ...(comment ? { comment } : {}) }, submittedAt: answeredAt.toISOString() };
-    const low = feedback.isLowScore({ ...VISIT_SURVEY, orgRef: tenantId }, r);
-    try {
-      const row = await this.prisma.visitFeedback.create({ data: { tenantId, appointmentId: surveyRef, patientId: a.patientId, nps: b.nps, comment, lowScore: low, source: "KIOREX_SURVEY", responseId: b.responseId, answeredAt, ...(low ? complaintTicket(new Date()) : {}) } });
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "VisitSurvey" WHERE id = ${surveyRef} FOR UPDATE`;
+      const sv = await tx.visitSurvey.findFirst({ where: { id: surveyRef, tenantId } });
+      if (!sv) throw new NotFoundException({ code: "SURVEY_NOT_FOUND", message: "Unknown survey" });
+      if (sv.state === "ANSWERED") {
+        if (sv.responseId === b.responseId) return { surveyRef, recorded: true, replayed: true, lowScore: (await tx.visitFeedback.findUnique({ where: { appointmentId: sv.appointmentId } }))?.lowScore ?? false };
+        throw new ConflictException({ code: "ALREADY_ANSWERED", message: "Another response was recorded for this survey" });
+      }
+      if (await tx.visitFeedback.findUnique({ where: { appointmentId: sv.appointmentId }, select: { id: true } })) throw new ConflictException({ code: "ALREADY_ANSWERED", message: "This visit already has feedback" });
+      const a = await tx.appointment.findFirstOrThrow({ where: { id: sv.appointmentId, tenantId }, select: { patientId: true, clinicId: true } });
+      const comment = trimText(b.comment, 1000) || null;
+      const r: feedback.SurveyResponse = { responseId: b.responseId, surveyId: "visit", surveyVersion: 1, orgRef: tenantId, visitRef: sv.appointmentId, subjectRef: a.patientId, answers: { nps: b.nps, ...(comment ? { comment } : {}) }, submittedAt: answeredAt.toISOString() };
+      const low = feedback.isLowScore({ ...VISIT_SURVEY, orgRef: tenantId }, r);
+      const row = await tx.visitFeedback.create({ data: { tenantId, appointmentId: sv.appointmentId, patientId: a.patientId, nps: b.nps, comment, lowScore: low, source: "KIOREX_SURVEY", responseId: b.responseId, answeredAt, ...(low ? complaintTicket(new Date()) : {}) } });
+      await tx.visitSurvey.update({ where: { id: sv.id }, data: { state: "ANSWERED", responseId: b.responseId, answeredAt } });
       await this.audit.recordEvent({ tenantId, actorId: null, clinicId: a.clinicId, action: low ? "feedback.low_score_ticket" : "feedback.recorded", resource: "VisitFeedback", resourceId: row.id, metadata: { nps: b.nps, source: "KIOREX_SURVEY" } });
       return { surveyRef, recorded: true, replayed: false, lowScore: low };
-    } catch (e) {
-      // a parallel delivery of the same answer (or another answer) won the unique appointment row
-      if ((e as { code?: string })?.code === "P2002") {
-        const again = await replay();
-        if (again) return again;
-      }
-      throw e;
-    }
+    });
   }
 
   // ---------------------------------------------------------------- S12 credential alerts

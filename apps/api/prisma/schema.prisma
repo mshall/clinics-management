@@ -8114,3 +8114,22 @@ model ClinicFormLink {
 
   @@index([tenantId, patientId])
 }
+
+/// FC-WC S08 (contracts 1.63.0 survey link): one opaque survey per finished visit. The signed sv1 link carries only this reference (no patient or visit id);
+/// the Kiorex review form sends the 0-10 score back to POST /vertical/v1/surveys/{surveyRef}/responses.
+model VisitSurvey {
+  /// sv-<random>: the only reference that leaves the Clinic
+  id             String    @id
+  tenantId       String
+  appointmentId  String    @unique
+  /// OPEN | ANSWERED
+  state          String    @default("OPEN")
+  expiresAt      DateTime
+  invitedAt      DateTime?
+  responseId     String?
+  answeredAt     DateTime?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+
+  @@index([tenantId, state])
+}

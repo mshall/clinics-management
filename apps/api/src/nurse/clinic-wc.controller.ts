@@ -44,6 +44,19 @@ export class ClinicWcController {
     return this.shared.surveyLink(requireTenantId(u), id, { locale: b?.locale });
   }
 
+  @Get("feedback/invitable")
+  @ApiOperation({ summary: "S08: finished visits of the last 7 days that can be invited to the Kiorex review form" })
+  invitable(@CurrentUser() u: JwtUser) {
+    return this.shared.invitable(requireTenantId(u));
+  }
+
+  @Post("visits/:appointmentId/feedback-invite")
+  @HttpCode(200)
+  @ApiOperation({ summary: "S08: invite the patient of a finished visit to the Kiorex review form (REVIEW_INVITATION with the sv1 link through the hub), once per visit" })
+  feedbackInvite(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: SurveyLinkBodyDto) {
+    return this.shared.feedbackInvite(requireTenantId(u), u, id, { locale: b?.locale });
+  }
+
   @Get("credentials/alerts")
   credentialAlerts(@CurrentUser() u: JwtUser) {
     return this.shared.credentialAlerts(requireTenantId(u), u);
