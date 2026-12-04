@@ -17,7 +17,8 @@ The existing payer register (`clinic.payers_tpa`: payers, contracted prices, cla
   - the latest usable eligibility answer.
   The copay is the answer's, else the plan's. An excluded service is paid by the patient. The estimate says when pre-authorisation is needed. Without a
   usable answer the patient pays everything, as in S06.
-  The annual limit is stored and shown but not yet enforced; that needs usage tracking.
+  The annual limit is enforced: the payer share is capped at the plan's yearly benefit less what this payer already approved for the patient in
+  that calendar year (accepted or paid claim lines). The estimate shows the limit, the amount used and what remains.
 - **Coverage at booking and check-in.**
   - Shows the patient's primary card (CM04) and the latest answer, with these states: no insurance, card not valid, needs check, eligible, partly
     covered, not eligible.
