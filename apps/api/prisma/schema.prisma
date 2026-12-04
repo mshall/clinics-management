@@ -7789,3 +7789,61 @@ model VisitPhoto {
   @@index([tenantId, appointmentId])
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// contracts 1.56.0/1.57.0 /vertical/v1 writes for Nurse and Physio organisations (S01 holds, S03 submissions, S16 acceptance). Additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// S01 — a Kiorex hold on a Nurse or Physio service (wraps the Clinic SlotHold); confirmation books the appointment for the linked patient.
+model VerticalHold {
+  id          String   @id @default(cuid())
+  tenantId    String
+  holdRef     String   @unique
+  slotHoldId  String?
+  product     String
+  serviceRef  String
+  clinicianId String
+  startsAt    DateTime
+  endsAt      DateTime
+  patientRef  String?
+  /// HELD | CONFIRMED | RELEASED | EXPIRED
+  status      String   @default("HELD")
+  expiresAt   DateTime
+  bookingRef  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, status])
+}
+
+/// S03 — a form submitted through Kiorex (outcome instruments today: templateRef instrument:<code>); idempotent on submissionId.
+model VerticalFormSubmission {
+  id              String   @id @default(cuid())
+  tenantId        String
+  submissionId    String   @unique
+  templateRef     String
+  templateVersion Int
+  patientId       String
+  channel         String
+  answersSha256   String
+  scoreId         String?
+  submittedAt     DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId, patientId])
+}
+
+/// S16 — the patient accepted a plan at a version and estimate digest (PLAN_CHANGED when either moved).
+model VerticalPlanAcceptance {
+  id             String   @id @default(cuid())
+  tenantId       String
+  planRef        String
+  planVersion    Int
+  estimateSha256 String
+  patientId      String
+  acceptedAt     DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([planRef, planVersion])
+  @@index([tenantId, patientId])
+}
+
