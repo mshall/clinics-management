@@ -14,13 +14,20 @@ export class CreditReconcileService {
   async run(): Promise<ReconcileReport> {
     const m = await this.wallet.runDailyCreditMaintenance(); // expiry sweep, then Sigma ledger = balance repair
     const details: ReconcileReport["details"] = [];
-    const wallets = await this.prisma.creditWallet.findMany({ select: { id: true, tenantId: true, balance: true } });
-    for (const w of wallets) {
-      const lots = await this.prisma.creditLedgerEntry.aggregate({ where: { walletId: w.id, type: CreditEntryType.GRANT, remaining: { gt: 0 } }, _sum: { remaining: true } });
-      const remaining = lots._sum.remaining ?? new Prisma.Decimal(0);
-      if (!remaining.equals(w.balance)) details.push({ tenantId: w.tenantId, issue: "REMAINING_NOT_BALANCE", expected: w.balance.toFixed(2), actual: remaining.toFixed(2) });
-      const held = await this.prisma.creditReservation.aggregate({ where: { walletId: w.id, state: "RESERVED" }, _sum: { amount: true } });
-      if ((held._sum.amount ?? new Prisma.Decimal(0)).gt(w.balance)) details.push({ tenantId: w.tenantId, issue: "RESERVED_EXCEEDS_BALANCE", expected: w.balance.toFixed(2), actual: (held._sum.amount ?? 0).toString() });
+    const wallets = await this.prisma.creditWallet.findMany({ select: { id: true } });
+    for (const { id } of wallets) {
+      // one consistent view per wallet: the row is share-locked, so a grant or consume cannot commit between reading the balance and the lots
+      await this.prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<{ tenantId: string; balance: Prisma.Decimal }[]>`SELECT "tenantId", "balance" FROM "CreditWallet" WHERE "id" = ${id} FOR SHARE`;
+        const w = rows[0];
+        if (!w) return;
+        const balance = new Prisma.Decimal(w.balance);
+        const lots = await tx.creditLedgerEntry.aggregate({ where: { walletId: id, type: CreditEntryType.GRANT, remaining: { gt: 0 } }, _sum: { remaining: true } });
+        const remaining = lots._sum.remaining ?? new Prisma.Decimal(0);
+        if (!remaining.equals(balance)) details.push({ tenantId: w.tenantId, issue: "REMAINING_NOT_BALANCE", expected: balance.toFixed(2), actual: remaining.toFixed(2) });
+        const held = await tx.creditReservation.aggregate({ where: { walletId: id, state: "RESERVED" }, _sum: { amount: true } });
+        if ((held._sum.amount ?? new Prisma.Decimal(0)).gt(balance)) details.push({ tenantId: w.tenantId, issue: "RESERVED_EXCEEDS_BALANCE", expected: balance.toFixed(2), actual: (held._sum.amount ?? 0).toString() });
+      });
     }
     const negative = await this.prisma.usageUnitLedger.groupBy({ by: ["tenantId", "unit"], _sum: { delta: true }, having: { delta: { _sum: { lt: 0 } } } });
     for (const n of negative) details.push({ tenantId: n.tenantId, issue: "NEGATIVE_UNITS", actual: String(n._sum.delta) });

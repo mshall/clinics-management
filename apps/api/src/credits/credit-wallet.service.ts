@@ -537,36 +537,38 @@ export class CreditWalletService {
     });
   }
 
+  /**
+   * W-7 repair: balance = Sigma ledger. Each wallet is checked and repaired in its own transaction with the wallet row locked first (SELECT ... FOR UPDATE),
+   * so a grant, consume or expiry that commits meanwhile is either fully before the check or waits for it; the repair never overwrites a newer balance.
+   * (Before: wallets listed first, ledgers summed later, balance written unconditionally; a grant committed in between was lost.)
+   */
   private async verifyAllBalances(): Promise<number> {
-    const wallets = await this.prisma.creditWallet.findMany({ select: { id: true, tenantId: true, balance: true, version: true } });
+    const wallets = await this.prisma.creditWallet.findMany({ select: { id: true } });
     let repaired = 0;
-    for (const wallet of wallets) {
-      const rows = await this.prisma.creditLedgerEntry.findMany({
-        where: { walletId: wallet.id },
-        select: { amount: true },
+    for (const { id } of wallets) {
+      const fixed = await this.prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ id: string; tenantId: string; balance: Prisma.Decimal }[]>`SELECT "id", "tenantId", "balance" FROM "CreditWallet" WHERE "id" = ${id} FOR UPDATE`;
+        const wallet = locked[0];
+        if (!wallet) return false;
+        const rows = await tx.creditLedgerEntry.findMany({ where: { walletId: id }, select: { amount: true } });
+        const computed = sumLedgerAmounts(rows);
+        const balance = new Prisma.Decimal(wallet.balance);
+        if (computed.equals(balance)) return false;
+        await tx.creditWallet.update({ where: { id }, data: { balance: computed, version: { increment: 1 } } });
+        await tx.auditLog.create({
+          data: {
+            tenantId: wallet.tenantId,
+            actorId: null,
+            action: "credit.balance_reconciled",
+            resource: "CreditWallet",
+            resourceId: id,
+            metadata: { previousBalance: balance.toFixed(2), computedBalance: computed.toFixed(2) } as Prisma.InputJsonValue,
+          },
+        });
+        this.log.warn(`Reconciled credit wallet ${id} for tenant ${wallet.tenantId}`);
+        return true;
       });
-      const computed = sumLedgerAmounts(rows);
-      if (computed.equals(wallet.balance)) continue;
-
-      await this.prisma.creditWallet.update({
-        where: { id: wallet.id },
-        data: { balance: computed, version: { increment: 1 } },
-      });
-      await this.prisma.auditLog.create({
-        data: {
-          tenantId: wallet.tenantId,
-          actorId: null,
-          action: "credit.balance_reconciled",
-          resource: "CreditWallet",
-          resourceId: wallet.id,
-          metadata: {
-            previousBalance: wallet.balance.toFixed(2),
-            computedBalance: computed.toFixed(2),
-          } as Prisma.InputJsonValue,
-        },
-      });
-      repaired += 1;
-      this.log.warn(`Reconciled credit wallet ${wallet.id} for tenant ${wallet.tenantId}`);
+      if (fixed) repaired += 1;
     }
     return repaired;
   }
