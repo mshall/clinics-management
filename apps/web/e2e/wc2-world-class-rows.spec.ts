@@ -131,6 +131,28 @@ test.describe("FC-WC shared rows for general clinics", () => {
     await prisma.patientDataRequest.deleteMany({ where: { tenantId: user.tenantId!, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } });
   });
 
+  test("insurance checks: the manager records a payer's answer for a patient (MANUAL payer)", async ({ page }) => {
+    const ADMIN = "admin@drahmedshall.com";
+    const user = await prisma.user.findFirstOrThrow({ where: { email: ADMIN }, select: { tenantId: true } });
+    const tenantId = user.tenantId!;
+    const payer = await prisma.payerCompany.create({ data: { tenantId, nameEn: `E2E TPA ${Date.now()}`, nameAr: "تجربة" } });
+    const patient = await prisma.patient.findFirstOrThrow({ where: { tenantId }, select: { id: true, firstNameEn: true } });
+    try {
+      await login(page, ADMIN);
+      await page.getByTestId("nav-quality-insurance").click();
+      await expect(page.getByTestId("insurance-page")).toBeVisible();
+      await page.locator("#ins-patient").fill(patient.firstNameEn.slice(0, 4));
+      await page.getByTestId("nurse-patient-option").first().click();
+      await page.locator("#ins-payer").selectOption(payer.id);
+      await page.getByRole("button", { name: /Record answer|تسجيل الرد/ }).click();
+      await expect(page.getByTestId("ins-eligibility").first()).toBeVisible();
+      expect(await prisma.insuranceEligibilityCheck.count({ where: { tenantId, payerCompanyId: payer.id } })).toBe(1);
+    } finally {
+      await prisma.insuranceEligibilityCheck.deleteMany({ where: { tenantId, payerCompanyId: payer.id } });
+      await prisma.payerCompany.delete({ where: { id: payer.id } });
+    }
+  });
+
   test("a doctor of the demo practice does not see the manager pages in the menu", async ({ page }) => {
     await login(page, OWNER);
     await expect(page.getByTestId("nav-group-classes")).toBeVisible();

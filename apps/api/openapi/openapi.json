@@ -30759,6 +30759,224 @@
         ]
       }
     },
+    "/clinic/wc/insurance/eligibility": {
+      "post": {
+        "operationId": "ClinicWcController_eligibility",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EligibilityBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S06: record a payer's eligibility answer (MANUAL) or ask the mock payer (MOCK, never in production)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/insurance/patients/{patientId}/eligibility": {
+      "get": {
+        "operationId": "ClinicWcController_eligibilityList",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/insurance/estimate": {
+      "post": {
+        "operationId": "ClinicWcController_estimate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceEstimateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S06: payer and patient share for a service from the contracted price and the latest usable eligibility answer (read only)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/insurance/preauths": {
+      "post": {
+        "operationId": "ClinicWcController_preauth",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreauthBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      },
+      "get": {
+        "operationId": "ClinicWcController_preauths",
+        "parameters": [
+          {
+            "name": "patientId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/insurance/preauths/{id}/move": {
+      "post": {
+        "operationId": "ClinicWcController_preauthMove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreauthMoveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
+    "/clinic/wc/insurance/denials": {
+      "get": {
+        "operationId": "ClinicWcController_denials",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S06: rejected claims by reason, partial approvals, short payments and what payers still owe, over the existing claim lines (read only)",
+        "tags": [
+          "clinic-quality"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -50893,6 +51111,175 @@
             ]
           }
         }
+      },
+      "EligibilityAnswerDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ELIGIBLE",
+              "NOT_ELIGIBLE",
+              "PARTIAL",
+              "UNKNOWN",
+              "ERROR"
+            ]
+          },
+          "coveragePercent": {
+            "type": "number"
+          },
+          "copayMinor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "EligibilityBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "payerCompanyId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "MOCK"
+            ]
+          },
+          "memberRef": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "manual": {
+            "$ref": "#/components/schemas/EligibilityAnswerDto"
+          }
+        },
+        "required": [
+          "patientId",
+          "payerCompanyId",
+          "mode"
+        ]
+      },
+      "InsuranceEstimateBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "payerCompanyId": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string"
+          },
+          "on": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "patientId",
+          "payerCompanyId",
+          "catalogItemId"
+        ]
+      },
+      "PreauthItemDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "amountMinor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "quantity",
+          "amountMinor"
+        ]
+      },
+      "PreauthBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "payerCompanyId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "MOCK"
+            ]
+          },
+          "memberRef": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreauthItemDto"
+            }
+          },
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "patientId",
+          "payerCompanyId",
+          "mode",
+          "items",
+          "idempotencyKey"
+        ]
+      },
+      "PreauthMoveBodyDto": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "IN_REVIEW",
+              "APPROVED",
+              "PARTIALLY_APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED"
+            ]
+          },
+          "payerReference": {
+            "type": "string"
+          },
+          "approvedMinor": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "to"
+        ]
       },
       "PublicSignupRequestOtpBodyDto": {
         "type": "object",

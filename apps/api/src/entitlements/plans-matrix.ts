@@ -199,6 +199,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "nurse/nurse-lab.controller.ts": { kind: "open" },
   "nurse/nurse-agency.controller.ts": { kind: "open" },
   "nurse/nurse-wc.controller.ts": { kind: "open" },
+  "nurse/clinic-wc.controller.ts": { kind: "open" }, // FC-WC shared rows for every clinic: clinic.feedback / credential_alerts / data_requests / insurance_claims checked in the services; manager and front-desk roles there
   /** contracts 1.57.0 /vertical/v1: HMAC-signed Kiorex calls (marketplace guard); NURSE edition and pack_physio organisations only. */
   "nurse/vertical-v1.controller.ts": { kind: "webhook" },
   "marketplace/marketplace-org.controller.ts": { kind: "open" },

@@ -6774,5 +6774,60 @@
     "verified": "Identity recorded",
     "counselNote": "Nothing is released before the patient's identity is verified. Response periods follow the market's rules (default 30 days until counsel confirms).",
     "nav": "Data requests"
+  },
+  "insurance": {
+    "title": "Insurance checks",
+    "subtitle": "Payer answers, patient share and pre-approvals (claims and remittances stay in the claims workspace)",
+    "payer": "Payer",
+    "choose": "Choose",
+    "noPayers": "No payers yet: add one in the claims workspace",
+    "eligibility": "Eligibility",
+    "payerAnswer": "Payer's answer",
+    "coverage": "Coverage %",
+    "record": "Record answer",
+    "recorded": "Answer recorded",
+    "status": {
+      "ELIGIBLE": "Eligible",
+      "PARTIAL": "Partly covered",
+      "NOT_ELIGIBLE": "Not eligible",
+      "UNKNOWN": "Unknown",
+      "ERROR": "Error"
+    },
+    "mode": {
+      "MANUAL": "Recorded by staff",
+      "MOCK": "Test payer"
+    },
+    "service": "Service",
+    "price": "Contracted price",
+    "payerShare": "Payer pays",
+    "patientShare": "Patient pays",
+    "reason": {
+      "NO_CONTRACTED_PRICE": "No contracted price with this payer on this date",
+      "ELIGIBILITY_NOT_USABLE": "No usable payer answer: the patient pays in full"
+    },
+    "requestAmount": "Amount to request",
+    "requestPreauth": "Request pre-approval",
+    "preauthCreated": "Pre-approval request saved",
+    "preauths": "Pre-approvals",
+    "noPreauths": "No pre-approval requests",
+    "preauthStatus": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Sent to payer",
+      "IN_REVIEW": "In review",
+      "APPROVED": "Approved",
+      "PARTIALLY_APPROVED": "Partly approved",
+      "REJECTED": "Rejected",
+      "EXPIRED": "Expired",
+      "CANCELLED": "Cancelled"
+    },
+    "approved": "Approved",
+    "submitted": "Mark sent to payer",
+    "approveAll": "Approved in full",
+    "approvedAmount": "Approved amount",
+    "approvePart": "Partly approved",
+    "rejected": "Rejected",
+    "preauthMoved": "Pre-approval updated",
+    "manualNote": "Live payer connections are off: record what the payer told you. Nothing is sent to a payer from here.",
+    "nav": "Insurance checks"
   }
 }
