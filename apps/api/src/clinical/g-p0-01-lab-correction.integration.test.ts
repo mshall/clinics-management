@@ -24,6 +24,7 @@ import type { PrismaService } from "../prisma/prisma.service";
 import { LabInboundEventDto } from "./lab-orders.dto";
 import { LabOrdersService } from "./lab-orders.service";
 import { LabResultsService } from "./lab-results.service";
+import { bypassImmutable } from "../common/test-immutable-bypass.fixture";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -70,14 +71,13 @@ describe("G-P0-01 LabReportCorrected reaches the ordering Clinic", () => {
     await prisma.patientRecordShareConsent.create({ data: { tenantId, patientId, scope: "LAB_RESULTS", granted: true, source: "test" } });
   });
   after(async () => {
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
+    await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.deleteMany({ where: { tenantId: tenantId } })).catch(() => undefined);
     for (const m of ["mobilePush", "labInboundEvent", "labResultValue", "labResultImport", "labOrderVerificationToken", "labOrderSnapshot", "outboxEvent", "auditLog", "patientRecordShareConsent"] as const) {
       await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId } }).catch(() => undefined);
     }
     await prisma.clinicalOrderItem.deleteMany({ where: { order: { tenantId } } }).catch(() => undefined);
     for (const m of ["clinicalOrder", "patient", "clinicianVerification", "user", "clinic"] as const) await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId } }).catch(() => undefined);
     await prisma.tenant.delete({ where: { id: tenantId } }).catch(() => undefined);
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
     await prisma.$disconnect();
   });
 

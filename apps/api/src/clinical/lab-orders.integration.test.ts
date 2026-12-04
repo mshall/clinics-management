@@ -15,6 +15,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { LabOrdersService } from "./lab-orders.service";
 import { LabResultsService } from "./lab-results.service";
+import { bypassImmutable } from "../common/test-immutable-bypass.fixture";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -77,7 +78,7 @@ describe("L-P1-1 electronic lab orders (Clinic): real database", () => {
   after(async () => {
     for (const t of [A, B]) {
       if (!t) continue;
-      await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
+      await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.deleteMany({ where: { tenantId: t.id } })).catch(() => undefined);
       for (const m of ["mobilePush", "labInboundEvent", "labCriticalAlert", "labResultValue", "labResultImport", "labOrderVerificationToken", "labOrderSnapshot", "outboxEvent", "auditLog", "patientRecordShareConsent", "clinicalOrderItem", "labTestPolicy", "labTestMapping", "serviceCatalogItem", "clinicianVerification"] as const) {
         const where = m === "clinicalOrderItem" ? { order: { tenantId: t.id } } : m === "clinicianVerification" ? { tenantId: t.id } : { tenantId: t.id };
         await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where }).catch(() => undefined);
@@ -89,7 +90,6 @@ describe("L-P1-1 electronic lab orders (Clinic): real database", () => {
       await prisma.clinic.deleteMany({ where: { tenantId: t.id } }).catch(() => undefined);
       await prisma.tenant.delete({ where: { id: t.id } }).catch(() => undefined);
     }
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
     await prisma.$disconnect();
   });
 
@@ -228,9 +228,7 @@ describe("L-P1-1 electronic lab orders (Clinic): real database", () => {
     // expired
     const exp = await draft(A, [{ nameEn: "Calcium" }]);
     await orders.issue(A.id, A.doc, exp.id);
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`);
-    await prisma.labOrderSnapshot.updateMany({ where: { orderId: exp.id }, data: { validUntil: new Date(Date.now() - 1000) } });
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`);
+    await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.updateMany({ where: { orderId: exp.id }, data: { validUntil: new Date(Date.now() - 1000) } }));
     assert.equal((await orders.duplicateCheck(A.id, A.patientId, [{ nameEn: "calcium" }])).duplicates.length, 0, "an expired order is not open");
     const listed = (await orders.listOrders(A.id, { patientId: A.patientId })).find((x) => x.id === exp.id)!;
     assert.equal(listed.snapshot?.expired, true);
@@ -332,15 +330,10 @@ describe("L-P1-1 electronic lab orders (Clinic): real database", () => {
     }
     assert.equal((await orders.getOrder(A.id, o.id)).labSnapshots[0]!.integrityOk, true);
     const raw = decodeURIComponent(r.verifyUrl!.split("/lab-order/")[1]!);
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`);
-    try {
-      await prisma.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson.replace("Creatinine", "Creatininx") } });
-      assert.equal((await orders.getOrder(A.id, o.id)).labSnapshots[0]!.integrityOk, false);
-      await assert.rejects(() => orders.verifyPublic(raw), NotFoundException);
-      await prisma.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson } });
-    } finally {
-      await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`);
-    }
+    await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson.replace("Creatinine", "Creatininx") } }));
+    assert.equal((await orders.getOrder(A.id, o.id)).labSnapshots[0]!.integrityOk, false);
+    await assert.rejects(() => orders.verifyPublic(raw), NotFoundException);
+    await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson } }));
     assert.equal((await orders.verifyPublic(raw)).status, "VALID");
     await closeAll(A);
   });
@@ -428,14 +421,13 @@ describe("L-P1-1 results, status, critical acknowledgement, withdrawal (inbound 
     orderId = o.id;
   });
   after(async () => {
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
+    await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.deleteMany({ where: { tenantId: A.id } })).catch(() => undefined);
     for (const m of ["mobilePush", "labInboundEvent", "labCriticalAlert", "labResultValue", "labResultImport", "labOrderVerificationToken", "labOrderSnapshot", "outboxEvent", "auditLog", "patientRecordShareConsent"] as const) {
       await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: A.id } }).catch(() => undefined);
     }
     await prisma.clinicalOrderItem.deleteMany({ where: { order: { tenantId: A.id } } }).catch(() => undefined);
     for (const m of ["clinicalOrder", "appointment", "patient", "serviceCatalogItem", "labTestMapping", "clinicianVerification", "user", "clinic"] as const) await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: A.id } }).catch(() => undefined);
     await prisma.tenant.delete({ where: { id: A.id } }).catch(() => undefined);
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
     await prisma.$disconnect();
   });
 

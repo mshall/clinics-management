@@ -20,6 +20,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { UsageMeterService } from "../usage/usage-meter.service";
 import { RxShareService } from "./rx-share.service";
+import { buildWorld, cleanup } from "../home-visits/hv-test-kit";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -71,9 +72,10 @@ describe("ERX P2-6 (clinic): PrescriptionCancelled and PrescriptionSuperseded th
 
   before(async () => {
     await prisma.$connect();
-    const clinic = await prisma.clinic.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
-    tenantId = clinic.tenantId;
-    clinicId = clinic.id;
+    // own organisation (never the shared seeded one): the eRx prescriber gate is a per-organisation setting other test files change in parallel
+    const own = await buildWorld(prisma, `erxp2${stamp}`);
+    tenantId = own.tenantId;
+    clinicId = own.clinicId;
     originalGate = (await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } })).erxRequireVerifiedPrescriber;
     await prisma.tenant.update({ where: { id: tenantId }, data: { erxRequireVerifiedPrescriber: "OFF" } });
     const u = await prisma.user.create({ data: { tenantId, email: `erxp26-${stamp}@example.test`, passwordHash: "x", displayName: "Dr Lifecycle", role: UserRole.PHYSICIAN, profession: "PHYSICIAN" } });
@@ -97,6 +99,7 @@ describe("ERX P2-6 (clinic): PrescriptionCancelled and PrescriptionSuperseded th
     await prisma.auditLog.deleteMany({ where: { actorId: docId } }).catch(() => undefined);
     await prisma.user.delete({ where: { id: docId } }).catch(() => undefined);
     await prisma.$disconnect();
+    await cleanup(prisma, tenantId).catch(() => undefined);
   });
 
   it("cancel after hand-off writes ONE PrescriptionCancelled with a closed reason code, no free text, no PHI; a repeat and a parallel cancel add nothing", async () => {

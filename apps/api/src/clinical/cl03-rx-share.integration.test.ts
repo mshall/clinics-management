@@ -14,6 +14,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { UsageMeterService } from "../usage/usage-meter.service";
 import { RX_READY_TEMPLATE_KEY, RxShareService } from "./rx-share.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
+import { buildWorld, cleanup } from "../home-visits/hv-test-kit";
 
 const prisma = createPrismaClient();
 
@@ -42,10 +43,11 @@ describe("CL-03 prescription verification & WhatsApp share", () => {
 
   before(async () => {
     await prisma.$connect();
-    const clinic = await prisma.clinic.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
-    tenantId = clinic.tenantId;
-    clinicId = clinic.id;
-    const user = await prisma.user.findFirstOrThrow({ where: { tenantId, deletedAt: null, role: "PHYSICIAN" } });
+    // own organisation (never the shared seeded one): the eRx prescriber gate is a per-organisation setting other test files change in parallel
+    const own = await buildWorld(prisma, `cl03${stamp}`);
+    tenantId = own.tenantId;
+    clinicId = own.clinicId;
+    const user = own.clinician.row;
     viewer = { userId: user.id, tenantId, role: user.role, email: user.email } as JwtUser;
     const patient = await prisma.patient.create({
       data: {
@@ -89,6 +91,7 @@ describe("CL-03 prescription verification & WhatsApp share", () => {
     await prisma.encounter.deleteMany({ where: { id: { in: [signedId, draftId] } } }).catch(() => undefined);
     await prisma.patient.delete({ where: { id: patientId } }).catch(() => undefined);
     await prisma.$disconnect();
+    await cleanup(prisma, tenantId).catch(() => undefined);
   });
 
   it("only signed visits get a verified, printable Rx", async () => {

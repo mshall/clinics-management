@@ -18,6 +18,7 @@ import { labPdfToken } from "./lab-order-pdf";
 import type { LabSnapshotContent } from "./lab-order-snapshot";
 import { LabOrdersService } from "./lab-orders.service";
 import { LabPolicyAdminService } from "./lab-policy-admin.service";
+import { bypassImmutable } from "../common/test-immutable-bypass.fixture";
 
 const stamp = Date.now();
 const prisma = createPrismaClient();
@@ -90,7 +91,7 @@ describe("L-P1-1 follow-ups: telemedicine, external orders, restricted-test admi
     delete process.env.LAB_PDF_TOKEN_SECRET;
     for (const t of [A, B]) {
       if (!t) continue;
-      await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
+      await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.deleteMany({ where: { tenantId: t.id } })).catch(() => undefined);
       for (const m of ["externalLabClaimCode", "externalLabOrder", "labInboundEvent", "labCriticalAlert", "labResultValue", "labResultImport", "labOrderVerificationToken", "labOrderSnapshot", "outboxEvent", "auditLog", "patientRecordShareConsent", "labTestPolicy", "labTestMapping", "telehealthSession", "encounter"] as const) {
         await (prisma[m] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }).deleteMany({ where: { tenantId: t.id } }).catch(() => undefined);
       }
@@ -104,7 +105,6 @@ describe("L-P1-1 follow-ups: telemedicine, external orders, restricted-test admi
       await prisma.clinic.deleteMany({ where: { tenantId: t.id } }).catch(() => undefined);
       await prisma.tenant.delete({ where: { id: t.id } }).catch(() => undefined);
     }
-    await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`).catch(() => undefined);
     await prisma.$executeRawUnsafe(`DELETE FROM "MarketplaceNonce" WHERE "clientId" LIKE $1`, `labintake:${partnerKey}%`).catch(() => undefined);
     await prisma.$executeRawUnsafe(`DELETE FROM "RateLimitBucket" WHERE "key" LIKE 'labext:%' OR "key" LIKE 'labint:%'`).catch(() => undefined);
     await prisma.$disconnect();
@@ -247,16 +247,11 @@ describe("L-P1-1 follow-ups: telemedicine, external orders, restricted-test admi
       const o = await orders.createDraft(A.id, A.doc, { clinicId: A.clinicId, patientId: A.patientId, tests: [{ nameEn: "Vitamin D" }] });
       await orders.issue(A.id, A.doc, o.id);
       const snap = await prisma.labOrderSnapshot.findFirstOrThrow({ where: { orderId: o.id } });
-      await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" DISABLE TRIGGER "LabOrderSnapshot_immutable"`);
-      try {
-        await prisma.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson.replace("Vitamin D", "Vitamin X") } });
-        await assert.rejects(() => orders.pdf(A.id, A.doc, o.id), hasCode("LAB_ORDER_INTEGRITY"));
-        await prisma.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson, validUntil: new Date(Date.now() - 1000) } });
-        await assert.rejects(() => orders.pdf(A.id, A.doc, o.id), hasCode("LAB_ORDER_EXPIRED"));
-        await prisma.labOrderSnapshot.update({ where: { id: snap.id }, data: { validUntil: snap.validUntil } });
-      } finally {
-        await prisma.$executeRawUnsafe(`ALTER TABLE "LabOrderSnapshot" ENABLE TRIGGER "LabOrderSnapshot_immutable"`);
-      }
+      await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson.replace("Vitamin D", "Vitamin X") } }));
+      await assert.rejects(() => orders.pdf(A.id, A.doc, o.id), hasCode("LAB_ORDER_INTEGRITY"));
+      await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.update({ where: { id: snap.id }, data: { canonicalJson: snap.canonicalJson, validUntil: new Date(Date.now() - 1000) } }));
+      await assert.rejects(() => orders.pdf(A.id, A.doc, o.id), hasCode("LAB_ORDER_EXPIRED"));
+      await bypassImmutable(prisma, (tx) => tx.labOrderSnapshot.update({ where: { id: snap.id }, data: { validUntil: snap.validUntil } }));
       const keep = { a: process.env.LAB_PDF_TOKEN_SECRET, b: process.env.JWT_SECRET };
       delete process.env.LAB_PDF_TOKEN_SECRET;
       delete process.env.JWT_SECRET;
