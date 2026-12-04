@@ -32,6 +32,7 @@ import { OutboundMessageLog } from "@/features/messaging/outbound-message-log";
 import { SendRegistrationLinkButton } from "@/features/patients/onboarding/send-registration-link-dialog";
 import { PatientRelationshipsCard } from "@/features/patients/onboarding/patient-relationships-card";
 import { PatientMessagingConsentCard } from "@/features/patients/patient-messaging-consent-card";
+import { PatientProfileV2Card } from "@/features/patients/patient-profile-v2-card";
 import { PatientRecordShareConsentCard } from "@/features/patients/patient-record-share-consent-card";
 import { PatientEncountersSection } from "@/features/patients/patient-encounters-section";
 import { PatientOperationsSection } from "@/features/patients/patient-operations-section";
@@ -489,6 +490,8 @@ export function PatientDetailPage() {
             />
           </CardContent>
         </Card>
+        {/* CM04: optional details and insurance cards, only when clinic.patient_profile_v2 is ON */}
+        <PatientProfileV2Card patientId={patient.id} />
         {canViewEncounters ? (
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">

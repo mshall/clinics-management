@@ -476,6 +476,14 @@ export class Patient360Service {
       await tx.appointmentSeries.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.clinicalLetter.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.supportTicket.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
+      // CM04: insurance cards follow the survivor (as secondary when it already has a primary); optional details move only when the survivor has none
+      if (await tx.patientInsuranceMembership.count({ where: { tenantId, patientId: targetId, active: true, isPrimary: true } })) {
+        await tx.patientInsuranceMembership.updateMany({ where: { tenantId, patientId: sourcePatientId, isPrimary: true }, data: { isPrimary: false } });
+      }
+      await tx.patientInsuranceMembership.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
+      if (!(await tx.patientProfileDetails.findUnique({ where: { patientId: targetId }, select: { id: true } }))) {
+        await tx.patientProfileDetails.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
+      }
       await tx.patient.update({
         where: { id: sourcePatientId },
         data: {
