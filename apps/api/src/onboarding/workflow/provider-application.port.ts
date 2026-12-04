@@ -4,12 +4,15 @@ import { providerOnboarding as po, type providerOnboardingWorkflow as wf } from 
 import { kiorexApiBase } from "../../marketplace/kiorex-connect.service";
 
 /**
- * Wave 3: the Clinic mirrors its onboarding record to Kiorex's saved provider application (OB-09, contracts 1.72.0 openapi/kiorex-provider-onboarding.v1)
- * and reads back the server-side activation gates (OB-11). The Clinic only creates, submits and points at its own evidence; a task becomes VERIFIED
+ * Wave 3: the Clinic mirrors its onboarding record to Kiorex's saved provider application (OB-09) and reads back the server-side activation decision
+ * (OB-11), per contracts 1.78.0 openapi/kiorex-provider-onboarding.v1: the product-facing base /api/v1/partners/v1, signed, the organisation from
+ * X-Kiorly-Org-Ref only (never a body field). The Clinic only creates, submits and points at its own evidence; a task becomes VERIFIED
  * only by a Kiorex person, and only Kiorex decides activation. Ids, statuses and codes travel; never a name, phone, licence number or document.
  */
 export type ContractGate = { gate: string; scope: { level: string; ref: string }; open: boolean; blockedBy?: string[]; policyPackVersion?: string; evaluatedAt: string };
-export type PlatformSync = { platformApplicationId: string; platformStatus: string; gates: ContractGate[] };
+export type PlatformSync = { platformApplicationId: string; platformStatus: string; gates: ContractGate[]; unmetMandatory?: string[]; restrictedCapabilities?: string[] };
+/** contracts 1.78.0: the product-facing base under the Kiorex API base. */
+export const PARTNER_APPLICATIONS_PREFIX = "/partners/v1/provider-applications";
 export type SyncInput = { orgRef: string; record: wf.OnboardingRecord; platformApplicationId: string | null };
 
 export class PlatformApplicationError extends Error {
@@ -61,7 +64,7 @@ export class LiveProviderApplicationPort extends ProviderApplicationPort {
   }
 
   private async call<T>(orgRef: string, method: "GET" | "POST", path: string, body?: unknown, idempotencyKey?: string): Promise<{ status: number; json: T }> {
-    const url = new URL(`${this.cfg.base}${path}`);
+    const url = new URL(`${this.cfg.base}${PARTNER_APPLICATIONS_PREFIX}${path}`);
     const raw = body === undefined ? "" : JSON.stringify(body);
     const signed = signKiorlyRequest({ clientKey: this.cfg.clientKey, clientSecret: this.cfg.clientSecret, method, path: url.pathname, body: raw });
     const headers: Record<string, string> = { ...signed.headers, "x-kiorly-org-ref": orgRef, accept: "application/json", ...(raw ? { "content-type": "application/json" } : {}), ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) };
@@ -80,16 +83,16 @@ export class LiveProviderApplicationPort extends ProviderApplicationPort {
     const r = i.record;
     let app: { applicationId: string; status: string; tasks?: Array<{ taskKey: string; status: string }> };
     if (!i.platformApplicationId) {
-      const created = await this.call<typeof app>(i.orgRef, "POST", "/provider-applications", { market: r.countryCode, verticals: r.verticals, organizationType: r.organizationType, operatingMode: r.operatingMode }, `kiorly-clinic:create:${i.orgRef}`);
+      const created = await this.call<typeof app>(i.orgRef, "POST", "", { market: r.countryCode, verticals: r.verticals, organizationType: r.organizationType, operatingMode: r.operatingMode }, `kiorly-clinic:create:${i.orgRef}`);
       app = created.json;
     } else {
-      app = (await this.call<typeof app>(i.orgRef, "GET", `/provider-applications/${encodeURIComponent(i.platformApplicationId)}`)).json;
+      app = (await this.call<typeof app>(i.orgRef, "GET", `/${encodeURIComponent(i.platformApplicationId)}`)).json;
     }
     const id = app.applicationId;
     // the Clinic submits once its own record is submitted (the platform refuses an illegal transition with 409: already past it)
     if (r.status !== "DRAFT" && (app.status === "DRAFT" || app.status === "AWAITING_SUBMISSION")) {
       try {
-        app = (await this.call<typeof app>(i.orgRef, "POST", `/provider-applications/${encodeURIComponent(id)}/submit`, undefined, `kiorly-clinic:submit:${i.orgRef}`)).json;
+        app = (await this.call<typeof app>(i.orgRef, "POST", `/${encodeURIComponent(id)}/submit`, undefined, `kiorly-clinic:submit:${i.orgRef}`)).json;
       } catch (e) {
         if (!(e instanceof PlatformApplicationError && e.status === 409)) throw e;
       }
@@ -100,16 +103,16 @@ export class LiveProviderApplicationPort extends ProviderApplicationPort {
       const remote = app.tasks?.find((x) => x.taskKey === t.key);
       if (!remote || remote.status !== "REQUIRED") continue;
       try {
-        app = (await this.call<typeof app>(i.orgRef, "POST", `/provider-applications/${encodeURIComponent(id)}/tasks/${encodeURIComponent(t.key)}/evidence`, { evidenceRef: `kiorly-clinic:${i.orgRef}:prver:${t.key}` }, `kiorly-clinic:evidence:${i.orgRef}:${t.key}`)).json;
+        app = (await this.call<typeof app>(i.orgRef, "POST", `/${encodeURIComponent(id)}/tasks/${encodeURIComponent(t.key)}/evidence`, { evidenceRef: `kiorly-clinic:${i.orgRef}:prver:${t.key}` }, `kiorly-clinic:evidence:${i.orgRef}:${t.key}`)).json;
       } catch (e) {
         if (!(e instanceof PlatformApplicationError && (e.status === 409 || e.status === 404))) throw e; // TASK_CLOSED / unknown task: nothing to add
       }
     }
-    const gatesRes = (await this.call<unknown>(i.orgRef, "GET", `/provider-applications/${encodeURIComponent(id)}/activation-gates`)).json;
-    // the contract answers an array of gates; kiorex-platform 1361a1a3 answers { gates: [...] } (reported drift): both are read
-    const gates = (Array.isArray(gatesRes) ? gatesRes : ((gatesRes as { gates?: unknown[] } | null)?.gates ?? [])) as ContractGate[];
+    // contracts 1.78.0: the activation decision { applicationId, risk, unmetMandatory, restrictedCapabilities, gates }
+    const d = (await this.call<{ gates?: ContractGate[]; unmetMandatory?: string[]; restrictedCapabilities?: string[] }>(i.orgRef, "GET", `/${encodeURIComponent(id)}/activation-gates`)).json;
+    const gates = d?.gates ?? [];
     this.log.debug(`synced ${id} ${app.status} (${gates.filter((g) => g.open).length} gates open)`);
-    return { platformApplicationId: id, platformStatus: app.status, gates };
+    return { platformApplicationId: id, platformStatus: app.status, gates, unmetMandatory: d?.unmetMandatory ?? [], restrictedCapabilities: d?.restrictedCapabilities ?? [] };
   }
 }
 

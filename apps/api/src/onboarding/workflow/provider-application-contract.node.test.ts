@@ -1,9 +1,9 @@
 /**
- * Contract test of the LIVE provider-application adapter against contracts 1.72.0 openapi/kiorex-provider-onboarding.v1 (pinned package). An in-process
+ * Contract test of the LIVE provider-application adapter against contracts 1.78.0 openapi/kiorex-provider-onboarding.v1 (pinned package). An in-process
  * fake Kiorex verifies every call like the platform does (contracts verifyKiorlyRequest + X-Kiorly-Org-Ref), checks the operation exists in the OpenAPI,
  * validates the request body against its schema, and answers responses that themselves validate against the OpenAPI. Then the adapter is driven
- * end to end: create (Idempotency-Key), submit, evidence pointers, server-side gates; a second sync reads instead of creating; the platform's current
- * gates object (drift from the contract array) is read too; a wrong secret is refused (401).
+ * end to end on the product-facing base /api/v1/partners/v1: create (Idempotency-Key, no orgRef in the body), submit, evidence pointers, the server-side
+ * activation decision; a second sync reads instead of creating; a wrong secret is refused (401).
  */
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -26,7 +26,7 @@ addFormats(ajv);
 ajv.addSchema({ $id: "onb", components: (spec as unknown as { components: unknown }).components });
 const fix = (s: unknown): unknown => JSON.parse(JSON.stringify(s).replace(/"#\/components/g, '"onb#/components'));
 const valid = (schema: unknown, data: unknown) => { const v = ajv.compile(fix(schema) as object); const ok = v(data); return ok ? null : ajv.errorsText(v.errors); };
-const BASE_PATH = spec.servers[0]!.url; // /api/v1
+const BASE_PATH = spec.servers[0]!.url; // contracts 1.78.0: /api/v1/partners/v1 (product-facing, signed)
 const SECRET = "kx_test_secret_0123456789abcdef";
 const KEY = "kx_test_client";
 const ORG = "tenant_contract_1";
@@ -36,10 +36,10 @@ const ops: Op[] = Object.entries(spec.paths).flatMap(([template, m]) => Object.e
 const match = (method: string, path: string) => ops.find((o) => o.method === method && new RegExp(`^${o.template.replace(/\{[^}]+\}/g, "[^/]+")}$`).test(path));
 
 describe("provider application adapter: contract test against the OpenAPI", () => {
-  let server: Server, base = "", gatesAsObject = false;
+  let server: Server, base = "";
   const calls: Array<{ method: string; path: string; op: string }> = [];
   const problems: string[] = [];
-  let app: { applicationId: string; market: string; policyPackVersion: string; verticals: string[]; organizationType: string; operatingMode: string; status: string; verificationMode: string; tasks: Array<{ taskKey: string; kind: string; status: string; required: boolean; evidenceRefs: string[] }>; createdAt: string; updatedAt: string } | null = null;
+  let app: { applicationId: string; orgRef: string; revision: number; restrictedCapabilities: string[]; riskSignals: string[]; expiresAt: string; market: string; policyPackVersion: string; verticals: string[]; organizationType: string; operatingMode: string; status: string; verificationMode: string; tasks: Array<{ taskKey: string; kind: string; status: string; required: boolean; evidenceRefs: string[]; dependsOn: string[] }>; createdAt: string; updatedAt: string } | null = null;
   const idem = new Map<string, string>();
   before(async () => {
     server = createServer((rq, rs) => {
@@ -54,6 +54,7 @@ describe("provider application adapter: contract test against the OpenAPI", () =
         };
         const v = verifyKiorlyRequest({ headers: rq.headers, method: rq.method!, path: url.pathname, body: raw, secret: SECRET }) as { ok: boolean };
         if (rq.headers["x-kiorly-client-key"] !== KEY || !v.ok || !rq.headers["x-kiorly-org-ref"]) return send(401, { code: "PARTNER_UNAUTHORIZED", message: "x" });
+        if (!url.pathname.startsWith(`${BASE_PATH}/`)) { problems.push(`not under the product base ${BASE_PATH}: ${url.pathname}`); return send(404, { code: "NOT_IN_CONTRACT", message: url.pathname }); }
         const path = url.pathname.slice(BASE_PATH.length);
         const o = match(rq.method!, path);
         if (!o) { problems.push(`no such operation ${rq.method} ${path}`); return send(404, { code: "NOT_IN_CONTRACT", message: path }); }
@@ -70,8 +71,9 @@ describe("provider application adapter: contract test against the OpenAPI", () =
             const pack = po.packFor(b.market);
             const rec = wf.createRecord({ applicationId: "x", orgRef: ORG, countryCode: b.market, verticals: b.verticals, organizationType: b.organizationType, operatingMode: b.operatingMode, verificationMode: "FIXTURE", at: now, by: "ops" }, pack);
             // the contract caps policyPackVersion at 60 characters; the engine's composed version is longer (reported drift), so the fake answers a contract-valid one
-            app = { applicationId: "pap_contract_0001", market: b.market, policyPackVersion: `${b.market}@${rec.policyVersion.split("@").pop()}`, verticals: b.verticals, organizationType: b.organizationType, operatingMode: b.operatingMode, status: "DRAFT", verificationMode: "FIXTURE",
-              tasks: Object.values(rec.tasks).map((t) => ({ taskKey: t.key, kind: t.kind, status: t.status, required: t.mandatory, evidenceRefs: [] })), createdAt: now, updatedAt: now };
+            if ("orgRef" in b) problems.push("orgRef must never be in the body (1.78.0: the signed header only)");
+            app = { applicationId: "pap_contract_0001", orgRef: String(rq.headers["x-kiorly-org-ref"]), revision: 0, market: b.market, policyPackVersion: rec.policyVersion, verticals: b.verticals, organizationType: b.organizationType, operatingMode: b.operatingMode, status: "DRAFT", verificationMode: "FIXTURE",
+              tasks: Object.values(rec.tasks).map((t) => ({ taskKey: t.key, kind: t.kind, status: t.status, required: t.mandatory, evidenceRefs: [], dependsOn: t.dependsOn })), restrictedCapabilities: [], riskSignals: [], expiresAt: rec.expiresAt, createdAt: now, updatedAt: now };
             idem.set(k, app.applicationId);
             return send(201, app, o.op.responses["201"]!.content!["application/json"].schema);
           }
@@ -86,14 +88,14 @@ describe("provider application adapter: contract test against the OpenAPI", () =
           }
           case "getProviderActivationGates": {
             const gates = ["SOFTWARE_SUBSCRIPTION", "MARKETPLACE_PARTICIPATION", "PAYMENT_ACCEPTANCE", "PAYOUT_ELIGIBILITY", "REGULATED_CLINICAL"].map((g) => ({ gate: g, scope: { level: "ORGANISATION", ref: ORG }, open: false, blockedBy: ["MANDATORY_UNMET", "NOT_PRODUCTION_VERIFIED"], evaluatedAt: now }));
-            return gatesAsObject ? send(200, { applicationId: app!.applicationId, gates }) : send(200, gates, o.op.responses["200"]!.content!["application/json"].schema);
+            return send(200, { applicationId: app!.applicationId, risk: { tier: "MEDIUM", reasons: ["FIXTURE_VERIFICATION"], forceManualReview: true }, unmetMandatory: ["ems_licence"], restrictedCapabilities: [], gates }, o.op.responses["200"]!.content!["application/json"].schema);
           }
         }
         send(500, { code: "UNHANDLED", message: "x" });
       });
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}${BASE_PATH}`;
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`; // the Kiorex API base; the adapter adds /partners/v1/provider-applications
   });
   after(() => new Promise<void>((r) => server.close(() => r())));
 
@@ -119,15 +121,14 @@ describe("provider application adapter: contract test against the OpenAPI", () =
     assert.ok(app!.tasks.every((t) => t.evidenceRefs.every((e) => /^kiorly-clinic:tenant_contract_1:prver:[a-z_]+$/.test(e))), "evidence is an opaque pointer, never a document");
   });
 
-  it("a second sync reads the application (no second create, no re-submit) and reads the platform's gates object as well as the contract array", async () => {
+  it("a second sync reads the application (no second create, no re-submit); the decision's unmet requirements come back too", async () => {
     calls.length = 0;
-    gatesAsObject = true;
     const port = new LiveProviderApplicationPort({ base, clientKey: KEY, clientSecret: SECRET });
     const r = await port.sync({ orgRef: ORG, record: record("SUBMITTED"), platformApplicationId: "pap_contract_0001" });
     assert.deepEqual(calls.map((c) => c.op), ["getProviderApplication", "getProviderActivationGates"]);
     assert.equal(r.gates.length, 5);
+    assert.deepEqual(r.unmetMandatory, ["ems_licence"]);
     assert.deepEqual(problems, []);
-    gatesAsObject = false;
   });
 
   it("a wrong secret is refused by the signature check (401 PARTNER_UNAUTHORIZED), surfaced as a coded error", async () => {
