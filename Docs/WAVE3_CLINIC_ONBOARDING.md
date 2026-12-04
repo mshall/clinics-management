@@ -60,15 +60,16 @@ rollback and provisions nothing. An organisation the receiver already provisione
 flag service the receiver is OFF.
 
 ## Kiorex saved application and server-side gates (OB-09, OB-11)
-`ProviderApplicationPort` mirrors the organisation's record to Kiorex's provider application API (contracts 1.72.0
-`openapi/kiorex-provider-onboarding.v1`), still under `clinic.onboarding_engine`.
+`ProviderApplicationPort` mirrors the organisation's record to Kiorex's provider application API (contracts 1.78.0
+`openapi/kiorex-provider-onboarding.v1`, product-facing base `/api/v1/partners/v1/provider-applications`), still under
+`clinic.onboarding_engine`.
 
 **LIVE adapter.** It signs every call like other Kiorex partner calls (contracts `signKiorlyRequest` plus `X-Kiorly-Org-Ref`; the platform
 verifies with `verifyKiorlyRequest`). The Clinic:
 - creates the application with an Idempotency-Key;
 - submits it once its own record is submitted;
 - attaches an opaque evidence pointer per task (`kiorly-clinic:<org>:prver:<task>`; the documents stay in the Clinic);
-- reads the server-side activation gates.
+- reads the server-side activation decision (risk, unmet requirements, restricted capabilities, the five gates).
 
 Only a Kiorex person verifies a task, and only Kiorex decides activation. The adapter is LIVE only with
 `KIOREX_PROVIDER_APPLICATIONS_MODE=live` plus the Kiorex API base and the partner key and secret; otherwise it is MOCK (tests and development).
@@ -85,16 +86,19 @@ application id, the gates and the sync time. A failure keeps the last known gate
 
 It covers create, submit, evidence and gates, a second sync that reads instead of creating, and a wrong secret (401).
 
-**Platform drift found (reported).** kiorex-platform 1361a1a3 against the contract:
-1. The routes are ops-only (`@OpsOnly`); there is no partner-signed path yet, so LIVE calls are refused until the platform accepts signed product calls.
-2. Create requires `orgRef` in the body; the contract forbids extra fields. The Clinic sends the contract body and the org in `X-Kiorly-Org-Ref`.
-3. The application view adds `orgRef`, `revision`, `dependsOn` and `expiresAt`, which the contract does not allow.
-4. Activation gates come back as `{ gates: [...] }`, not the contract array. The adapter reads both.
-5. `policyPackVersion` is the engine's composed version (171 characters); the contract caps it at 60.
+**Platform drift found by the signed client, resolved in contracts 1.78.0.** In order:
+1. a signed product base `/partners/v1` (the ops routes are not part of the contract);
+2. the organisation comes only from the signed header;
+3. ProviderApplication gains `orgRef`, `revision`, `expiresAt`, `riskSignals`, `restrictedCapabilities`, and tasks gain `dependsOn` and
+   `expiresOn`;
+4. activation gates answer `ActivationDecision`;
+5. `policyPackVersion` can be up to 255 characters.
+
+The contract test now uses those shapes: the full engine policy version, no `orgRef` in the body, and the signed product base.
 
 ## Waiting for close-platform
 - **Ops centre (OB-15):** being built by the super-admin session; the Clinic stays on the contracts.
-- **The partner-signed route on the application API** (drift item 1).
+- **LIVE use:** the platform's signed partner controller (close-platform is pushing it after its CI run).
 
 ## Tests
 - `apps/api/src/onboarding/workflow/wave3-onboarding-engine.integration.test.ts`:
