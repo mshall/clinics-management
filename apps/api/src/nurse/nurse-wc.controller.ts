@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
@@ -284,6 +284,28 @@ export class NurseWcController {
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="timesheet-${month}.csv"`);
     return csv;
+  }
+
+  // ---- staff app field photos (NURSE edition or pack_physio; consent required) ----
+  @Post("visits/:appointmentId/photos")
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({ schema: { type: "object", properties: { file: { type: "string", format: "binary" }, kind: { type: "string", enum: ["WOUND", "OTHER"] }, consent: { type: "boolean" } } } })
+  @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: MEDIA_ROUTE_LIMIT.CLINICAL_PHOTO } }))
+  addVisitPhoto(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: { kind?: string; consent?: unknown }, @Headers("idempotency-key") idem?: string, @UploadedFile() file?: Express.Multer.File) {
+    return this.should.visitPhotoAdd(requireTenantId(u), u, id, { kind: b?.kind, consent: b?.consent, clientRef: idem?.trim().slice(0, 100) || undefined }, file);
+  }
+
+  @Get("visits/:appointmentId/photos")
+  visitPhotos(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string) {
+    return this.should.visitPhotos(requireTenantId(u), u, id);
+  }
+
+  @Get("visits/:appointmentId/photos/:photoId")
+  async visitPhoto(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Param("photoId") photoId: string, @Res({ passthrough: true }) res: Response) {
+    const p = await this.should.visitPhotoRead(requireTenantId(u), u, id, photoId);
+    res.setHeader("Content-Type", p.contentType);
+    res.setHeader("Cache-Control", "private, no-store");
+    return new StreamableFile(p.stream);
   }
 }
 

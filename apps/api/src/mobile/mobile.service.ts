@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { activePacksFor, FeatureFlagsService } from "../feature-flags/feature-flags-public";
 import { UserRole } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AuditService } from "../audit/audit.service";
@@ -16,7 +17,7 @@ import { MobileAlertsService } from "./mobile-alerts.service";
 import { MOBILE_ENTITLEMENT_KEY, MobileEntitlementService } from "./mobile-entitlement.service";
 import { MobileUpgradeService } from "./mobile-upgrade.service";
 import { MobilePushService } from "./mobile-push.service";
-import { NON_PRESCRIBING_PROFESSIONS, REVENUE_ROLES, SIGNING_ROLES, VITALS_ROLES, can, effectiveRoles, isOwner, modulesFor } from "./mobile-roles";
+import { NON_PRESCRIBING_PROFESSIONS, REVENUE_ROLES, SIGNING_ROLES, VITALS_ROLES, can, effectiveRoles, fieldModule, isOwner, modulesFor } from "./mobile-roles";
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const dayRange = (d: Date) => { const s = new Date(d); s.setUTCHours(0, 0, 0, 0); const e = new Date(s.getTime() + 86_400_000); return { s, e }; };
@@ -35,6 +36,7 @@ export class MobileService {
     private readonly visits: VisitRecordService,
     private readonly revenue: RevenueService,
     private readonly upgrade: MobileUpgradeService,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {}
 
   // ------------------------------------------------------------------ bootstrap
@@ -45,14 +47,22 @@ export class MobileService {
       this.prisma.user.findUniqueOrThrow({ where: { id: u.userId }, select: { id: true, displayName: true, email: true, role: true, additionalRoles: true, profession: true } }),
       this.ent.evaluate(tenantId),
     ]);
+    const packs = await activePacksFor(this.prisma, tenantId);
     const roleModules = modulesFor(u, tenant.edition, user.profession);
+    // wc-staff-app: the field module (home visits, vitals, photos, record) only for NURSE-edition or pack_physio organisations; general clinics see no change
+    const field = fieldModule(u, tenant.edition, packs, user.profession);
+    if (field) roleModules.push(field);
+    const flagKeys = ["clinic.field_offline", "nurse.family_updates", "clinic.physio_hep_app", "nurse.visit_verification"] as const;
+    const flags = Object.fromEntries(await Promise.all(flagKeys.map(async (k) => [k, this.flags ? (await this.flags.evaluate(tenantId, k)).effective : false] as const)));
     const dev = deviceHeader ? await this.prisma.mobileDevice.findFirst({ where: { tenantId, userId: u.userId, OR: [{ id: deviceHeader }, { deviceId: deviceHeader }] } }) : null;
     return {
       apiVersion: 1 as const,
       product: "clinic" as const,
       serverTime: new Date().toISOString(),
       user: { id: user.id, name: user.displayName, email: user.email, role: user.role, roles: effectiveRoles({ role: user.role, additionalRoles: user.additionalRoles, isTenantOwner: u.isTenantOwner }), isOwner: isOwner(u), locale: tenant.defaultLocale },
-      org: { id: tenant.id, name: tenant.name, nameAr: tenant.nameAr, plan: e.plan, rawPlan: e.rawPlan, edition: tenant.edition, marketCode: tenant.market?.code ?? null },
+      org: { id: tenant.id, name: tenant.name, nameAr: tenant.nameAr, plan: e.plan, rawPlan: e.rawPlan, edition: tenant.edition, marketCode: tenant.market?.code ?? null, packs },
+      /** contracts 1.56.0 orgScope flags the field module needs (OFF for general clinics). */
+      flags,
       entitlement: { key: MOBILE_ENTITLEMENT_KEY, enabled: e.enabled, requiredPlan: e.requiredPlan, reason: e.reason },
       safetyAlertsOnly: !e.enabled,
       modules: e.enabled ? roleModules : [],

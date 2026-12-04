@@ -56,3 +56,17 @@ export function modulesFor(u: JwtUser, edition: string, profession?: string | nu
     return { key: m.key, enabled: on, screens: on ? m.screens : [] };
   });
 }
+
+/**
+ * wc-staff-app field module `clinic.field`: for NURSE-edition organisations and organisations that enabled pack_physio, for nurses, physicians and
+ * physiotherapists (by role or profession). Null for everyone else, so a general clinic's bootstrap is unchanged.
+ */
+export function fieldModule(u: JwtUser, edition: string, packs: readonly string[], profession?: string | null) {
+  const inScope = edition === "NURSE" || packs.includes("pack_physio");
+  if (!inScope) return null;
+  const roles = effectiveRoles(u);
+  const byRole = roles.some((r) => ([R.NURSE, R.PHYSICIAN] as UserRole[]).includes(r)) || profession === "PHYSIOTHERAPIST" || profession === "NURSE";
+  if (!byRole) return null;
+  return { key: "clinic.field", enabled: true, screens: ["today", "visit", "vitals", "photos", "record", "sign"] };
+}
+

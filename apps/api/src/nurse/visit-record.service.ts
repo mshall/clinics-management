@@ -67,14 +67,18 @@ export class VisitRecordService {
       medicationFreeText: r.medicationFreeText,
       signedAt: r.signedAt?.toISOString() ?? null,
       locked: r.lockedAt != null,
+      rev: r.rev,
       vitals: r.vitals.map((v) => ({ id: v.id, recordedAt: v.recordedAt.toISOString(), systolic: v.systolic, diastolic: v.diastolic, pulse: v.pulse, temperatureC: v.temperatureC?.toString() ?? null, spo2: v.spo2, respiratoryRate: v.respiratoryRate, glucoseMgDl: v.glucoseMgDl, painScore: v.painScore, flags: v.flagsJson, critical: v.critical, escalationAction: v.escalationAction })),
     };
   }
 
-  async update(tenantId: string, nurse: JwtUser, appointmentId: string, patch: VisitRecordPatch) {
+  async update(tenantId: string, nurse: JwtUser, appointmentId: string, patch: VisitRecordPatch, opts: { idempotencyKey?: string; expectedRev?: number } = {}) {
     await this.appointmentFor(tenantId, nurse, appointmentId);
     const rec = await this.prisma.visitRecord.findUnique({ where: { appointmentId } });
     if (!rec) throw new NotFoundException("Visit record not found");
+    const key = opts.idempotencyKey?.trim().slice(0, 200) || null;
+    // offline replay: the same write sent again returns the record as it is, applied once
+    if (key && rec.lastWriteKey === key) return { ...this.view(await this.prisma.visitRecord.findUniqueOrThrow({ where: { id: rec.id }, include: { vitals: true } })), replayed: true };
     // Auto-lock like encounters (CL05): a signed record is immutable.
     if (rec.status === "SIGNED" || rec.lockedAt) throw new ConflictException({ code: "VISIT_RECORD_LOCKED", message: "The visit record is signed and locked" });
     for (const k of ["assessment", "intervention", "evaluation", "freeText", "medicationFreeText"] as const) {
@@ -83,12 +87,25 @@ export class VisitRecordService {
     const data: Prisma.VisitRecordUpdateInput = {};
     if (patch.checklist) data.checklistJson = patch.checklist as unknown as Prisma.InputJsonValue;
     for (const k of ["assessment", "intervention", "evaluation", "freeText", "medicationFreeText"] as const) if (patch[k] !== undefined) data[k] = patch[k];
-    const updated = await this.prisma.visitRecord.update({ where: { id: rec.id }, data, include: { vitals: true } });
-    return this.view(updated);
+    if (opts.expectedRev !== undefined && opts.expectedRev !== rec.rev) throw new ConflictException({ code: "RECORD_CHANGED", message: "The record changed since this edit was made; reload and apply again", currentRev: rec.rev });
+    // guarded on the revision read above: two writers never overwrite each other silently
+    const n = await this.prisma.visitRecord.updateMany({ where: { id: rec.id, rev: rec.rev, status: { not: "SIGNED" } }, data: { ...(data as Prisma.VisitRecordUpdateManyMutationInput), rev: { increment: 1 }, lastWriteKey: key } });
+    if (!n.count) {
+      const now = await this.prisma.visitRecord.findUniqueOrThrow({ where: { id: rec.id } });
+      if (now.status === "SIGNED") throw new ConflictException({ code: "VISIT_RECORD_LOCKED", message: "The visit record is signed and locked" });
+      throw new ConflictException({ code: "RECORD_CHANGED", message: "The record changed since this edit was made; reload and apply again", currentRev: now.rev });
+    }
+    return this.view(await this.prisma.visitRecord.findUniqueOrThrow({ where: { id: rec.id }, include: { vitals: true } }));
   }
 
   /** KNREC02/KNESC01 — record vitals, flag out-of-range values, and require an escalation entry for critical ones. */
-  async recordVitals(tenantId: string, user: JwtUser, patientId: string, appointmentId: string | null, input: VitalsInput, opts: { id?: string } = {}) {
+  async recordVitals(tenantId: string, user: JwtUser, patientId: string, appointmentId: string | null, input: VitalsInput, opts: { id?: string; recordedAt?: string } = {}) {
+    let recordedAt: Date | undefined;
+    if (opts.recordedAt !== undefined) {
+      // the time the reading was taken in the field (offline queue): within the last 72 hours, never in the future
+      recordedAt = new Date(opts.recordedAt);
+      if (Number.isNaN(recordedAt.getTime()) || recordedAt.getTime() > Date.now() + 5 * 60_000 || recordedAt.getTime() < Date.now() - 72 * 3_600_000) throw new BadRequestException({ code: "RECORDED_AT_INVALID", message: "recordedAt must be within the last 72 hours" });
+    }
     const err = validateVitalsInput(input);
     if (err) throw new BadRequestException(err);
     const patient = await this.prisma.patient.findFirst({ where: { id: patientId, tenantId, deletedAt: null }, select: { id: true, tenant: { select: { market: { select: { clinicalConfig: true } } } } } });
@@ -117,6 +134,7 @@ export class VisitRecordService {
         patientId,
         visitRecordId,
         recordedById: user.userId,
+        ...(recordedAt ? { recordedAt } : {}),
         systolic: input.systolic ?? null,
         diastolic: input.diastolic ?? null,
         pulse: input.pulse ?? null,
@@ -154,11 +172,19 @@ export class VisitRecordService {
   }
 
   /** KNREC01 — sign: refuses while a critical value has no escalation entry; finalizes the encounter so the visit completes. */
-  async sign(tenantId: string, nurse: JwtUser, appointmentId: string) {
+  async sign(tenantId: string, nurse: JwtUser, appointmentId: string, opts: { idempotencyKey?: string; expectedRev?: number; recordedAt?: string } = {}) {
     const a = await this.appointmentFor(tenantId, nurse, appointmentId);
     const rec = await this.prisma.visitRecord.findUnique({ where: { appointmentId } });
     if (!rec) throw new NotFoundException("Visit record not found");
+    const key = opts.idempotencyKey?.trim().slice(0, 200) || null;
+    if (rec.status === "SIGNED" && key && rec.signKey === key) return { ...this.view(await this.prisma.visitRecord.findUniqueOrThrow({ where: { id: rec.id }, include: { vitals: true } })), replayed: true };
     if (rec.status === "SIGNED") throw new ConflictException({ code: "VISIT_RECORD_LOCKED", message: "Already signed" });
+    if (opts.expectedRev !== undefined && opts.expectedRev !== rec.rev) throw new ConflictException({ code: "RECORD_CHANGED", message: "The record changed since it was reviewed; reload before signing", currentRev: rec.rev });
+    let signedAtClient: Date | null = null;
+    if (opts.recordedAt !== undefined) {
+      signedAtClient = new Date(opts.recordedAt);
+      if (Number.isNaN(signedAtClient.getTime()) || signedAtClient.getTime() > Date.now() + 5 * 60_000 || signedAtClient.getTime() < Date.now() - 72 * 3_600_000) throw new BadRequestException({ code: "RECORDED_AT_INVALID", message: "recordedAt must be within the last 72 hours" });
+    }
     const open = await this.prisma.vitalsObservation.findFirst({ where: { tenantId, visitRecordId: rec.id, critical: true, escalationAction: null }, select: { id: true } });
     if (open) throw new ConflictException({ code: "CRITICAL_VALUE_NOT_ESCALATED", message: "Log the action taken for the critical value before signing", vitalsId: open.id });
     // N01 (ADR-025, never flagged): a critical assessment prompt (GCS 8 or less, AVPU P/U) on this visit needs its escalation entry too
@@ -173,7 +199,13 @@ export class VisitRecordService {
       await this.encounters.finalize(tenantId, nurse, enc.id);
     }
     const now = new Date();
-    const updated = await this.prisma.visitRecord.update({ where: { id: rec.id }, data: { status: "SIGNED", signedAt: now, lockedAt: now }, include: { vitals: true } });
+    const claimed = await this.prisma.visitRecord.updateMany({ where: { id: rec.id, status: { not: "SIGNED" }, rev: rec.rev }, data: { status: "SIGNED", signedAt: signedAtClient ?? now, lockedAt: now, signKey: key, rev: { increment: 1 } } });
+    if (!claimed.count) {
+      const cur = await this.prisma.visitRecord.findUniqueOrThrow({ where: { id: rec.id }, include: { vitals: true } });
+      if (cur.status === "SIGNED" && key && cur.signKey === key) return { ...this.view(cur), replayed: true };
+      throw new ConflictException(cur.status === "SIGNED" ? { code: "VISIT_RECORD_LOCKED", message: "Already signed" } : { code: "RECORD_CHANGED", message: "The record changed while signing; reload", currentRev: cur.rev });
+    }
+    const updated = await this.prisma.visitRecord.findUniqueOrThrow({ where: { id: rec.id }, include: { vitals: true } });
     await this.audit.recordEvent({ tenantId, actorId: nurse.userId, clinicId: a.clinicId, action: "visit_record.signed", resource: "VisitRecord", resourceId: rec.id });
     return this.view(updated);
   }
