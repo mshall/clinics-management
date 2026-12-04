@@ -24,6 +24,7 @@ import {
   type OutcomePoint,
 } from "./physio-pack";
 import { rxWebBase } from "./rx-verification-token";
+import { PhysioWcService } from "./physio-wc.service";
 
 const hash = (raw: string) => createHash("sha256").update(raw, "utf8").digest("hex");
 const dec = (n: number) => new Prisma.Decimal(n);
@@ -35,6 +36,7 @@ export class PhysioService {
     private readonly audit: AuditService,
     private readonly messaging: MessagingService,
     @Optional() private readonly flags?: FeatureFlagsService,
+    @Optional() private readonly wc?: PhysioWcService,
   ) {}
 
   /** Launch-locked (GPR2): new physio actions are refused only when a Kiorex snapshot marks the flag gate-unsatisfied or OFF. Never records the gate. */
@@ -152,13 +154,15 @@ export class PhysioService {
   }
 
   // PT03
-  async addProgressNote(tenantId: string, user: JwtUser, planId: string, b: { appointmentId?: string; subjective?: string; intervention?: string; response?: string; nextPlan?: string; outcomes?: OutcomePoint[] }) {
+  async addProgressNote(tenantId: string, user: JwtUser, planId: string, b: { appointmentId?: string; subjective?: string; intervention?: string; response?: string; nextPlan?: string; outcomes?: OutcomePoint[]; acknowledgeOverCap?: boolean }) {
     await this.assertTemplateLive(tenantId);
     const plan = await this.plan(tenantId, planId);
     if (plan.status !== "ACTIVE") throw new ConflictException({ message: "The plan is discharged", errorCode: "PHYSIO_PLAN_CLOSED" });
     if (plan.sessionsCompleted >= plan.sessionCount) throw new ConflictException({ message: "All planned sessions are used", errorCode: "PHYSIO_SESSIONS_EXHAUSTED" });
     const points = validateOutcomePoints(b.outcomes);
     const sessionNo = plan.sessionsCompleted + 1;
+    // T07 (wave 2): with an insurer's authorisation on the episode, a session beyond the authorised number needs an explicit self-pay acknowledgement
+    const cap = this.wc ? await this.wc.checkSessionCap(tenantId, planId, sessionNo, b.acknowledgeOverCap === true) : null;
     const note = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.physioTreatmentPlan.updateMany({ where: { id: planId, sessionsCompleted: plan.sessionsCompleted }, data: { sessionsCompleted: { increment: 1 } } });
       if (claimed.count !== 1) throw new ConflictException("Concurrent session update, retry");
@@ -167,7 +171,8 @@ export class PhysioService {
       });
     });
     await this.recordPoints(tenantId, plan.patientId, planId, points);
-    return { note, sessionsCompleted: sessionNo, sessionsRemaining: plan.sessionCount - sessionNo };
+    if (cap?.overCap) await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: plan.clinicId, action: "physio.session.over_authorised_cap", resource: "PhysioTreatmentPlan", resourceId: planId, metadata: { sessionNo, authorisedSessions: cap.authorisedSessions } });
+    return { note, sessionsCompleted: sessionNo, sessionsRemaining: plan.sessionCount - sessionNo, authorisation: cap };
   }
 
   async trend(tenantId: string, patientId: string, kind: string, label: string) {

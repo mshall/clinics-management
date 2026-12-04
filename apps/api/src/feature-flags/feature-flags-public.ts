@@ -1,5 +1,5 @@
 /** Public façade of the feature-flags module — import from here in other modules. */
-export { FeatureFlagsService } from "./feature-flags.service";
+export { FeatureFlagsService, activePacksFor } from "./feature-flags.service";
 export { FeatureGuard } from "./feature.guard";
 export { RequiresFeature, REQUIRES_FEATURE_KEY } from "./requires-feature.decorator";
 export { FeatureDisabledException, FEATURE_DISABLED } from "./feature-disabled.exception";

@@ -115,6 +115,8 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "clinician-verification/clinician-verification.controller.ts": { kind: "open" },
   "clinician-verification/profession.controller.ts": { kind: "open" },
   "clinical/physio.controller.ts": { kind: "mixed", entitlement: "pack_physio", minDecorators: 1 },
+  /** Wave 2 physio rows: the service requires an explicitly enabled pack_physio (activePacksFor), stricter than the plan entitlement. */
+  "clinical/physio-wc.controller.ts": { kind: "open" },
   "clinician-verification/platform-verifications.controller.ts": { kind: "platform" },
   "clinics/clinics.controller.ts": { kind: "open" },
   "compliance/compliance.controller.ts": { kind: "open" },

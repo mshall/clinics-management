@@ -83,7 +83,22 @@ export function buildTrend(rows: { measuredAt: Date; value: unknown }[]): { poin
   return { points, first, latest, change: first != null && latest != null ? Math.round((latest - first) * 100) / 100 : null };
 }
 
-export type Exercise = { nameEn: string; nameAr: string; sets?: number; reps?: number; holdSeconds?: number; notesEn?: string; notesAr?: string };
+export type Exercise = {
+  nameEn: string;
+  nameAr: string;
+  sets?: number;
+  reps?: number;
+  holdSeconds?: number;
+  notesEn?: string;
+  notesAr?: string;
+  /** T03 (wave 2): stable id of the exercise inside the programme (adherence is logged against it), its library item and media keys. */
+  ref?: string;
+  libraryItemId?: string;
+  instructionsEn?: string;
+  instructionsAr?: string;
+  timesPerDay?: number;
+  media?: { key: string; contentType: string }[];
+};
 
 export function validateExercises(list: Exercise[] | undefined): Exercise[] {
   if (!list?.length) bad("a home exercise programme needs at least one exercise");
