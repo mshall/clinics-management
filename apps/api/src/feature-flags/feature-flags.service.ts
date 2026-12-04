@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Optional } from "@n
 import { PrismaService } from "../prisma/prisma.service";
 import { PLAN_GATED_FEATURE_FLAGS } from "../entitlements/plans-matrix";
 import { EntitlementsService } from "../entitlements/entitlements.service";
-import { entitlementTruthy } from "../entitlements/entitlement-value";
+import { entitlementTruthy, parseEntitlementValue } from "../entitlements/entitlement-value";
 import {
   CLINIC_FLAG_KEYS,
   EXTERNAL_PARENT_FLAG_KEYS,
@@ -48,6 +48,11 @@ type EvalContext = {
   legacyTenant: Map<string, boolean | null>;
   /** ADR-031 — organization edition; nurse.* keys are effective only for NURSE tenants. Undefined when not loaded (unit-test stubs). */
   edition?: string | null;
+  /**
+   * contracts 1.56.0 orgScope packs: specialty packs the organisation has explicitly enabled (an unexpired, truthy tenant entitlement override such as
+   * pack_physio). A pack merely included in the plan (Enterprise includes pack_physio) does NOT count, so general clinics on any plan see no change.
+   */
+  activePacks?: readonly string[];
 };
 
 const EMPTY_CTX: EvalContext = {
@@ -227,9 +232,13 @@ export class FeatureFlagsService {
       legacyMarket.set(k, row ? row.enabled : this.marketDefaultFromJson(tenant.market?.featureDefaults, k));
     }
     const ent = await this.entitlements.resolve(tenantId);
+    const packRows = (await this.prisma.tenantEntitlementOverride?.findMany({ where: { tenantId, key: { startsWith: "pack_" } } })) ?? [];
+    const now = new Date();
+    const activePacks = packRows.filter((r) => !(r.expiresAt && r.expiresAt <= now) && entitlementTruthy(parseEntitlementValue(r.valueJson))).map((r) => r.key);
     return {
       tenantId,
       edition: (tenant as { edition?: string }).edition,
+      activePacks,
       marketCode: tenant.market?.code ?? null,
       planEntitlements: (ent?.entitlements as Record<string, unknown> | undefined) ?? null,
       legacyGlobal: new Map(globals.map((g) => [g.key, g.enabled])),
@@ -274,13 +283,19 @@ export class FeatureFlagsService {
     const def = getFlagDefinition(key);
     // ADR-031: nurse.* capabilities exist only inside the Nurse edition. A Clinic-edition org is never "OFF at global", it simply is not a Nurse org.
     if (def?.edition === "NURSE" && ctx.tenantId && ctx.edition !== undefined && ctx.edition !== def.edition) {
-      return { effective: false, source: "org", scope: "org" };
+      return { effective: false, source: "org", scope: "org", outOfOrgScope: true };
     }
     const { g, m, o, snap } = this.layerValues(ctx, key);
 
     const entKey = isLegacyFeatureFlagKey(key) ? PLAN_GATED_FEATURE_FLAGS[key] : undefined;
     const planEntitled =
       !entKey || !ctx.planEntitlements ? true : entitlementTruthy(ctx.planEntitlements[entKey] as never);
+
+    // contracts 1.56.0 orgScope, in the contracts' order (after global/market/org OFF and plan, before the gate): Nurse-edition and physiotherapy-pack
+    // features are OFF for every other organisation (general clinics) and with no organisation (fail closed)
+    if (def?.orgScope && g !== "OFF" && m !== "OFF" && o !== "OFF" && planEntitled && !orgInScope(def.orgScope, ctx)) {
+      return { effective: false, source: "org", scope: "org", outOfOrgScope: true };
+    }
 
     const launchLocked = (def?.launchLocked ?? false) || snap?.launchLocked === true;
     const gateSatisfied = snap?.gateSatisfied === true;
@@ -338,3 +353,18 @@ export class FeatureFlagsService {
     return typeof v === "boolean" ? v : null;
   }
 }
+
+/**
+ * contracts 1.56.0 orgScope (same rule as `evaluateFlag` in @kiorex/contracts): in scope when the organisation's edition is listed, or it has explicitly enabled one of
+ * the listed packs (tenant entitlement override, see EvalContext.activePacks). No organisation, or an edition that was not loaded, is out of scope unless a pack matches.
+ */
+export function orgInScope(scope: NonNullable<FlagDefinitionLike["orgScope"]>, ctx: { tenantId: string | null; edition?: string | null; activePacks?: readonly string[] }): boolean {
+  if (!ctx.tenantId) return false;
+  const editions = scope.editions ?? [];
+  const packs = scope.packs ?? [];
+  if (!editions.length && !packs.length) return true;
+  const ed = ctx.edition?.toUpperCase();
+  if (ed && editions.some((e) => e.toUpperCase() === ed)) return true;
+  return packs.some((p) => (ctx.activePacks ?? []).includes(p));
+}
+type FlagDefinitionLike = { orgScope?: { readonly editions?: readonly string[]; readonly packs?: readonly string[] } };

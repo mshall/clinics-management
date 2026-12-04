@@ -35,6 +35,11 @@ export type FlagDefinition = {
   keyPattern?: boolean;
   /** Set on nurse.* keys: effective only for organizations whose edition is NURSE (ADR-031). */
   edition?: "NURSE";
+  /**
+   * contracts 1.56.0: effective only for organisations of these editions or specialty packs (pack = plan entitlement, e.g. pack_physio).
+   * Every other organisation (general clinics) evaluates the flag OFF ("out of org scope"); no organisation context = OFF (fail closed).
+   */
+  orgScope?: { readonly editions?: readonly ("NURSE" | "CLINIC")[]; readonly packs?: readonly string[] };
   descriptionEn: string;
   descriptionAr: string;
   whenOffEn: string;
@@ -54,6 +59,16 @@ function clinic(def: ClinicInput): FlagDefinition {
 /** Kiorly Nurse is an EDITION of Kiorly Clinic (ADR-031): its keys live in the same registry (KX-23 §07), `edition: "NURSE"`. */
 function nurse(def: ClinicInput): FlagDefinition {
   return { product: "kiorly-nurse", launchLocked: false, gate: null, edition: "NURSE", ...def };
+}
+
+/** contracts 1.56.0 world-class rows: Nurse-edition-only module (orgScope editions NURSE). */
+function nurseOnly(key: string, en: string, ar: string, offEn: string, offAr: string, x: Partial<FlagDefinition> = {}): FlagDefinition {
+  return nurse({ key, scopes: GMO, class: "Module", dependsOn: [], descriptionEn: en, descriptionAr: ar, whenOffEn: offEn, whenOffAr: offAr, orgScope: { editions: ["NURSE"] }, ...x });
+}
+
+/** contracts 1.56.0 world-class rows: physiotherapy-pack-only module (orgScope packs pack_physio). Physio stays a Clinic pack (founder, 4 Dec 2026). */
+function physioOnly(key: string, en: string, ar: string, offEn: string, offAr: string, x: Partial<FlagDefinition> = {}): FlagDefinition {
+  return clinic({ key, scopes: GMO, class: "Module", dependsOn: [], descriptionEn: en, descriptionAr: ar, whenOffEn: offEn, whenOffAr: offAr, orgScope: { packs: ["pack_physio"] }, ...x });
 }
 
 /** Kiorly Dental (KDE, ADR-095): dental.* keys, launch-locked, effective OFF. Clinic keeps `pack_dental` and maps it to `dental.access` in `dental/kde-bridge.ts`. */
@@ -649,6 +664,44 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffEn: "Dental AI suggestions hidden; signed dental records unaffected",
     whenOffAr: "تُخفى اقتراحات الذكاء الاصطناعي للأسنان؛ لا تتأثر السجلات السنية الموقّعة",
   }),
+  // ---- contracts 1.56.0: world-class Nurse and Physio rows, org-scoped (never effective for general clinics) ----
+  nurseOnly("nurse.online_booking", "Online self-booking of nurse visits with a held slot (deposits recorded, never charged)", "الحجز الذاتي عبر الإنترنت لزيارات التمريض مع حجز مؤقت للموعد (تُسجَّل العربون ولا تُخصم)", "Bookings by staff only; booked visits are honoured", "الحجز بواسطة الموظفين فقط؛ تُحترم الزيارات المحجوزة"),
+  physioOnly("clinic.physio_online_booking", "Online self-booking of physiotherapy sessions with a held slot", "الحجز الذاتي عبر الإنترنت لجلسات العلاج الطبيعي مع حجز مؤقت للموعد", "Bookings by staff only; booked visits are honoured", "الحجز بواسطة الموظفين فقط؛ تُحترم الزيارات المحجوزة"),
+  physioOnly("clinic.physio_waitlist", "Physiotherapy waitlist and freed-slot offers", "قائمة انتظار العلاج الطبيعي وعروض المواعيد المتاحة", "No waitlist; existing entries are kept, no offers are sent", "لا قائمة انتظار؛ تُحفظ القيود الحالية ولا تُرسل عروض"),
+  nurseOnly("nurse.digital_forms", "Digital intake and consent forms for nursing", "نماذج الاستقبال والموافقة الرقمية للتمريض", "Paper or in-app staff entry only; submitted forms stay readable", "إدخال ورقي أو بواسطة الموظفين فقط؛ تبقى النماذج المرسلة قابلة للقراءة"),
+  physioOnly("clinic.physio_digital_forms", "Digital intake and consent forms for physiotherapy", "نماذج الاستقبال والموافقة الرقمية للعلاج الطبيعي", "Paper or in-app staff entry only; submitted forms stay readable", "إدخال ورقي أو بواسطة الموظفين فقط؛ تبقى النماذج المرسلة قابلة للقراءة"),
+  nurseOnly("nurse.instalments", "Instalment plans recorded against nursing invoices (no money moves)", "خطط تقسيط مسجلة على فواتير التمريض (دون تحريك أموال)", "Single payments only; existing plans stay readable", "دفعات مفردة فقط؛ تبقى الخطط الحالية قابلة للقراءة"),
+  physioOnly("clinic.physio_instalments", "Instalment plans recorded against physiotherapy invoices (no money moves)", "خطط تقسيط مسجلة على فواتير العلاج الطبيعي (دون تحريك أموال)", "Single payments only; existing plans stay readable", "دفعات مفردة فقط؛ تبقى الخطط الحالية قابلة للقراءة"),
+  physioOnly("clinic.physio_insurance", "Physiotherapy insurance: authorised sessions per episode, eligibility and claims (manual or mock payers)", "تأمين العلاج الطبيعي: الجلسات المعتمدة لكل حلقة علاجية والأهلية والمطالبات (جهات دفع يدوية أو تجريبية)", "Self-pay only; recorded claims stay readable", "دفع ذاتي فقط؛ تبقى المطالبات المسجلة قابلة للقراءة"),
+  physioOnly("clinic.physio_followup_reminders", "Physiotherapy follow-up and recall reminders", "تذكيرات المتابعة والاستدعاء للعلاج الطبيعي", "No recall reminders; recall dates stay recorded", "لا تذكيرات استدعاء؛ تبقى تواريخ الاستدعاء مسجلة"),
+  nurseOnly("nurse.feedback", "Post-visit patient feedback for nursing", "ملاحظات المريض بعد زيارة التمريض", "No feedback requests; received feedback stays readable", "لا طلبات ملاحظات؛ تبقى الملاحظات المستلمة قابلة للقراءة"),
+  physioOnly("clinic.physio_feedback", "Post-visit patient feedback for physiotherapy", "ملاحظات المريض بعد جلسة العلاج الطبيعي", "No feedback requests; received feedback stays readable", "لا طلبات ملاحظات؛ تبقى الملاحظات المستلمة قابلة للقراءة"),
+  nurseOnly("nurse.analytics", "Nursing operational dashboards (no patient data in aggregates)", "لوحات التشغيل للتمريض (دون بيانات المرضى في الإجماليات)", "No dashboards; reports and exports still work", "لا لوحات؛ تظل التقارير والتصدير تعمل"),
+  physioOnly("clinic.physio_analytics", "Physiotherapy operational dashboards (no patient data in aggregates)", "لوحات التشغيل للعلاج الطبيعي (دون بيانات المرضى في الإجماليات)", "No dashboards; reports and exports still work", "لا لوحات؛ تظل التقارير والتصدير تعمل"),
+  nurseOnly("nurse.inventory", "Nursing consumables inventory with lots and expiry", "مخزون مستهلكات التمريض مع التشغيلات وتواريخ الانتهاء", "No stock tracking; recorded stock stays readable", "لا تتبع للمخزون؛ يبقى المخزون المسجل قابلًا للقراءة"),
+  physioOnly("clinic.physio_inventory", "Physiotherapy consumables inventory with lots and expiry", "مخزون مستهلكات العلاج الطبيعي مع التشغيلات وتواريخ الانتهاء", "No stock tracking; recorded stock stays readable", "لا تتبع للمخزون؛ يبقى المخزون المسجل قابلًا للقراءة"),
+  physioOnly("clinic.physio_equipment", "Physiotherapy equipment register, maintenance and downtime", "سجل أجهزة العلاج الطبيعي وصيانتها وفترات توقفها", "No equipment register; recorded items stay readable", "لا سجل للأجهزة؛ تبقى العناصر المسجلة قابلة للقراءة"),
+  nurseOnly("nurse.credential_alerts", "Nurse licence and credential expiry alerts (the block on expired credentials is never flagged)", "تنبيهات انتهاء تراخيص الممرضين ومؤهلاتهم (لا يخضع منع المؤهلات المنتهية لأي مفتاح)", "No expiry alerts; the safety block still applies", "لا تنبيهات انتهاء؛ يظل منع السلامة مطبقًا"),
+  physioOnly("clinic.physio_credential_alerts", "Physiotherapist licence and credential expiry alerts (the block on expired credentials is never flagged)", "تنبيهات انتهاء تراخيص أخصائيي العلاج الطبيعي ومؤهلاتهم (لا يخضع منع المؤهلات المنتهية لأي مفتاح)", "No expiry alerts; the safety block still applies", "لا تنبيهات انتهاء؛ يظل منع السلامة مطبقًا"),
+  clinic({ key: "clinic.field_offline", scopes: GMO, class: "Module", dependsOn: [], orgScope: { editions: ["NURSE"], packs: ["pack_physio"] }, descriptionEn: "Offline field mode for home visits (Nurse edition and physiotherapy pack)", descriptionAr: "وضع العمل الميداني دون اتصال للزيارات المنزلية (إصدار التمريض وباقة العلاج الطبيعي)", whenOffEn: "Online only", whenOffAr: "عبر الإنترنت فقط" }),
+  nurseOnly("nurse.telehealth", "Video visits for nursing through the existing telehealth engine", "زيارات الفيديو للتمريض عبر محرك الرعاية عن بُعد الحالي", "In-person visits only", "زيارات حضورية فقط"),
+  physioOnly("clinic.physio_telehealth", "Video sessions for physiotherapy (tele-rehab) through the existing telehealth engine", "جلسات فيديو للعلاج الطبيعي (التأهيل عن بُعد) عبر محرك الرعاية عن بُعد الحالي", "In-person visits only", "زيارات حضورية فقط"),
+  nurseOnly("nurse.data_requests", "Patient data access and export requests for nursing records", "طلبات الاطلاع على بيانات المريض وتصديرها لسجلات التمريض", "Requests are handled by staff offline", "يعالج الموظفون الطلبات خارج النظام"),
+  physioOnly("clinic.physio_data_requests", "Patient data access and export requests for physiotherapy records", "طلبات الاطلاع على بيانات المريض وتصديرها لسجلات العلاج الطبيعي", "Requests are handled by staff offline", "يعالج الموظفون الطلبات خارج النظام"),
+  physioOnly("clinic.physio_referrer_portal", "Referring-provider portal for physiotherapy referrals", "بوابة الجهات المُحيلة لإحالات العلاج الطبيعي", "Referrers are updated by staff", "يحدّث الموظفون الجهات المُحيلة"),
+  nurseOnly("nurse.dictation", "Speech dictation into nursing notes (clinical AI capability)", "الإملاء الصوتي في ملاحظات التمريض (قدرة ذكاء اصطناعي سريري)", "Typing only", "الكتابة فقط", { class: "Launch-locked", launchLocked: true, gate: "Clinical AI decision (dictation, S22)" }),
+  physioOnly("clinic.physio_dictation", "Speech dictation into physiotherapy notes (clinical AI capability)", "الإملاء الصوتي في ملاحظات العلاج الطبيعي (قدرة ذكاء اصطناعي سريري)", "Typing only", "الكتابة فقط", { class: "Launch-locked", launchLocked: true, gate: "Clinical AI decision (dictation, S22)" }),
+  physioOnly("clinic.physio_self_checkin", "Patient self check-in for physiotherapy (QR or kiosk)", "تسجيل الوصول الذاتي للمريض في العلاج الطبيعي (رمز QR أو كشك)", "Front-desk check-in only", "تسجيل الوصول من الاستقبال فقط"),
+  nurseOnly("nurse.route_planning", "Route planning for the day's home visits (mock maps by default)", "تخطيط مسار زيارات اليوم المنزلية (خرائط تجريبية افتراضيًا)", "Manual ordering of the day's visits", "ترتيب يدوي لزيارات اليوم"),
+  nurseOnly("nurse.assessments", "Standard nursing assessments with scores (falls, pressure injury, nutrition, pain, consciousness)", "تقييمات تمريضية معيارية بالدرجات (السقوط وإصابات الضغط والتغذية والألم والوعي)", "Free-text assessments", "تقييمات بنص حر"),
+  nurseOnly("nurse.wound_care", "Wound care records with measurements, photos and healing trend", "سجلات العناية بالجروح مع القياسات والصور ومسار الالتئام", "Free-text wound notes", "ملاحظات الجروح بنص حر"),
+  nurseOnly("nurse.visit_verification", "Visit verification: time, coarse location and patient or family confirmation", "التحقق من الزيارة: الوقت والموقع التقريبي وتأكيد المريض أو الأسرة", "No visit verification", "لا تحقق من الزيارات"),
+  nurseOnly("nurse.family_portal", "Family portal: schedule, care plan, visit summaries and invoices (consented)", "بوابة الأسرة: الجدول وخطة الرعاية وملخصات الزيارات والفواتير (بموافقة)", "Family updates by message only", "تحديثات الأسرة عبر الرسائل فقط"),
+  nurseOnly("nurse.shift_offers", "Open shift offers to agency nurses, accepted from the phone", "عروض الورديات المفتوحة لممرضي الوكالة وقبولها من الهاتف", "Shifts assigned by the agency", "تُسند الورديات بواسطة الوكالة"),
+  nurseOnly("nurse.procedure_checklists", "Procedure checklists (IV/cannula, catheter, NG tube, tracheostomy, injections)", "قوائم تحقق الإجراءات (الكانيولا الوريدية والقسطرة والأنبوب الأنفي المعدي وفغر الرغامى والحقن)", "No checklists", "لا قوائم تحقق"),
+  physioOnly("clinic.physio_outcomes", "Physiotherapy outcome measures with scoring and patient self-completion", "مقاييس نتائج العلاج الطبيعي مع حساب الدرجات وإكمال المريض لها بنفسه", "No outcome measures", "لا مقاييس نتائج"),
+  physioOnly("clinic.physio_hep_app", "Exercise library and home programmes with adherence log in the patient app", "مكتبة التمارين والبرامج المنزلية مع سجل الالتزام في تطبيق المريض", "Printed programmes only", "برامج مطبوعة فقط"),
+  physioOnly("clinic.group_sessions", "Group classes with capacity and waitlist (Pilates, hydrotherapy, post-op groups)", "الحصص الجماعية بسعة محددة وقائمة انتظار (بيلاتس والعلاج المائي ومجموعات ما بعد الجراحة)", "One patient per appointment", "مريض واحد لكل موعد"),
 ];
 
 /**
