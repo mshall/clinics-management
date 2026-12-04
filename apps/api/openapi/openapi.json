@@ -27162,6 +27162,123 @@
         ]
       }
     },
+    "/visit-plans/availability": {
+      "post": {
+        "operationId": "VisitPlansController_availability",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitPlanAvailabilityBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Free times of the clinician for a plan (one visit, 1-3 weeks, monthly subscription, sessions) with a suggested selection",
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
+    "/visit-plans": {
+      "post": {
+        "operationId": "VisitPlansController_book",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitPlanBookBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Book a visit plan on the picked times (all or nothing; 409 PLAN_TIMES_TAKEN lists times taken meanwhile)",
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
+    "/visit-plans/{id}": {
+      "get": {
+        "operationId": "VisitPlansController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
+    "/visit-plans/{id}/cancel-renewal": {
+      "post": {
+        "operationId": "VisitPlansController_cancelRenewal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop a monthly subscription renewing; the current period stays booked",
+        "tags": [
+          "visit-plans"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -28388,6 +28505,72 @@
           }
         },
         "summary": "DRAFT (P3, Nurse edition): request a multi-visit care plan; idempotent on requestRef; 403 FEATURE_DISABLED until nurse.care_plans (gate GKN1) is effective",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/v1/care-plan-availability": {
+      "post": {
+        "operationId": "MarketplaceController_carePlanAvailability",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitPlanAvailabilityBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Visit plans: the clinician's free times for a plan (one visit, 1-3 weeks, monthly subscription, sessions) with a suggested selection; 403 FEATURE_DISABLED while the plan flag is off",
         "tags": [
           "marketplace"
         ]
@@ -45091,6 +45274,133 @@
           "orderedOn",
           "expiresOn",
           "lines"
+        ]
+      },
+      "VisitPlanSpecDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ONE_TIME",
+              "WEEKS",
+              "MONTHLY",
+              "SESSIONS"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "example": "2027-01-02"
+          },
+          "weeks": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "visitsPerWeek": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "sessions": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "weekdays": {
+            "description": "Preferred ISO weekdays, 1 = Monday .. 7 = Sunday",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "timeOfDay": {
+            "type": "string",
+            "example": "10:00"
+          }
+        },
+        "required": [
+          "kind",
+          "startDate"
+        ]
+      },
+      "VisitPlanAvailabilityBodyDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string"
+          },
+          "clinicianId": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/VisitPlanSpecDto"
+          }
+        },
+        "required": [
+          "clinicId",
+          "clinicianId",
+          "typeId",
+          "plan"
+        ]
+      },
+      "VisitPlanBookBodyDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string"
+          },
+          "clinicianId": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/VisitPlanSpecDto"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "starts": {
+            "description": "Start times picked from the availability (ISO)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "visitAddress": {
+            "type": "object",
+            "description": "Required for a home service"
+          },
+          "addressConfirmed": {
+            "type": "boolean"
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "Monthly subscription: renew period after period (default true)"
+          },
+          "servicePackageId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "clinicId",
+          "clinicianId",
+          "typeId",
+          "plan",
+          "patientId",
+          "starts"
         ]
       },
       "PublicSignupRequestOtpBodyDto": {

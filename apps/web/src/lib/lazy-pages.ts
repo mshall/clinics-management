@@ -161,6 +161,7 @@ export const PlatformKiorexRatesTab = lazyNamed(
 export const TodayRoutePage = lazyNamed(() => import("@/features/home-visits/today-route-page"), "TodayRoutePage");
 
 export const CarePlansPage = lazyNamed(() => import("@/features/nurse/care-plans-page"), "CarePlansPage");
+export const SessionPlansPage = lazyNamed(() => import("@/features/visit-plans/session-plans-page"), "SessionPlansPage");
 export const CarePlanDetailPage = lazyNamed(() => import("@/features/nurse/care-plan-detail-page"), "CarePlanDetailPage");
 export const VisitRecordPage = lazyNamed(() => import("@/features/nurse/visit-record-page"), "VisitRecordPage");
 export const MarPage = lazyNamed(() => import("@/features/nurse/mar-page"), "MarPage");

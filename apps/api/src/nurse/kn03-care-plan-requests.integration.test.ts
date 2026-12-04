@@ -8,6 +8,7 @@ import { OutboxEventService } from "../messaging/outbox-event.service";
 import type { PrismaService } from "../prisma/prisma.service";
 import { emptyAvailabilityWeek } from "../scheduling/availability-week-schema";
 import { SlotService } from "../scheduling/slot.service";
+import { VisitPlanService } from "./visit-plan.service";
 import { CarePlanRequestService } from "./care-plan-request.service";
 import { CarePlanService } from "./care-plan.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
@@ -39,9 +40,10 @@ describe("KX-09 care-plan requests (integration)", () => {
     const outbox = new OutboxEventService(p);
     const plans = new CarePlanService(p, kit.flags, new SlotService(p, outbox), kit.booking, kit.appointments as never, outbox, new AuditService(p));
     const intake = new MarketplacePatientIntakeService(p);
-    svc = new CarePlanRequestService(p, kit.flags, new AuditService(p), intake, plans);
+    const visitPlans = new VisitPlanService(p, kit.flags, new SlotService(p, outbox), kit.booking, kit.appointments as never, plans, outbox, new AuditService(p));
+    svc = new CarePlanRequestService(p, kit.flags, new AuditService(p), intake, plans, visitPlans);
     const offKit = await buildKit(prisma, snapshotFor({ gates: { "nurse.care_plans": false } }));
-    off = new CarePlanRequestService(p, offKit.flags, new AuditService(p), intake, plans);
+    off = new CarePlanRequestService(p, offKit.flags, new AuditService(p), intake, plans, visitPlans);
   });
   after(async () => {
     await cleanup(prisma, w.tenantId);

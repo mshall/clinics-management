@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CreateActionButton } from "@/components/create-action-button";
 import { AppointmentCreateWizard } from "@/features/appointments/appointment-create-wizard";
@@ -201,6 +201,7 @@ export function AppointmentsPage() {
             ? t("appointments.subtitlePhysician", "Appointments where you are the assigned doctor. Use the date range to focus on upcoming visits.")
             : t("appointments.subtitle")
         }
+        actions={canBookAppointments ? <Button asChild variant="outline" className="min-h-11"><Link to="/appointments/session-plans">{t("visitPlans.sessionPlansTitle")}</Link></Button> : undefined}
       />
 
       {isError ? <ErrorState title={t("common.error")} message={t("appointments.loadError", "The appointments could not be loaded. Check your connection and try again.")} onRetry={() => void refetch()} retryLabel={t("common.retry")} /> : null}

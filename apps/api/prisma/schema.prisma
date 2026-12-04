@@ -5718,6 +5718,20 @@ model CarePlan {
   requestRef       String?         @unique
   /// KNCP03 — record shared to the patient's Kiorex vault only by consent.
   sharedToVaultAt  DateTime?
+  /// Visit plans (4 Dec 2026): ONE_TIME | WEEKS | MONTHLY | SESSIONS; null = a legacy frequency x duration plan (itemsJson).
+  planKind         String?
+  /// The VisitPlanSpec the plan was booked with (weeks, visitsPerWeek, sessions, preferred weekdays and time).
+  planSpecJson     Json?
+  /// HOME (nurse, home physiotherapy) | CLINIC (physiotherapy at the clinic); from the appointment type.
+  serviceLocation  String?
+  /// MONTHLY subscription: the current 4-week period [periodStart, periodEnd) and whether it renews.
+  periodStart      DateTime?       @db.Date
+  periodEnd        DateTime?       @db.Date
+  autoRenew        Boolean         @default(false)
+  /// Last renewal problem (no availability for some visits), shown to the provider; null when the last renewal was complete.
+  renewalNote      String?
+  /// HOME plans: the visit address (encrypted like home visits) so a subscription renewal can book the next period.
+  visitAddressCiphertext String?
   createdById      String?
   visits           CarePlanVisit[]
   createdAt        DateTime        @default(now())
@@ -5725,6 +5739,7 @@ model CarePlan {
 
   @@index([tenantId, patientId])
   @@index([tenantId, status])
+  @@index([autoRenew, periodEnd])
 }
 
 model CarePlanVisit {
@@ -5900,6 +5915,9 @@ model CarePlanRequest {
   acquisition            Json?
   /// RECEIVED | ACCEPTED | DECLINED
   status                 String    @default("RECEIVED")
+  /// Visit plans (contracts, additive): the plan the patient chose on Kiorex and the visit times they picked from the clinician's availability.
+  planSpecJson           Json?
+  selectedStartsJson     Json?
   carePlanId             String?
   declineReason          String?
   decidedById            String?

@@ -55,7 +55,8 @@ dependencies live in code). Scopes: G global · M market · O organization.
 | `telehealth.video` | Module | G M O | — | ADR-039: NEW telehealth sessions/visit type/Kiorex VIDEO slots+holds+bookings (`403 FEATURE_DISABLED`); already-scheduled visits stay visible and joinable (OFF never hides data). Registered here first; pending in `kiorex-contracts` (see `Docs/contracts/telehealth-contract-change.md`). Also needs entitlement `telehealth_video` (all plans) |
 | `nurse.edition` | Module | G M | — | Nurse sign-up (`POST /public/nurse/signup/complete`); existing Nurse tenants unaffected. Edition-gated: **nurse.\* keys are effective only for NURSE-edition organizations** |
 | `nurse.individual_tenants` | Commercial | G M | nurse.edition | solo-nurse sign-up |
-| `nurse.care_plans` | Launch-locked | G M O | gate: GKN1 | creating care plans (active plans complete) |
+| `nurse.care_plans` | Launch-locked | G M O | gate: GKN1 | creating care plans and nurse visit plans (active plans complete) |
+| `clinic.session_plans` | Launch-locked | G M O | gate: GKN1 | clinic visit plans (physiotherapy): one visit, 1-3 weeks, monthly subscription, sessions; at the clinic or at home |
 | `nurse.mar` | Launch-locked | G M O | gate: GKN1 | structured MAR endpoints (OFF = medication as free text in the visit record); the order requirement and allergy/duplicate checks are never flags |
 | `nurse.private_duty_shifts` | Module | G M O | nurse.edition | shift booking |
 | `nurse.family_updates` | Integration | G M O | whatsapp_reminders | post-visit family WhatsApp updates |
