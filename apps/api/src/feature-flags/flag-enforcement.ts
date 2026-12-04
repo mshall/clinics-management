@@ -103,7 +103,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "nurse.dictation": { kind: "pending", note: "contracts 1.56.0 world-class row, org-scoped (never effective for general clinics); capability not built yet" },
   "clinic.physio_dictation": { kind: "pending", note: "contracts 1.56.0 world-class row, org-scoped (never effective for general clinics); capability not built yet" },
   "clinic.physio_self_checkin": { kind: "pending", note: "contracts 1.56.0 world-class row, org-scoped (never effective for general clinics); capability not built yet" },
-  "nurse.route_planning": { kind: "pending", note: "contracts 1.56.0 world-class row, org-scoped (never effective for general clinics); capability not built yet" },
+  "nurse.route_planning": { kind: "service", files: ["nurse/nurse-wc-should.service.ts"] },
   "nurse.assessments": { kind: "service", files: ["nurse/assessments.service.ts"] },
   "nurse.wound_care": { kind: "service", files: ["nurse/wounds.service.ts"] },
   "nurse.visit_verification": { kind: "service", files: ["nurse/nurse-wc-should.service.ts"] },

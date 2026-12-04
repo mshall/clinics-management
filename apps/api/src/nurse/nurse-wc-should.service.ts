@@ -8,6 +8,10 @@ import { activePacksFor, FeatureFlagsService, requireFeature } from "../feature-
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
+import { routePlanner } from "@kiorex/engines";
+import { DateTime } from "luxon";
+import { decryptVisitAddress } from "../home-visits/address-crypto";
+import { isHomeVisitDispatcher } from "../home-visits/home-visit-config.service";
 import { FAMILY_UPDATES_CONSENT_PURPOSE } from "./family-update.service";
 import { ShiftService } from "./shift.service";
 import { assertAgencyManager, assertClinicalWriter, assertNurseEdition, isAgencyManager, trimText } from "./wc-nurse-scope";
@@ -397,6 +401,42 @@ export class NurseWcShouldService {
     const r = await this.prisma.visitPhoto.findFirst({ where: { id: photoId, tenantId, appointmentId } });
     if (!r) throw new NotFoundException("Photo not found");
     return { stream: await readClinicalMedia(this.storage, tenantId, r.key), contentType: r.contentType };
+  }
+
+  // ---------------------------------------------------------------- S25 route planning (nurse.route_planning)
+  /**
+   * S25 — suggest the order of a day's home visits per nurse with the shared engines route planner (cheapest insertion + 2-opt, time windows from the booked
+   * times, straight-line travel estimate: maps stay mock). Read-only: nothing is moved or reassigned. Visits without a pinned location are listed, never dropped.
+   */
+  async routePlan(tenantId: string, user: JwtUser, date: string) {
+    await this.gate(tenantId, "nurse.route_planning");
+    if (!isHomeVisitDispatcher(user)) throw new ForbiddenException({ code: "DISPATCHER_REQUIRED", message: "Only a dispatcher or manager plans routes" });
+    const clinic = await this.prisma.clinic.findFirst({ where: { tenantId }, select: { id: true, timezone: true } });
+    const tz = clinic?.timezone ?? "Africa/Cairo";
+    const day = DateTime.fromISO(date ?? "", { zone: tz }).startOf("day");
+    if (!day.isValid) throw new BadRequestException("date must be YYYY-MM-DD");
+    const visits = await this.prisma.homeVisit.findMany({ where: { tenantId, plannedStartsAt: { gte: day.toJSDate(), lt: day.plus({ days: 1 }).toJSDate() }, state: { notIn: ["CANCELLED"] } }, orderBy: { plannedStartsAt: "asc" } });
+    const minutes = (d: Date) => Math.round(DateTime.fromJSDate(d, { zone: tz }).diff(day, "minutes").minutes);
+    const noLocation: string[] = [];
+    const stopsByNurse = new Map<string, routePlanner.Stop[]>();
+    for (const v of visits) {
+      const a = decryptVisitAddress(v.addressCiphertext, tenantId);
+      if (a?.lat == null || a?.lng == null || !v.clinicianId) { noLocation.push(v.id); continue; }
+      const start = minutes(v.plannedStartsAt);
+      const service = Math.max(15, Math.round((v.plannedEndsAt.getTime() - v.plannedStartsAt.getTime()) / 60_000));
+      const list = stopsByNurse.get(v.clinicianId) ?? [];
+      list.push({ stopRef: v.id, at: { lat: a.lat, lng: a.lng }, serviceMinutes: service, window: { from: Math.max(0, start - 30), to: Math.min(1440, start + 30) } });
+      stopsByNurse.set(v.clinicianId, list);
+    }
+    const matrix = routePlanner.estimatedMatrix();
+    const routes = [];
+    const unassigned: { stopRef: string; reason: string }[] = noLocation.map((x) => ({ stopRef: x, reason: "NO_LOCATION" }));
+    for (const [nurseId, stops] of stopsByNurse) {
+      const plan = await routePlanner.planRoutes([{ workerRef: nurseId, start: stops[0]!.at, shift: { from: 0, to: 1440 } }], stops, matrix);
+      for (const r of plan.routes) routes.push({ nurseId: r.workerRef, travelMinutes: r.travelMinutes, visits: r.visits.map((x) => ({ visitId: x.stopRef, arrive: day.plus({ minutes: x.arrive }).toISO(), travelMinutes: x.travelMinutes, waitMinutes: x.waitMinutes })) });
+      unassigned.push(...plan.unassigned);
+    }
+    return { date: day.toISODate(), basis: matrix.basis, routes, unassigned };
   }
 }
 
