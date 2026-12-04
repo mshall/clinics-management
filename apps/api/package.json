@@ -30,7 +30,8 @@
     "build:seed": "tsc -p tsconfig.seed.json && node scripts/copy-seed-assets.mjs",
     "db:seed:demo:dist": "node dist-seed/prisma/demo/seed-demo.js",
     "db:seed:dist": "node dist-seed/prisma/seed.js",
-    "audit:verify": "tsx scripts/audit-integrity-verify.ts"
+    "audit:verify": "tsx scripts/audit-integrity-verify.ts",
+    "credits:drift": "tsx scripts/credit-drift-report.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1173.0",
