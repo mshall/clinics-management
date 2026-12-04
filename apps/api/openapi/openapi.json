@@ -1896,6 +1896,167 @@
         ]
       }
     },
+    "/scheduling/branch-hours/{clinicId}": {
+      "get": {
+        "operationId": "BranchHoursController_get",
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
+    "/scheduling/branch-hours/{clinicId}/hours": {
+      "put": {
+        "operationId": "BranchHoursController_setHours",
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchHoursBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "CM03: replace the branch's weekday hours (an omitted weekday is not constrained)",
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
+    "/scheduling/branch-hours/{clinicId}/conflicts": {
+      "get": {
+        "operationId": "BranchHoursController_conflicts",
+        "parameters": [
+          {
+            "name": "clinicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "CM03: booked appointments that now fall in closed time (listed for staff, never cancelled)",
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
+    "/scheduling/branch-hours/exceptions": {
+      "post": {
+        "operationId": "BranchHoursController_addException",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchExceptionBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
+    "/scheduling/branch-hours/exceptions/{id}": {
+      "delete": {
+        "operationId": "BranchHoursController_removeException",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
     "/clinicians/me/verification": {
       "get": {
         "operationId": "ClinicianVerificationController_getMine",
@@ -31725,6 +31886,36 @@
         ]
       }
     },
+    "/onboarding/document-intelligence": {
+      "post": {
+        "operationId": "OnboardingController_documentIntelligence",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentIntelligenceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "E09 document-intelligence fixture (advisory only). Never verifies a clinician credential.",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
     "/imports/templates/{entity}": {
       "get": {
         "operationId": "ImportsController_template",
@@ -40711,6 +40902,83 @@
           "label",
           "totalSessions",
           "startsOn"
+        ]
+      },
+      "BranchWeekdayHoursDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "description": "1 = Monday ... 7 = Sunday"
+          },
+          "opensAt": {
+            "type": "string",
+            "example": "09:00"
+          },
+          "closesAt": {
+            "type": "string",
+            "example": "17:00",
+            "description": "00:00 = until the end of the day"
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "weekday"
+        ]
+      },
+      "BranchHoursBodyDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchWeekdayHoursDto"
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ]
+      },
+      "BranchExceptionBodyDto": {
+        "type": "object",
+        "properties": {
+          "clinicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "omit for every branch of the organisation"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CLOSED",
+              "SPECIAL_HOURS"
+            ]
+          },
+          "opensAt": {
+            "type": "string"
+          },
+          "closesAt": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startDate",
+          "kind",
+          "label"
         ]
       },
       "SubmitClinicianVerificationDto": {
@@ -51923,6 +52191,10 @@
         "required": [
           "action"
         ]
+      },
+      "DocumentIntelligenceBody": {
+        "type": "object",
+        "properties": {}
       },
       "ResolveImportReviewDto": {
         "type": "object",

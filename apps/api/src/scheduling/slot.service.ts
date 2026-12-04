@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import {
   AppointmentStatus,
   BookingSource,
@@ -12,6 +12,9 @@ import { mapEffectiveAppointmentType } from "./appointment-type-rules";
 import { normalizeWeekJson, parseBlockedJson, type AvailabilityWeek } from "./availability-week-schema";
 import { resolveClinicTimezone } from "./clinic-scheduling-timezone";
 import { generateSlots, type GeneratedSlot, type SlotEngineAppointment } from "./slot-engine";
+import { closedIntervalsForDay, type BranchException } from "./branch-hours";
+import { FeatureFlagsService } from "../feature-flags/feature-flags-public";
+
 import { SLOT_CHANNEL, SLOTS_CHANGED_TOPIC, type SlotChannel } from "./slot-channel";
 import { ClinicianDaySlotCache } from "./slot-cache";
 import { addMinutes, effectiveAppointmentEnd } from "../common/appointment-scheduling";
@@ -34,6 +37,9 @@ export type SlotDto = {
   roomLabel: string | null;
 };
 
+/** CM03: branch hours and the exception calendar change the slots only when this flag is ON for the organisation. */
+export const BRANCH_HOURS_FLAG = "clinic.branch_hours_v2";
+
 @Injectable()
 export class SlotService {
   private readonly cache = new ClinicianDaySlotCache();
@@ -41,7 +47,23 @@ export class SlotService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxEventService,
+    @Optional() private readonly flags?: FeatureFlagsService,
   ) {}
+
+  /**
+   * CM03 (clinic.branch_hours_v2): the branch's closed hours for each local date, as extra blocked periods. Flag OFF, or nothing configured: no extra
+   * period at all, so the slot engine gets exactly today's input.
+   */
+  private async branchClosedPeriods(tenantId: string, clinicId: string, tz: string, localDates: string[]): Promise<{ start: Date; end: Date }[]> {
+    if (!this.flags || !localDates.length) return [];
+    if (!(await this.flags.evaluate(tenantId, BRANCH_HOURS_FLAG)).effective) return [];
+    const [hours, exceptions] = await Promise.all([
+      this.prisma.clinicOpeningHours.findMany({ where: { tenantId, clinicId } }),
+      this.prisma.clinicCalendarException.findMany({ where: { tenantId, OR: [{ clinicId }, { clinicId: null }], startDate: { lte: localDates[localDates.length - 1]! }, endDate: { gte: localDates[0]! } } }),
+    ]);
+    if (!hours.length && !exceptions.length) return [];
+    return localDates.flatMap((d) => closedIntervalsForDay(d, tz, hours, exceptions as BranchException[]));
+  }
 
   async getSlots(params: GetSlotsParams): Promise<{
     clinicId: string;
@@ -104,6 +126,7 @@ export class SlotService {
         : [];
 
     const localDates = this.localDatesBetween(from, to, tz);
+    blockedPeriods.push(...(await this.branchClosedPeriods(tenantId, clinicId, tz, localDates)));
     const slots: GeneratedSlot[] = [];
 
     for (const localDate of localDates) {
@@ -177,6 +200,12 @@ export class SlotService {
         roomLabel: s.roomLabel,
       })),
     };
+  }
+
+  /** CM03: a branch's hours or exception calendar changed: every clinician's cached days of that branch are stale. */
+  async invalidateClinic(tenantId: string, clinicId: string, reason: string): Promise<void> {
+    this.cache.invalidatePrefix(`${tenantId}:${clinicId}:`);
+    await this.outbox.enqueue(tenantId, SLOTS_CHANGED_TOPIC, { clinicId, clinicianId: null, reason, at: new Date().toISOString() });
   }
 
   async invalidateAndNotify(tenantId: string, clinicId: string, clinicianId: string, reason: string): Promise<void> {
