@@ -196,6 +196,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "nurse/nurse-mar.controller.ts": { kind: "open" },
   "nurse/nurse-lab.controller.ts": { kind: "open" },
   "nurse/nurse-agency.controller.ts": { kind: "open" },
+  "nurse/nurse-wc.controller.ts": { kind: "open" },
   "marketplace/marketplace-org.controller.ts": { kind: "open" },
   "marketplace/marketplace-listings-profile.controller.ts": { kind: "open" },
   "marketplace/kiorex-settings.controller.ts": { kind: "open" },

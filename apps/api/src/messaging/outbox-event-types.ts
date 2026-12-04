@@ -116,4 +116,6 @@ export const OUTBOX_EVENT_V23 = {
   CARE_PLAN_ENDED: "CARE_PLAN_ENDED",
   REFERRAL_ISSUED: "ReferralIssued",
   MEDICATION_ORDER_SHARED: "MedicationOrderShared",
+  /** contracts 1.56.0 (N01, T02): an assessment or outcome measure was scored. Ids, instrument and an opaque patient key only; never answers or scores. */
+  ASSESSMENT_SCORED: "AssessmentScored",
 } as const;
