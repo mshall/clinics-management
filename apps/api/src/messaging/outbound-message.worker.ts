@@ -52,33 +52,60 @@ export class OutboundMessageWorker implements OnModuleInit, OnModuleDestroy {
       take: BATCH,
     });
     for (const row of rows) {
-      if (row.patientId && (await this.consent.isSamplePatient(row.tenantId, row.patientId))) {
-        await this.prisma.outboundMessage.update({
-          where: { id: row.id },
-          data: { status: "FAILED", failureClass: "POLICY", error: "Sample patient — messages are never sent" },
-        });
-        continue;
-      }
-      // ADR-101: OFF unless the hub is configured AND clinic.comms_via_hub is effective for the organisation (launch-locked).
-      const hubMode = this.hub ? await this.hub.modeFor(row.tenantId) : "OFF";
-      if (hubMode === "PRIMARY") {
-        // the consent and sample rules above and below stay with the Clinic (consent owner, E19); the hub applies its own suppression on top
-        if (row.patientId && row.channel !== MessageChannel.EMAIL) {
-          try {
-            await this.consent.assertCanSend(row.tenantId, row.patientId, row.channel, row.templateKey);
-          } catch {
-            await this.prisma.outboundMessage.update({ where: { id: row.id }, data: { status: "FAILED", failureClass: "CONSENT", error: "Patient messaging consent not granted" } });
-            continue;
-          }
-        }
-        if ((await this.hub!.handOff(row)) !== "LEGACY") continue; // queued for the hub, or failed locally with the hub's code; the legacy provider is not called
-      }
-      await this.processLegacy(row);
-      if (hubMode === "SHADOW") {
-        const after = await this.prisma.outboundMessage.findUnique({ where: { id: row.id }, select: { status: true, failureClass: true } });
-        void this.hub!.shadow(row, { channel: after?.status === "SENT" ? row.channel : null, suppressed: after?.failureClass === "CONSENT" });
+      // reliability: one row that throws (for example an organisation without a market) is marked FAILED and never stops the rest of the batch
+      try {
+        await this.processOne(row);
+      } catch (e) {
+        await this.failRow(row, e);
       }
     }
+  }
+
+  /** One queued row (the former loop body, unchanged; `return` ends this row only). */
+  private async processOne(row: Awaited<ReturnType<PrismaService["outboundMessage"]["findMany"]>>[number]): Promise<void> {
+    if (row.patientId && (await this.consent.isSamplePatient(row.tenantId, row.patientId))) {
+      await this.prisma.outboundMessage.update({
+        where: { id: row.id },
+        data: { status: "FAILED", failureClass: "POLICY", error: "Sample patient — messages are never sent" },
+      });
+      return;
+    }
+    // ADR-101: OFF unless the hub is configured AND clinic.comms_via_hub is effective for the organisation (launch-locked).
+    const hubMode = this.hub ? await this.hub.modeFor(row.tenantId) : "OFF";
+    if (hubMode === "PRIMARY") {
+      // the consent and sample rules above and below stay with the Clinic (consent owner, E19); the hub applies its own suppression on top
+      if (row.patientId && row.channel !== MessageChannel.EMAIL) {
+        try {
+          await this.consent.assertCanSend(row.tenantId, row.patientId, row.channel, row.templateKey);
+        } catch {
+          await this.prisma.outboundMessage.update({ where: { id: row.id }, data: { status: "FAILED", failureClass: "CONSENT", error: "Patient messaging consent not granted" } });
+          return;
+        }
+      }
+      if ((await this.hub!.handOff(row)) !== "LEGACY") return; // queued for the hub, or failed locally with the hub's code; the legacy provider is not called
+    }
+    await this.processLegacy(row);
+    if (hubMode === "SHADOW") {
+      const after = await this.prisma.outboundMessage.findUnique({ where: { id: row.id }, select: { status: true, failureClass: true } });
+      void this.hub!.shadow(row, { channel: after?.status === "SENT" ? row.channel : null, suppressed: after?.failureClass === "CONSENT" });
+    }
+  }
+
+  /**
+   * A row that threw. A deterministic cause (the organisation has no configured market) is FAILED at once with failureClass ROW_ERROR and reason code
+   * MARKET_NOT_CONFIGURED; anything unexpected goes through the worker's usual retry and backoff (RETRY, then FAILED after the last attempt), as a
+   * failed send does, so a one-off error does not lose the message. Either way the rest of the batch goes on. No message content in the reason.
+   */
+  private async failRow(row: { id: string; attemptCount: number }, e: unknown): Promise<void> {
+    const message = e instanceof Error ? e.message : String(e);
+    const config = /not assigned to a launched market|Market pack .* missing/i.test(message);
+    const attempt = row.attemptCount + 1;
+    const status = config ? "FAILED" : workerStatusForFailure(true, attempt);
+    const reason = config ? "MARKET_NOT_CONFIGURED" : `UNEXPECTED: ${(e instanceof Error ? e.name : "Error").slice(0, 40)}`;
+    this.log.warn(`outbound message ${row.id} could not be processed (${reason}); the batch continues`);
+    await this.prisma.outboundMessage
+      .update({ where: { id: row.id }, data: { status, failureClass: "ROW_ERROR", error: reason, attemptCount: attempt, nextRetryAt: status === "RETRY" ? nextRetryAt(attempt) : null } })
+      .catch(() => undefined); // the row may be gone (its organisation was deleted)
   }
 
   /** The Clinic's own senders (unchanged behaviour). */
