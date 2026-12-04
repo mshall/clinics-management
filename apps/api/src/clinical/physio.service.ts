@@ -1,10 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { MessageChannel, Prisma } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { FeatureDisabledException } from "../feature-flags/feature-disabled.exception";
-import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
+import { activePacksFor, FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { specialtyTemplateFlagKey } from "../feature-flags/feature-flag-keys";
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -147,6 +147,14 @@ export class PhysioService {
 
   planView(p: { id: string; sessionCount: number; sessionsCompleted: number; status: string; [k: string]: unknown }) {
     return { ...p, sessionsRemaining: Math.max(0, p.sessionCount - p.sessionsCompleted) };
+  }
+
+  /** Staff app (wc-staff-app): a patient's plans, newest first, with whether a home programme exists. Only for organisations that enabled pack_physio. */
+  async listPlans(tenantId: string, patientId: string) {
+    if (!(await activePacksFor(this.prisma, tenantId)).includes("pack_physio")) throw new ForbiddenException({ code: "PHYSIO_PACK_REQUIRED", message: "Physiotherapy plans are for organisations that enabled the physiotherapy pack" });
+    await this.patient(tenantId, patientId);
+    const rows = await this.prisma.physioTreatmentPlan.findMany({ where: { tenantId, patientId }, orderBy: { createdAt: "desc" }, select: { id: true, status: true, homeProgramme: true } });
+    return rows.map((r) => ({ id: r.id, status: r.status, hasHomeProgramme: Array.isArray(r.homeProgramme) && r.homeProgramme.length > 0 }));
   }
 
   async getPlan(tenantId: string, id: string) {

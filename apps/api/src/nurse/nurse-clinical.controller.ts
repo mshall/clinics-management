@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -104,22 +105,27 @@ export class NurseClinicalController {
 
   @Put("visits/:appointmentId/record")
   @RequiresScope("encounter.template.nursing")
-  updateRecord(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VisitRecordPatch) {
-    return this.records.update(requireTenantId(u), u, id, b ?? {});
+  updateRecord(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VisitRecordPatch & { expectedRev?: number }, @Headers("idempotency-key") idem?: string) {
+    const { expectedRev, ...patch } = b ?? {};
+    return this.records.update(requireTenantId(u), u, id, patch, { idempotencyKey: idem, expectedRev: typeof expectedRev === "number" ? expectedRev : undefined });
   }
 
   @Post("visits/:appointmentId/record/sign")
   @HttpCode(200)
   @RequiresScope("encounter.sign")
-  sign(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string) {
-    return this.records.sign(requireTenantId(u), u, id);
+  sign(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b?: { expectedRev?: number; recordedAt?: string }, @Headers("idempotency-key") idem?: string) {
+    return this.records.sign(requireTenantId(u), u, id, { idempotencyKey: idem, expectedRev: typeof b?.expectedRev === "number" ? b.expectedRev : undefined, recordedAt: typeof b?.recordedAt === "string" ? b.recordedAt : undefined });
   }
 
   @Post("patients/:patientId/vitals")
   @RequiresScope("vitals.record")
-  vitals(@CurrentUser() u: JwtUser, @Param("patientId") patientId: string, @Body() b: VitalsInput & { appointmentId?: string }) {
-    const { appointmentId, ...v } = b ?? {};
-    return this.records.recordVitals(requireTenantId(u), u, patientId, appointmentId ?? null, v);
+  vitals(@CurrentUser() u: JwtUser, @Param("patientId") patientId: string, @Body() b: VitalsInput & { appointmentId?: string; recordedAt?: string }, @Headers("idempotency-key") idem?: string) {
+    const { appointmentId, recordedAt, ...v } = b ?? {};
+    const tenantId = requireTenantId(u);
+    // offline replay: a stable row id from the Idempotency-Key, so the same reading is stored once (the answer says replayed)
+    const key = idem?.trim().slice(0, 200);
+    const id = key ? `vit_idem_${createHash("sha256").update(`${tenantId}|${u.userId}|${key}`).digest("hex").slice(0, 32)}` : undefined;
+    return this.records.recordVitals(tenantId, u, patientId, appointmentId ?? null, v, { id, recordedAt });
   }
 
   @Get("patients/:patientId/vitals/trend")

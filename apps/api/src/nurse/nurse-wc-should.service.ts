@@ -4,7 +4,7 @@ import { MessageChannel, Prisma, VerificationStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { readClinicalMedia, storeClinicalMedia } from "../clinical/clinical-media";
-import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
+import { activePacksFor, FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
@@ -350,4 +350,53 @@ export class NurseWcShouldService {
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "timesheet.exported", resource: "Tenant", resourceId: tenantId, metadata: { month, rows: shifts.length } });
     return lines.join("\n") + "\n";
   }
+
+  // ---------------------------------------------------------------- staff app field photos (wc-staff-app)
+  /** Field module scope: NURSE-edition organisations and organisations that enabled pack_physio. A general clinic gets 403 FIELD_SCOPE_REQUIRED (no change). */
+  private async assertFieldScope(tenantId: string) {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { edition: true } });
+    if (t?.edition === "NURSE") return;
+    if ((await activePacksFor(this.prisma, tenantId)).includes("pack_physio")) return;
+    throw new ForbiddenException({ code: "FIELD_SCOPE_REQUIRED", message: "Field photos are for the Nurse edition and the physiotherapy pack" });
+  }
+
+  /** A photo taken during the visit by its assigned clinician, with the patient's consent; bytes outside the database (S26 rules), never logged. */
+  async visitPhotoAdd(tenantId: string, user: JwtUser, appointmentId: string, b: { kind?: string; consent?: unknown; clientRef?: string }, file: { buffer?: Buffer } | undefined) {
+    await this.assertFieldScope(tenantId);
+    const a = await this.myVisit(tenantId, user, appointmentId);
+    if (b.consent !== true && b.consent !== "true") throw new BadRequestException({ code: "CONSENT_REQUIRED", message: "Record the patient's consent before taking a photo" });
+    const kind = b.kind === "WOUND" ? "WOUND" : b.kind === "OTHER" ? "OTHER" : null;
+    if (!kind) throw new BadRequestException("kind must be WOUND or OTHER");
+    if (b.clientRef) {
+      const dup = await this.prisma.visitPhoto.findUnique({ where: { clientRef: b.clientRef } });
+      if (dup) {
+        if (dup.tenantId !== tenantId || dup.appointmentId !== appointmentId) throw new ConflictException({ code: "CLIENT_REF_REUSED", message: "Idempotency-Key already used" });
+        return { id: dup.id, replayed: true };
+      }
+    }
+    const stored = await storeClinicalMedia(this.storage, tenantId, "CLINICAL_PHOTO", file);
+    const row = await this.prisma.visitPhoto.create({ data: { tenantId, appointmentId, patientId: a.patientId, kind, key: stored.key, contentType: stored.contentType, sizeBytes: stored.sizeBytes, sha256: stored.sha256, consentAt: new Date(), takenById: user.userId, clientRef: b.clientRef ?? null } }).catch(async (e: unknown) => {
+      if (b.clientRef && (e as { code?: string })?.code === "P2002") return this.prisma.visitPhoto.findUniqueOrThrow({ where: { clientRef: b.clientRef } });
+      throw e;
+    });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: a.clinicId, action: "visit_photo.added", resource: "VisitPhoto", resourceId: row.id, metadata: { kind, sizeBytes: stored.sizeBytes } });
+    return { id: row.id, replayed: false };
+  }
+
+  async visitPhotos(tenantId: string, user: JwtUser, appointmentId: string) {
+    await this.assertFieldScope(tenantId);
+    const a = await this.prisma.appointment.findFirst({ where: { id: appointmentId, tenantId }, select: { clinicianId: true } });
+    if (!a) throw new NotFoundException("Visit not found");
+    if (a.clinicianId !== user.userId && !isAgencyManager(user)) throw new ForbiddenException("This visit is not assigned to you");
+    const rows = await this.prisma.visitPhoto.findMany({ where: { tenantId, appointmentId }, orderBy: { createdAt: "asc" } });
+    return { items: rows.map((r) => ({ id: r.id, kind: r.kind, contentType: r.contentType, sizeBytes: r.sizeBytes, createdAt: r.createdAt.toISOString() })) };
+  }
+
+  async visitPhotoRead(tenantId: string, user: JwtUser, appointmentId: string, photoId: string) {
+    await this.visitPhotos(tenantId, user, appointmentId);
+    const r = await this.prisma.visitPhoto.findFirst({ where: { id: photoId, tenantId, appointmentId } });
+    if (!r) throw new NotFoundException("Photo not found");
+    return { stream: await readClinicalMedia(this.storage, tenantId, r.key), contentType: r.contentType };
+  }
 }
+

@@ -5794,6 +5794,10 @@ model VisitRecord {
   status             String                     @default("DRAFT")
   signedAt           DateTime?
   lockedAt           DateTime?
+  /// Offline replay safety (staff app): revision bumped on every write (409 RECORD_CHANGED on a stale expectedRev), the last write's Idempotency-Key and the sign request's key.
+  rev                Int                        @default(0)
+  lastWriteKey       String?
+  signKey            String?
   vitals             VitalsObservation[]
   administrations    MedicationAdministration[]
   createdAt          DateTime                   @default(now())
@@ -7763,5 +7767,25 @@ model NurseChecklistTemplate {
   updatedAt        DateTime @updatedAt
 
   @@index([tenantId, status, procedure])
+}
+
+/// Field photos taken during a home visit (staff app; NURSE edition or pack_physio organisations): stored outside the database (S26 rules), consent recorded.
+model VisitPhoto {
+  id            String   @id @default(cuid())
+  tenantId      String
+  appointmentId String
+  patientId     String
+  /// WOUND | OTHER
+  kind          String
+  key           String
+  contentType   String
+  sizeBytes     Int
+  sha256        String
+  consentAt     DateTime
+  takenById     String
+  clientRef     String?  @unique
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, appointmentId])
 }
 

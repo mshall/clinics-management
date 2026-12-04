@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { FeatureFlagsModule } from "../feature-flags/feature-flags.module";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { EncountersModule } from "../encounters/encounters.module";
 import { EntitlementsModule } from "../entitlements/entitlements.module";
@@ -16,7 +17,7 @@ import { MobileService } from "./mobile.service";
 
 /** Kiorly (staff mobile app) backend: bootstrap, entitlement `mobile_staff_app`, device-bound tokens, mock push inbox, safety alerts, app aggregates. */
 @Module({
-  imports: [MobilePushModule, EncountersModule, EntitlementsModule, NurseModule, RevenueModule],
+  imports: [MobilePushModule, EncountersModule, EntitlementsModule, NurseModule, RevenueModule, FeatureFlagsModule],
   controllers: [MobileController],
   providers: [MobileService, MobileUpgradeService, MobileAlertsService, MobileEntitlementService, { provide: APP_GUARD, useClass: MobilePlanGuard }, { provide: APP_INTERCEPTOR, useClass: MobileInterceptor }],
   exports: [MobileEntitlementService, MobileAlertsService],

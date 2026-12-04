@@ -37,6 +37,11 @@ export class PhysioController {
     return this.physio.createPlan(requireTenantId(u), u, b);
   }
 
+  @Get("patients/:patientId/plans")
+  listPlans(@CurrentUser() u: JwtUser, @Param("patientId") patientId: string) {
+    return this.physio.listPlans(requireTenantId(u), patientId);
+  }
+
   @Get("plans/:id")
   getPlan(@CurrentUser() u: JwtUser, @Param("id") id: string) {
     return this.physio.getPlan(requireTenantId(u), id);
