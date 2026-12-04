@@ -33,6 +33,8 @@ import { KiorexOverviewService } from "./kiorex-overview.service";
 import { PublicBookingPageController } from "./public-booking-page.controller";
 import { HomeVisitsModule } from "../home-visits/home-visits.module";
 import { NurseModule } from "../nurse/nurse.module";
+import { VerticalV1Controller } from "../nurse/vertical-v1.controller";
+import { VerticalV1Service } from "../nurse/vertical-v1.service";
 import { RecordShareModule } from "./record-share.module";
 import { LabOrdersModule } from "../clinical/lab-orders.module";
 import { ErxNoticesModule } from "../clinical/erx-notices.module";
@@ -89,6 +91,7 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     HomeVisitsModule,
   ],
   controllers: [
+    VerticalV1Controller,
     MarketplaceController,
     MarketplaceLabEventsController,
     MarketplaceErxEventsController,
@@ -108,6 +111,7 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     PromotionsMarketplaceController,
   ],
   providers: [
+    VerticalV1Service,
     StaffPhoneMatchService,
     KiorexSettingsService,
     KiorexReviewsService,
