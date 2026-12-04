@@ -1,3 +1,4 @@
+import { assertVerticalFeature } from "../common/vertical-gates";
 import { ForbiddenException } from "@nestjs/common";
 import type { PrismaClient } from "@prisma/client";
 import type { EntitlementsService } from "../entitlements/entitlements.service";
@@ -56,6 +57,8 @@ export async function assertTelehealthBookable(
   if (deps.entitlements) await deps.entitlements.requireEntitlement(tenantId, "telehealth_video");
   const s = await loadTelehealthSetting(deps.prisma, tenantId, clinicianId);
   if (!s?.offersTelehealth) throw new ForbiddenException({ code: "TELEHEALTH_NOT_OFFERED", message: "This doctor does not offer telehealth" });
+  // S15 (wave 2): Nurse organisations and physiotherapists in a physio-pack organisation also need their vertical flag; general clinics unchanged
+  await assertVerticalFeature(deps.prisma as never, deps.flags, tenantId, clinicianId, { nurse: "nurse.telehealth", physio: "clinic.physio_telehealth" });
 }
 
 export async function telehealthOfferedBy(

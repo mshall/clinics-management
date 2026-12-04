@@ -8941,6 +8941,63 @@
         ]
       }
     },
+    "/clinical/physio/wc/referrals/{referralId}/referrer-links": {
+      "post": {
+        "operationId": "PhysioWcController_referrerLink",
+        "parameters": [
+          {
+            "name": "referralId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "S21: a read-only link for the referring doctor (progress and the discharge letter; 60 days, revocable)",
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
+    "/clinical/physio/wc/referrer-links/{linkId}/revoke": {
+      "post": {
+        "operationId": "PhysioWcController_revokeReferrerLink",
+        "parameters": [
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "clinical"
+        ]
+      }
+    },
     "/clinical/physio/wc/plans/{planId}/discharge-letter": {
       "get": {
         "operationId": "PhysioWcController_letter",
@@ -9043,6 +9100,29 @@
         },
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/physio/referrer/{token}": {
+      "get": {
+        "operationId": "PhysioWcPublicController_referrer",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -30202,6 +30282,283 @@
         ]
       }
     },
+    "/nurse/analytics": {
+      "get": {
+        "operationId": "NurseWcController_analytics",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/inventory/items": {
+      "post": {
+        "operationId": "NurseWcController_stockItem",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockItemBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/inventory/receive": {
+      "post": {
+        "operationId": "NurseWcController_stockReceive",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockReceiveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/inventory/consume": {
+      "post": {
+        "operationId": "NurseWcController_stockConsume",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockConsumeBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/inventory": {
+      "get": {
+        "operationId": "NurseWcController_stockStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/equipment": {
+      "post": {
+        "operationId": "NurseWcController_equipment",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EquipmentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      },
+      "get": {
+        "operationId": "NurseWcController_equipmentList",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/equipment/{id}/events": {
+      "post": {
+        "operationId": "NurseWcController_equipmentEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EquipmentEventBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/appointments/{appointmentId}/checkin-link": {
+      "get": {
+        "operationId": "NurseWcController_checkinLink",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/public/checkin/{token}": {
+      "post": {
+        "operationId": "PublicCheckinController_checkin",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -50132,6 +50489,132 @@
             "type": "string"
           }
         }
+      },
+      "StockItemBodyDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "tracksExpiry": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "unit",
+          "min",
+          "max"
+        ]
+      },
+      "StockReceiveBodyDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "lotNo": {
+            "type": "string"
+          },
+          "expiresOn": {
+            "type": "string"
+          },
+          "locationRef": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "qty",
+          "idempotencyKey"
+        ]
+      },
+      "StockConsumeBodyDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "locationRef": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "qty",
+          "idempotencyKey"
+        ]
+      },
+      "EquipmentBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "serialNo": {
+            "type": "string"
+          },
+          "serviceIntervalDays": {
+            "type": "number"
+          },
+          "nextServiceOn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ]
+      },
+      "EquipmentEventBodyDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SERVICE",
+              "DOWN",
+              "UP"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ]
       },
       "PublicSignupRequestOtpBodyDto": {
         "type": "object",

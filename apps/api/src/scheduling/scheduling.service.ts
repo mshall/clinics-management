@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { assertVerticalFeature } from "../common/vertical-gates";
+import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { ClinicianVerificationService } from "../clinician-verification/clinician-verification.service";
 import {
   AppointmentStatus,
@@ -27,6 +29,7 @@ export class SchedulingService {
     private readonly prisma: PrismaService,
     private readonly clinicianVerification: ClinicianVerificationService,
     private readonly slots: SlotService,
+    @Optional() private readonly verticalFlags?: FeatureFlagsService,
   ) {}
 
   listAppointmentTypes(tenantId: string, clinicId?: string) {
@@ -299,6 +302,8 @@ export class SchedulingService {
         : Promise.resolve({ id: null }),
     ]);
     if (!clinic || !patient || !clinician) throw new BadRequestException("Unknown clinic, patient or clinician");
+    // S02 (wave 2): a physiotherapist's waitlist in a physio-pack organisation follows clinic.physio_waitlist; general clinics unchanged
+    await assertVerticalFeature(this.prisma, this.verticalFlags, tenantId, body.clinicianId, { physio: "clinic.physio_waitlist" });
     return this.prisma.appointmentWaitlistEntry.create({
       data: {
         tenantId,

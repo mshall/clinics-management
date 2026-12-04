@@ -507,6 +507,49 @@ export class PhysioWcService {
     return { ...s, overCap: nextSessionNo > s.authorisedSessions || expired, acknowledged: !!acknowledgeOverCap };
   }
 
+  // ---------------------------------------------------------------- S21 referrer portal
+  /**
+   * S21 — a read-only link for the referring doctor: plan status, sessions, discharge date and, once discharged, the letter. The patient appears by initials
+   * only; the hashed token expires after 60 days and can be revoked. Flag clinic.physio_referrer_portal.
+   */
+  async referrerLinkCreate(tenantId: string, user: JwtUser, referralId: string) {
+    await this.assertPack(tenantId);
+    if (this.flags) await requireFeature(this.flags, tenantId, "clinic.physio_referrer_portal");
+    this.clinical(user);
+    const r = await this.prisma.physioReferral.findFirst({ where: { id: referralId, tenantId } });
+    if (!r) throw new NotFoundException("Referral not found");
+    const raw = randomBytes(24).toString("base64url");
+    const link = await this.prisma.referrerLink.create({ data: { tenantId, referralId, tokenHash: hash(raw), expiresAt: new Date(Date.now() + 60 * 86_400_000), createdById: user.userId } });
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "physio.referrer_link.created", resource: "ReferrerLink", resourceId: link.id });
+    return { linkId: link.id, path: `/referrer/${raw}`, expiresAt: link.expiresAt.toISOString() };
+  }
+
+  async referrerLinkRevoke(tenantId: string, user: JwtUser, linkId: string) {
+    await this.assertPack(tenantId);
+    const n = await this.prisma.referrerLink.updateMany({ where: { id: linkId, tenantId, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (!n.count) throw new NotFoundException("Link not found");
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "physio.referrer_link.revoked", resource: "ReferrerLink", resourceId: linkId });
+    return { linkId, revoked: true };
+  }
+
+  async referrerView(raw: string) {
+    const link = await this.prisma.referrerLink.findUnique({ where: { tokenHash: hash(String(raw ?? "")) } });
+    if (!link || link.revokedAt || link.expiresAt.getTime() < Date.now()) throw new NotFoundException("Link expired or invalid");
+    if (this.flags) await requireFeature(this.flags, link.tenantId, "clinic.physio_referrer_portal");
+    const r = await this.prisma.physioReferral.findFirstOrThrow({ where: { id: link.referralId } });
+    const patient = await this.prisma.patient.findFirst({ where: { id: r.patientId }, select: { firstNameEn: true, lastNameEn: true } });
+    const initials = patient ? `${patient.firstNameEn?.[0] ?? ""}${patient.lastNameEn?.[0] ?? ""}`.toUpperCase() : "";
+    const plans = await this.prisma.physioTreatmentPlan.findMany({ where: { tenantId: link.tenantId, referralId: r.id }, orderBy: { createdAt: "asc" } });
+    const clinic = await this.prisma.clinic.findFirst({ where: { tenantId: link.tenantId }, orderBy: { createdAt: "asc" }, select: { nameEn: true, nameAr: true } });
+    const out = [];
+    for (const p of plans) {
+      const letter = p.status === "DISCHARGED" ? await this.dischargeLetter(link.tenantId, p.id) : null;
+      out.push({ status: p.status, sessions: { planned: p.sessionCount, completed: p.sessionsCompleted }, startedAt: p.createdAt.toISOString(), dischargedAt: p.dischargedAt?.toISOString() ?? null, letter: letter ? { ...letter, patient: { initials } } : null });
+    }
+    await this.audit.recordEvent({ tenantId: link.tenantId, actorId: null, clinicId: null, action: "physio.referrer_link.read", resource: "ReferrerLink", resourceId: link.id });
+    return { clinic, referringDoctorName: r.referringDoctorName, patientInitials: initials, referredAt: r.createdAt.toISOString(), plans: out };
+  }
+
   // ---------------------------------------------------------------- T06 discharge letter
   async dischargeLetter(tenantId: string, planId: string) {
     await this.assertPack(tenantId);

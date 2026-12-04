@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { assertVerticalFeature } from "../common/vertical-gates";
+import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
+import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { AppointmentWaitlistStatus, WaitlistOfferStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { CONSENT_PURPOSE_MARKETPLACE } from "../compliance/consent-policy.constants";
@@ -45,6 +47,7 @@ export class MarketplaceWaitlistService {
     private readonly consent: ConsentPolicyService,
     private readonly audit: AuditService,
     private readonly autofill: WaitlistAutofillService,
+    @Optional() private readonly verticalFlags?: FeatureFlagsService,
   ) {}
 
   async join(client: PlatformIntegrationPrincipal, body: MarketplaceWaitlistJoinBody) {
@@ -60,6 +63,8 @@ export class MarketplaceWaitlistService {
     }
 
     const tenantId = await this.access.resolveTenantForMarketplaceClinic(body.clinicId, body.clinicianId);
+    // S02 (wave 2): a physiotherapist's waitlist in a physio-pack organisation follows clinic.physio_waitlist; general clinics unchanged
+    await assertVerticalFeature(this.prisma, this.verticalFlags, tenantId, body.clinicianId, { physio: "clinic.physio_waitlist" });
     if (body.clinicianId) {
       await this.access.assertListingBookable(body.clinicId, body.clinicianId);
     } else {
