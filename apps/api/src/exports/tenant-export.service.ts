@@ -7,6 +7,7 @@ import {
 import { createHash, randomBytes } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import { join } from "path";
+import { csvWriter } from "@kiorex/engines";
 import { SubscriptionStatus } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
 import { isTenantOwnerPrincipal } from "../common/effective-roles";
@@ -19,20 +20,12 @@ import {
 const EXPORT_TTL_HOURS = 72;
 const RETENTION_DAYS = 30;
 
-function csvEscape(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
-
-function toCsv(rows: Record<string, unknown>[]): string {
+/** Organisation export CSV on the shared engines csvWriter (no BOM, LF lines, as before). Values keep their String() text; a spreadsheet formula is neutralised. */
+export function toCsv(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return "empty\n";
   const headers = Object.keys(rows[0]!);
-  const lines = [headers.join(",")];
-  for (const row of rows) {
-    lines.push(headers.map((h) => csvEscape(row[h])).join(","));
-  }
-  return lines.join("\n") + "\n";
+  const cell = (v: unknown): string | null => (v == null ? null : String(v));
+  return csvWriter.toCsv([headers, ...rows.map((row) => headers.map((h) => cell(row[h])))], { bom: false, eol: "\n" });
 }
 
 @Injectable()
