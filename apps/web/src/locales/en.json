@@ -6959,5 +6959,53 @@
     "conflicts": "Bookings now in closed time",
     "conflictsNote": "These bookings were not changed or cancelled. Contact the patients if needed.",
     "nav": "Opening hours"
+  },
+  "patientProfileV2": {
+    "title": "More details",
+    "address": "Address",
+    "addr": {
+      "line1": "Street and building",
+      "district": "District",
+      "city": "City",
+      "governorate": "Governorate",
+      "postalCode": "Postal code",
+      "landmark": "Landmark"
+    },
+    "emergencyContact": "Emergency contact",
+    "ecName": "Name",
+    "ecPhone": "Phone",
+    "ecRelation": "Relation",
+    "language": "Preferred language",
+    "channel": "Preferred channel",
+    "channels": {
+      "WHATSAPP": "WhatsApp",
+      "SMS": "SMS",
+      "EMAIL": "Email",
+      "PHONE_CALL": "Phone call"
+    },
+    "notSet": "Not set",
+    "save": "Save details",
+    "saved": "Details saved",
+    "insurance": "Insurance cards",
+    "noCards": "No insurance cards",
+    "noPayers": "Add an insurance company in the payer list first",
+    "payer": "Insurance company",
+    "choose": "Choose",
+    "memberNumber": "Member (card) number",
+    "plan": "Plan (optional)",
+    "validFrom": "Valid from",
+    "validUntil": "Valid until",
+    "addCard": "Add card",
+    "cardAdded": "Card added",
+    "until": "until",
+    "primary": "Primary",
+    "makePrimary": "Make primary",
+    "end": "End",
+    "status": {
+      "ACTIVE": "Active",
+      "NOT_YET_VALID": "Not yet valid",
+      "EXPIRED": "Expired",
+      "ENDED": "Ended"
+    }
   }
 }

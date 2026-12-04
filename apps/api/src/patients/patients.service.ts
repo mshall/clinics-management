@@ -665,7 +665,8 @@ export class PatientsService {
     });
   }
 
-  private async assertCanManagePatient(user: JwtUser): Promise<void> {
+  /** Also used by CM04 PatientProfileService. */
+  async assertCanManagePatient(user: JwtUser): Promise<void> {
     await this.navTabAccess.assertMutateTab(
       user,
       "patients",

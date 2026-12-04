@@ -117,6 +117,10 @@ test.describe("FC-WC shared rows for general clinics", () => {
     await expect(page.getByTestId("nav-quality-feedback")).toBeVisible();
     await expect(page.getByTestId("nav-quality-licences")).toBeVisible();
     await expect(page.getByTestId("nav-branch-hours")).toHaveCount(0); // CM03 flag is launch-locked OFF: the live pilot sees no change
+    await page.goto(`/patients/${patient.id}`);
+    await expect(page.getByText(patient.firstNameEn).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("patient-profile-v2")).toHaveCount(0); // CM04 flag is launch-locked OFF: the patient page is unchanged
     await page.getByTestId("nav-quality-feedback").click();
     await expect(page.getByTestId("quality-page")).toBeVisible();
     await page.getByTestId("nav-quality-licences").click();

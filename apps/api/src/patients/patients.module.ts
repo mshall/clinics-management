@@ -3,6 +3,8 @@ import { AuditModule } from "../audit/audit.module";
 import { ComplianceModule } from "../compliance/compliance.module";
 import { UserNavTabsModule } from "../user-nav-tabs/user-nav-tabs.module";
 import { PatientsController } from "./patients.controller";
+import { PatientProfileController } from "./patient-profile.controller";
+import { PatientProfileService } from "./patient-profile.service";
 import { PatientsService } from "./patients.service";
 import { Patient360Service } from "./patient-360.service";
 import { MessagingConsentService } from "./messaging-consent.service";
@@ -14,7 +16,7 @@ import { PatientCreateIdempotencyService } from "./patient-create-idempotency.se
 
 @Module({
   imports: [AuditModule, ComplianceModule, UserNavTabsModule],
-  controllers: [PatientsController],
+  controllers: [PatientsController, PatientProfileController],
   providers: [
     PatientsService,
     Patient360Service,
@@ -22,6 +24,7 @@ import { PatientCreateIdempotencyService } from "./patient-create-idempotency.se
     NewPatientService,
     ProvisionalPatientService,
     PatientCreateIdempotencyService,
+    PatientProfileService,
     // Identity events for profile edits and merges. OutboxEventService is Prisma-only and provided here (MessagingModule imports this module).
     IdentityEventsService,
     OutboxEventService,
