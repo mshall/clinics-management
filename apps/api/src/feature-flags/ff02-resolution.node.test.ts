@@ -86,8 +86,10 @@ function service(withSnapshot: FlagSnapshot | null | "none") {
 describe("FF02 FeatureFlagsService with snapshot", () => {
   it("no snapshot: ON by default, launch-locked OFF (code defaults)", async () => {
     const s = service("none");
-    assert.equal(await s.isEnabled("t1", "clinic.ai_scribe"), true);
+    assert.equal(await s.isEnabled("t1", "clinic.payers_tpa"), true);
     assert.equal(await s.isEnabled("t1", "clinic.whatsapp_ai_receptionist"), false);
+    // contracts 1.70.1 founder rule: every AI flag is launch-locked, OFF without a snapshot that records its gate
+    for (const k of ["ai_assistant", "clinic.ai_scribe", "clinic.no_show_risk", "patients.voice_draft", "patients.id_ocr_draft"]) assert.equal(await s.isEnabled("t1", k), false, k);
     assert.equal(s.isManaged(), false);
   });
 
@@ -120,8 +122,8 @@ describe("FF02 FeatureFlagsService with snapshot", () => {
   });
 
   it("expired OFF reverts to ON", async () => {
-    const s = service(snap([flag("clinic.ai_scribe", { values: { global: "OFF" }, expiresAt: new Date(Date.now() - 1000).toISOString() })]));
-    assert.equal(await s.isEnabled("t1", "clinic.ai_scribe"), true);
+    const s = service(snap([flag("clinic.payers_tpa", { values: { global: "OFF" }, expiresAt: new Date(Date.now() - 1000).toISOString() })]));
+    assert.equal(await s.isEnabled("t1", "clinic.payers_tpa"), true);
   });
 
   it("platform pages are read-only once managed", async () => {

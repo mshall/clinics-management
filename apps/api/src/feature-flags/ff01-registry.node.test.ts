@@ -46,7 +46,8 @@ describe("FF01 flag registry", () => {
       assert.ok(d.descriptionEn && d.descriptionAr && d.whenOffEn && d.whenOffAr, d.key);
       assert.ok(/[؀-ۿ]/.test(d.descriptionAr) && /[؀-ۿ]/.test(d.whenOffAr), `${d.key} AR copy`);
       assert.ok(d.scopes.length > 0);
-      assert.equal(d.launchLocked, d.class === "Launch-locked", d.key);
+      // contracts 1.70.1: an AI-class flag may be launch-locked too; a Launch-locked class is always locked
+      if (d.class === "Launch-locked") assert.equal(d.launchLocked, true, d.key);
       assert.equal(d.launchLocked, d.gate != null, d.key);
     }
   });
