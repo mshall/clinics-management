@@ -7907,3 +7907,88 @@ model PatientDataRequest {
   @@index([tenantId, state])
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Nurse and Physio side of S10 inventory (engines inventoryCore ledger), S11 equipment, S21 referrer links. Additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+model StockItem {
+  id           String   @id @default(cuid())
+  tenantId     String
+  sku          String
+  name         String
+  unit         String
+  tracksLots   Boolean  @default(true)
+  tracksExpiry Boolean  @default(true)
+  min          Int      @default(0)
+  max          Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@unique([tenantId, sku])
+}
+
+model StockLot {
+  id          String   @id
+  tenantId    String
+  sku         String
+  locationRef String
+  lotNo       String?
+  expiresOn   String?
+  /// AVAILABLE | QUARANTINED
+  state       String   @default("AVAILABLE")
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, sku])
+}
+
+/// The inventory ledger: on-hand is always computed from movements (never a stored running balance).
+model StockMovement {
+  id             String   @id @default(cuid())
+  tenantId       String
+  seq            Int
+  lotId          String
+  sku            String
+  locationRef    String
+  kind           String
+  qty            Int
+  at             DateTime
+  byRef          String
+  reason         String?
+  procedureRef   String?
+  idempotencyKey String
+
+  @@unique([tenantId, idempotencyKey, lotId])
+  @@index([tenantId, sku])
+}
+
+model Equipment {
+  id                  String    @id @default(cuid())
+  tenantId            String
+  name                String
+  kind                String
+  serialNo            String?
+  serviceIntervalDays Int?
+  nextServiceOn       DateTime? @db.Date
+  /// IN_SERVICE | DOWN | RETIRED
+  status              String    @default("IN_SERVICE")
+  downSince           DateTime?
+  /// [{ kind SERVICE|DOWN|UP, at, byId, note }]
+  logJson             Json      @default("[]")
+  createdAt           DateTime  @default(now())
+
+  @@index([tenantId, status])
+}
+
+/// S21 — a referring doctor's read-only link to the referral's progress and discharge letter (hashed token, expiry, revocable).
+model ReferrerLink {
+  id         String    @id @default(cuid())
+  tenantId   String
+  referralId String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdById String
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId, referralId])
+}
+

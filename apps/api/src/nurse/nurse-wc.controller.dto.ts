@@ -486,3 +486,47 @@ export class DataRequestMoveBodyDto {
   @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(500) extendReason?: string;
 }
 
+@Lenient()
+export class StockItemBodyDto {
+  @ApiProperty({ type: String }) @IsString() sku!: string;
+  @ApiProperty({ type: String }) @IsString() name!: string;
+  @ApiProperty({ type: String }) @IsString() unit!: string;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() min!: number;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() max!: number;
+  @ApiPropertyOptional({ type: Boolean }) @IsOptional() @IsBoolean() tracksExpiry?: boolean;
+}
+
+@Lenient()
+export class StockReceiveBodyDto {
+  @ApiProperty({ type: String }) @IsString() sku!: string;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() qty!: number;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() lotNo?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() expiresOn?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() locationRef?: string;
+  @ApiProperty({ type: String }) @IsString() @MinLength(8) @MaxLength(100) idempotencyKey!: string;
+}
+
+@Lenient()
+export class StockConsumeBodyDto {
+  @ApiProperty({ type: String }) @IsString() sku!: string;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() qty!: number;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() appointmentId?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() locationRef?: string;
+  @ApiProperty({ type: String }) @IsString() @MinLength(8) @MaxLength(100) idempotencyKey!: string;
+}
+
+@Lenient()
+export class EquipmentBodyDto {
+  @ApiProperty({ type: String }) @IsString() name!: string;
+  @ApiProperty({ type: String }) @IsString() kind!: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() serialNo?: string;
+  @ApiPropertyOptional({ type: Number }) @IsOptional() @Type(() => Number) @IsInt() serviceIntervalDays?: number;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() nextServiceOn?: string;
+}
+
+@Lenient()
+export class EquipmentEventBodyDto {
+  @ApiProperty({ enum: ["SERVICE", "DOWN", "UP"] }) @IsIn(["SERVICE", "DOWN", "UP"]) kind!: "SERVICE" | "DOWN" | "UP";
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+

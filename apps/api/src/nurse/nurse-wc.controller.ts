@@ -12,11 +12,12 @@ import { recordInstrumentLicence } from "../clinical/instruments/instrument-lice
 import { PrismaService } from "../prisma/prisma.service";
 import { AssessmentsService } from "./assessments.service";
 import { IncidentsService } from "./incidents.service";
-import { DataRequestBodyDto, DataRequestMoveBodyDto, InstalmentPaymentBodyDto, InstalmentPlanBodyDto, TicketMoveBodyDto, VisitFeedbackBodyDto, AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VisitPhotoBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
+import { EquipmentBodyDto, EquipmentEventBodyDto, StockConsumeBodyDto, StockItemBodyDto, StockReceiveBodyDto, DataRequestBodyDto, DataRequestMoveBodyDto, InstalmentPaymentBodyDto, InstalmentPlanBodyDto, TicketMoveBodyDto, VisitFeedbackBodyDto, AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VisitPhotoBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
 import { VisitRecordAmendmentsService } from "./visit-record-amendments.service";
 import { WoundsService } from "./wounds.service";
 import { NurseWcShouldService } from "./nurse-wc-should.service";
 import { WcSharedRowsService } from "./wc-shared-rows.service";
+import { WcOpsRowsService } from "./wc-ops-rows.service";
 import type { Answers } from "../clinical/instruments/instruments";
 
 /**
@@ -37,6 +38,7 @@ export class NurseWcController {
     private readonly prisma: PrismaService,
     private readonly should: NurseWcShouldService,
     private readonly shared: WcSharedRowsService,
+    private readonly ops: WcOpsRowsService,
   ) {}
 
   // ---- N05 incident register (no flag, safety) ----
@@ -374,6 +376,67 @@ export class NurseWcController {
   @Get("data-requests")
   dataRequests(@CurrentUser() u: JwtUser) {
     return this.shared.dataRequests(requireTenantId(u));
+  }
+
+  // ---- shared rows, Nurse and Physio side (S09, S10, S11, S23) ----
+  @Get("analytics")
+  analytics(@CurrentUser() u: JwtUser, @Query("from") from: string, @Query("to") to: string) {
+    return this.ops.analytics(requireTenantId(u), u, { from, to });
+  }
+
+  @Post("inventory/items")
+  stockItem(@CurrentUser() u: JwtUser, @Body() b: StockItemBodyDto) {
+    return this.ops.inventoryDefine(requireTenantId(u), u, b);
+  }
+
+  @Post("inventory/receive")
+  stockReceive(@CurrentUser() u: JwtUser, @Body() b: StockReceiveBodyDto) {
+    return this.ops.inventoryReceive(requireTenantId(u), u, b);
+  }
+
+  @Post("inventory/consume")
+  @HttpCode(200)
+  stockConsume(@CurrentUser() u: JwtUser, @Body() b: StockConsumeBodyDto) {
+    return this.ops.inventoryConsume(requireTenantId(u), u, b);
+  }
+
+  @Get("inventory")
+  stockStatus(@CurrentUser() u: JwtUser) {
+    return this.ops.inventoryStatus(requireTenantId(u));
+  }
+
+  @Post("equipment")
+  equipment(@CurrentUser() u: JwtUser, @Body() b: EquipmentBodyDto) {
+    return this.ops.equipmentAdd(requireTenantId(u), u, b);
+  }
+
+  @Post("equipment/:id/events")
+  @HttpCode(200)
+  equipmentEvent(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: EquipmentEventBodyDto) {
+    return this.ops.equipmentEvent(requireTenantId(u), u, id, b);
+  }
+
+  @Get("equipment")
+  equipmentList(@CurrentUser() u: JwtUser) {
+    return this.ops.equipmentList(requireTenantId(u));
+  }
+
+  @Get("appointments/:appointmentId/checkin-link")
+  checkinLink(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string) {
+    return this.ops.checkinLink(requireTenantId(u), id);
+  }
+}
+
+/** S23 — the patient's QR check-in on arrival (no sign-in; a signed appointment-bound token; no patient data returned). */
+@ApiTags("public")
+@Controller("public/checkin")
+export class PublicCheckinController {
+  constructor(private readonly ops: WcOpsRowsService) {}
+
+  @Post(":token")
+  @HttpCode(200)
+  checkin(@Param("token") token: string) {
+    return this.ops.selfCheckin(token);
   }
 }
 

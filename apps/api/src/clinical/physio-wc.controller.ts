@@ -147,6 +147,19 @@ export class PhysioWcController {
     return this.wc.revokeAuthorisation(requireTenantId(u), u, id);
   }
 
+  // S21
+  @Post("referrals/:referralId/referrer-links")
+  @ApiOperation({ summary: "S21: a read-only link for the referring doctor (progress and the discharge letter; 60 days, revocable)" })
+  referrerLink(@CurrentUser() u: JwtUser, @Param("referralId") referralId: string) {
+    return this.wc.referrerLinkCreate(requireTenantId(u), u, referralId);
+  }
+
+  @Post("referrer-links/:linkId/revoke")
+  @HttpCode(200)
+  revokeReferrerLink(@CurrentUser() u: JwtUser, @Param("linkId") linkId: string) {
+    return this.wc.referrerLinkRevoke(requireTenantId(u), u, linkId);
+  }
+
   // T06
   @Get("plans/:planId/discharge-letter")
   letter(@CurrentUser() u: JwtUser, @Param("planId") planId: string) {
@@ -176,6 +189,11 @@ export class PhysioWcPublicController {
   @Post("outcome/:token")
   submit(@Param("token") token: string, @Body() b: PhysioPublicOutcomeSubmitBodyDto) {
     return this.wc.publicSubmit(token, b.answers as Answers);
+  }
+
+  @Get("referrer/:token")
+  referrer(@Param("token") token: string) {
+    return this.wc.referrerView(token);
   }
 
   @Get("hep/:token/today")
