@@ -26,7 +26,10 @@ Pins: `@kiorex/contracts` 1.68.0, `@kiorex/engines` 0.13.2 (vendored tarballs).
   sv1 link carries no patient or visit id); `POST /clinic/wc/visits/{id}/feedback-invite` queues REVIEW_INVITATION with the link through the hub (PRIMARY
   only, once per visit; Kiorex marketplace bookings are invited by Kiorex through the existing REVIEW_INVITATION_ELIGIBLE path, never twice); the
   answer arrives on `POST /vertical/v1/surveys/{surveyRef}/responses`. The existing review invitation is unchanged.
-* `clinic.vertical_events` (contracts 1.64.0) registered, launch-locked OFF under VE-WC.
+* `clinic.vertical_events` (contracts 1.64.0, launch-locked OFF until VE-WC) is the one switch for sending the vertical events of Nurse and physiotherapy
+  organisations to Kiorex (`common/vertical-events.ts`): AssessmentScored (N01, T02, S03), VerticalBookingHeld / VerticalBookingHoldResolved (S01 holds:
+  CONFIRMED, EXPIRED), FormSubmitted (S03 patient app, clinic tablet, home link), InsuranceClaimStateChanged (S06 pre-authorisations of physio organisations).
+  Every payload is checked against the pinned contract as delivered; general clinics never emit; off = nothing queued. SerialDispensed is Pharmacy's.
   Unchanged: dictation, live payments, controlled drugs, eRx validity, `clinic.session_plans` (GKN1).
 * Proof: `apps/api/src/feature-flags/wc-org-scope.node.test.ts` (36 org-scoped flags since 1.62.0, parity with the pinned contracts and its `evaluateFlag`, red under the old
   plan-entitlement rule), the integration tests below, and `apps/web/e2e/wc2-world-class-rows.spec.ts` (the demo copy of Dr Ahmed's practice: no physio nav,

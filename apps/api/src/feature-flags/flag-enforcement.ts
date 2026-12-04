@@ -65,7 +65,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "dental.lab_work_orders": { kind: "pending", note: "registered per contracts 1.20.0 (Kiorly Dental, ADR-095); default OFF and launch-locked; gate only enforced once the dental UI and write paths are wired (see Docs/DENTAL_KDE_INTEGRATION.md)" },
   "dental.staff_app": { kind: "pending", note: "registered per contracts 1.20.0 (Kiorly Dental, ADR-095); default OFF and launch-locked; gate only enforced once the dental UI and write paths are wired (see Docs/DENTAL_KDE_INTEGRATION.md)" },
   "dental.ai": { kind: "pending", note: "registered per contracts 1.20.0 (Kiorly Dental, ADR-095); default OFF and launch-locked; gate only enforced once the dental UI and write paths are wired (see Docs/DENTAL_KDE_INTEGRATION.md)" },
-  "clinic.vertical_events": { kind: "pending", note: "registered per contracts 1.64.0; launch-locked OFF under VE-WC; emission for Nurse and physiotherapy organisations follows" },
+  "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
   "clinic.pay_collections": { kind: "controller", files: ["billing/pay/pay-collections.controller.ts"] },
   "patients.identity_match": { kind: "controller", files: ["patient-identity/identity.controller.ts"] },

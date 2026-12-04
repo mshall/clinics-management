@@ -6,8 +6,10 @@ import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { hasAnyRole } from "../common/effective-roles";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
+import { OutboxEventService } from "../messaging/outbox-event.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { isAgencyManager, trimText } from "./wc-nurse-scope";
+import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 export const INSURANCE_FLAG = "clinic.insurance_claims";
 type Mode = "MANUAL" | "MOCK";
@@ -25,7 +27,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
  */
 @Injectable()
 export class WcInsuranceService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService, @Optional() private readonly outbox?: OutboxEventService) {}
 
   private async gate(tenantId: string) {
     const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { edition: true, baseCurrency: true } });
@@ -144,6 +146,7 @@ export class WcInsuranceService {
       }
       throw e;
     }
+    await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.INSURANCE_CLAIM_STATE_CHANGED, aggregateId: id, data: insuranceCore.claimStateChangedData("PREAUTHORISATION", p) });
     await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "insurance.preauth_created", resource: "InsurancePreauthorisation", resourceId: id, metadata: { mode, items: p.items.length } });
     return { ...p, replayed: false };
   }
@@ -167,6 +170,7 @@ export class WcInsuranceService {
       }
       const approved = p.items.some((i) => i.approvedMinor != null) ? p.items.reduce((s, i) => s + (i.approvedMinor ?? 0), 0) : null;
       await tx.insurancePreauthorisation.update({ where: { id }, data: { status: p.status, payerReference: p.payerReference ?? null, validUntil: p.validUntil ? new Date(p.validUntil) : null, approvedMinor: approved, recordJson: p as unknown as Prisma.InputJsonValue } });
+      if (p.status !== "EXPIRED") await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.INSURANCE_CLAIM_STATE_CHANGED, aggregateId: id, data: insuranceCore.claimStateChangedData("PREAUTHORISATION", p) }, tx);
       await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "insurance.preauth_moved", resource: "InsurancePreauthorisation", resourceId: id, metadata: { to: p.status } });
       return p;
     });

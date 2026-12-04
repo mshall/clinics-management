@@ -6,10 +6,10 @@ import { clearedInstrumentCodes, InstrumentNotLicensedError } from "../clinical/
 import { InstrumentError, instrumentByCode, instrumentsFor, instrumentUsable, instrumentView, scoreInstrument, type Answers, type Trigger } from "../clinical/instruments/instruments";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT_V23 } from "../messaging/outbox-event-types";
 import { PrismaService } from "../prisma/prisma.service";
 import { ESCALATION_ACTIONS } from "./vitals";
 import { assertClinicalWriter, trimText } from "./wc-nurse-scope";
+import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 export const ASSESSMENTS_FLAG = "nurse.assessments";
 
@@ -91,7 +91,8 @@ export class AssessmentsService {
         if (open) continue;
         await tx.nursingCareTask.create({ data: { tenantId, patientId: b.patientId, code: task.code, titleEn: task.title.en, titleAr: task.title.ar, frequencyEn: task.frequency?.en ?? null, frequencyAr: task.frequency?.ar ?? null, source: "ASSESSMENT", sourceId: created.id, createdById: user.userId } });
       }
-      await this.outbox.enqueueEvent({ tenantId, type: OUTBOX_EVENT_V23.ASSESSMENT_SCORED, aggregateType: "Assessment", aggregateId: created.id, payload: { recordId: created.id, product: "NURSE", orgRef: tenantId, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: "CLINICIAN", patientRef: b.patientId, scoredAt: created.assessedAt.toISOString() } }, tx);
+      // contracts 1.64.0: sent to Kiorex only behind clinic.vertical_events (launch-locked, VE-WC)
+      await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.ASSESSMENT_SCORED, aggregateId: created.id, data: { recordId: created.id, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: "CLINICIAN", patientRef: b.patientId, scoredAt: created.assessedAt.toISOString() } }, tx);
       return created;
     }).catch(async (e: unknown) => {
       if (b.clientRef && (e as { code?: string })?.code === "P2002") return this.prisma.nursingAssessment.findUniqueOrThrow({ where: { clientRef: b.clientRef } });

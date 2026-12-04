@@ -5,10 +5,12 @@ import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { hasAnyRole } from "../common/effective-roles";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
+import { OutboxEventService } from "../messaging/outbox-event.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { canonicalJson } from "./vertical-v1.service";
 import { isAgencyManager, trimText } from "./wc-nurse-scope";
 import { type Product, wcProduct } from "./wc-shared-rows.service";
+import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 /**
  * FC-WC S03 digital forms for every clinic (contracts 1.62.0 `clinic.digital_forms`; Nurse `nurse.digital_forms`, physio `clinic.physio_digital_forms`).
@@ -76,7 +78,7 @@ type Signature = { signedBy: "PATIENT" | "GUARDIAN"; signerName: string; method:
 
 @Injectable()
 export class WcFormsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService, @Optional() private readonly outbox?: OutboxEventService) {}
 
   private async gate(tenantId: string) {
     const p = await wcProduct(this.prisma, tenantId);
@@ -160,6 +162,7 @@ export class WcFormsService {
     const last = await tx.clinicFormSubmission.findFirst({ where: { tenantId, patientId: i.patientId, familyRef: t.familyRef }, orderBy: { submittedAt: "desc" } });
     const changed = changedFields((last?.answersJson as Answers) ?? null, answers);
     const row = await tx.clinicFormSubmission.create({ data: { tenantId, patientId: i.patientId, templateId: t.id, familyRef: t.familyRef, templateVersion: t.version, digest: t.digest, answersJson: answers as Prisma.InputJsonValue, changedFieldIds: changed, signedBy: s.signedBy, signerName, signatureMethod: s.method, signatureDigest: sha(signature), channel: i.channel, locale: s.locale, recordedById: i.recordedById, idempotencyKey: i.idempotencyKey } });
+    await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.FORM_SUBMITTED, aggregateId: row.id, data: { submissionId: row.id, templateRef: t.familyRef, templateVersion: t.version, kind: t.kind, channel: i.channel === "HOME_LINK" ? "PATIENT_APP" : "KIOSK", patientRef: i.patientId, answersSha256: sha(canonicalJson(answers)), submittedAt: row.submittedAt.toISOString() } }, tx);
     await this.audit.recordEvent({ tenantId, actorId: i.recordedById, clinicId: null, action: "forms.submitted", resource: "ClinicFormSubmission", resourceId: row.id, metadata: { kind: t.kind, version: t.version, channel: i.channel, changed: changed.length } });
     return { id: row.id, changedFieldIds: changed, replayed: false };
   }
