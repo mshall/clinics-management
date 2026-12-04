@@ -110,6 +110,30 @@ dependencies live in code). Scopes: G global · M market · O organization.
 | `dental.lab_work_orders` | Launch-locked | G M O | dental.enabled · gate: GDN1 | dental lab work orders to external vendors, never lab orders (registered only) |
 | `dental.staff_app` | Launch-locked | G M O | dental.enabled · gate: GDN1 | dental screens in the Kiorly staff app (registered only) |
 | `dental.ai` | Launch-locked | G M O | dental.enabled, ai_assistant · gate: GDN1 | AI suggestions in the dental workflow (registered only) |
+| `dental.messaging` | Launch-locked | G M O | dental.enabled · gate: see catalogue | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.erx_handoff` | Launch-locked | G M O | dental.enabled · gate: GDN1 | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.patient_app` | Launch-locked | G M O | dental.enabled · gate: see catalogue | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.comms_via_hub` | Launch-locked | G M O | kiorex.comms_ingress, dental.enabled · gate: see catalogue | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.kiorly_pay` | Launch-locked | G M O | — · gate: see catalogue | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.online_booking` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.waitlist` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.digital_forms` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.instalments` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.insurance_claims` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.followup_reminders` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.feedback` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.analytics` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.inventory` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.equipment` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.credential_alerts` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.telehealth` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.vertical_events` | Launch-locked | G M O | — · gate: VE-WC | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.data_requests` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.referrer_portal` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.dictation` | Launch-locked | G M O | — · gate: AI-CLINICAL | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.self_checkin` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.provider_splits` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
+| `dental.rx_templates` | Module | G M O | — | Contracts catalogue parity: owned and enforced by Kiorly Dental; mirrored with the catalogue default (registered only) |
 
 The five pre-v2 keys (`ai_assistant`, `whatsapp_reminders`, `instapay`, `fawry`, `card_payments`) are unchanged
 (`FEATURE_FLAG_KEYS`, plan entitlement mapping, DB rows).

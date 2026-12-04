@@ -1,6 +1,7 @@
+import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import {
   CLINIC_FLAG_DEFINITIONS,
@@ -64,9 +65,9 @@ describe("FF01 flag registry", () => {
     assert.equal(isKnownFeatureFlagKey("clinic.nope"), false);
   });
 
-  it("matches kiorex-contracts flags/catalogue.json when the sibling repo is present", () => {
-    const p = join(process.cwd(), "..", "..", "..", "kiorex-contracts", "flags", "catalogue.json");
-    if (!existsSync(p)) return;
+  it("matches the pinned @kiorex/contracts flags/catalogue.json (always runs: the catalogue ships in the vendored package)", () => {
+    const p = join(dirname(createRequire(join(process.cwd(), "package.json")).resolve("@kiorex/contracts/package.json")), "flags", "catalogue.json");
+    assert.ok(existsSync(p), "the pinned contracts package carries flags/catalogue.json");
     const cat = JSON.parse(readFileSync(p, "utf8")) as {
       flags: { key: string; product: string; scopes: string[]; class: string; dependsOn: string[]; launchLocked: boolean }[];
     };
