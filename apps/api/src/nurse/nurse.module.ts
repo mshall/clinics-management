@@ -33,6 +33,7 @@ import { NurseWcController } from "./nurse-wc.controller";
 import { VisitRecordAmendmentsService } from "./visit-record-amendments.service";
 import { WoundsService } from "./wounds.service";
 import { NurseWcShouldService } from "./nurse-wc-should.service";
+import { WcSharedRowsService } from "./wc-shared-rows.service";
 import { VisitPlanService } from "./visit-plan.service";
 import { VisitPlanScheduler } from "./visit-plan.scheduler";
 import { VisitPlansController } from "./visit-plans.controller";
@@ -42,7 +43,7 @@ import { SubscriptionsModule } from "../subscriptions/subscriptions.module";
 @Module({
   imports: [AppointmentsModule, AuditModule, EncountersModule, EntitlementsModule, FeatureFlagsModule, HomeVisitsModule, MessagingModule, SchedulingModule, ScopeOfPracticeModule, SignupModule, UserNavTabsModule, SubscriptionsModule],
   controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseLabController, VisitPlansController, NurseWcController],
-  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseReportsService, LabSampleService, RecordShareService, IncidentsService, VisitRecordAmendmentsService, AssessmentsService, WoundsService, NurseWcShouldService],
+  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseReportsService, LabSampleService, RecordShareService, IncidentsService, VisitRecordAmendmentsService, AssessmentsService, WoundsService, NurseWcShouldService, WcSharedRowsService],
   exports: [NurseEditionService, CarePlanRequestService, VisitPlanService, DoctorOrderService, FamilyUpdateService, LabSampleService, VisitRecordService],
 })
 export class NurseModule {}

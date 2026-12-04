@@ -29899,6 +29899,309 @@
         ]
       }
     },
+    "/nurse/instalments": {
+      "post": {
+        "operationId": "NurseWcController_instalmentsCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalmentPlanBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/instalments/{id}/payments": {
+      "post": {
+        "operationId": "NurseWcController_instalmentPay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalmentPaymentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/instalments/due": {
+      "get": {
+        "operationId": "NurseWcController_instalmentsDue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/followups/due": {
+      "get": {
+        "operationId": "NurseWcController_followupsDue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/visits/{appointmentId}/feedback": {
+      "post": {
+        "operationId": "NurseWcController_feedback",
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitFeedbackBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/feedback/summary": {
+      "get": {
+        "operationId": "NurseWcController_feedbackSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/feedback/{id}/ticket": {
+      "post": {
+        "operationId": "NurseWcController_ticketMove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketMoveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/credentials/alerts": {
+      "get": {
+        "operationId": "NurseWcController_credentialAlerts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/data-requests": {
+      "post": {
+        "operationId": "NurseWcController_dataRequest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      },
+      "get": {
+        "operationId": "NurseWcController_dataRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
+    "/nurse/data-requests/{id}/move": {
+      "post": {
+        "operationId": "NurseWcController_dataRequestMove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestMoveBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "nurse"
+        ]
+      }
+    },
     "/public/signup/markets": {
       "get": {
         "operationId": "PublicSignupController_listMarkets",
@@ -49693,6 +49996,142 @@
           "patientId",
           "items"
         ]
+      },
+      "InstalmentPlanBodyDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "firstDueOn": {
+            "type": "string"
+          },
+          "intervalDays": {
+            "type": "number",
+            "enum": [
+              7,
+              14,
+              30
+            ]
+          }
+        },
+        "required": [
+          "invoiceId",
+          "count",
+          "firstDueOn",
+          "intervalDays"
+        ]
+      },
+      "InstalmentPaymentBodyDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number"
+          },
+          "amountMinor": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "TRANSFER",
+              "WALLET"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "amountMinor",
+          "method"
+        ]
+      },
+      "VisitFeedbackBodyDto": {
+        "type": "object",
+        "properties": {
+          "nps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nps"
+        ]
+      },
+      "TicketMoveBodyDto": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "ACKNOWLEDGED",
+              "RESOLVED",
+              "CLOSED",
+              "OPEN"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ]
+      },
+      "DataRequestBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ACCESS",
+              "PORTABILITY",
+              "CORRECTION",
+              "ERASURE",
+              "OBJECTION"
+            ]
+          }
+        },
+        "required": [
+          "patientId",
+          "kind"
+        ]
+      },
+      "DataRequestMoveBodyDto": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "identityMethod": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "object"
+          },
+          "extendReason": {
+            "type": "string"
+          }
+        }
       },
       "PublicSignupRequestOtpBodyDto": {
         "type": "object",

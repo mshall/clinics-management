@@ -12,10 +12,11 @@ import { recordInstrumentLicence } from "../clinical/instruments/instrument-lice
 import { PrismaService } from "../prisma/prisma.service";
 import { AssessmentsService } from "./assessments.service";
 import { IncidentsService } from "./incidents.service";
-import { AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VisitPhotoBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
+import { DataRequestBodyDto, DataRequestMoveBodyDto, InstalmentPaymentBodyDto, InstalmentPlanBodyDto, TicketMoveBodyDto, VisitFeedbackBodyDto, AmendVisitRecordBodyDto, AssessmentEscalationBodyDto, ChecklistRunBodyDto, ChecklistTemplateBodyDto, ShiftOfferBodyDto, VerificationCodeBodyDto, VisitPhotoBodyDto, VerificationEndBodyDto, VerificationPointBodyDto, VerificationSignatureQueryDto, CloseCareTaskBodyDto, CloseWoundBodyDto, CreateWoundBodyDto, MeasureWoundBodyDto, RecordAssessmentBodyDto, RecordInstrumentLicenceBodyDto, ReportIncidentBodyDto, UpdateIncidentReviewBodyDto } from "./nurse-wc.controller.dto";
 import { VisitRecordAmendmentsService } from "./visit-record-amendments.service";
 import { WoundsService } from "./wounds.service";
 import { NurseWcShouldService } from "./nurse-wc-should.service";
+import { WcSharedRowsService } from "./wc-shared-rows.service";
 import type { Answers } from "../clinical/instruments/instruments";
 
 /**
@@ -35,6 +36,7 @@ export class NurseWcController {
     private readonly wounds: WoundsService,
     private readonly prisma: PrismaService,
     private readonly should: NurseWcShouldService,
+    private readonly shared: WcSharedRowsService,
   ) {}
 
   // ---- N05 incident register (no flag, safety) ----
@@ -313,6 +315,65 @@ export class NurseWcController {
   @ApiOperation({ summary: "S25: suggested order of the day's home visits per nurse (engines route planner, estimated travel; nothing is changed)" })
   routePlan(@CurrentUser() u: JwtUser, @Query("date") date: string) {
     return this.should.routePlan(requireTenantId(u), u, date);
+  }
+
+  // ---- shared rows, Nurse and Physio side (S05, S07, S08, S12, S19) ----
+  @Post("instalments")
+  instalmentsCreate(@CurrentUser() u: JwtUser, @Body() b: InstalmentPlanBodyDto) {
+    return this.shared.instalmentsCreate(requireTenantId(u), u, b);
+  }
+
+  @Post("instalments/:id/payments")
+  @HttpCode(200)
+  instalmentPay(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: InstalmentPaymentBodyDto) {
+    return this.shared.instalmentPay(requireTenantId(u), u, id, b);
+  }
+
+  @Get("instalments/due")
+  instalmentsDue(@CurrentUser() u: JwtUser) {
+    return this.shared.instalmentsDue(requireTenantId(u));
+  }
+
+  @Get("followups/due")
+  followupsDue(@CurrentUser() u: JwtUser) {
+    return this.shared.followupsDue(requireTenantId(u));
+  }
+
+  @Post("visits/:appointmentId/feedback")
+  feedback(@CurrentUser() u: JwtUser, @Param("appointmentId") id: string, @Body() b: VisitFeedbackBodyDto) {
+    return this.shared.feedbackSubmit(requireTenantId(u), u, id, b);
+  }
+
+  @Get("feedback/summary")
+  feedbackSummary(@CurrentUser() u: JwtUser) {
+    return this.shared.feedbackSummary(requireTenantId(u));
+  }
+
+  @Post("feedback/:id/ticket")
+  @HttpCode(200)
+  ticketMove(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: TicketMoveBodyDto) {
+    return this.shared.ticketMove(requireTenantId(u), u, id, b.to, b.note);
+  }
+
+  @Get("credentials/alerts")
+  credentialAlerts(@CurrentUser() u: JwtUser) {
+    return this.shared.credentialAlerts(requireTenantId(u), u);
+  }
+
+  @Post("data-requests")
+  dataRequest(@CurrentUser() u: JwtUser, @Body() b: DataRequestBodyDto) {
+    return this.shared.dataRequestReceive(requireTenantId(u), u, b);
+  }
+
+  @Post("data-requests/:id/move")
+  @HttpCode(200)
+  dataRequestMove(@CurrentUser() u: JwtUser, @Param("id") id: string, @Body() b: DataRequestMoveBodyDto) {
+    return this.shared.dataRequestMove(requireTenantId(u), u, id, b);
+  }
+
+  @Get("data-requests")
+  dataRequests(@CurrentUser() u: JwtUser) {
+    return this.shared.dataRequests(requireTenantId(u));
   }
 }
 
