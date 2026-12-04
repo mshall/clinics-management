@@ -7,6 +7,7 @@ import {
   Optional,
   UnauthorizedException,
 } from "@nestjs/common";
+import { guardCheckoutUrl } from "../common/pay-redirect-allowlist";
 import { createHash, randomUUID } from "node:crypto";
 import {
   KiorlyInvoiceStatus,
@@ -126,7 +127,7 @@ export class KiorlyPaymentService {
       provider,
       providerRef: link.providerRef,
       referenceCode: link.referenceCode,
-      paymentUrl: link.paymentUrl,
+      paymentUrl: guardCheckoutUrl(link.paymentUrl, "Kiorly SaaS payment") ?? undefined,
       instructionsEn: link.instructionsEn,
       instructionsAr: link.instructionsAr,
     };

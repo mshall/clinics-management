@@ -27,6 +27,7 @@ npm run test:money-coverage -w api
 npm run build -w api && npm run build -w web
 if command -v npx >/dev/null 2>&1 && npx playwright --version >/dev/null 2>&1; then
   npm run test:e2e:golden -w web
+  npm run test:e2e:csp -w web   # Kiorly Pay threat 5: the built app's Content-Security-Policy in a real browser (apps/web/e2e/csp)
 else
   echo "ci-test-local: skip E2E (install Playwright: npx playwright install chromium)"
 fi

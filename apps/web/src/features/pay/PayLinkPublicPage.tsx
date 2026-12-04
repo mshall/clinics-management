@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { safeCheckoutHref } from "./safe-checkout";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,9 +28,9 @@ export function PayLinkPublicPage() {
           <p className="text-sm font-medium" role="status" data-testid="pay-link-status">{t(`pay.pub.status.${d.status}`)}</p>
           {d.status === "ACTIVE" ? (
             <>
-              {d.checkoutUrl ? (
+              {safeCheckoutHref(d.checkoutUrl) ? (
                 <div className="space-y-2">
-                  <a href={d.checkoutUrl} rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="pay-link-checkout">{t("pay.pub.payOnline")}</a>
+                  <a href={safeCheckoutHref(d.checkoutUrl)!} rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="pay-link-checkout">{t("pay.pub.payOnline")}</a>
                   <p className="text-xs text-muted-foreground">{t("pay.pub.payOnlineNote")}</p>
                 </div>
               ) : null}
