@@ -9,13 +9,13 @@ import type { JwtUser } from "../auth/jwt-user";
 import { hasAnyRole } from "../common/effective-roles";
 import { activePacksFor, FeatureFlagsService, requireFeature, specialtyTemplateFlagKey } from "../feature-flags/feature-flags-public";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT_V23 } from "../messaging/outbox-event-types";
 import { PrismaService } from "../prisma/prisma.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
 import { readClinicalMedia, storeClinicalMedia, type StoredMedia } from "./clinical-media";
 import { clearedInstrumentCodes, InstrumentNotLicensedError } from "./instruments/instrument-licences";
 import { improvement, InstrumentError, instrumentByCode, instrumentsFor, instrumentUsable, instrumentView, scoreInstrument, type Answers } from "./instruments/instruments";
 import { PHYSIO_ENTITLEMENT, PHYSIO_TEMPLATE_FLAG_CODE, type Exercise } from "./physio-pack";
+import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 export const PHYSIO_FLAGS = { outcomes: "clinic.physio_outcomes", hepApp: "clinic.physio_hep_app", groups: "clinic.group_sessions", insurance: "clinic.physio_insurance" } as const;
 export const BODY_REGIONS = ["HEAD", "NECK", "SHOULDER", "UPPER_ARM", "ELBOW", "FOREARM", "WRIST_HAND", "UPPER_BACK", "LOWER_BACK", "CHEST", "ABDOMEN", "HIP", "BUTTOCK", "THIGH", "KNEE", "LOWER_LEG", "ANKLE_FOOT"] as const;
@@ -189,7 +189,7 @@ export class PhysioWcService {
       throw e;
     }
     const row = await tx.physioOutcomeScore.create({ data: { tenantId, patientId: b.patientId, planId: b.planId ?? null, instrument: inst.code, instrumentVersion: inst.version, answersJson: r.normalised as unknown as Prisma.InputJsonValue, score: new Prisma.Decimal(r.score), band: r.band, completedBy: b.completedBy, completedById: b.completedById ?? null, inviteId: b.inviteId ?? null } });
-    await this.outbox.enqueueEvent({ tenantId, type: OUTBOX_EVENT_V23.ASSESSMENT_SCORED, aggregateType: "Assessment", aggregateId: row.id, payload: { recordId: row.id, product: "PHYSIO", orgRef: tenantId, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: b.completedBy, patientRef: b.patientId, scoredAt: row.scoredAt.toISOString() } }, tx);
+    await emitVerticalEvent({ prisma: this.prisma, flags: this.flags, outbox: this.outbox }, { tenantId, type: VERTICAL_EVENT.ASSESSMENT_SCORED, aggregateId: row.id, data: { recordId: row.id, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: b.completedBy, patientRef: b.patientId, scoredAt: row.scoredAt.toISOString() } }, tx);
     return { id: row.id, instrument: inst.code, score: r.score, band: r.band, bandLabel: r.bandLabel, scoredAt: row.scoredAt.toISOString(), completedBy: b.completedBy };
   }
 

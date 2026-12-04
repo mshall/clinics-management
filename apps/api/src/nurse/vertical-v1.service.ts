@@ -20,7 +20,7 @@ import type { PlatformIntegrationPrincipal } from "../marketplace/platform-integ
 import { SlotHoldService } from "../marketplace/slot-hold.service";
 import { InstrumentError, scoreInstrument, type Answers } from "../clinical/instruments/instruments";
 import { OutboxEventService } from "../messaging/outbox-event.service";
-import { OUTBOX_EVENT_V23 } from "../messaging/outbox-event-types";
+import { emitVerticalEvent, VERTICAL_EVENT } from "../common/vertical-events";
 
 export type VerticalProduct = "NURSE" | "PHYSIO";
 const FLAGS = {
@@ -99,6 +99,10 @@ export class VerticalV1Service {
   }
 
   /** NURSE edition, PHYSIO when the pack is explicitly enabled; null for a general clinic. */
+  private ve() {
+    return { prisma: this.prisma, flags: this.flags, outbox: this.outbox };
+  }
+
   async productOf(tenantId: string): Promise<VerticalProduct | null> {
     const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { edition: true } });
     if (!t) return null;
@@ -372,11 +376,17 @@ export class VerticalV1Service {
       throw e;
     }
     const sh = await this.prisma.slotHold.findUniqueOrThrow({ where: { externalRef: b.holdRef } });
+    let createdHere = true;
     const h = await this.prisma.verticalHold.create({ data: { tenantId, holdRef: b.holdRef, slotHoldId: sh.id, product, serviceRef: type.id, clinicianId, startsAt: sh.startsAt, endsAt: sh.endsAt, patientRef: b.patientRef ?? null, expiresAt: sh.expiresAt } }).catch(async (e: unknown) => {
+      createdHere = false;
       if ((e as { code?: string })?.code === "P2002") return this.prisma.verticalHold.findUniqueOrThrow({ where: { holdRef: b.holdRef } });
       throw e;
     });
     void slotHold;
+    if (createdHere) {
+      const patientId = h.patientRef ? await this.patient(tenantId, h.patientRef).catch(() => null) : null;
+      await emitVerticalEvent(this.ve(), { tenantId, type: VERTICAL_EVENT.BOOKING_HELD, aggregateId: h.id, data: { holdId: h.holdRef, serviceRef: h.serviceRef, startsAt: h.startsAt.toISOString(), endsAt: h.endsAt.toISOString(), holdExpiresAt: h.expiresAt.toISOString(), channel: ["KIOREX_APP", "WEB_WIDGET", "STAFF"].includes(b.channel) ? b.channel : "KIOREX_APP", patientRef: patientId ?? undefined, ...(deposit.minor ? { depositRequiredMinor: deposit.minor, currency: deposit.currency } : {}) } });
+    }
     return this.holdView(h, deposit);
   }
 
@@ -390,6 +400,10 @@ export class VerticalV1Service {
     const type = await this.prisma.appointmentType.findFirst({ where: { id: h.serviceRef, tenantId } });
     const deposit = { minor: minor((type as { depositAmount?: Prisma.Decimal | null } | null)?.depositAmount ?? null), currency: tenant.baseCurrency ?? "EGP" };
     if (h.status === "CONFIRMED") return this.holdView(h, deposit);
+    if (h.status === "HELD" && h.expiresAt.getTime() < Date.now()) {
+      const n = await this.prisma.verticalHold.updateMany({ where: { id: h.id, status: "HELD" }, data: { status: "EXPIRED" } });
+      if (n.count) await emitVerticalEvent(this.ve(), { tenantId, type: VERTICAL_EVENT.BOOKING_HOLD_RESOLVED, aggregateId: h.id, data: { holdId: h.holdRef, outcome: "EXPIRED", resolvedAt: new Date().toISOString() } });
+    }
     if (h.status !== "HELD" || h.expiresAt.getTime() < Date.now()) throw new ConflictException({ code: "HOLD_EXPIRED", message: "The hold expired" });
     const patientRef = h.patientRef ?? patientRefIn;
     if (!patientRef) throw new BadRequestException({ code: "PATIENT_REF_REQUIRED", message: "The hold has no patient" });
@@ -403,7 +417,8 @@ export class VerticalV1Service {
       if ((e as { status?: number }).status === 409) throw new ConflictException({ code: "SLOT_UNAVAILABLE", message: "That time is no longer free" });
       throw e;
     }
-    await this.prisma.verticalHold.updateMany({ where: { id: h.id, status: "HELD" }, data: { status: "CONFIRMED", bookingRef: booked.appointmentId, patientRef } });
+    const done = await this.prisma.verticalHold.updateMany({ where: { id: h.id, status: "HELD" }, data: { status: "CONFIRMED", bookingRef: booked.appointmentId, patientRef } });
+    if (done.count) await emitVerticalEvent(this.ve(), { tenantId, type: VERTICAL_EVENT.BOOKING_HOLD_RESOLVED, aggregateId: h.id, data: { holdId: h.holdRef, outcome: "CONFIRMED", bookingRef: booked.appointmentId, resolvedAt: new Date().toISOString() } });
     return this.holdView(await this.prisma.verticalHold.findUniqueOrThrow({ where: { id: h.id } }), deposit);
   }
 
@@ -463,7 +478,8 @@ export class VerticalV1Service {
     await this.prisma.$transaction(async (tx) => {
       const score = await tx.physioOutcomeScore.create({ data: { tenantId, patientId, instrument: inst.code, instrumentVersion: inst.version, answersJson: r.normalised as unknown as Prisma.InputJsonValue, score: new Prisma.Decimal(r.score), band: r.band, completedBy: "PATIENT" } });
       await tx.verticalFormSubmission.create({ data: { tenantId, submissionId: b.submissionId, templateRef, templateVersion: inst.version, patientId, channel: b.channel, answersSha256: digest, scoreId: score.id, submittedAt: new Date(b.submittedAt) } });
-      if (this.outbox) await this.outbox.enqueueEvent({ tenantId, type: OUTBOX_EVENT_V23.ASSESSMENT_SCORED, aggregateType: "Assessment", aggregateId: score.id, payload: { recordId: score.id, product: "PHYSIO", orgRef: tenantId, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: "PATIENT", patientRef: patientId, scoredAt: score.scoredAt.toISOString() } }, tx);
+      await emitVerticalEvent(this.ve(), { tenantId, type: VERTICAL_EVENT.FORM_SUBMITTED, aggregateId: b.submissionId, data: { submissionId: b.submissionId, templateRef, templateVersion: inst.version, kind: "QUESTIONNAIRE", channel: "PATIENT_APP", patientRef: patientId, answersSha256: digest, submittedAt: new Date(b.submittedAt).toISOString() } }, tx);
+      await emitVerticalEvent(this.ve(), { tenantId, type: VERTICAL_EVENT.ASSESSMENT_SCORED, aggregateId: score.id, data: { recordId: score.id, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: "PATIENT", patientRef: patientId, scoredAt: score.scoredAt.toISOString() } }, tx);
     }).catch(async (e: unknown) => {
       if ((e as { code?: string })?.code !== "P2002") throw e;
     });
