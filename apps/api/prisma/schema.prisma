@@ -1280,6 +1280,9 @@ model Tenant {
   kioskSessions                              KioskSession[]
   patientCreateIdempotency                   PatientCreateIdempotency[]
   id                                         String                               @id @default(cuid())
+  payerPlans                                 PayerPlan[]
+  payerPlanServicePrices                     PayerPlanServicePrice[]
+  claimDenialWork                            ClaimDenialWork[]
   encounterNoteSnapshots                     EncounterNoteSnapshot[]
   patientProfileDetails                      PatientProfileDetails[]
   patientInsuranceMemberships                PatientInsuranceMembership[]
@@ -3993,6 +3996,7 @@ model PayerCompany {
   claimBatches   ClaimBatch[]
   remittances    ClaimRemittance[]
   memberships    PatientInsuranceMembership[]
+  plans          PayerPlan[]
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
 
@@ -4068,6 +4072,7 @@ model ClaimLine {
   resubmissionOf   ClaimLine?            @relation("ClaimLineResubmit", fields: [resubmissionOfId], references: [id], onDelete: SetNull)
   resubmissions    ClaimLine[]           @relation("ClaimLineResubmit")
   remittanceLines  ClaimRemittanceLine[]
+  denialWork       ClaimDenialWork?
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
 
@@ -8237,4 +8242,68 @@ model EncounterNoteSnapshot {
 
   @@unique([encounterId, version])
   @@index([tenantId])
+}
+
+/// CM06 (flag clinic.insurance_v2): a plan under a payer (the engines insurance core Plan). Coverage in basis points (10000 = 100%); preauthRequired and
+/// excludedServices hold ServiceCatalogItem ids. Each payer gets one default plan (planRef DEFAULT) the first time the registry is opened.
+model PayerPlan {
+  id               String                  @id @default(cuid())
+  tenantId         String
+  tenant           Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payerCompanyId   String
+  payerCompany     PayerCompany            @relation(fields: [payerCompanyId], references: [id], onDelete: Cascade)
+  planRef          String
+  nameEn           String
+  nameAr           String                  @default("")
+  coverageBps      Int
+  copayMinor       Int?
+  annualLimitMinor Int?
+  preauthRequired  String[]                @default([])
+  excludedServices String[]                @default([])
+  isDefault        Boolean                 @default(false)
+  active           Boolean                 @default(true)
+  prices           PayerPlanServicePrice[]
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@unique([payerCompanyId, planRef])
+  @@index([tenantId])
+}
+
+/// CM06: a plan-specific contracted price; it wins over the payer-wide ContractServicePrice for that plan (engines PayerRegistry.contractedPrice).
+model PayerPlanServicePrice {
+  id            String    @id @default(cuid())
+  tenantId      String
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payerPlanId   String
+  payerPlan     PayerPlan @relation(fields: [payerPlanId], references: [id], onDelete: Cascade)
+  catalogItemId String
+  amountMinor   Int
+  currency      String
+  effectiveFrom DateTime  @db.Date
+  effectiveTo   DateTime? @db.Date
+  createdById   String
+  createdAt     DateTime  @default(now())
+
+  @@index([payerPlanId, catalogItemId])
+  @@index([tenantId])
+}
+
+/// CM06: denial work item over an existing rejected ClaimLine (the line itself is never changed): coded reason, follow-up status, assignee, note.
+/// status: OPEN | IN_PROGRESS | APPEALED | WRITTEN_OFF | CLOSED (RESUBMITTED is read from the claim line's resubmissions).
+model ClaimDenialWork {
+  id               String    @id @default(cuid())
+  tenantId         String
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claimLineId      String    @unique
+  claimLine        ClaimLine @relation(fields: [claimLineId], references: [id], onDelete: Cascade)
+  reasonCode       String?
+  note             String?
+  status           String    @default("OPEN")
+  assignedToUserId String?
+  updatedByUserId  String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([tenantId, status])
 }

@@ -7043,5 +7043,69 @@
       "noMedications": "No medications",
       "visitType": "Visit type"
     }
+  },
+  "insuranceV2": {
+    "nav": "Insurance plans and denials",
+    "title": "Insurance plans and denials",
+    "subtitle": "Plans under each insurance company and the follow-up of rejected claims",
+    "tabs": {
+      "denials": "Denials",
+      "plans": "Plans"
+    },
+    "noPayers": "No insurance companies yet",
+    "defaultPlan": "Default plan",
+    "coverage": "coverage",
+    "copay": "copay",
+    "inactive": "Inactive",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "addPlan": "Add a plan",
+    "payer": "Insurance company",
+    "choose": "Choose",
+    "planCode": "Plan code",
+    "planName": "Plan name",
+    "coveragePercent": "Coverage (%)",
+    "copayAmount": "Copay amount (optional)",
+    "savePlan": "Save plan",
+    "planSaved": "Plan saved",
+    "bucket": {
+      "0_30": "0–30 days",
+      "31_60": "31–60 days",
+      "61_90": "61–90 days",
+      "OVER_90": "Over 90 days"
+    },
+    "uncoded_one": "{{count}} denial has no coded reason",
+    "uncoded_other": "{{count}} denials have no coded reason",
+    "filterStatus": "Status",
+    "all": "All",
+    "status": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "APPEALED": "Appealed",
+      "WRITTEN_OFF": "Written off",
+      "CLOSED": "Closed",
+      "RESUBMITTED": "Resubmitted"
+    },
+    "noDenials": "No denials",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "payerReason": "Payer's reason",
+    "reason": "Coded reason",
+    "uncodedOption": "Not coded yet",
+    "statusLabel": "Follow-up status",
+    "note": "Note"
+  },
+  "coverage": {
+    "state": {
+      "NO_INSURANCE": "No insurance",
+      "CARD_NOT_VALID": "Card not valid today",
+      "NEEDS_CHECK": "Eligibility not checked",
+      "ELIGIBLE": "Eligible",
+      "PARTIAL": "Partly covered",
+      "NOT_ELIGIBLE": "Not eligible"
+    },
+    "payerSaysEligible": "Payer says eligible",
+    "payerSaysNot": "Payer says not eligible",
+    "recorded": "Payer's answer recorded"
   }
 }

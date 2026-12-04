@@ -200,6 +200,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "nurse/nurse-agency.controller.ts": { kind: "open" },
   "nurse/nurse-wc.controller.ts": { kind: "open" },
   "nurse/clinic-wc.controller.ts": { kind: "open" },
+  "nurse/clinic-insurance-v2.controller.ts": { kind: "open" }, // CM06: clinic.insurance_v2 (launch-locked OFF) and the staff/manager roles checked in the service
   "patients/patient-profile.controller.ts": { kind: "open" }, // CM04: clinic.patient_profile_v2 (launch-locked OFF) checked in the service; patient read/edit rules as today
   "scheduling/branch-hours.controller.ts": { kind: "open" }, // CM03: clinic.branch_hours_v2 (launch-locked OFF) and the manager role checked in the service // FC-WC shared rows for every clinic: clinic.feedback / credential_alerts / data_requests / insurance_claims checked in the services; manager and front-desk roles there
   /** contracts 1.57.0 /vertical/v1: HMAC-signed Kiorex calls (marketplace guard); NURSE edition and pack_physio organisations only. */
