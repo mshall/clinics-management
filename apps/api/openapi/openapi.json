@@ -31614,6 +31614,348 @@
         ]
       }
     },
+    "/vertical/v1/holds": {
+      "post": {
+        "operationId": "VerticalV1Controller_createHold",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerticalHoldBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "S01: hold a free time of a Nurse or physiotherapy service (409 SLOT_UNAVAILABLE)",
+        "tags": [
+          "vertical"
+        ]
+      }
+    },
+    "/vertical/v1/holds/{holdId}/confirm": {
+      "post": {
+        "operationId": "VerticalV1Controller_confirmHold",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-kiorly-org-ref",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "holdId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerticalConfirmHoldBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "S01: confirm a hold into a booking for the linked patient (409 HOLD_EXPIRED or SLOT_UNAVAILABLE)",
+        "tags": [
+          "vertical"
+        ]
+      }
+    },
+    "/vertical/v1/forms/templates/{templateRef}": {
+      "get": {
+        "operationId": "VerticalV1Controller_formTemplate",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-kiorly-org-ref",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vertical"
+        ]
+      }
+    },
+    "/vertical/v1/forms/templates/{templateRef}/submissions": {
+      "post": {
+        "operationId": "VerticalV1Controller_submitForm",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-kiorly-org-ref",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerticalFormSubmissionBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vertical"
+        ]
+      }
+    },
+    "/vertical/v1/plans/{planRef}/acceptance": {
+      "post": {
+        "operationId": "VerticalV1Controller_acceptPlan",
+        "parameters": [
+          {
+            "name": "X-Kiorly-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Kiorly-Client-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-kiorly-org-ref",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "planRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerticalPlanAcceptanceBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "S16: the patient accepted the plan they read (409 PLAN_CHANGED when the plan or estimate moved)",
+        "tags": [
+          "vertical"
+        ]
+      }
+    },
     "/marketplace/v1/care-plan-requests": {
       "post": {
         "operationId": "MarketplaceController_createCarePlanRequest",
@@ -49673,6 +50015,136 @@
           "exerciseRef",
           "done",
           "tickRef"
+        ]
+      },
+      "VerticalHoldBodyDto": {
+        "type": "object",
+        "properties": {
+          "holdRef": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string",
+            "enum": [
+              "NURSE",
+              "PHYSIO"
+            ]
+          },
+          "orgRef": {
+            "type": "string"
+          },
+          "clinicianRef": {
+            "type": "string"
+          },
+          "serviceRef": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "KIOREX_APP",
+              "WEB_WIDGET"
+            ]
+          },
+          "patientRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "holdRef",
+          "product",
+          "orgRef",
+          "serviceRef",
+          "startsAt",
+          "endsAt",
+          "channel"
+        ]
+      },
+      "VerticalConfirmHoldBodyDto": {
+        "type": "object",
+        "properties": {
+          "patientRef": {
+            "type": "string"
+          }
+        }
+      },
+      "VerticalFormSubmissionBodyDto": {
+        "type": "object",
+        "properties": {
+          "submissionId": {
+            "type": "string"
+          },
+          "templateRef": {
+            "type": "string"
+          },
+          "templateVersion": {
+            "type": "number"
+          },
+          "orgRef": {
+            "type": "string"
+          },
+          "patientRef": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PATIENT_APP",
+              "KIOSK",
+              "STAFF"
+            ]
+          },
+          "answers": {
+            "type": "object"
+          },
+          "answersSha256": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "submissionId",
+          "templateRef",
+          "templateVersion",
+          "orgRef",
+          "patientRef",
+          "channel",
+          "answers",
+          "answersSha256",
+          "submittedAt"
+        ]
+      },
+      "VerticalPlanAcceptanceBodyDto": {
+        "type": "object",
+        "properties": {
+          "planVersion": {
+            "type": "number"
+          },
+          "estimateSha256": {
+            "type": "string"
+          },
+          "acceptedAt": {
+            "type": "string"
+          },
+          "patientRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "planVersion",
+          "estimateSha256",
+          "acceptedAt"
         ]
       },
       "CreateSlotHoldBodyDto": {

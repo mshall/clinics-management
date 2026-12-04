@@ -15,6 +15,12 @@ import { statementSigningSecret } from "../kiorex/commission-statement-signing.c
 import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
 import { SLOT_CHANNEL } from "../scheduling/slot-channel";
 import { SlotService } from "../scheduling/slot.service";
+import { MarketplaceBookingService } from "../marketplace/marketplace-booking.service";
+import type { PlatformIntegrationPrincipal } from "../marketplace/platform-integration-client.service";
+import { SlotHoldService } from "../marketplace/slot-hold.service";
+import { InstrumentError, scoreInstrument, type Answers } from "../clinical/instruments/instruments";
+import { OutboxEventService } from "../messaging/outbox-event.service";
+import { OUTBOX_EVENT_V23 } from "../messaging/outbox-event-types";
 
 export type VerticalProduct = "NURSE" | "PHYSIO";
 const FLAGS = {
@@ -83,6 +89,9 @@ export class VerticalV1Service {
     private readonly slots: SlotService,
     private readonly audit: AuditService,
     @Optional() private readonly flags?: FeatureFlagsService,
+    @Optional() private readonly holds?: SlotHoldService,
+    @Optional() private readonly bookings?: MarketplaceBookingService,
+    @Optional() private readonly outbox?: OutboxEventService,
   ) {}
 
   setFamilyGrantVerifierForTests(v: FamilyGrantVerifier) {
@@ -319,4 +328,164 @@ export class VerticalV1Service {
       }),
     };
   }
+
+  // ---------------------------------------------------------------- S01 holds and confirmation
+  private holdView(h: { id: string; status: string; expiresAt: Date; bookingRef: string | null }, deposit: { minor: number | null; currency: string }) {
+    const status = h.status === "HELD" && h.expiresAt.getTime() < Date.now() ? "EXPIRED" : h.status;
+    return { holdId: h.id, status, expiresAt: h.expiresAt.toISOString(), ...(h.bookingRef ? { bookingRef: h.bookingRef } : {}), ...(deposit.minor ? { depositRequiredMinor: deposit.minor, currency: deposit.currency } : {}) };
+  }
+
+  /**
+   * S01 — Kiorex holds a free time of a Nurse or physiotherapy service (the Clinic SlotHold rules: listed provider, slot still free, expiry). Idempotent on
+   * holdRef. Home services are not held here (the visit address travels on the marketplace home-visit flow); physiotherapy needs market direct access.
+   */
+  async createHold(client: PlatformIntegrationPrincipal, orgRefHeader: string | undefined, b: { holdRef: string; product: string; orgRef: string; clinicianRef?: string; serviceRef: string; startsAt: string; endsAt: string; channel: string; patientRef?: string }) {
+    const { tenantId, product } = await this.org(orgRefHeader ?? b.orgRef);
+    if (orgRefHeader && b.orgRef && orgRefHeader !== b.orgRef) throw new BadRequestException("orgRef does not match X-Kiorly-Org-Ref");
+    if (b.product !== product) throw new BadRequestException({ code: "PRODUCT_MISMATCH", message: `This organisation is a ${product} provider` });
+    await this.flag(tenantId, FLAGS[product].booking);
+    if (!this.holds) throw new ConflictException({ code: "HOLDS_UNAVAILABLE", message: "Holds are not available" });
+    const existing = await this.prisma.verticalHold.findUnique({ where: { holdRef: b.holdRef } });
+    const type = await this.prisma.appointmentType.findFirst({ where: { id: b.serviceRef, tenantId, isActive: true, marketplaceBookable: true } });
+    if (!type) throw new NotFoundException({ code: "SERVICE_NOT_FOUND", message: "Unknown service" });
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { baseCurrency: true, market: { select: { clinicalConfig: true } } } });
+    const deposit = { minor: minor((type as { depositAmount?: Prisma.Decimal | null }).depositAmount ?? null), currency: tenant.baseCurrency ?? "EGP" };
+    if (existing) {
+      if (existing.tenantId !== tenantId) throw new ConflictException({ code: "HOLD_REF_REUSED", message: "holdRef already used" });
+      return this.holdView(existing, deposit);
+    }
+    if (type.serviceLocation === "HOME") throw new BadRequestException({ code: "HOME_ADDRESS_REQUIRED", message: "Home visits are held through the marketplace home-visit flow, which carries the address" });
+    if (product === "PHYSIO" && !directAccessAllowed(tenant.market?.clinicalConfig)) throw new BadRequestException({ code: "SERVICE_NOT_SELF_BOOKABLE", message: "Physiotherapy needs a doctor's referral in this market" });
+    if (b.patientRef) await this.patient(tenantId, b.patientRef);
+    let clinicianId = b.clinicianRef;
+    if (!clinicianId) {
+      const free = await this.freeSlots(tenantId, { serviceRef: b.serviceRef, from: b.startsAt, to: b.endsAt });
+      clinicianId = free.items.find((x) => x.startsAt === new Date(b.startsAt).toISOString())?.clinicianRef;
+      if (!clinicianId) throw new ConflictException({ code: "SLOT_UNAVAILABLE", message: "That time is no longer free" });
+    }
+    let slotHold: { id?: string; holdId?: string; expiresAt?: string | Date };
+    try {
+      slotHold = (await this.holds.createHold(client, { clinicId: type.clinicId!, clinicianId, typeId: type.id, startsAt: b.startsAt, endsAt: b.endsAt, externalRef: b.holdRef })) as never;
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      if (st === 409) throw new ConflictException({ code: "SLOT_UNAVAILABLE", message: "That time is no longer free" });
+      throw e;
+    }
+    const sh = await this.prisma.slotHold.findUniqueOrThrow({ where: { externalRef: b.holdRef } });
+    const h = await this.prisma.verticalHold.create({ data: { tenantId, holdRef: b.holdRef, slotHoldId: sh.id, product, serviceRef: type.id, clinicianId, startsAt: sh.startsAt, endsAt: sh.endsAt, patientRef: b.patientRef ?? null, expiresAt: sh.expiresAt } }).catch(async (e: unknown) => {
+      if ((e as { code?: string })?.code === "P2002") return this.prisma.verticalHold.findUniqueOrThrow({ where: { holdRef: b.holdRef } });
+      throw e;
+    });
+    void slotHold;
+    return this.holdView(h, deposit);
+  }
+
+  /** S01 — confirm: books the appointment for the linked patient through the Clinic marketplace booking rules (exactly once: idempotent on the hold). */
+  async confirmHold(client: PlatformIntegrationPrincipal, orgRef: string | undefined, holdId: string, patientRefIn?: string) {
+    const { tenantId, product } = await this.org(orgRef);
+    await this.flag(tenantId, FLAGS[product].booking);
+    const h = await this.prisma.verticalHold.findFirst({ where: { OR: [{ id: holdId }, { holdRef: holdId }], tenantId } });
+    if (!h) throw new NotFoundException({ code: "HOLD_NOT_FOUND", message: "Unknown hold" });
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { baseCurrency: true } });
+    const type = await this.prisma.appointmentType.findFirst({ where: { id: h.serviceRef, tenantId } });
+    const deposit = { minor: minor((type as { depositAmount?: Prisma.Decimal | null } | null)?.depositAmount ?? null), currency: tenant.baseCurrency ?? "EGP" };
+    if (h.status === "CONFIRMED") return this.holdView(h, deposit);
+    if (h.status !== "HELD" || h.expiresAt.getTime() < Date.now()) throw new ConflictException({ code: "HOLD_EXPIRED", message: "The hold expired" });
+    const patientRef = h.patientRef ?? patientRefIn;
+    if (!patientRef) throw new BadRequestException({ code: "PATIENT_REF_REQUIRED", message: "The hold has no patient" });
+    const patientId = await this.patient(tenantId, patientRef);
+    const p = await this.prisma.patient.findUniqueOrThrow({ where: { id: patientId }, select: { phone: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true, gender: true } });
+    if (!this.bookings) throw new ConflictException({ code: "BOOKING_UNAVAILABLE", message: "Booking is not available" });
+    let booked: { appointmentId: string };
+    try {
+      booked = (await this.bookings.createBooking(client, `vertical-hold:${h.holdRef}`, { clinicId: type!.clinicId!, clinicianId: h.clinicianId, typeId: h.serviceRef, startsAt: h.startsAt.toISOString(), endsAt: h.endsAt.toISOString(), holdExternalRef: h.holdRef, patient: { phone: p.phone ?? "", firstNameEn: p.firstNameEn, lastNameEn: p.lastNameEn, firstNameAr: p.firstNameAr ?? undefined, lastNameAr: p.lastNameAr ?? undefined, gender: p.gender }, channel: "MARKETPLACE" })) as never;
+    } catch (e) {
+      if ((e as { status?: number }).status === 409) throw new ConflictException({ code: "SLOT_UNAVAILABLE", message: "That time is no longer free" });
+      throw e;
+    }
+    await this.prisma.verticalHold.updateMany({ where: { id: h.id, status: "HELD" }, data: { status: "CONFIRMED", bookingRef: booked.appointmentId, patientRef } });
+    return this.holdView(await this.prisma.verticalHold.findUniqueOrThrow({ where: { id: h.id } }), deposit);
+  }
+
+  // ---------------------------------------------------------------- S03 forms (outcome instruments)
+  private instrumentFor(templateRef: string) {
+    const m = /^instrument:([A-Z_]+)$/.exec(templateRef ?? "");
+    const inst = m ? instrumentByCode(m[1]!) : null;
+    if (!inst || !inst.selfCompletable) throw new NotFoundException({ code: "TEMPLATE_NOT_FOUND", message: "Unknown form template" });
+    return inst;
+  }
+
+  /** S03 — the questionnaire as a form template (patient-completable instruments; items are the instrument's criteria, provider-chosen). */
+  async formTemplate(orgRef: string | undefined, templateRef: string) {
+    const { tenantId, product } = await this.org(orgRef);
+    if (product !== "PHYSIO") throw new NotFoundException({ code: "TEMPLATE_NOT_FOUND", message: "Unknown form template" });
+    await this.flag(tenantId, FLAGS[product].forms);
+    const inst = this.instrumentFor(templateRef);
+    const fields = inst.items.flatMap((it) => {
+      if (it.kind === "choice") return [{ id: it.id.toLowerCase(), kind: "SINGLE_CHOICE", label: it.label, required: true, options: it.options.map((o) => ({ value: o.value, en: o.label.en, ar: o.label.ar })) }];
+      if (it.kind === "number") return [{ id: it.id.toLowerCase(), kind: "NUMBER", label: it.label, required: !it.optional }];
+      return Array.from({ length: it.max }, (_, k) => [
+        { id: `${it.id}_${k + 1}_name`, kind: "TEXT", label: { en: `Activity ${k + 1}`, ar: `النشاط ${k + 1}` }, required: k < it.min },
+        { id: `${it.id}_${k + 1}_rating`, kind: "NUMBER", label: { en: `Activity ${k + 1}: rating ${it.scaleMin}-${it.scaleMax}`, ar: `النشاط ${k + 1}: التقييم ${it.scaleMin}-${it.scaleMax}` }, required: k < it.min },
+      ]).flat();
+    });
+    return { templateRef, version: inst.version, product, orgRef: tenantId, kind: "QUESTIONNAIRE", title: inst.name, fields, requiresSignature: false, status: "PUBLISHED", authoredBy: "PROVIDER" };
+  }
+
+  /** S03 — the patient's answers through Kiorex: digest checked, scored with the shared instruments, stored as a patient-completed outcome; idempotent on submissionId. */
+  async submitForm(orgRef: string | undefined, templateRef: string, b: { submissionId: string; templateRef: string; templateVersion: number; orgRef: string; patientRef: string; channel: string; answers: Record<string, unknown>; answersSha256: string; submittedAt: string }) {
+    const { tenantId, product } = await this.org(orgRef ?? b.orgRef);
+    if (product !== "PHYSIO") throw new NotFoundException({ code: "TEMPLATE_NOT_FOUND", message: "Unknown form template" });
+    await this.flag(tenantId, FLAGS[product].forms);
+    const inst = this.instrumentFor(templateRef);
+    if (b.templateRef !== templateRef || b.templateVersion !== inst.version) throw new BadRequestException({ code: "TEMPLATE_VERSION_MISMATCH", message: "The form changed; reload it" });
+    const digest = createHash("sha256").update(canonicalJson(b.answers ?? {})).digest("hex");
+    if (digest !== b.answersSha256) throw new BadRequestException({ code: "ANSWERS_DIGEST_MISMATCH", message: "answersSha256 does not match the answers" });
+    const prior = await this.prisma.verticalFormSubmission.findUnique({ where: { submissionId: b.submissionId } });
+    if (prior) {
+      if (prior.tenantId !== tenantId || prior.answersSha256 !== digest) throw new ConflictException({ code: "SUBMISSION_ID_REUSED", message: "submissionId already used" });
+      return { submissionId: prior.submissionId, answersSha256: prior.answersSha256 };
+    }
+    const patientId = await this.patient(tenantId, b.patientRef);
+    const answers: Answers = {};
+    for (const it of inst.items) {
+      if (it.kind === "choice") answers[it.id] = String(b.answers[it.id.toLowerCase()] ?? "");
+      else if (it.kind === "number") answers[it.id] = Number(b.answers[it.id.toLowerCase()]);
+      else answers[it.id] = Array.from({ length: it.max }, (_, k) => ({ name: String(b.answers[`${it.id}_${k + 1}_name`] ?? "").trim(), rating: Number(b.answers[`${it.id}_${k + 1}_rating`]) })).filter((x) => x.name);
+    }
+    let r;
+    try {
+      r = scoreInstrument(inst, answers);
+    } catch (e) {
+      if (e instanceof InstrumentError) throw new BadRequestException({ code: e.code, message: e.message });
+      throw e;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const score = await tx.physioOutcomeScore.create({ data: { tenantId, patientId, instrument: inst.code, instrumentVersion: inst.version, answersJson: r.normalised as unknown as Prisma.InputJsonValue, score: new Prisma.Decimal(r.score), band: r.band, completedBy: "PATIENT" } });
+      await tx.verticalFormSubmission.create({ data: { tenantId, submissionId: b.submissionId, templateRef, templateVersion: inst.version, patientId, channel: b.channel, answersSha256: digest, scoreId: score.id, submittedAt: new Date(b.submittedAt) } });
+      if (this.outbox) await this.outbox.enqueueEvent({ tenantId, type: OUTBOX_EVENT_V23.ASSESSMENT_SCORED, aggregateType: "Assessment", aggregateId: score.id, payload: { recordId: score.id, product: "PHYSIO", orgRef: tenantId, instrumentRef: inst.code, instrumentVersion: inst.version, completedBy: "PATIENT", patientRef: patientId, scoredAt: score.scoredAt.toISOString() } }, tx);
+    }).catch(async (e: unknown) => {
+      if ((e as { code?: string })?.code !== "P2002") throw e;
+    });
+    return { submissionId: b.submissionId, answersSha256: digest };
+  }
+
+  // ---------------------------------------------------------------- S16 plan acceptance
+  /** S16 — the patient accepted the plan they read (version and estimate digest must still match: 409 PLAN_CHANGED). Idempotent per plan version. */
+  async acceptPlan(orgRef: string | undefined, planRef: string, b: { planVersion: number; estimateSha256: string; acceptedAt: string; patientRef?: string }) {
+    const { tenantId } = await this.org(orgRef);
+    if (!b.patientRef) throw new BadRequestException({ code: "PATIENT_REF_REQUIRED", message: "patientRef is required" });
+    const patientId = await this.patient(tenantId, b.patientRef);
+    const current = (await this.plans(tenantId, b.patientRef)).items.find((x) => x.planRef === planRef);
+    if (!current) throw new NotFoundException({ code: "PLAN_NOT_FOUND", message: "Unknown plan" });
+    if (current.version !== b.planVersion || current.estimateSha256 !== b.estimateSha256) throw new ConflictException({ code: "PLAN_CHANGED", message: "The plan or estimate changed since the patient read it" });
+    const at = new Date(b.acceptedAt);
+    if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException("acceptedAt must be a past time");
+    await this.prisma.verticalPlanAcceptance.upsert({ where: { planRef_planVersion: { planRef, planVersion: b.planVersion } }, create: { tenantId, planRef, planVersion: b.planVersion, estimateSha256: b.estimateSha256, patientId, acceptedAt: at }, update: {} }).catch(async (e: unknown) => {
+      if ((e as { code?: string })?.code !== "P2002") throw e;
+    });
+    await this.audit.recordEvent({ tenantId, actorId: null, clinicId: null, action: "plan.accepted_by_patient", resource: "Plan", resourceId: planRef, metadata: { version: b.planVersion } });
+    return { ok: true };
+  }
 }
+

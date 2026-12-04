@@ -1,7 +1,9 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiHeader, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsInt, IsString, Matches, Max, MaxLength, Min } from "class-validator";
+import { Allow, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
+import { MarketplaceClient } from "../marketplace/marketplace-client.decorator";
+import type { PlatformIntegrationPrincipal } from "../marketplace/platform-integration-client.service";
 import { Lenient } from "../common/lenient-dto";
 import { MarketplaceAuthGuard } from "../marketplace/marketplace-auth.guard";
 import { VerticalV1Service } from "./vertical-v1.service";
@@ -13,6 +15,46 @@ export class VerticalAdherenceBodyDto {
   @ApiProperty({ type: String, maxLength: 80 }) @IsString() @MaxLength(80) exerciseRef!: string;
   @ApiProperty({ type: Number, minimum: 1, maximum: 10 }) @Type(() => Number) @IsInt() @Min(1) @Max(10) done!: number;
   @ApiProperty({ type: String, maxLength: 128 }) @IsString() @MaxLength(128) tickRef!: string;
+}
+
+@Lenient()
+export class VerticalHoldBodyDto {
+  @ApiProperty({ type: String }) @IsString() @MaxLength(128) holdRef!: string;
+  @ApiProperty({ enum: ["NURSE", "PHYSIO"] }) @IsString() product!: string;
+  @ApiProperty({ type: String }) @IsString() @MaxLength(80) orgRef!: string;
+  @ApiProperty({ type: String, required: false }) @IsOptional() @IsString() clinicianRef?: string;
+  @ApiProperty({ type: String }) @IsString() serviceRef!: string;
+  @ApiProperty({ type: String }) @IsString() startsAt!: string;
+  @ApiProperty({ type: String }) @IsString() endsAt!: string;
+  @ApiProperty({ enum: ["KIOREX_APP", "WEB_WIDGET"] }) @IsIn(["KIOREX_APP", "WEB_WIDGET"]) channel!: string;
+  @ApiProperty({ type: String, required: false }) @IsOptional() @IsString() @MaxLength(128) patientRef?: string;
+}
+
+@Lenient()
+export class VerticalConfirmHoldBodyDto {
+  @ApiProperty({ type: String, required: false }) @IsOptional() @IsString() @MaxLength(128) patientRef?: string;
+}
+
+@Lenient()
+export class VerticalFormSubmissionBodyDto {
+  @ApiProperty({ type: String }) @IsString() @MaxLength(128) submissionId!: string;
+  @ApiProperty({ type: String }) @IsString() templateRef!: string;
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() templateVersion!: number;
+  @ApiProperty({ type: String }) @IsString() orgRef!: string;
+  @ApiProperty({ type: String }) @IsString() @MaxLength(128) patientRef!: string;
+  @ApiProperty({ enum: ["PATIENT_APP", "KIOSK", "STAFF"] }) @IsIn(["PATIENT_APP", "KIOSK", "STAFF"]) channel!: string;
+  @ApiProperty({ type: Object }) @IsObject() answers!: Record<string, unknown>;
+  @ApiProperty({ type: String }) @IsString() @Matches(/^[a-f0-9]{64}$/) answersSha256!: string;
+  @ApiProperty({ type: String }) @IsString() submittedAt!: string;
+  @ApiProperty({ type: Object, required: false }) @IsOptional() @Allow() signature?: unknown;
+}
+
+@Lenient()
+export class VerticalPlanAcceptanceBodyDto {
+  @ApiProperty({ type: Number }) @Type(() => Number) @IsInt() @Min(1) planVersion!: number;
+  @ApiProperty({ type: String }) @IsString() @Matches(/^[a-f0-9]{64}$/) estimateSha256!: string;
+  @ApiProperty({ type: String }) @IsString() acceptedAt!: string;
+  @ApiProperty({ type: String, required: false }) @IsOptional() @IsString() @MaxLength(128) patientRef?: string;
 }
 
 /**
@@ -71,4 +113,37 @@ export class VerticalV1Controller {
   familyView(@Headers("x-kiorly-org-ref") org: string, @Param("patientRef") patientRef: string, @Query("grantRef") grantRef: string) {
     return this.v.familyView(org, patientRef, grantRef);
   }
+
+  @Post("holds")
+  @HttpCode(201)
+  @ApiOperation({ summary: "S01: hold a free time of a Nurse or physiotherapy service (409 SLOT_UNAVAILABLE)" })
+  createHold(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Headers("x-kiorly-org-ref") org: string | undefined, @Body() b: VerticalHoldBodyDto) {
+    return this.v.createHold(client, org, b);
+  }
+
+  @Post("holds/:holdId/confirm")
+  @HttpCode(200)
+  @ApiOperation({ summary: "S01: confirm a hold into a booking for the linked patient (409 HOLD_EXPIRED or SLOT_UNAVAILABLE)" })
+  confirmHold(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Headers("x-kiorly-org-ref") org: string, @Param("holdId") holdId: string, @Body() b: VerticalConfirmHoldBodyDto) {
+    return this.v.confirmHold(client, org, holdId, b?.patientRef);
+  }
+
+  @Get("forms/templates/:templateRef")
+  formTemplate(@Headers("x-kiorly-org-ref") org: string, @Param("templateRef") templateRef: string) {
+    return this.v.formTemplate(org, templateRef);
+  }
+
+  @Post("forms/templates/:templateRef/submissions")
+  @HttpCode(201)
+  submitForm(@Headers("x-kiorly-org-ref") org: string, @Param("templateRef") templateRef: string, @Body() b: VerticalFormSubmissionBodyDto) {
+    return this.v.submitForm(org, templateRef, b);
+  }
+
+  @Post("plans/:planRef/acceptance")
+  @HttpCode(200)
+  @ApiOperation({ summary: "S16: the patient accepted the plan they read (409 PLAN_CHANGED when the plan or estimate moved)" })
+  acceptPlan(@Headers("x-kiorly-org-ref") org: string, @Param("planRef") planRef: string, @Body() b: VerticalPlanAcceptanceBodyDto) {
+    return this.v.acceptPlan(org, planRef, b);
+  }
 }
+
