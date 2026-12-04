@@ -40,6 +40,15 @@ The existing flow, plus:
 - a clinical invite (physician or nurse) returns its credential requirement (licence required; prescribing and listing withheld until verified);
 - accepting opens the clinician's licence verification.
 
+## OB-24 credential events
+While `clinic.credential_events` is ON, every clinician's licence that is verified, rejected, expired or revoked is queued through the outbox as
+`ProviderCredentialStatusChanged` (contracts 1.72.0).
+- It carries opaque ids, the credential kind, status, validity date and the source (HUMAN).
+- `correlationId` is the organisation's onboarding application; `causationId` is the PRVER event.
+- There is no name, no licence number and no document.
+- Every event is validated against the contract before it is queued.
+- A submission is not an event.
+
 ## Waiting for close-platform wave 2 (built against contracts, with a mock)
 - **Saved provider application (OB-09).** The Clinic mirrors its record through `ProviderApplicationPort`. It is MOCK today: it keeps the last
   snapshot and logs ids and statuses only. The LIVE adapter needs the OB-09 API.

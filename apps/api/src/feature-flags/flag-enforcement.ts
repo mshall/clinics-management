@@ -98,7 +98,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.data_retention_v2": { kind: "service", files: ["compliance/retention.service.ts"] },
   "clinic.onboarding_provider_policy": { kind: "service", files: ["onboarding/onboarding.service.ts", "onboarding/onboarding.controller.ts"] },
   "clinic.onboarding_engine": { kind: "service", files: ["onboarding/workflow/clinic-onboarding-workflow.service.ts"] },
-  "clinic.credential_events": { kind: "pending", note: "pending contracts (wave 3, OB-24); built under it next" },
+  "clinic.credential_events": { kind: "service", files: ["clinician-verification/credential-lifecycle.service.ts"] },
   "clinic.org_import_receiver": { kind: "pending", note: "pending contracts (wave 3, OB-25); built under it next" },
   "clinic.vertical_events": { kind: "service", files: ["common/vertical-events.ts"] },
   "clinic.sponsored_promotions": { kind: "pending", note: "registered per contracts 1.13.0 (default OFF); the promotion routes stay gated by clinic.provider_credit_v2 until the product is switched (backward compatible: no live promotion changes behaviour)" },
