@@ -113,7 +113,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "clinic.physio_outcomes": { kind: "service", files: ["clinical/physio-wc.service.ts"] },
   "clinic.physio_hep_app": { kind: "service", files: ["clinical/physio-wc.service.ts", "nurse/vertical-v1.service.ts"] },
   "clinic.group_sessions": { kind: "service", files: ["clinical/physio-wc.service.ts"] },
-  "clinic.digital_forms": { kind: "pending", note: "FC-WC (contracts 1.62.0): ON Module for general clinics; the general-clinic capability is not built in Kiorly Clinic yet (the Nurse and Physio versions are), so nothing changes until it is wired" },
+  "clinic.digital_forms": { kind: "service", files: ["nurse/wc-forms.service.ts"] },
   "clinic.insurance_claims": { kind: "service", files: ["nurse/wc-insurance.service.ts"] },
   "clinic.feedback": { kind: "service", files: ["nurse/wc-shared-rows.service.ts"] },
   "clinic.credential_alerts": { kind: "service", files: ["nurse/wc-shared-rows.service.ts"] },

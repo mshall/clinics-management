@@ -151,6 +151,8 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   // S06: the front desk and finance also work with insurance checks
   const insuranceStaff = qualityManager || role === "receptionist" || role === "finance_officer";
   if (orgCtx.data?.edition === "CLINIC" && insuranceStaff && flagOnStrict("clinic.insurance_claims")) qualityLinks.push({ to: "/quality/insurance", on: true, icon: ShieldCheck, label: t("insurance.nav"), testId: "nav-quality-insurance" });
+  // S03: managers write and approve forms; the front desk opens them for patients
+  if (orgCtx.data?.edition === "CLINIC" && (qualityManager || role === "receptionist") && flagOnStrict("clinic.digital_forms")) qualityLinks.push({ to: "/quality/forms", on: true, icon: ClipboardList, label: t("forms.nav"), testId: "nav-quality-forms" });
   // COM-1: the stand-alone /kiorex-commissions entry is shown only to users the API says may see the figures (same query key as the panel, so it is fetched once)
   const commissionAccess = useQuery({
     queryKey: ["billing", "kiorex-com", "access"],

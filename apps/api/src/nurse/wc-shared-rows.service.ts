@@ -22,6 +22,14 @@ export const F = {
   followups: { PHYSIO: "clinic.physio_followup_reminders" },
 } as const;
 
+/** Which product an organisation is for the shared rows: NURSE edition, a clinic that enabled pack_physio, or a general clinic. */
+export async function wcProduct(prisma: Pick<PrismaService, "tenant" | "tenantEntitlementOverride">, tenantId: string): Promise<Product> {
+  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { edition: true } });
+  if (t?.edition === "NURSE") return "NURSE";
+  if ((await activePacksFor(prisma as PrismaService, tenantId)).includes("pack_physio")) return "PHYSIO";
+  return "CLINIC";
+}
+
 /** A low score opens a complaint ticket with these SLA dates. */
 export function complaintTicket(now: Date) {
   return { ticketState: "OPEN", ticketAckDue: new Date(now.getTime() + TICKET_SLA.ackHours * 3_600_000), ticketResolveDue: new Date(now.getTime() + TICKET_SLA.resolveHours * 3_600_000), ticketHistory: [{ state: "OPEN", at: now.toISOString(), byRef: "system" }] };
@@ -60,10 +68,7 @@ export class WcSharedRowsService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly flags?: FeatureFlagsService) {}
 
   private async product(tenantId: string): Promise<Product> {
-    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { edition: true } });
-    if (t?.edition === "NURSE") return "NURSE";
-    if ((await activePacksFor(this.prisma, tenantId)).includes("pack_physio")) return "PHYSIO";
-    return "CLINIC";
+    return wcProduct(this.prisma, tenantId);
   }
   private async gate(tenantId: string, keys: Partial<Record<Product, string>>) {
     const p = await this.product(tenantId);

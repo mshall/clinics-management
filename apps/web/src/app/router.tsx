@@ -99,6 +99,9 @@ import {
   CredentialAlertsPage,
   DataRequestsPage,
   InsurancePage,
+  FormsPage,
+  FormFillPage,
+  PublicFormPage,
   DischargeLetterPage,
   PublicOutcomePage,
   PublicHepPage,
@@ -163,6 +166,8 @@ export const router = createBrowserRouter([
   // Wave 2 physio patient pages (token links; no sign-in, no patient data shown)
   { path: "/outcome/:token", element: defer(PublicOutcomePage) },
   { path: "/hep/:token", element: defer(PublicHepPage) },
+  // FC-WC S03 patient form link (one use, no sign-in, no patient data shown)
+  { path: "/form/:token", element: defer(PublicFormPage) },
   // Mock-provider dev inbox (development tool; the API answers 404 in production unless DEV_INBOX_ENABLED=1).
   { path: "/dev/inbox", element: <Suspense fallback={<RouteLoadingFallback />}><DevInboxPage /></Suspense> },
   { path: "/invite/:token", element: <Suspense fallback={<RouteLoadingFallback />}><AcceptInvitationPage /></Suspense> },
@@ -289,6 +294,8 @@ export const router = createBrowserRouter([
       { path: "quality/licences", element: defer(CredentialAlertsPage) },
       { path: "quality/data-requests", element: defer(DataRequestsPage) },
       { path: "quality/insurance", element: defer(InsurancePage) },
+      { path: "quality/forms", element: defer(FormsPage) },
+      { path: "quality/forms/:templateId/fill", element: defer(FormFillPage) },
       { path: "physio/plans/:planId/letter", element: defer(DischargeLetterPage) },
       { path: "privacy", element: defer(DataPrivacyPage) },
       { path: "profile/verification", element: <NavGate tab="profile">{defer(ClinicianVerificationPage)}</NavGate> },
