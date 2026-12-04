@@ -133,7 +133,7 @@ describe("shared rows, Nurse and Physio side: S02, S09, S10, S11, S15, S21, S23"
     const appt = await prisma.appointment.create({ data: { tenantId: physio.tenantId, clinicId: physio.clinicId, patientId: physio.patient.id, clinicianId: physio.clinician.row.id, startsAt: start, endsAt: new Date(start.getTime() + 30 * 60_000), status: AppointmentStatus.CONFIRMED, feeAmount: 300 } });
     const l = await ops.checkinLink(physio.tenantId, appt.id);
     const token = l.path.split("/").pop()!;
-    assert.equal(await code(ops.selfCheckin(token.replace(/.$/, "x"))), 404);
+    assert.equal(await code(ops.selfCheckin(token.slice(0, -1) + (token.endsWith("x") ? "y" : "x"))), 404); // always a different last character (was flaky 1 in 64)
     assert.equal(await code(ops.selfCheckin(checkinToken(appt.id, "2020-01-01").replace(/\..*/, ".forged"))), 404);
     assert.equal(await code(ops.selfCheckin(token, new Date(start.getTime() - 3 * 3_600_000))), "OUTSIDE_CHECKIN_WINDOW");
     assert.equal((await ops.selfCheckin(token)).status, "CHECKED_IN");
