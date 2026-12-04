@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from "@nestjs/swagger";
+import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { Lenient } from "../common/lenient-dto";
+import { KiorlyPayReEnrolmentService } from "./kiorly-pay-reenrolment.service";
 import { KiorlyPayRefundsService } from "./kiorly-pay-refunds.service";
 
 /** Request a refund of a Kiorly SaaS payment: no amount = the full refundable remainder. Reason mandatory (audited). */
@@ -42,7 +43,16 @@ export class DecideKiorlyPayRefundBodyDto {
 @Controller("admin/platform/kiorly-payments")
 @UseGuards(JwtAuthGuard)
 export class KiorlyPayRefundsController {
-  constructor(private readonly refunds: KiorlyPayRefundsService) {}
+  constructor(private readonly refunds: KiorlyPayRefundsService, private readonly reEnrolment: KiorlyPayReEnrolmentService) {}
+
+  @Get("re-enrolment")
+  @ApiOperation({ summary: "WS5: which organisations with a card saved in the Clinic before the migration already have a Kiorly Pay saved method with MIT consent (read only; platform admin or platform finance)" })
+  @ApiQuery({ name: "cursor", required: false, type: String })
+  @ApiQuery({ name: "limit", required: false, type: Number })
+  reEnrolmentReport(@CurrentUser() user: JwtUser, @Query("cursor") cursor?: string, @Query("limit") limit?: string) {
+    const n = limit !== undefined && /^\d{1,3}$/.test(limit) ? Number(limit) : undefined;
+    return this.reEnrolment.report(user, { cursor: cursor || undefined, limit: n });
+  }
 
   @Get(":paymentId/refunds")
   @ApiOperation({ summary: "WS5: refunds of a Kiorly Pay SaaS payment and what is still refundable (platform admin or platform finance)" })

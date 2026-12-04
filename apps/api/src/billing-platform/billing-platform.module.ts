@@ -1,4 +1,5 @@
 import { KiorlyPayRefundsController } from "./kiorly-pay-refunds.controller";
+import { KiorlyPayReEnrolmentService } from "./kiorly-pay-reenrolment.service";
 import { KiorlyPayRefundsService } from "./kiorly-pay-refunds.service";
 import { Module } from "@nestjs/common";
 import { CreditsModule } from "../credits/credits.module";
@@ -35,6 +36,7 @@ import { SettlementService } from "./settlement.service";
   providers: [
     PaymentGatewayRegistry,
     KiorlyPayRefundsService,
+    KiorlyPayReEnrolmentService,
     KiorlyPaymentMethodsService,
     KiorlyPaymentService,
     KiorlyPaymentScheduler,
