@@ -10,7 +10,7 @@ import { hasAnyRole } from "../common/effective-roles";
 import { activePacksFor, FeatureFlagsService, requireFeature, specialtyTemplateFlagKey } from "../feature-flags/feature-flags-public";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
+import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage.contract";
 import { readClinicalMedia, storeClinicalMedia, type StoredMedia } from "./clinical-media";
 import { clearedInstrumentCodes, InstrumentNotLicensedError } from "./instruments/instrument-licences";
 import { improvement, InstrumentError, instrumentByCode, instrumentsFor, instrumentUsable, instrumentView, scoreInstrument, type Answers } from "./instruments/instruments";

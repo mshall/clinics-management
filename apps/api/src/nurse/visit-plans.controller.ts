@@ -4,11 +4,11 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
-import { RequiresSubscriptionAccess } from "../subscriptions/requires-subscription-access.decorator";
-import { SubscriptionAccessGuard } from "../subscriptions/subscription-access.guard";
-import { SubscriptionAccessAction } from "../subscriptions/subscription-access-policy";
+import { RequiresSubscriptionAccess } from "../subscriptions/requires-subscription-access.decorator.contract";
+import { SubscriptionAccessGuard } from "../subscriptions/subscription-access.guard.contract";
+import { SubscriptionAccessAction } from "../subscriptions/subscription-access-policy.contract";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { APPOINTMENTS_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { APPOINTMENTS_MUTATE_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { VisitPlanService } from "./visit-plan.service";
 import { VisitPlanAvailabilityBodyDto, VisitPlanBookBodyDto, VisitPlanExtendBodyDto, VisitPlanPauseBodyDto, VisitPlanResumeBodyDto } from "./visit-plans.dto";
 

@@ -2,10 +2,10 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
-import { readClinicalMedia, storeClinicalMedia, type StoredMedia } from "../clinical/clinical-media";
+import { readClinicalMedia, storeClinicalMedia, type StoredMedia } from "../clinical/clinical-media.contract";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { PrismaService } from "../prisma/prisma.service";
-import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
+import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage.contract";
 import { assertClinicalWriter, trimText } from "./wc-nurse-scope";
 
 export const WOUND_CARE_FLAG = "nurse.wound_care";
