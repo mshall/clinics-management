@@ -12,6 +12,9 @@ import { apiGet, apiPost, apiPut } from "@/lib/http";
 import { ErrorBlock, Field, GateNotice, LoadingBlock, PageShell, selectClass, StatusPill } from "./nurse-shared";
 import { errorCode, fmtDateTime, isGateError, useErrorText, useNurseContext } from "./nurse-shared-utils";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
+import { AmendmentsPanel } from "./amendments-panel";
+import { AssessmentPanel } from "./assessment-panel";
+import { ChecklistCard, VerificationCard } from "./should-panels";
 
 const VITALS = ["systolic", "diastolic", "pulse", "temperatureC", "spo2", "respiratoryRate", "glucoseMgDl", "painScore"] as const;
 type VitalKey = (typeof VITALS)[number];
@@ -175,6 +178,11 @@ export function VisitRecordPage() {
 
           {!locked ? <VitalsForm patientId={r.patientId} appointmentId={appointmentId} onRecorded={() => void qc.invalidateQueries({ queryKey: key })} /> : null}
           <VitalsHistory vitals={r.vitals} />
+          <AssessmentPanel patientId={r.patientId} appointmentId={appointmentId} locked={locked} />
+          {!locked ? <ChecklistCard patientId={r.patientId} appointmentId={appointmentId} /> : null}
+          <VerificationCard appointmentId={appointmentId} />
+          <p className="text-sm"><Link className="underline" to={`/nurse/patients/${r.patientId}/wounds`}>{t("nurse.wc.wounds.openForPatient")}</Link></p>
+          {locked ? <AmendmentsPanel appointmentId={appointmentId} /> : null}
 
           {sign.isError ? <ErrorBlock error={sign.error} /> : null}
           {save.isError ? <ErrorBlock error={save.error} /> : null}

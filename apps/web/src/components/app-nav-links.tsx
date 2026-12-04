@@ -37,6 +37,7 @@ import { canViewRevenue } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { tourGroupForRole } from "@/features/help/help-content";
 import { NurseNavLinks } from "@/features/nurse/nurse-nav";
+import { usePhysioWorkspace } from "@/features/physio/physio-api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useHelpStore } from "@/stores/help-store";
 
@@ -125,6 +126,9 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
     retry: false,
   });
   const homeVisitsOn = orgCtx.data?.features?.["clinic.home_visits"] === true;
+  // Wave 2 T01: the physiotherapy workspace appears only for organisations that enabled the physiotherapy pack (general clinics see no change)
+  const physioWs = usePhysioWorkspace();
+  const physioOn = orgCtx.data?.edition !== "NURSE" && physioWs.data?.enabled === true;
   // COM-1: the stand-alone /kiorex-commissions entry is shown only to users the API says may see the figures (same query key as the panel, so it is fetched once)
   const commissionAccess = useQuery({
     queryKey: ["billing", "kiorex-com", "access"],
@@ -367,6 +371,12 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                     <CalendarDays className="size-4 shrink-0" />
                     {isPhysician ? t("appointments.myNav", "My appointments") : t("nav.appointments")}
                   </NavLink>
+                  {physioOn && (isPhysician || clinicScopedAdmin) ? (
+                    <NavLink to="/physio" className={navClass} onClick={go} data-testid="nav-physio">
+                      <Activity className="size-4 shrink-0" />
+                      {t("physio.nav.workspace")}
+                    </NavLink>
+                  ) : null}
                   {homeVisitsOn && isPhysician ? (
                     <NavLink to="/home-visits/today" className={navClass} onClick={go}>
                       <MapPinned className="size-4 shrink-0" />
