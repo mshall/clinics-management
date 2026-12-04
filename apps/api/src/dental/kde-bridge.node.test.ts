@@ -69,7 +69,14 @@ describe("KDE bridge (ADR-095)", () => {
   });
 
   it("dental.* flags are registered launch-locked with the right dependencies", () => {
-    const keys = ["dental.enabled", "dental.marketplace", "dental.imaging", "dental.lab_work_orders", "dental.staff_app", "dental.ai"];
+    // dental.lab_work_orders and dental.staff_app became ordinary Modules at the Dental completion (contracts catalogue, 1 Dec 2026); still behind dental.enabled
+    for (const k of ["dental.lab_work_orders", "dental.staff_app"]) {
+      const d = getFlagDefinition(k)!;
+      assert.equal(d.class, "Module", k);
+      assert.equal(d.launchLocked, false, k);
+      assert.deepEqual([...d.dependsOn], ["dental.enabled"], k);
+    }
+    const keys = ["dental.enabled", "dental.marketplace", "dental.imaging", "dental.ai"];
     for (const k of keys) {
       const d = getFlagDefinition(k)!;
       assert.ok(d, k);
@@ -81,7 +88,7 @@ describe("KDE bridge (ADR-095)", () => {
     }
     assert.deepEqual(getFlagDefinition("dental.marketplace")!.dependsOn, ["kiorex.marketplace", "dental.enabled"]);
     assert.deepEqual(getFlagDefinition("dental.ai")!.dependsOn, ["dental.enabled", "ai_assistant"]);
-    assert.equal(CLINIC_FLAG_DEFINITIONS.filter((d) => d.key.startsWith("dental.")).length, 6);
+    assert.equal(CLINIC_FLAG_DEFINITIONS.filter((d) => d.key.startsWith("dental.")).length, 30); // the six Clinic-era keys plus the 24 mirrored for contracts catalogue parity
   });
 
   it("existing dental-chart endpoints still declare @RequiresEntitlement(pack_dental) on GET and PUT", () => {
