@@ -27,24 +27,24 @@
   --shadow-card: var(--kx-shadow-1);
 }
 html.dark[data-theme="clinical-os-dark"], html.dark[data-theme="default-dark"] {
-  --background: 237 44% 8%;
-  --foreground: 234 70% 95%;
-  --card: 236 41% 15%;
-  --card-foreground: 234 70% 95%;
-  --popover: 237 39% 19%;
-  --popover-foreground: 234 70% 95%;
+  --background: 240 6% 7%;
+  --foreground: 240 5% 96%;
+  --card: 240 6% 10%;
+  --card-foreground: 240 5% 96%;
+  --popover: 240 6% 13%;
+  --popover-foreground: 240 5% 96%;
   --primary: 243 78% 73%;
-  --primary-foreground: 237 41% 10%;
-  --secondary: 237 39% 19%;
-  --secondary-foreground: 234 70% 95%;
-  --muted: 237 39% 19%;
-  --muted-foreground: 230 30% 77%;
-  --accent: 239 42% 25%;
+  --primary-foreground: 240 6% 7%;
+  --secondary: 240 5% 16%;
+  --secondary-foreground: 240 5% 96%;
+  --muted: 240 4% 9%;
+  --muted-foreground: 240 5% 65%;
+  --accent: 240 5% 16%;
   --accent-foreground: 243 84% 88%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
-  --border: 236 35% 25%;
-  --input: 236 32% 34%;
+  --border: 240 5% 19%;
+  --input: 240 4% 46%;
   --ring: 10 80% 70%;
   --success: 142 69% 58%;
   --warning: 43 96% 56%;
