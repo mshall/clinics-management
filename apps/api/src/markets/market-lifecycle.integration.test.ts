@@ -21,11 +21,11 @@ const clinicAdminJwt = { userId: "u2", tenantId: "t", email: "x@example.com", ro
 
 const TAX = { invoiceVatPercent: 14, saasVatPercent: 14, defaultVisitFee: 300, trnRequired: false, reason: "Tax pack from counsel memo" };
 const createdIds: string[] = [];
-/** Two-letter codes the rest of the suite does not use (X?, Y?); every market this file creates is deleted afterwards. */
-const nextCode = () => `${"XY"[Math.floor(Math.random() * 2)]}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
+/** Two-letter codes reserved for this suite (X/Y/W/Q + A–Z). Leftover DRAFT rows from interrupted runs are purged in before(). */
+const nextCode = () => `${"XYWQ"[Math.floor(Math.random() * 4)]}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
 
 async function freshDraft(): Promise<{ id: string; code: string }> {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 200; i++) {
     const code = nextCode();
     try {
       const m = await svc.createAs(A, { code, nameEn: `Test ${code}`, defaultCurrency: "USD", defaultTimezone: "UTC", defaultLocale: "en-US", defaultPhoneRegion: "US", weekendDays: [6, 0], enabledLanguages: ["en"] });
@@ -42,7 +42,22 @@ const rejectsWith = async (p: Promise<unknown>, code: string) => assert.rejects(
 const events = (marketId: string) => prisma.marketAuditEvent.findMany({ where: { marketId }, orderBy: { createdAt: "asc" } });
 
 describe("market lifecycle audit, approval and edge cases (founder decision C)", () => {
-  before(async () => { await prisma.$connect(); });
+  before(async () => {
+    await prisma.$connect();
+    // Clear orphaned suite markets (any status) so a polluted local DB cannot exhaust the reserved code space.
+    const orphans = await prisma.market.findMany({
+      where: {
+        OR: [{ code: { startsWith: "X" } }, { code: { startsWith: "Y" } }, { code: { startsWith: "W" } }, { code: { startsWith: "Q" } }],
+      },
+      select: { id: true },
+    });
+    if (orphans.length) {
+      const ids = orphans.map((o) => o.id);
+      await prisma.tenant.deleteMany({ where: { marketId: { in: ids } } });
+      // MarketAuditEvent is append-only (DB trigger blocks DELETE); markets may still be removed.
+      await prisma.market.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
   after(async () => {
     await prisma.tenant.deleteMany({ where: { marketId: { in: createdIds } } });
     await prisma.market.deleteMany({ where: { id: { in: createdIds } } });
