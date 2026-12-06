@@ -460,48 +460,63 @@ export class SubscriptionRenewalService {
     let downgraded = 0;
     let renewed = 0;
     let reminders = 0;
+    // Page by id so a busy local/CI database with >batch ACTIVE subscriptions still renews every tenant.
+    const PAGE = 500;
 
-    const due = await this.prisma.subscription.findMany({
-      where: { status: SubscriptionStatus.ACTIVE, currentPeriodEnd: { lte: now } },
-      include: { plan: { select: { key: true } } },
-      take: 500,
-    });
-    for (const sub of due) {
-      try {
-        const decision = decidePeriodEnd({
-          status: sub.status,
-          planKey: sub.plan.key,
-          autoRenew: effectiveAutoRenew(sub),
-          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-          currentPeriodEnd: sub.currentPeriodEnd,
-          now,
-        });
-        if (decision === "DOWNGRADE_AUTO_RENEW_OFF") {
-          if (await this.downgradeToLite(sub.tenantId, "auto_renew_off", null, now)) downgraded += 1;
-        } else if (decision === "RENEW") {
-          if (await this.subscriptions.rollBillingPeriod(sub.tenantId, null)) renewed += 1;
+    for (let cursor: string | undefined;;) {
+      const due = await this.prisma.subscription.findMany({
+        where: { status: SubscriptionStatus.ACTIVE, currentPeriodEnd: { lte: now }, ...(cursor ? { id: { gt: cursor } } : {}) },
+        include: { plan: { select: { key: true } } },
+        orderBy: { id: "asc" },
+        take: PAGE,
+      });
+      if (due.length === 0) break;
+      for (const sub of due) {
+        try {
+          const decision = decidePeriodEnd({
+            status: sub.status,
+            planKey: sub.plan.key,
+            autoRenew: effectiveAutoRenew(sub),
+            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+            currentPeriodEnd: sub.currentPeriodEnd,
+            now,
+          });
+          if (decision === "DOWNGRADE_AUTO_RENEW_OFF") {
+            if (await this.downgradeToLite(sub.tenantId, "auto_renew_off", null, now)) downgraded += 1;
+          } else if (decision === "RENEW") {
+            if (await this.subscriptions.rollBillingPeriod(sub.tenantId, null)) renewed += 1;
+          }
+        } catch (e) {
+          this.log.warn(`period end ${sub.tenantId}: ${e instanceof Error ? e.message : String(e)}`);
         }
-      } catch (e) {
-        this.log.warn(`period end ${sub.tenantId}: ${e instanceof Error ? e.message : String(e)}`);
       }
+      cursor = due[due.length - 1]!.id;
+      if (due.length < PAGE) break;
     }
 
     const horizonDays = 90;
-    const upcoming = await this.prisma.subscription.findMany({
-      where: {
-        status: SubscriptionStatus.ACTIVE,
-        currentPeriodEnd: { gt: now, lte: new Date(now.getTime() + horizonDays * MS_DAY) },
-        plan: { key: { notIn: [PlanKey.LITE, PlanKey.NURSE_LITE] } },
-      },
-      include: { plan: { select: { key: true, nameEn: true } }, planPrice: true },
-      take: 1000,
-    });
-    for (const sub of upcoming) {
-      try {
-        reminders += await this.sendRenewalReminders(sub, now);
-      } catch (e) {
-        this.log.warn(`reminder ${sub.tenantId}: ${e instanceof Error ? e.message : String(e)}`);
+    const upcomingWhere = {
+      status: SubscriptionStatus.ACTIVE,
+      currentPeriodEnd: { gt: now, lte: new Date(now.getTime() + horizonDays * MS_DAY) },
+      plan: { key: { notIn: [PlanKey.LITE, PlanKey.NURSE_LITE] } },
+    };
+    for (let cursor: string | undefined;;) {
+      const upcoming = await this.prisma.subscription.findMany({
+        where: { ...upcomingWhere, ...(cursor ? { id: { gt: cursor } } : {}) },
+        include: { plan: { select: { key: true, nameEn: true } }, planPrice: true },
+        orderBy: { id: "asc" },
+        take: PAGE,
+      });
+      if (upcoming.length === 0) break;
+      for (const sub of upcoming) {
+        try {
+          reminders += await this.sendRenewalReminders(sub, now);
+        } catch (e) {
+          this.log.warn(`reminder ${sub.tenantId}: ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
+      cursor = upcoming[upcoming.length - 1]!.id;
+      if (upcoming.length < PAGE) break;
     }
     return { downgraded, renewed, reminders };
   }
