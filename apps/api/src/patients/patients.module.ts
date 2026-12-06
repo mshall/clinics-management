@@ -13,6 +13,7 @@ import { ProvisionalPatientService } from "./provisional-patient.service";
 import { IdentityEventsService } from "../patient-identity/identity-events.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { PatientCreateIdempotencyService } from "./patient-create-idempotency.service";
+import { MarketplaceAcquisitionService } from "./marketplace-acquisition.service";
 
 @Module({
   imports: [AuditModule, ComplianceModule, UserNavTabsModule],
@@ -25,6 +26,7 @@ import { PatientCreateIdempotencyService } from "./patient-create-idempotency.se
     ProvisionalPatientService,
     PatientCreateIdempotencyService,
     PatientProfileService,
+    MarketplaceAcquisitionService,
     // Identity events for profile edits and merges. OutboxEventService is Prisma-only and provided here (MessagingModule imports this module).
     IdentityEventsService,
     OutboxEventService,

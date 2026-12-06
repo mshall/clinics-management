@@ -36,6 +36,10 @@ The draft endpoints, the match search and `registration/submissions/*` are skipp
 
 `patients.identity_match`, `patients.self_registration`, `patients.voice_draft`, `patients.id_ocr_draft` (class Module, scopes global/market/org). OFF gates only NEW actions: for self-registration, listing links, revoking and rejecting always work. Ordinary manual registration, search and the phone checks never depend on them. The four keys are in `PENDING_CONTRACT_FLAG_KEYS` until `kiorex-contracts` adds them (NH-PID-3).
 
+### Marketplace acquisition (ADR-110, contracts 1.79 / engines 0.15)
+
+`patients.marketplace_acquisition` is **Launch-locked OFF**. After local `PatientsService` create, `MarketplaceAcquisitionService.afterLocalRegistration` evaluates eligibility via `@kiorex/engines` `patientMarketplaceAcquisition` only when the flag is ON. While OFF: no invitations, no Kiorex accounts, no care-path blocking (fail-open). Distinct from `patients.whatsapp_onboarding` (clinic self-registration invites). Counsel + 18-provider pilot remain human gates before any production invite.
+
 ## Environment variables
 
 | Variable | Meaning |

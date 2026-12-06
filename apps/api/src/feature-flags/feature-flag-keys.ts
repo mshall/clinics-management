@@ -455,6 +455,18 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     whenOffAr: "يتوقف إرسال دعوات التسجيل وقائمتها؛ تبقى روابط QR والفروع وصندوق الاستقبال والتسجيل اليدوي دون تغيير",
   }),
   clinic({
+    key: "patients.marketplace_acquisition",
+    scopes: GMO,
+    class: "Launch-locked",
+    launchLocked: true,
+    gate: "ADR-110: Egypt counsel (PDPL/e-comms) + 18-provider pilot approval + MessagingHub templates approved (NEEDS_HUMAN)",
+    dependsOn: [],
+    descriptionEn: "Consent-based Kiorex marketplace invitation after local patient registration (ADR-110). Never auto-creates accounts; never required for care",
+    descriptionAr: "دعوة اختيارية لسوق كيوريكس بعد تسجيل المريض محلياً (ADR-110). لا تنشئ حسابات تلقائياً ولا تُشترط للرعاية",
+    whenOffEn: "No automated Kiorex marketplace invitations after registration; Mode A/B only; staff registration and care unaffected",
+    whenOffAr: "لا تُرسل دعوات سوق كيوريكس تلقائياً بعد التسجيل؛ يبقى التسجيل والرعاية دون تأثر",
+  }),
+  clinic({
     key: "patients.onboarding_analytics",
     scopes: GMO,
     class: "Module",
