@@ -95,16 +95,21 @@ assistant_chat_raw="$(curl -sS -w "\n%{http_code}" -X POST "$APP_URL/api/v1/assi
   -d '{"message":"hello","locale":"en"}')"
 assistant_chat_http="$(echo "$assistant_chat_raw" | tail -1)"
 assistant_chat_body="$(echo "$assistant_chat_raw" | sed '$d')"
-if [[ "$assistant_chat_http" != "200" && "$assistant_chat_http" != "201" ]]; then
+if [[ "$assistant_chat_http" == "403" ]] && echo "$assistant_chat_body" | grep -q '"code":"FEATURE_DISABLED"'; then
+  # contracts 1.70.1: ai_assistant is launch-locked OFF until a Kiorex snapshot records gate evidence.
+  # Context stays 200 with assistantEnabled=false; chat correctly returns FEATURE_DISABLED — not a deploy regression.
+  echo "WARN  POST /api/v1/assistant/chat → FEATURE_DISABLED (ai_assistant launch-locked OFF until Kiorex gate) — skipping chat assertion"
+elif [[ "$assistant_chat_http" != "200" && "$assistant_chat_http" != "201" ]]; then
   echo "::error::Assistant chat smoke failed HTTP $assistant_chat_http"
   echo "$assistant_chat_body" | head -c 1000
   exit 1
+else
+  echo "$assistant_chat_body" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d.get('reply'), 'missing reply'" || {
+    echo "::error::Assistant chat response missing reply"
+    exit 1
+  }
+  echo "OK  POST /api/v1/assistant/chat"
 fi
-echo "$assistant_chat_body" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d.get('reply'), 'missing reply'" || {
-  echo "::error::Assistant chat response missing reply"
-  exit 1
-}
-echo "OK  POST /api/v1/assistant/chat"
 
 admin_raw="$(curl -sS -w "\n%{http_code}" -X GET "$APP_URL/api/v1/admin/users?page=1&pageSize=5" \
   -H "Authorization: Bearer $access_token" \
