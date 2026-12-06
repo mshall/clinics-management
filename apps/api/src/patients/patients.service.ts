@@ -101,6 +101,7 @@ export class PatientsService {
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly identityEvents?: IdentityEventsService,
     @Optional() private readonly nidCheck?: NidVerificationService,
+    @Optional() private readonly marketplaceAcquisition?: import("./marketplace-acquisition.service").MarketplaceAcquisitionService,
   ) {}
 
   /** Market code of the organisation (null when it has none). Drives the Egyptian National ID format guard. */
@@ -587,6 +588,8 @@ export class PatientsService {
     if (nationalIdDecoded) dtoOut.nationalIdDecoded = nationalIdDecoded;
     // E10 (advisory, off unless PROVIDER_NID_ENABLED): partner check of the national id; never blocks or alters the registration.
     if (nationalId && this.nidCheck) void this.nidCheck.checkAtRegistration(tenantId, row.id, user.userId, nationalId).catch(() => undefined);
+    // ADR-110: optional Kiorex marketplace invitation eligibility (flag OFF by default; never blocks care).
+    this.marketplaceAcquisition?.afterLocalRegistration({ tenantId, patientId: row.id, dob: row.dob });
     return dtoOut;
   }
 
