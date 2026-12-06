@@ -88,4 +88,57 @@ export class MarketplaceAcquisitionService {
     }
     return result;
   }
+
+  /**
+   * Mint a PHI-free Kiorex activation claim when (and only when) the flag is ON and
+   * eligibility passes. Does **not** send WhatsApp/SMS — MessagingHub integration is separate.
+   * Returns null when OFF, ineligible, or misconfigured (fail-open for care).
+   */
+  async mintActivationClaimQuietly(input: {
+    tenantId: string;
+    patientId: string;
+    providerDisplayName: string;
+    orgRefHash: string;
+    branchLabel?: string;
+    locale?: "ar" | "en";
+    ttlSeconds?: number;
+    dob?: Date | null;
+    phoneVerified?: boolean;
+  }): Promise<{ token: string; jti: string } | null> {
+    try {
+      const elig = await this.evaluateQuietly(input);
+      if (!elig?.eligible) return null;
+      const secret = process.env.PATIENT_ACQUISITION_CLAIM_SECRET;
+      if (!secret || secret.length < 16) {
+        this.log.warn("marketplace acquisition mint skipped: claim secret not configured");
+        return null;
+      }
+      const jti = `acq_${input.tenantId.slice(0, 8)}_${Date.now().toString(36)}`;
+      const exp = Math.floor(Date.now() / 1000) + (input.ttlSeconds ?? 86_400 * 7);
+      const token = pma.mintActivationClaim(secret, {
+        jti,
+        exp,
+        providerDisplayName: input.providerDisplayName,
+        vertical: "CLINIC",
+        marketCode: "EG",
+        orgRef: input.orgRefHash,
+        locale: input.locale,
+        branchLabel: input.branchLabel,
+      });
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          action: "marketplace.acquisition.claim_minted",
+          resource: "Patient",
+          resourceId: input.patientId,
+          patientId: input.patientId,
+          metadata: { jti, nextState: elig.nextState },
+        },
+      }).catch(() => undefined);
+      return { token, jti };
+    } catch (e) {
+      this.log.warn(`marketplace acquisition mint skipped: ${(e as Error)?.message ?? e}`);
+      return null;
+    }
+  }
 }
