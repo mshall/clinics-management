@@ -95,16 +95,21 @@ assistant_chat_raw="$(curl -sS -w "\n%{http_code}" -X POST "$APP_URL/api/v1/assi
   -d '{"message":"hello","locale":"en"}')"
 assistant_chat_http="$(echo "$assistant_chat_raw" | tail -1)"
 assistant_chat_body="$(echo "$assistant_chat_raw" | sed '$d')"
-if [[ "$assistant_chat_http" != "200" && "$assistant_chat_http" != "201" ]]; then
+# Chat is behind launch-locked feature flag ai_assistant (+ entitlement). Context stays 200 when OFF;
+# a closed 403/402 with FEATURE_DISABLED / PLAN_UPGRADE_REQUIRED means the new image is live and gating works.
+if [[ "$assistant_chat_http" == "200" || "$assistant_chat_http" == "201" ]]; then
+  echo "$assistant_chat_body" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d.get('reply'), 'missing reply'" || {
+    echo "::error::Assistant chat response missing reply"
+    exit 1
+  }
+  echo "OK  POST /api/v1/assistant/chat"
+elif [[ "$assistant_chat_http" == "403" || "$assistant_chat_http" == "402" ]] && echo "$assistant_chat_body" | grep -Eq 'FEATURE_DISABLED|PLAN_UPGRADE_REQUIRED|ai_assistant|disabled'; then
+  echo "OK  POST /api/v1/assistant/chat (feature gated HTTP $assistant_chat_http — expected while ai_assistant is OFF)"
+else
   echo "::error::Assistant chat smoke failed HTTP $assistant_chat_http"
   echo "$assistant_chat_body" | head -c 1000
   exit 1
 fi
-echo "$assistant_chat_body" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d.get('reply'), 'missing reply'" || {
-  echo "::error::Assistant chat response missing reply"
-  exit 1
-}
-echo "OK  POST /api/v1/assistant/chat"
 
 admin_raw="$(curl -sS -w "\n%{http_code}" -X GET "$APP_URL/api/v1/admin/users?page=1&pageSize=5" \
   -H "Authorization: Bearer $access_token" \
