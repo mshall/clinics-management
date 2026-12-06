@@ -31,7 +31,13 @@ describe("E39 outbox claim: one delivery per event", () => {
 
   it("4 parallel dispatchers deliver each of 30 events exactly once", async () => {
     const ids = await seed(30, "ok");
-    await Promise.all(Array.from({ length: 4 }, () => dispatcher().processBatch(50)));
+    // Drain with repeated parallel batches: processBatch is global (take N across all tenants), so one round
+    // under a busy CI suite can claim other tests' PENDING rows and leave ours undelivered (flake: total 10 of 30).
+    for (let round = 0; round < 40; round += 1) {
+      const left = await prisma.outboxEvent.count({ where: { id: { in: ids }, status: "PENDING" } });
+      if (left === 0) break;
+      await Promise.all(Array.from({ length: 4 }, () => dispatcher().processBatch(50)));
+    }
     const counts = ids.map((id) => delivered.get(id) ?? 0);
     assert.ok(counts.every((c) => c === 1), `deliveries per event: ${[...new Set(counts)].join(",")} (max ${Math.max(...counts)}, total ${counts.reduce((a, b) => a + b, 0)})`);
     assert.equal(await prisma.outboxEvent.count({ where: { id: { in: ids }, status: "SENT" } }), 30);
