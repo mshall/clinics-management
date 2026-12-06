@@ -21,8 +21,13 @@ const clinicAdminJwt = { userId: "u2", tenantId: "t", email: "x@example.com", ro
 
 const TAX = { invoiceVatPercent: 14, saasVatPercent: 14, defaultVisitFee: 300, trnRequired: false, reason: "Tax pack from counsel memo" };
 const createdIds: string[] = [];
-/** Two-letter codes reserved for this suite (X/Y/W/Q + A–Z). Leftover DRAFT rows from interrupted runs are purged in before(). */
-const nextCode = () => `${"XYWQ"[Math.floor(Math.random() * 4)]}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
+/** ISO 3166-1 user-assigned codes only (XA–XZ, QM–QZ, AA, ZZ) so incomplete creates stay MARKET_INVALID. */
+const nextCode = () => {
+  const r = Math.random();
+  if (r < 0.7) return `X${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
+  if (r < 0.95) return `Q${String.fromCharCode(77 + Math.floor(Math.random() * 13))}`; // M–Z → QM–QZ
+  return Math.random() < 0.5 ? "AA" : "ZZ";
+};
 
 async function freshDraft(): Promise<{ id: string; code: string }> {
   for (let i = 0; i < 200; i++) {
@@ -44,11 +49,10 @@ const events = (marketId: string) => prisma.marketAuditEvent.findMany({ where: {
 describe("market lifecycle audit, approval and edge cases (founder decision C)", () => {
   before(async () => {
     await prisma.$connect();
-    // Clear orphaned suite markets (any status) so a polluted local DB cannot exhaust the reserved code space.
+    // Clear orphaned suite markets so a polluted local DB cannot exhaust the reserved code space.
+    const qCodes = Array.from({ length: 13 }, (_, i) => `Q${String.fromCharCode(77 + i)}`); // QM–QZ
     const orphans = await prisma.market.findMany({
-      where: {
-        OR: [{ code: { startsWith: "X" } }, { code: { startsWith: "Y" } }, { code: { startsWith: "W" } }, { code: { startsWith: "Q" } }],
-      },
+      where: { OR: [{ code: { startsWith: "X" } }, { code: { in: ["AA", "ZZ", ...qCodes] } }] },
       select: { id: true },
     });
     if (orphans.length) {
