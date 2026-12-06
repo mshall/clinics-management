@@ -213,32 +213,62 @@ export class RevenueShareService {
     if (!Number.isFinite(amount) || amount === 0) throw new BadRequestException("amount must be a non-zero number");
     if (!note) throw new BadRequestException("A note is required");
     const entry = { amount, note: note.slice(0, 300), at: new Date().toISOString(), byUserId: user.userId };
-    await this.prisma.$transaction(async (tx) => {
-      // E35-G1: adjustments were read before this transaction and written back whole, so parallel adjustments overwrote each other (2 of 5 kept). The row is
-      // now locked and re-read here; a statement approved meanwhile is refused.
+    // Prefetch share inputs outside the row lock (they are not the raced statement). Totals are written
+    // in the same FOR UPDATE transaction as adjustmentsJson so a racing approve cannot leave adj=99 with totals=0.
+    const market = await resolveMarketForTenant(this.prisma, tenantId);
+    const range = periodRange(s.periodKey, market.timezone);
+    const [{ lines }, rules] = await Promise.all([this.collectedLines(tenantId, range), this.rules(tenantId)]);
+    const updated = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "DoctorStatement" WHERE id = ${id} FOR UPDATE`;
       const cur = await tx.doctorStatement.findUniqueOrThrow({ where: { id } });
       if (cur.status !== STATEMENT_STATUS.DRAFT) throw new BadRequestException({ message: "Statement is locked", code: "STATEMENT_LOCKED" });
       const adjustments = [...((cur.adjustmentsJson as Adjustment[]) ?? []), entry];
-      await tx.doctorStatement.update({ where: { id }, data: { adjustmentsJson: adjustments as unknown as Prisma.InputJsonValue } });
+      const totals = computeStatement(
+        lines.filter((l) => l.clinicianId === cur.clinicianId),
+        rules,
+        adjustments,
+        (cur.payoutsJson as Payout[]) ?? [],
+      );
+      const row = await tx.doctorStatement.update({
+        where: { id },
+        data: {
+          adjustmentsJson: adjustments as unknown as Prisma.InputJsonValue,
+          totalsJson: totals as unknown as Prisma.InputJsonValue,
+        },
+      });
       await this.audit(tx, tenantId, user.userId, id, "DOCTOR_STATEMENT_ADJUSTED", { amount, note, periodKey: s.periodKey, clinicianId: s.clinicianId });
+      return row;
     });
-    return this.recomputeOne(tenantId, id);
+    return updated;
   }
 
   /** Owner approves: totals are recomputed one last time and locked. */
   async approve(tenantId: string, user: JwtUser, id: string) {
     const s = await this.loadForManager(tenantId, user, id);
     if (s.status !== STATEMENT_STATUS.DRAFT) throw new BadRequestException({ message: "Only a draft can be approved", code: "STATEMENT_NOT_DRAFT" });
-    await this.recomputeOne(tenantId, id);
+    const market = await resolveMarketForTenant(this.prisma, tenantId);
+    const range = periodRange(s.periodKey, market.timezone);
+    const [{ lines }, rules] = await Promise.all([this.collectedLines(tenantId, range), this.rules(tenantId)]);
     const updated = await this.prisma.$transaction(async (tx) => {
-      const r = await tx.doctorStatement.updateMany({
-        where: { id, status: STATEMENT_STATUS.DRAFT },
-        data: { status: STATEMENT_STATUS.APPROVED, approvedBy: user.userId, approvedAt: new Date() },
+      // Lock before recompute+approve so a racing addAdjustment cannot append after we snapshot totals.
+      await tx.$executeRaw`SELECT 1 FROM "DoctorStatement" WHERE id = ${id} FOR UPDATE`;
+      const cur = await tx.doctorStatement.findUniqueOrThrow({ where: { id } });
+      if (cur.status !== STATEMENT_STATUS.DRAFT) throw new BadRequestException({ message: "Only a draft can be approved", code: "STATEMENT_NOT_DRAFT" });
+      const totals = computeStatement(
+        lines.filter((l) => l.clinicianId === cur.clinicianId),
+        rules,
+        (cur.adjustmentsJson as Adjustment[]) ?? [],
+        (cur.payoutsJson as Payout[]) ?? [],
+      );
+      const row = await tx.doctorStatement.update({
+        where: { id },
+        data: {
+          status: STATEMENT_STATUS.APPROVED,
+          approvedBy: user.userId,
+          approvedAt: new Date(),
+          totalsJson: totals as unknown as Prisma.InputJsonValue,
+        },
       });
-      if (r.count === 0) throw new BadRequestException({ message: "Only a draft can be approved", code: "STATEMENT_NOT_DRAFT" });
-      const row = await tx.doctorStatement.findUniqueOrThrow({ where: { id } });
-      const totals = row.totalsJson as unknown as StatementTotals;
       await this.audit(tx, tenantId, user.userId, id, "DOCTOR_STATEMENT_APPROVED", {
         periodKey: row.periodKey,
         clinicianId: row.clinicianId,
