@@ -17,7 +17,7 @@ describe("marketplace acquisition Clinic adapter (ADR-110)", () => {
     assert.equal(row.class, "Launch-locked");
   });
 
-  it("engines 0.15 patientMarketplaceAcquisition is available and defaults disabled", () => {
+  it("engines patientMarketplaceAcquisition is available and defaults disabled", () => {
     assert.equal(typeof pma.evaluateAcquisitionEligibility, "function");
     const r = pma.evaluateAcquisitionEligibility({
       config: pma.DEFAULT_ACQUISITION_CONFIG,
@@ -63,5 +63,32 @@ describe("marketplace acquisition Clinic adapter (ADR-110)", () => {
       svc.afterLocalRegistration({ tenantId: "t1", patientId: "p1" });
     });
     await new Promise((r) => setTimeout(r, 20));
+  });
+
+  it("mintActivationClaimQuietly returns null when flag OFF and never sends", async () => {
+    const flags = { isEnabled: async () => false };
+    const svc = new MarketplaceAcquisitionService(flags as never, {} as never);
+    const out = await svc.mintActivationClaimQuietly({
+      tenantId: "t1",
+      patientId: "p1",
+      providerDisplayName: "Nile Clinic",
+      orgRefHash: "org_hash",
+    });
+    assert.equal(out, null);
+  });
+
+  it("engines 0.16 can mint and verify a PHI-free activation claim", () => {
+    const secret = "clinic-unit-activation-secret!";
+    const token = pma.mintActivationClaim(secret, {
+      jti: "jti_clinic_1",
+      exp: Math.floor(Date.now() / 1000) + 600,
+      providerDisplayName: "Nile Clinic",
+      vertical: "CLINIC",
+      marketCode: "EG",
+      orgRef: "org_hash",
+    });
+    const v = pma.verifyActivationClaim(secret, token);
+    assert.equal(v.ok, true);
+    assert.equal(pma.activationLandingView(v, false).status, "FEATURE_DISABLED");
   });
 });

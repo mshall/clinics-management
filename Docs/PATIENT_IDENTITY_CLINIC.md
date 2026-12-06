@@ -38,7 +38,7 @@ The draft endpoints, the match search and `registration/submissions/*` are skipp
 
 ### Marketplace acquisition (ADR-110, contracts 1.79 / engines 0.15)
 
-`patients.marketplace_acquisition` is **Launch-locked OFF**. After local `PatientsService` create, `MarketplaceAcquisitionService.afterLocalRegistration` evaluates eligibility via `@kiorex/engines` `patientMarketplaceAcquisition` only when the flag is ON. While OFF: no invitations, no Kiorex accounts, no care-path blocking (fail-open). Distinct from `patients.whatsapp_onboarding` (clinic self-registration invites). Counsel + 18-provider pilot remain human gates before any production invite.
+`patients.marketplace_acquisition` is **Launch-locked OFF**. After local `PatientsService` create, `MarketplaceAcquisitionService.afterLocalRegistration` evaluates eligibility via `@kiorex/engines` `patientMarketplaceAcquisition` only when the flag is ON. `mintActivationClaimQuietly` can mint a PHI-free `kxpa1` claim for Kiorex `/activate/:token` when ON + eligible + `PATIENT_ACQUISITION_CLAIM_SECRET` is set — it still does **not** send WhatsApp/SMS. While OFF: no invitations, no claims, no Kiorex accounts, no care-path blocking (fail-open). Distinct from `patients.whatsapp_onboarding` (clinic self-registration invites). Counsel + 18-provider pilot remain human gates before any production invite.
 
 ## Environment variables
 
