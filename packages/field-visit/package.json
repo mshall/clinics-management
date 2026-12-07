@@ -9,8 +9,8 @@
   "files": ["dist"],
   "sideEffects": false,
   "scripts": {
-    "build": "npx tsc -p tsconfig.build.json",
-    "typecheck": "npx tsc --noEmit -p tsconfig.json",
+    "build": "node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "test:drill": "node --import tsx --test src/safety-drill.test.ts"
   },
