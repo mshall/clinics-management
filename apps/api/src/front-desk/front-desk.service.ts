@@ -22,6 +22,7 @@ import {
 } from "../common/visit-fee-ledger";
 import { ensureDraftEncounterOnCheckIn } from "./ensure-draft-encounter-on-check-in";
 import { FrontDeskFlowService } from "./front-desk-flow.service";
+import { QUEUE_DISPLAY_FLAG, queueDisplayLanes } from "./queue-display";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import type { CheckInConsentCaptureDto } from "./dto/check-in-consent.dto";
@@ -289,7 +290,7 @@ export class FrontDeskService {
       appointmentId: inExam.find((w) => w.roomLabel === label)?.id ?? null,
     }));
 
-    return {
+    const board = {
       clinicId,
       clinicName: clinic.nameEn,
       lastCalledTicket: clinic.lastCalledTicketNumber,
@@ -297,6 +298,21 @@ export class FrontDeskService {
       inExam: inExam.map(mapRow),
       rooms,
       generatedAt: new Date().toISOString(),
+    };
+    // CM12: lanes are tickets + clinician + room. Flag OFF omits the field, so the board payload stays as today.
+    if (!(await this.featureFlags.isEnabled(tenantId, QUEUE_DISPLAY_FLAG))) return board;
+    return {
+      ...board,
+      displayLanes: queueDisplayLanes(
+        dayAppointments.map((w) => ({
+          ticketNumber: w.queueTicketNumber,
+          clinicianName: w.clinician.displayName,
+          roomLabel: w.roomLabel,
+          queueStage: w.queueStage,
+          waitMinutes: w.checkedInAt ? Math.floor((now - w.checkedInAt.getTime()) / 60_000) : 0,
+          calledAt: w.calledAt?.toISOString() ?? null,
+        })),
+      ),
     };
   }
 

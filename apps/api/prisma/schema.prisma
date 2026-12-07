@@ -3054,6 +3054,8 @@ model Appointment {
   isNewPatientAtBooking        Boolean?
   newPatientCheckedAt          DateTime?
   satisfactionSurveys          SatisfactionSurveyResponse[]
+  /// CM11 (clinic.prearrival_checkin, launch-locked OFF): one secret e-check-in link for this visit.
+  prearrival                   AppointmentPrearrival?
   integrationClientId          String?
   integrationClient            IntegrationClient?           @relation(fields: [integrationClientId], references: [id], onDelete: SetNull)
   platformIntegrationClientId  String?
@@ -8143,6 +8145,25 @@ model VisitSurvey {
   createdAt     DateTime  @default(now())
 
   @@index([tenantId, state])
+}
+
+/// CM11 (flag clinic.prearrival_checkin, launch-locked OFF): secret pre-arrival link for one appointment. The raw token is encrypted; lookup uses the hash.
+model AppointmentPrearrival {
+  id                 String      @id @default(cuid())
+  tenantId           String
+  appointmentId      String      @unique
+  appointment        Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  tokenHash          String      @unique
+  tokenCiphertext    String
+  expiresAt          DateTime
+  detailsConfirmedAt DateTime?
+  consentSignedAt    DateTime?
+  consentSignerName  String?
+  onMyWayAt          DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([tenantId])
 }
 
 /// CM03 (flag clinic.branch_hours_v2): opening hours of a branch per ISO weekday (1 = Monday). A weekday without a row is not constrained.
