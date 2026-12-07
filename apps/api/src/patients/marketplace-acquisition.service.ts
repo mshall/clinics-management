@@ -68,7 +68,7 @@ export class MarketplaceAcquisitionService {
       marketCode: "EG",
       vertical: "CLINIC",
       dateOfBirth: input.dob ? input.dob.toISOString().slice(0, 10) : null,
-      contactVerified: input.phoneVerified !== false,
+      contactVerified: input.phoneVerified === true,
       messagingConsentForInviteChannel: messagingOk,
       priorInvitationCount: prior,
       patientOptedOut: false,
@@ -116,10 +116,19 @@ export class MarketplaceAcquisitionService {
       }
       const jti = `acq_${input.tenantId.slice(0, 8)}_${Date.now().toString(36)}`;
       const exp = Math.floor(Date.now() / 1000) + (input.ttlSeconds ?? 86_400 * 7);
-      // Opaque binding only — never raw patientId in the claim (engines refuse clinical/identity keys).
+      // Opaque binding only — never raw patientId / phone in the claim (engines refuse clinical/identity keys).
       const patientRef = createHash("sha256")
         .update(`acq-patient:${input.tenantId}:${input.patientId}`)
         .digest("hex");
+      const patient = await this.prisma.patient.findFirst({
+        where: { id: input.patientId, tenantId: input.tenantId, deletedAt: null },
+        select: { phone: true },
+      });
+      const phone = (patient?.phone ?? "").trim();
+      // Recipient bind requires a desk phone on file; redeem matches Passport verified phone to this hash.
+      const recipientBind = phone
+        ? createHash("sha256").update(`acq-recipient:${input.orgRefHash}:${phone}`).digest("hex")
+        : undefined;
       const token = pma.mintActivationClaim(secret, {
         jti,
         exp,
@@ -128,6 +137,7 @@ export class MarketplaceAcquisitionService {
         marketCode: "EG",
         orgRef: input.orgRefHash,
         patientRef,
+        ...(recipientBind ? { recipientBind } : {}),
         locale: input.locale,
         branchLabel: input.branchLabel,
       });
@@ -138,7 +148,7 @@ export class MarketplaceAcquisitionService {
           resource: "Patient",
           resourceId: input.patientId,
           patientId: input.patientId,
-          metadata: { jti, patientRef, nextState: elig.nextState },
+          metadata: { jti, patientRef, recipientBound: !!recipientBind, nextState: elig.nextState },
         },
       }).catch(() => undefined);
       return { token, jti };
