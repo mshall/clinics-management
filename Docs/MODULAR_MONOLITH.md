@@ -42,7 +42,7 @@ The API reaches a package through an interface in a bounded-context folder (e.g.
 
 Automated check: `apps/api/src/platform/module-boundaries.node.test.ts` (included in `npm run test:unit -w api`).
 
-**Before pushing API changes:** `npm run ci:test` (or rely on the **pre-push** hook after `npm run hooks:install`). When you add a new top-level folder under `apps/api/src/`, register it in `platform/module-contexts.ts`. Shared logic used from multiple contexts belongs in `common/` (kernel), not direct cross-context imports.
+**Before pushing API changes:** GitHub Actions is the CI gate — push without waiting on a local full suite. Optional laptop mirror: `npm run ci:test` or `FORCE_LOCAL_CI_TEST=1 git push` (pre-push skips `ci:test` by default after `npm run hooks:install`). When you add a new top-level folder under `apps/api/src/`, register it in `platform/module-contexts.ts`. Shared logic used from multiple contexts belongs in `common/` (kernel), not direct cross-context imports.
 
 ## Extracting a context to a microservice
 

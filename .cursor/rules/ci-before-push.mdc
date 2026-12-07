@@ -1,17 +1,15 @@
 ---
-description: Push to GitHub without waiting on the local pre-push CI gate; rely on GitHub Actions when the commit is meant to deploy.
+description: Push to GitHub immediately; GitHub Actions is the CI/deploy gate. Do not run local ci:test before push.
 alwaysApply: true
 ---
 
 # CI test before push
 
-**Founder standing order (7 Dec 2026):** when pushing to the GitHub remote (especially `main`), **do not wait** for the local `pre-push` / `npm run ci:test` gate — it is too slow. Push with **`SKIP_CI_TEST=1`** so the hook exits immediately.
+**Founder standing order (7 Dec 2026, reinforced same day):** pushes must be **fast**. Do **not** run local `npm run ci:test` / the old pre-push gate before `git push`. **GitHub Actions** is the CI and deploy gate.
 
-1. Prefer **`SKIP_CI_TEST=1 git push …`** for agent/founder pushes to remote `main` / `kiorex`.
-2. **GitHub CI** is the remote gate: omit `[skip ci]` from the commit message when the founder wants Deploy to AWS / required checks to run. Use `[skip ci]` only when the founder explicitly wants no live deploy.
-3. Still fix known red unit tests **before** committing when you already know they fail (e.g. PL-04 coverage). Do not invent a long local `ci:test` wait as a push blocker.
-4. Optional: run `npm run ci:test` locally only when debugging a CI failure or when the founder asks for a full local gate.
+1. Push normally (`git push` / `SKIP_CI_TEST=1 git push` — both fine). The tracked `.githooks/pre-push` **skips** local `ci:test` unless `FORCE_LOCAL_CI_TEST=1`.
+2. Omit `[skip ci]` from the commit message when the founder wants Deploy to AWS / required checks. Use `[skip ci]` only when the founder explicitly wants no live deploy.
+3. Still fix **known** red unit tests before committing when you already know they fail. Do not invent a long local `ci:test` wait as a push blocker.
+4. Optional laptop gate only when debugging a CI failure or when the founder asks: `FORCE_LOCAL_CI_TEST=1 git push` (or `npm run ci:test`).
 
-The repo **`pre-push` hook** still runs `ci:test` unless `SKIP_CI_TEST=1`. Agents must set that env on push.
-
-`npm run ci:test` mirrors `.github/workflows/ci-test-reusable.yml`: migrate, seed, typecheck, `test:unit` and `test:integration` for API.
+`npm run ci:test` mirrors `.github/workflows/ci-test-reusable.yml` (migrate, seed, typecheck, unit, integration) — use it on demand, never as a default push tax.
