@@ -81,6 +81,20 @@ export class AcquisitionInviteController {
     return this.invites.mintAndQueue(requireTenantId(user), patientId, inviteId, body);
   }
 
+  @Post(":inviteId/fixture-dispatch")
+  @ApiOperation({
+    summary:
+      "Record PHI-free MessagingHub fixture dispatch evidence for a QUEUED invite; never sends WhatsApp/SMS and never sets sentAt",
+  })
+  fixtureDispatch(
+    @CurrentUser() user: JwtUser,
+    @Param("patientId") patientId: string,
+    @Param("inviteId") inviteId: string,
+  ) {
+    this.assertStaff(user);
+    return this.invites.queueFixtureDispatch(requireTenantId(user), patientId, inviteId);
+  }
+
   @Post(":inviteId/send")
   @ApiOperation({ summary: "Hard-blocked: always INVITE_SEND_DISABLED until counsel enablement" })
   send() {

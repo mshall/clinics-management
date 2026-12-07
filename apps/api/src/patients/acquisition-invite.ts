@@ -36,6 +36,7 @@ export function nextInviteState(current: InviteRowState, action: InvitePermissio
 
 /** Send is never allowed from this scaffold. Even AUTHORIZED invites stay unsent. */
 export function assertSendBlocked(): never {
+  // Keep in sync with assertLiveDispatchDisabled in acquisition-invite-messaging.ts.
   throw Object.assign(new Error("INVITE_SEND_DISABLED"), {
     code: "INVITE_SEND_DISABLED",
     message: "Marketplace invitation send stays disabled until counsel and ADR-110 enablement gates are recorded",
