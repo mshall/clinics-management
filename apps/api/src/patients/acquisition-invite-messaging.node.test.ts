@@ -35,7 +35,7 @@ describe("acquisition invite MessagingHub fixture helpers", () => {
       {
         auditLog: {
           create: async ({ data }) => {
-            writes.push({ action: data.action, metadata: data.metadata });
+            writes.push({ action: String(data.action), metadata: data.metadata as Record<string, unknown> });
             return data;
           },
         },
