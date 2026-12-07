@@ -128,7 +128,28 @@ export class AcquisitionInviteService {
       });
       return nextRow;
     });
+    // Propagate cancel/decline to Kiorex when a claim jti exists (blocks concurrent redeem).
+    // Fail-open for care: local cancel still stands if Platform revoke is unreachable.
+    if ((action === "CANCEL" || action === "DECLINE") && updated.jti) {
+      await this.propagateRevoke(updated.jti).catch(() => undefined);
+    }
     return updated;
+  }
+
+  /** Best-effort Platform revoke of a minted jti (fixture/ops URL; flags stay OFF in prod paths). */
+  private async propagateRevoke(jti: string): Promise<void> {
+    const base = (process.env.KIOREX_API_URL ?? process.env.KIOREX_BASE_URL ?? "").replace(/\/$/, "");
+    const secret = (process.env.PATIENT_ACQUISITION_CLAIM_SECRET ?? "").trim();
+    if (!base || secret.length < 16) return;
+    const url = `${base}/api/v1/patient-acquisition/revoke-jti`;
+    await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-kiorly-client-secret": secret,
+      },
+      body: JSON.stringify({ jti, reason: "INVITE_CANCELLED" }),
+    }).catch(() => undefined);
   }
 
   /**

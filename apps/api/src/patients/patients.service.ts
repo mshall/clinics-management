@@ -589,7 +589,13 @@ export class PatientsService {
     // E10 (advisory, off unless PROVIDER_NID_ENABLED): partner check of the national id; never blocks or alters the registration.
     if (nationalId && this.nidCheck) void this.nidCheck.checkAtRegistration(tenantId, row.id, user.userId, nationalId).catch(() => undefined);
     // ADR-110: optional Kiorex marketplace invitation eligibility (flag OFF by default; never blocks care).
-    this.marketplaceAcquisition?.afterLocalRegistration({ tenantId, patientId: row.id, dob: row.dob });
+    // Desk-entered phone is not ownership proof; Passport OTP / verified contact only.
+    this.marketplaceAcquisition?.afterLocalRegistration({
+      tenantId,
+      patientId: row.id,
+      dob: row.dob,
+      phoneVerified: false,
+    });
     return dtoOut;
   }
 
