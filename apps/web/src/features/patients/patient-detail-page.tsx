@@ -32,6 +32,7 @@ import { OutboundMessageLog } from "@/features/messaging/outbound-message-log";
 import { SendRegistrationLinkButton } from "@/features/patients/onboarding/send-registration-link-dialog";
 import { PatientRelationshipsCard } from "@/features/patients/onboarding/patient-relationships-card";
 import { PatientMessagingConsentCard } from "@/features/patients/patient-messaging-consent-card";
+import { MarketplaceAcquisitionInviteCard } from "@/features/patients/marketplace-acquisition-invite-card";
 import { PatientProfileV2Card } from "@/features/patients/patient-profile-v2-card";
 import { PatientRecordShareConsentCard } from "@/features/patients/patient-record-share-consent-card";
 import { PatientEncountersSection } from "@/features/patients/patient-encounters-section";
@@ -601,6 +602,7 @@ export function PatientDetailPage() {
         <TabsContent value="notifications" className="mt-0 space-y-6">
           <PatientRelationshipsCard patientId={patient.id} />
           <PatientMessagingConsentCard patientId={patient.id} />
+          <MarketplaceAcquisitionInviteCard patientId={patient.id} />
           <PatientRecordShareConsentCard patientId={patient.id} />
           <OutboundMessageLog patientId={patient.id} />
         </TabsContent>

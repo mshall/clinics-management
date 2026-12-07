@@ -154,6 +154,8 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "messaging/public-appointment-reschedule.controller.ts": { kind: "open" },
   "operations/operations.controller.ts": { kind: "gated", entitlement: "mod_operations" },
   "patients/patients.controller.ts": { kind: "open" },
+  // ADR-110: launch-locked patients.marketplace_acquisition (OFF → FEATURE_DISABLED); no plan entitlement
+  "patients/acquisition-invite.controller.ts": { kind: "open" },
   "patient-identity/identity.controller.ts": { kind: "open" },
   "patient-identity/registration.controller.ts": { kind: "open" },
   "patient-identity/public-registration.controller.ts": { kind: "open" },

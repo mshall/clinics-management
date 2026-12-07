@@ -1349,6 +1349,7 @@ model Tenant {
   registrationLinks                          RegistrationLink[]
   registrationSubmissions                    RegistrationSubmission[]
   registrationInvites                        RegistrationInvite[]
+  marketplaceAcquisitionInvites              MarketplaceAcquisitionInvite[]
   onboardingEvents                           OnboardingEvent[]
   importRowOutcomes                          ImportRowOutcome[]
   labResultImports                           LabResultImport[]
@@ -7260,6 +7261,43 @@ model RegistrationInvite {
   @@index([tenantId, status, nextReminderAt])
   @@index([tenantId, contactIndex, createdAt])
   @@index([tenantId, appointmentId])
+}
+
+/// ADR-110 durable marketplace invitation permission row (Clinic). Never auto-sends; `sentAt` stays null until counsel + enablement gates.
+enum MarketplaceAcquisitionInviteState {
+  PERMISSION_PENDING
+  AUTHORIZED
+  DECLINED
+  QUEUED
+  CANCELLED
+  EXPIRED
+}
+
+model MarketplaceAcquisitionInvite {
+  id                      String                             @id @default(cuid())
+  tenantId                String
+  tenant                  Tenant                             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patientId               String
+  state                   MarketplaceAcquisitionInviteState  @default(PERMISSION_PENDING)
+  jti                     String?
+  /// SHA-256 hex of minted claim token (opaque); never store the raw token.
+  tokenHash               String?
+  permissionRequestedBy   String?
+  permissionAuthorizedBy  String?
+  permissionDeclinedBy    String?
+  expiresAt               DateTime
+  createdAt               DateTime                           @default(now())
+  updatedAt               DateTime                           @updatedAt
+  authorizedAt            DateTime?
+  declinedAt              DateTime?
+  cancelledAt             DateTime?
+  queuedAt                DateTime?
+  /// Product code must not set this until ADR-110 enablement + MessagingHub templates are approved.
+  sentAt                  DateTime?
+
+  @@index([tenantId, patientId, createdAt])
+  @@index([tenantId, state])
+  @@index([tenantId, jti])
 }
 
 enum OnboardingChannel {
