@@ -4040,6 +4040,18 @@
     "purposeTransactional": "Transactional (reminders)",
     "purposeMarketing": "Marketing & recalls"
   },
+  "acqInvite": {
+    "title": "Kiorex invitation permission",
+    "hint": "Request and authorize permission before any optional Kiorex activation link. Messages are never sent from this screen.",
+    "empty": "No invitation permission requests yet.",
+    "loadError": "Could not load invitation permissions.",
+    "request": "Request invitation permission",
+    "authorize": "Authorize",
+    "decline": "Decline",
+    "mintQueue": "Mint local claim",
+    "sent": "sent",
+    "unsent": "unsent"
+  },
   "recordShareConsent": {
     "title": "Kiorex patient app sharing",
     "hint": "Only scopes the patient turns on are shared after a signed visit. Revoking stops future sharing and asks Kiorex to delete prior copies.",
