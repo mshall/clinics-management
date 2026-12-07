@@ -34,7 +34,7 @@ describe("acquisition synthetic fixture journey (MessagingHub fake path)", () =>
       {
         auditLog: {
           create: async ({ data }) => {
-            writes.push(data.action);
+            writes.push(String(data.action));
             return data;
           },
         },
