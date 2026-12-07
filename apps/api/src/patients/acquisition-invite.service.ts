@@ -93,8 +93,28 @@ export class AcquisitionInviteService {
       data.cancelledAt = now;
     }
 
-    const updated = await this.prisma.marketplaceAcquisitionInvite.update({ where: { id: row.id }, data });
-    await this.audit(tenantId, patientId, `marketplace.acquisition.${action.toLowerCase()}`, { inviteId, state: next });
+    // Compare-and-set on state so concurrent AUTHORIZE/DECLINE/CANCEL cannot clobber each other.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const cas = await tx.marketplaceAcquisitionInvite.updateMany({
+        where: { id: row.id, tenantId, patientId, state: row.state },
+        data,
+      });
+      if (cas.count !== 1) {
+        throw new BadRequestException("INVITE_STATE_CONFLICT");
+      }
+      const nextRow = await tx.marketplaceAcquisitionInvite.findFirstOrThrow({ where: { id: row.id } });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          action: `marketplace.acquisition.${action.toLowerCase()}`,
+          resource: "MarketplaceAcquisitionInvite",
+          resourceId: inviteId,
+          patientId,
+          metadata: { inviteId, state: next, correlationId: randomUUID() },
+        },
+      });
+      return nextRow;
+    });
     return updated;
   }
 
@@ -124,17 +144,34 @@ export class AcquisitionInviteService {
     if (!minted) throw new BadRequestException("INVITE_MINT_FAILED");
 
     const tokenHash = createHash("sha256").update(minted.token).digest("hex");
-    const updated = await this.prisma.marketplaceAcquisitionInvite.update({
-      where: { id: row.id },
-      data: {
-        state: "QUEUED",
-        jti: minted.jti,
-        tokenHash,
-        queuedAt: new Date(),
-        // sentAt intentionally omitted
-      },
+    // CAS: only AUTHORIZED → QUEUED once (concurrent mint loses with INVITE_STATE_CONFLICT).
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const cas = await tx.marketplaceAcquisitionInvite.updateMany({
+        where: { id: row.id, tenantId, patientId, state: "AUTHORIZED" },
+        data: {
+          state: "QUEUED",
+          jti: minted.jti,
+          tokenHash,
+          queuedAt: new Date(),
+          // sentAt intentionally omitted
+        },
+      });
+      if (cas.count !== 1) {
+        throw new BadRequestException("INVITE_STATE_CONFLICT");
+      }
+      const nextRow = await tx.marketplaceAcquisitionInvite.findFirstOrThrow({ where: { id: row.id } });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          action: "marketplace.acquisition.queued_local",
+          resource: "MarketplaceAcquisitionInvite",
+          resourceId: inviteId,
+          patientId,
+          metadata: { inviteId, jti: minted.jti, correlationId: randomUUID() },
+        },
+      });
+      return nextRow;
     });
-    await this.audit(tenantId, patientId, "marketplace.acquisition.queued_local", { inviteId, jti: minted.jti });
     // Return token only to authorized staff for fixture/testing while flag ON; production send remains blocked.
     return { invite: updated, activationToken: minted.token };
   }
@@ -150,6 +187,7 @@ export class AcquisitionInviteService {
   }
 
   private async audit(tenantId: string, patientId: string, action: string, metadata: Record<string, unknown>) {
+    // Final-closure W1: never silently drop acquisition audit evidence.
     await this.prisma.auditLog.create({
       data: {
         tenantId,
@@ -159,6 +197,6 @@ export class AcquisitionInviteService {
         patientId,
         metadata: { ...metadata, correlationId: randomUUID() },
       },
-    }).catch(() => undefined);
+    });
   }
 }
