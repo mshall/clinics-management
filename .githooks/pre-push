@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
-# Same gate as .github/workflows/ci-test-reusable.yml — runs before git push.
+# Pre-push: do NOT run the local CI mirror by default.
+# GitHub Actions (.github/workflows) is the real gate; a local `ci:test` is 15–40+ minutes
+# and blocks development. Opt in only when you intentionally want a laptop gate.
 set -euo pipefail
 
+if [[ "${FORCE_LOCAL_CI_TEST:-}" == "1" ]]; then
+  ROOT="$(git rev-parse --show-toplevel)"
+  cd "$ROOT"
+  if [[ ! -f package.json ]]; then
+    echo "pre-push: not a repo root with package.json — skip"
+    exit 0
+  fi
+  echo "pre-push: FORCE_LOCAL_CI_TEST=1 — running npm run ci:test (local mirror of GitHub CI)…"
+  npm run ci:test
+  echo "pre-push: ci:test passed."
+  exit 0
+fi
+
+# Legacy escape hatch still honored (no-op now that skip is the default).
 if [[ "${SKIP_CI_TEST:-}" == "1" ]]; then
-  echo "pre-push: SKIP_CI_TEST=1 — skipping npm run ci:test"
+  echo "pre-push: SKIP_CI_TEST=1 — push without local ci:test (default behavior)"
   exit 0
 fi
 
-ROOT="$(git rev-parse --show-toplevel)"
-cd "$ROOT"
-
-if [[ ! -f package.json ]]; then
-  echo "pre-push: not a repo root with package.json — skip"
-  exit 0
-fi
-
-echo "pre-push: running npm run ci:test (mirror of GitHub CI test job)…"
-npm run ci:test
-echo "pre-push: ci:test passed."
+echo "pre-push: skipping local ci:test (GitHub Actions is the gate). Opt in: FORCE_LOCAL_CI_TEST=1 git push"
+exit 0
