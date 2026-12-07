@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
 import { patientMarketplaceAcquisition as pma } from "@kiorex/engines";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
@@ -115,6 +116,10 @@ export class MarketplaceAcquisitionService {
       }
       const jti = `acq_${input.tenantId.slice(0, 8)}_${Date.now().toString(36)}`;
       const exp = Math.floor(Date.now() / 1000) + (input.ttlSeconds ?? 86_400 * 7);
+      // Opaque binding only — never raw patientId in the claim (engines refuse clinical/identity keys).
+      const patientRef = createHash("sha256")
+        .update(`acq-patient:${input.tenantId}:${input.patientId}`)
+        .digest("hex");
       const token = pma.mintActivationClaim(secret, {
         jti,
         exp,
@@ -122,6 +127,7 @@ export class MarketplaceAcquisitionService {
         vertical: "CLINIC",
         marketCode: "EG",
         orgRef: input.orgRefHash,
+        patientRef,
         locale: input.locale,
         branchLabel: input.branchLabel,
       });
@@ -132,7 +138,7 @@ export class MarketplaceAcquisitionService {
           resource: "Patient",
           resourceId: input.patientId,
           patientId: input.patientId,
-          metadata: { jti, nextState: elig.nextState },
+          metadata: { jti, patientRef, nextState: elig.nextState },
         },
       }).catch(() => undefined);
       return { token, jti };
