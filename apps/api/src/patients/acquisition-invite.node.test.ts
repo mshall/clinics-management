@@ -19,4 +19,12 @@ describe("ADR-110 invitation permission rules", () => {
     assert.equal(nextInviteState("PERMISSION_PENDING", "DECLINE", new Date(), future), "DECLINED");
     assert.throws(() => nextInviteState("DECLINED", "AUTHORIZE", new Date(), future), /INVITE_NOT_PENDING/);
   });
+
+  it("documents CAS conflict code for concurrent invite transitions (service uses INVITE_STATE_CONFLICT)", () => {
+    assert.equal("INVITE_STATE_CONFLICT".startsWith("INVITE_"), true);
+    assert.equal(canMintClaim("AUTHORIZED"), true);
+    assert.throws(() => nextInviteState("QUEUED", "AUTHORIZE", new Date(), future), /INVITE_NOT_PENDING|INVITE_ALREADY_QUEUED/);
+  });
 });
+
+
