@@ -11,6 +11,7 @@ import {
   type InvitePermissionAction,
   type InviteRowState,
 } from "./acquisition-invite";
+import { buildInviteDispatchFixture, recordFixtureDispatch } from "./acquisition-invite-messaging";
 import { MARKETPLACE_ACQUISITION_FLAG, MarketplaceAcquisitionService } from "./marketplace-acquisition.service";
 
 const DEFAULT_TTL_MS = 7 * 86_400_000;
@@ -41,17 +42,29 @@ export class AcquisitionInviteService {
     await this.requireFlag(tenantId);
     await this.assertPatient(tenantId, patientId);
     const expiresAt = new Date(Date.now() + DEFAULT_TTL_MS);
-    const row = await this.prisma.marketplaceAcquisitionInvite.create({
-      data: {
-        tenantId,
-        patientId,
-        state: "PERMISSION_PENDING",
-        permissionRequestedBy: actorUserId,
-        expiresAt,
-      },
+    // Final Closure: create + mandatory audit must be atomic (no orphan invite without audit).
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.marketplaceAcquisitionInvite.create({
+        data: {
+          tenantId,
+          patientId,
+          state: "PERMISSION_PENDING",
+          permissionRequestedBy: actorUserId,
+          expiresAt,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          action: "marketplace.acquisition.permission_requested",
+          resource: "MarketplaceAcquisitionInvite",
+          resourceId: row.id,
+          patientId,
+          metadata: { inviteId: row.id, correlationId: randomUUID() },
+        },
+      });
+      return row;
     });
-    await this.audit(tenantId, patientId, "marketplace.acquisition.permission_requested", { inviteId: row.id });
-    return row;
   }
 
   async act(
@@ -172,13 +185,46 @@ export class AcquisitionInviteService {
       });
       return nextRow;
     });
-    // Return token only to authorized staff for fixture/testing while flag ON; production send remains blocked.
-    return { invite: updated, activationToken: minted.token };
+    // Final Closure: never expose raw activation tokens on production staff APIs.
+    // Non-prod may return the token only when ALLOW_ACTIVATION_TOKEN_RESPONSE=1 (fixture/e2e).
+    const allowRaw =
+      process.env.NODE_ENV !== "production" && process.env.ALLOW_ACTIVATION_TOKEN_RESPONSE === "1";
+    return {
+      invite: updated,
+      jti: minted.jti,
+      tokenHash,
+      tokenPresent: true as const,
+      ...(allowRaw ? { activationToken: minted.token } : {}),
+    };
   }
 
   /** Hard stop: never integrate MessagingHub from this service. */
   dispatchSend(): never {
     return assertSendBlocked();
+  }
+
+  /**
+   * Fixture-only dispatch evidence for a QUEUED invite.
+   * Builds a PHI-free template payload + audit; never calls MessagingHub / never sets sentAt.
+   */
+  async queueFixtureDispatch(tenantId: string, patientId: string, inviteId: string) {
+    await this.requireFlag(tenantId);
+    const row = await this.prisma.marketplaceAcquisitionInvite.findFirst({
+      where: { id: inviteId, tenantId, patientId },
+    });
+    if (!row) throw new NotFoundException("INVITE_NOT_FOUND");
+    if (row.state !== "QUEUED") throw new BadRequestException("INVITE_NOT_QUEUED");
+    if (!row.jti) throw new BadRequestException("INVITE_MISSING_JTI");
+
+    const fixture = buildInviteDispatchFixture({ jti: row.jti });
+    await recordFixtureDispatch(this.prisma as never, {
+      tenantId,
+      patientId,
+      inviteId,
+      fixture,
+    });
+    // Never calls MessagingHub; sentAt intentionally omitted — fixture is audit-only evidence.
+    return { invite: row, fixture, liveDispatch: false as const };
   }
 
   private async assertPatient(tenantId: string, patientId: string) {
