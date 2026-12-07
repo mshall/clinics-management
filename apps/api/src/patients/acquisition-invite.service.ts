@@ -144,6 +144,10 @@ export class AcquisitionInviteService {
     await this.requireFlag(tenantId);
     const row = await this.prisma.marketplaceAcquisitionInvite.findFirst({ where: { id: inviteId, tenantId, patientId } });
     if (!row) throw new NotFoundException("INVITE_NOT_FOUND");
+    if (row.expiresAt.getTime() <= Date.now()) throw new BadRequestException("INVITE_EXPIRED");
+    if (row.state === "CANCELLED" || row.state === "DECLINED" || row.state === "EXPIRED") {
+      throw new BadRequestException(`INVITE_${row.state}`);
+    }
     if (!canMintClaim(row.state as InviteRowState)) throw new BadRequestException("INVITE_NOT_AUTHORIZED");
 
     const minted = await this.marketplace.mintActivationClaimQuietly({
@@ -213,8 +217,30 @@ export class AcquisitionInviteService {
       where: { id: inviteId, tenantId, patientId },
     });
     if (!row) throw new NotFoundException("INVITE_NOT_FOUND");
+    if (row.expiresAt.getTime() <= Date.now()) throw new BadRequestException("INVITE_EXPIRED");
+    if (row.state === "CANCELLED" || row.state === "DECLINED" || row.state === "EXPIRED") {
+      throw new BadRequestException(`INVITE_${row.state}`);
+    }
     if (row.state !== "QUEUED") throw new BadRequestException("INVITE_NOT_QUEUED");
     if (!row.jti) throw new BadRequestException("INVITE_MISSING_JTI");
+
+    // Recipient verification at dispatch time: patient still exists and messaging consent is present.
+    // Does not send; live MessagingHub remains disabled.
+    await this.assertPatient(tenantId, patientId);
+    const consentOk =
+      (await this.prisma.messagingConsent.count({
+        where: {
+          tenantId,
+          patientId,
+          granted: true,
+          channel: { in: ["WHATSAPP", "SMS"] },
+        },
+      }).catch(() => 0)) > 0;
+    if (!consentOk) throw new BadRequestException("INVITE_RECIPIENT_CONSENT_REQUIRED");
+
+    // Re-evaluate eligibility/consent gates via marketplace adapter before fixture evidence.
+    const elig = await this.marketplace.evaluateQuietly({ tenantId, patientId });
+    if (elig && !elig.eligible) throw new BadRequestException("INVITE_CONSENT_REVALIDATION_FAILED");
 
     const fixture = buildInviteDispatchFixture({ jti: row.jti });
     await recordFixtureDispatch(this.prisma as never, {
@@ -224,7 +250,7 @@ export class AcquisitionInviteService {
       fixture,
     });
     // Never calls MessagingHub; sentAt intentionally omitted — fixture is audit-only evidence.
-    return { invite: row, fixture, liveDispatch: false as const };
+    return { invite: row, fixture, liveDispatch: false as const, recipientVerified: true as const };
   }
 
   private async assertPatient(tenantId: string, patientId: string) {
