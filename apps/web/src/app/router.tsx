@@ -136,6 +136,7 @@ const PublicShortLinkPage = lazy(() => import("@/features/growth/public-short-li
 const PublicRxVerifyPage = lazy(() => import("@/features/prescriptions/public-rx-verify-page").then((m) => ({ default: m.PublicRxVerifyPage })));
 const PublicLabOrderVerifyPage = lazy(() => import("@/features/lab-orders/public-lab-order-verify-page").then((m) => ({ default: m.PublicLabOrderVerifyPage })));
 const DevInboxPage = lazy(() => import("@/features/dev/dev-inbox-page").then((m) => ({ default: m.DevInboxPage })));
+const PublicPrearrivalPage = lazy(() => import("@/features/front-desk/public-prearrival-page").then((m) => ({ default: m.PublicPrearrivalPage })));
 
 function defer(Page: LazyExoticComponent<ComponentType>) {
   return (
@@ -171,6 +172,7 @@ export const router = createBrowserRouter([
   { path: "/hep/:token", element: defer(PublicHepPage) },
   // FC-WC S03 patient form link (one use, no sign-in, no patient data shown)
   { path: "/form/:token", element: defer(PublicFormPage) },
+  { path: "/check-in/:token", element: defer(PublicPrearrivalPage) },
   // Mock-provider dev inbox (development tool; the API answers 404 in production unless DEV_INBOX_ENABLED=1).
   { path: "/dev/inbox", element: <Suspense fallback={<RouteLoadingFallback />}><DevInboxPage /></Suspense> },
   { path: "/invite/:token", element: <Suspense fallback={<RouteLoadingFallback />}><AcceptInvitationPage /></Suspense> },

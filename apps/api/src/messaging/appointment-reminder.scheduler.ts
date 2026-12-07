@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import { AppointmentStatus, MessageChannel } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MessagingService } from "./messaging.service";
@@ -6,6 +6,8 @@ import { MessagingConsentService } from "../patients/messaging-consent.service";
 import { MESSAGING_CONSENT_TRANSACTIONAL } from "../patients/messaging-consent.constants";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { resolveMarketForTenant } from "../markets/market-resolver";
+import { appendCheckinLink } from "../scheduling/prearrival";
+import { PrearrivalService } from "../scheduling/prearrival.service";
 
 const SCAN_MS = 60_000;
 const WINDOW_MINUTES = 30;
@@ -20,6 +22,7 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
     private readonly messaging: MessagingService,
     private readonly featureFlags: FeatureFlagsService,
     private readonly consent: MessagingConsentService,
+    @Optional() private readonly prearrival?: PrearrivalService,
   ) {}
 
   onModuleInit() {
@@ -128,10 +131,12 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
       const name = (arabic && apt.patient.firstNameAr ? `${apt.patient.firstNameAr} ${apt.patient.lastNameAr ?? ""}` : `${apt.patient.firstNameEn} ${apt.patient.lastNameEn}`).trim();
       const clinicName = arabic ? apt.clinic.nameAr || apt.clinic.nameEn : apt.clinic.nameEn;
       const variables = { name, clinic: clinicName, time: when };
-      const body = bodyTemplate
+      const rendered = bodyTemplate
         .replace(/\{\{name\}\}/g, name)
         .replace(/\{\{clinic\}\}/g, clinicName)
         .replace(/\{\{time\}\}/g, when);
+      const checkin = this.prearrival ? await this.prearrival.reminderUrl(tenantId, apt.id) : null;
+      const body = appendCheckinLink(rendered, checkin, arabic ? "تسجيل الوصول قبل الحضور" : "Check in before you arrive");
 
       await this.prisma.outboundMessage.create({
         data: {
@@ -168,7 +173,9 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
     const clinicName = arabic ? apt.clinic.nameAr || apt.clinic.nameEn : apt.clinic.nameEn;
     const name = (arabic && apt.patient.firstNameAr ? `${apt.patient.firstNameAr} ${apt.patient.lastNameAr ?? ""}` : `${apt.patient.firstNameEn} ${apt.patient.lastNameEn}`).trim();
     const template = (arabic ? tpl?.bodyAr : tpl?.bodyEn) || (arabic ? "تذكير: موعدكم {{time}} في {{clinic}}." : "Reminder: your appointment is on {{time}} at {{clinic}}.");
-    const body = template.replace(/\{\{name\}\}/g, name).replace(/\{\{clinic\}\}/g, clinicName).replace(/\{\{time\}\}/g, when);
+    const rendered = template.replace(/\{\{name\}\}/g, name).replace(/\{\{clinic\}\}/g, clinicName).replace(/\{\{time\}\}/g, when);
+    const checkin = this.prearrival ? await this.prearrival.reminderUrl(tenantId, apt.id) : null;
+    const body = appendCheckinLink(rendered, checkin, arabic ? "تسجيل الوصول قبل الحضور" : "Check in before you arrive");
     await this.prisma.outboundMessage.create({
       data: { tenantId, patientId: apt.patient.id, appointmentId: apt.id, channel: MessageChannel.SMS, templateKey: key, toPhone: phone, body, variablesJson: { name, clinic: clinicName, time: when }, status: "QUEUED", metadata: { hoursBefore: hours, scheduledStart: apt.startsAt.toISOString(), preferredChannel: "SMS", ...(language ? { language } : {}) } },
     });

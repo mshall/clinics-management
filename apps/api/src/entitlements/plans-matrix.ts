@@ -205,6 +205,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "reports/accountant-export.controller.ts": { kind: "open" }, // CM10: clinic.accountant_export (launch-locked OFF) and the owner/manager/finance roles checked in the service
   "patients/patient-profile.controller.ts": { kind: "open" }, // CM04: clinic.patient_profile_v2 (launch-locked OFF) checked in the service; patient read/edit rules as today
   "scheduling/branch-hours.controller.ts": { kind: "open" }, // CM03: clinic.branch_hours_v2 (launch-locked OFF) and the manager role checked in the service // FC-WC shared rows for every clinic: clinic.feedback / credential_alerts / data_requests / insurance_claims checked in the services; manager and front-desk roles there
+  "scheduling/prearrival.controller.ts": { kind: "open" }, // CM11: clinic.prearrival_checkin (launch-locked OFF); staff role in the service; the public link is a hashed token
   /** contracts 1.57.0 /vertical/v1: HMAC-signed Kiorex calls (marketplace guard); NURSE edition and pack_physio organisations only. */
   "nurse/vertical-v1.controller.ts": { kind: "webhook" },
   "marketplace/marketplace-org.controller.ts": { kind: "open" },
