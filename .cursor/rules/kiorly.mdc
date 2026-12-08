@@ -18,7 +18,7 @@ Conventions:
 5. RBAC: use the effectiveRoles/hasRole helper (users can hold several roles). Respect nav tab grants and money visibility overrides.
 6. Audit: every state change affecting money, access, plans or credits writes an AuditLog entry.
 7. Events to external systems go through the OutboxEvent table (transactional outbox), never direct HTTP inside a request.
-8. Tests: unit/integration tests as *.node.test.ts next to the code (node:test); E2E in apps/web/e2e (Playwright). Add tests for every acceptance criterion.
+8. Tests: unit/integration tests as *.node.test.ts next to the code (node:test); E2E in apps/web/e2e (Playwright). Add tests for every acceptance criterion. **Run full CI on GitHub Actions** — do not run local `ci:test` / full suites as a push tax (see `ci-before-push.mdc`).
 9. Security: no PHI in logs or AI prompts without a passing consent check; secrets in Secrets Manager refs, never in code.
 10. Docs: update the relevant Docs/*.md status row in the same change.
 
