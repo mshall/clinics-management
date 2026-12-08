@@ -3,13 +3,14 @@ description: Push to GitHub immediately; GitHub Actions is the CI/deploy gate. D
 alwaysApply: true
 ---
 
-# CI test before push
+# CI runs on GitHub Actions, not on this laptop
 
-**Founder standing order (7 Dec 2026, reinforced same day):** pushes must be **fast**. Do **not** run local `npm run ci:test` / the old pre-push gate before `git push`. **GitHub Actions** is the CI and deploy gate.
+**Founder standing order (7 Dec 2026, reinforced 8 Dec):** pushes must be **fast**. Do **not** run local `npm run ci:test`, full `test:unit`+`test:integration`, or Playwright as a push gate. **GitHub Actions** is the only CI (and Deploy to AWS when you omit `[skip ci]`).
 
 1. Push normally (`git push` / `SKIP_CI_TEST=1 git push` — both fine). The tracked `.githooks/pre-push` **skips** local `ci:test` unless `FORCE_LOCAL_CI_TEST=1`.
-2. Omit `[skip ci]` from the commit message when the founder wants Deploy to AWS / required checks. Use `[skip ci]` only when the founder explicitly wants no live deploy.
-3. Still fix **known** red unit tests before committing when you already know they fail. Do not invent a long local `ci:test` wait as a push blocker.
-4. Optional laptop gate only when debugging a CI failure or when the founder asks: `FORCE_LOCAL_CI_TEST=1 git push` (or `npm run ci:test`).
+2. Omit `[skip ci]` when the founder wants Deploy to AWS. Use `[skip ci]` only when they explicitly want no live deploy.
+3. Fix **known** red tests for files you touched. Do not invent a long local CI wait.
+4. Laptop mirror **only** when debugging a red Actions job or the founder asks: `FORCE_LOCAL_CI_TEST=1 git push` / `npm run ci:test`.
+5. Prefer `gh run list` / Actions logs over re-running the suite here.
 
-`npm run ci:test` mirrors `.github/workflows/ci-test-reusable.yml` (migrate, seed, typecheck, unit, integration) — use it on demand, never as a default push tax.
+`npm run ci:test` mirrors `.github/workflows/ci-test-reusable.yml` — on demand only, never a default push tax. Same rule for all other Kiorly verticals (see global `github-actions-owns-ci.mdc`).
