@@ -738,6 +738,15 @@ model Plan {
   nameEn                 String
   nameAr                 String
   isPublic               Boolean           @default(true)
+  /// PUBLIC | PILOT | DRAFT — public catalogue shows PUBLIC (+ isPublic) only.
+  visibility             String            @default("PUBLIC")
+  /// Highlighted plan card (e.g. Team) — display metadata only.
+  highlight              Boolean           @default(false)
+  /// Contact-sales / quote-only — no self-serve checkout amount.
+  quoteOnly              Boolean           @default(false)
+  descriptionEn          String            @default("")
+  descriptionAr          String            @default("")
+  includedBranches       Int               @default(1)
   sortOrder              Int               @default(0)
   prices                 PlanPrice[]
   entitlements           PlanEntitlement[]

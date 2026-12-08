@@ -22,6 +22,11 @@ export type PublicPlanDto = {
   nameEn: string;
   nameAr: string;
   sortOrder: number;
+  highlight: boolean;
+  quoteOnly: boolean;
+  descriptionEn: string;
+  descriptionAr: string;
+  includedBranches: number;
   entitlements: Array<{ key: string; value: unknown }>;
   prices: Array<{
     id: string;
@@ -81,13 +86,14 @@ export class PlansService {
     if (!market) throw new NotFoundException(`Market ${code} not found`);
 
     const plans = await this.prisma.plan.findMany({
-      where: { isPublic: true },
+      where: { isPublic: true, visibility: "PUBLIC" },
       orderBy: { sortOrder: "asc" },
       include: {
         entitlements: { orderBy: { key: "asc" } },
         prices: {
           where: {
             marketId: market.id,
+            cohortKey: null,
             ...ACTIVE_PRICE_WHERE(at),
           },
           orderBy: [{ interval: "asc" }, { unit: "asc" }, { priceVersion: "desc" }],
@@ -102,18 +108,34 @@ export class PlansService {
         nameEn: plan.nameEn,
         nameAr: plan.nameAr,
         sortOrder: plan.sortOrder,
+        highlight: plan.highlight,
+        quoteOnly: plan.quoteOnly,
+        descriptionEn: plan.descriptionEn,
+        descriptionAr: plan.descriptionAr,
+        includedBranches: plan.includedBranches,
         entitlements: this.mapEntitlements(plan.entitlements),
-        prices: plan.prices.map((p) => ({
-          id: p.id,
-          currency: p.currency,
-          interval: p.interval,
-          unit: p.unit,
-          amount: p.amount.toString(),
-          includedClinicians: p.includedClinicians,
-          extraClinicianAmount: p.extraClinicianAmount?.toString() ?? null,
-          priceVersion: p.priceVersion,
-          cohortKey: p.cohortKey,
-        })),
+        // Quote-only: no self-serve amounts. Otherwise one list price per interval+unit (latest version).
+        prices: plan.quoteOnly
+          ? []
+          : (() => {
+              const best = new Map<string, (typeof plan.prices)[number]>();
+              for (const p of plan.prices) {
+                const k = `${p.interval}:${p.unit}`;
+                const cur = best.get(k);
+                if (!cur || p.priceVersion > cur.priceVersion) best.set(k, p);
+              }
+              return [...best.values()].map((p) => ({
+                id: p.id,
+                currency: p.currency,
+                interval: p.interval,
+                unit: p.unit,
+                amount: p.amount.toString(),
+                includedClinicians: p.includedClinicians,
+                extraClinicianAmount: p.extraClinicianAmount?.toString() ?? null,
+                priceVersion: p.priceVersion,
+                cohortKey: p.cohortKey,
+              }));
+            })(),
       })),
     };
   }
@@ -138,6 +160,12 @@ export class PlansService {
       nameEn: p.nameEn,
       nameAr: p.nameAr,
       isPublic: p.isPublic,
+      visibility: p.visibility,
+      highlight: p.highlight,
+      quoteOnly: p.quoteOnly,
+      descriptionEn: p.descriptionEn,
+      descriptionAr: p.descriptionAr,
+      includedBranches: p.includedBranches,
       sortOrder: p.sortOrder,
       entitlements: this.mapEntitlements(p.entitlements),
       prices: p.prices.map((price) => this.mapPrice(price)),
@@ -177,9 +205,27 @@ export class PlansService {
     return this.patchPlanUnchecked(planId, body);
   }
 
-  async patchPlanUnchecked(planId: string, body: Partial<{ nameEn: string; nameAr: string; isPublic: boolean; sortOrder: number }>) {
+  async patchPlanUnchecked(
+    planId: string,
+    body: Partial<{
+      nameEn: string;
+      nameAr: string;
+      isPublic: boolean;
+      sortOrder: number;
+      highlight: boolean;
+      quoteOnly: boolean;
+      visibility: string;
+      descriptionEn: string;
+      descriptionAr: string;
+      includedBranches: number;
+    }>,
+  ) {
     const existing = await this.prisma.plan.findUnique({ where: { id: planId } });
     if (!existing) throw new NotFoundException("Plan not found");
+    const vis = body.visibility?.trim().toUpperCase();
+    if (vis && !["PUBLIC", "PILOT", "DRAFT"].includes(vis)) {
+      throw new BadRequestException("visibility must be PUBLIC, PILOT, or DRAFT");
+    }
     return this.prisma.plan.update({
       where: { id: planId },
       data: {
@@ -187,6 +233,12 @@ export class PlansService {
         ...(body.nameAr !== undefined ? { nameAr: body.nameAr.trim() } : {}),
         ...(body.isPublic !== undefined ? { isPublic: Boolean(body.isPublic) } : {}),
         ...(body.sortOrder !== undefined ? { sortOrder: Number(body.sortOrder) } : {}),
+        ...(body.highlight !== undefined ? { highlight: Boolean(body.highlight) } : {}),
+        ...(body.quoteOnly !== undefined ? { quoteOnly: Boolean(body.quoteOnly) } : {}),
+        ...(vis ? { visibility: vis } : {}),
+        ...(body.descriptionEn !== undefined ? { descriptionEn: body.descriptionEn.trim() } : {}),
+        ...(body.descriptionAr !== undefined ? { descriptionAr: body.descriptionAr.trim() } : {}),
+        ...(body.includedBranches !== undefined ? { includedBranches: Number(body.includedBranches) } : {}),
       },
     });
   }
@@ -224,6 +276,13 @@ export class PlansService {
     },
   ) {
     this.assertPlatform(user);
+    // Egypt launch governance: list-price publishes go through Kiorex maker-checker unless explicitly allowed.
+    if (!body.preview && process.env.ALLOW_DIRECT_PLAN_PRICE_PUBLISH !== "1") {
+      throw new ForbiddenException({
+        code: "PROPOSAL_REQUIRED",
+        message: "Publish plan prices via Kiorex Ops /kiorly-plans (propose → second approver). Set ALLOW_DIRECT_PLAN_PRICE_PUBLISH=1 only for emergency.",
+      });
+    }
     return this.createPlanPriceAs({ userId: user.userId, source: "CLINIC_PLATFORM", ref: user.userId }, planId, body);
   }
 
