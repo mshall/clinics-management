@@ -31,31 +31,30 @@ Boolean module keys by plan (`Yes` = entitled). Limits use numeric cells.
 <!-- MATRIX:START -->
 | Entitlement | Lite | Pro | Clinic | Enterprise |
 |-------------|------|-----|--------|------------|
-| `max_clinicians` | 2 | 10 | 50 | Unlimited |
-| `max_branches` | 1 | 5 | 25 | Unlimited |
-| `max_assistant_seats` | 2 | 10 | 30 | Unlimited |
-| `mod_clinical` | No | Yes | Yes | Yes |
-| `mod_front_desk` | No | Yes | Yes | Yes |
+| `max_clinicians` | 1 | 5 | 10 | Unlimited |
+| `max_branches` | 1 | 1 | 2 | Unlimited |
+| `max_assistant_seats` | 2 | 10 | 20 | Unlimited |
+| `mod_clinical` | Yes | Yes | Yes | Yes |
+| `mod_front_desk` | Yes | Yes | Yes | Yes |
 | `mod_operations` | No | No | Yes | Yes |
-| `mod_invoices` | No | Yes | Yes | Yes |
+| `mod_invoices` | Yes | Yes | Yes | Yes |
 | `mod_revenue` | Yes | Yes | Yes | Yes |
 | `mod_expenses` | No | Yes | Yes | Yes |
 | `mod_hr` | No | Yes | Yes | Yes |
 | `mod_payroll` | No | No | Yes | Yes |
-| `mod_reports` | No | Yes | Yes | Yes |
+| `mod_reports` | Yes | Yes | Yes | Yes |
 | `mod_messaging` | No | Yes | Yes | Yes |
 | `mod_integrations` | No | No | Yes | Yes |
 | `mod_data_explorer` | No | No | Yes | Yes |
-| `eta_receipts` | No | Yes | Yes | Yes |
 | `ai_assistant` | No | Yes | Yes | Yes |
 | `ai_scribe` | No | No | Yes | Yes |
-| `deposits` | No | Yes | Yes | Yes |
+| `deposits` | Yes | Yes | Yes | Yes |
 | `telehealth_video` | Yes | Yes | Yes | Yes |
 | `multi_branch` | No | No | Yes | Yes |
 | `whatsapp_reminders` | No | Yes | Yes | Yes |
-| `card_payments` | No | Yes | Yes | Yes |
-| `instapay` | No | Yes | Yes | Yes |
-| `fawry` | No | Yes | Yes | Yes |
+| `card_payments` | Yes | Yes | Yes | Yes |
+| `instapay` | Yes | Yes | Yes | Yes |
+| `fawry` | Yes | Yes | Yes | Yes |
 | `dedicated_support` | No | No | No | Yes |
 | `pack_dental` | No | No | No | No |
 | `pack_aesthetics` | No | No | No | No |
@@ -66,7 +65,7 @@ Boolean module keys by plan (`Yes` = entitled). Limits use numeric cells.
 | `nurse_private_duty_shifts` | No | No | No | Yes |
 | `nurse_lab_samples` | No | No | No | Yes |
 | `nurse_agency` | No | No | No | Yes |
-| `mobile_staff_app` | No | Yes | Yes | Yes |
+| `mobile_staff_app` | Yes | Yes | Yes | Yes |
 <!-- MATRIX:END -->
 
 ## 03. Feature flags → entitlements
