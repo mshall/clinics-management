@@ -14,6 +14,12 @@ import type { JwtUser } from "../auth/jwt-user";
 import { PrismaService } from "../prisma/prisma.service";
 import { canApproveRefunds, canHandlePatientMoney, roundMoney } from "./patient-money";
 import { matchRemittanceLines, PAYER_B2B_INVOICE_TOPIC } from "./claims";
+import {
+  claimExportChecklist,
+  exportClaimBatchCsv,
+  previewRemittanceCsv,
+  type ClaimExportLine,
+} from "./claims-file-exchange";
 
 const num = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d));
 
@@ -358,6 +364,61 @@ export class ClaimsService {
       });
       return created;
     });
+  }
+
+  /** Semi-automated CSV export of a claim batch (manual / file-based partner submission). */
+  async exportBatchCsv(tenantId: string, user: JwtUser, batchId: string) {
+    this.assertFinance(user);
+    const batch = await this.prisma.claimBatch.findFirst({
+      where: { id: batchId, tenantId },
+      include: { lines: { orderBy: { createdAt: "asc" } } },
+    });
+    if (!batch) throw new NotFoundException("Claim batch not found");
+    const periodFrom = batch.periodFrom.toISOString().slice(0, 10);
+    const lines: ClaimExportLine[] = batch.lines.map((l) => ({
+      batchId: batch.id,
+      batchExternalRef: batch.b2bInvoiceNumber ?? batch.id,
+      lineId: l.id,
+      externalRef: l.externalRef,
+      patientRef: l.patientId,
+      serviceDate: periodFrom,
+      code: l.externalRef,
+      amountClaimed: num(l.amountClaimed),
+      currency: batch.currency ?? "EGP",
+      status: l.status,
+      payerCompanyId: batch.payerCompanyId,
+    }));
+    const checklist = claimExportChecklist(lines);
+    const csv = exportClaimBatchCsv(lines, { bom: true });
+    return { checklist, csv, lineCount: lines.length, batchId: batch.id };
+  }
+
+  /** Dry-run remittance CSV against open lines — no writes. */
+  async previewRemittanceCsvFile(
+    tenantId: string,
+    user: JwtUser,
+    body: { payerCompanyId: string; batchId?: string; csvText: string },
+  ) {
+    this.assertFinance(user);
+    if (!body.csvText?.trim()) throw new BadRequestException("csvText is required");
+    const payer = await this.prisma.payerCompany.findFirst({ where: { id: body.payerCompanyId, tenantId } });
+    if (!payer) throw new NotFoundException("Payer company not found");
+    const claimLines = await this.prisma.claimLine.findMany({
+      where: {
+        tenantId,
+        ...(body.batchId ? { batchId: body.batchId } : { batch: { payerCompanyId: body.payerCompanyId } }),
+        status: { in: [ClaimLineStatus.SUBMITTED, ClaimLineStatus.ACCEPTED, ClaimLineStatus.PENDING, ClaimLineStatus.RESUBMITTED] },
+      },
+    });
+    return previewRemittanceCsv(
+      body.csvText,
+      claimLines.map((l) => ({
+        id: l.id,
+        externalRef: l.externalRef,
+        amountClaimed: num(l.amountClaimed),
+        status: l.status,
+      })),
+    );
   }
 
   async importRemittance(
