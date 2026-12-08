@@ -13,11 +13,11 @@ const u = (role: UserRole, extra: Partial<{ isTenantOwner: boolean; additionalRo
 const on = (role: UserRole, edition = "CLINIC", extra = {}) => modulesFor(u(role, extra), edition).filter((m) => m.enabled).map((m) => m.key);
 
 describe("Kiorly: entitlement matrix", () => {
-  it("mobile_staff_app is on for PRO and above only", () => {
+  it("mobile_staff_app is on for paid Solo (LITE) and above; Nurse Lite stays off", () => {
     assert.ok((MODULE_ENTITLEMENT_KEYS as readonly string[]).includes("mobile_staff_app"));
-    assert.equal(ENTITLEMENT_MIN_PLAN.mobile_staff_app, PlanKey.PRO);
+    assert.equal(ENTITLEMENT_MIN_PLAN.mobile_staff_app, PlanKey.LITE);
     const on = (p: PlanKey) => (PLAN_MATRIX[p] as Record<string, unknown>).mobile_staff_app;
-    assert.deepEqual([PlanKey.LITE, PlanKey.NURSE_LITE].map(on), [false, false]);
+    assert.deepEqual([PlanKey.LITE, PlanKey.NURSE_LITE].map(on), [true, false]);
     assert.deepEqual([PlanKey.PRO, PlanKey.CLINIC, PlanKey.ENTERPRISE, PlanKey.NURSE_PRO, PlanKey.NURSE_AGENCY].map(on), [true, true, true, true, true]);
   });
   it("normalises plan keys onto BASIC / PRO / ENTERPRISE", () => {
