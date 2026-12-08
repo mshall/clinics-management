@@ -61,9 +61,9 @@ describe("Kiorly backend (real DB)", () => {
     await prisma.$disconnect();
   });
 
-  it("entitlement by plan: BASIC off, PRO/ENTERPRISE/NURSE_PRO on", async () => {
+  it("entitlement by plan: paid Solo (BASIC) on; PRO/ENTERPRISE/NURSE_PRO on", async () => {
     const basic = await ent.evaluate("demo_t_bs");
-    assert.deepEqual([basic.enabled, basic.reason, basic.plan], [false, "PLAN_BELOW_PRO", "BASIC"]);
+    assert.deepEqual([basic.enabled, basic.reason, basic.plan], [true, null, "BASIC"]);
     assert.equal((await ent.evaluate("demo_t_na")).enabled, true);
     assert.equal((await ent.evaluate("demo_t_nsolo")).plan, "PRO");
     // self-contained: its own ENTERPRISE organisation (never the shared seeded group, whose row and subscription other suites change)
@@ -85,20 +85,23 @@ describe("Kiorly backend (real DB)", () => {
     assert.equal((await ent.evaluate("demo_t_na")).enabled, true);
   });
 
-  it("bootstrap: PRO doctor gets clinical modules; BASIC gets alerts only", async () => {
+  it("bootstrap: PRO doctor gets clinical modules; paid Solo (BASIC) also gets clinical modules", async () => {
     const b = await svc.bootstrap(PRO());
     assert.equal(b.product, "clinic");
     assert.equal(b.entitlement.enabled, true);
     assert.equal(b.safetyAlertsOnly, false);
     assert.ok(b.modules.find((m) => m.key === "clinic.prescriptions")?.enabled);
     const lite = await svc.bootstrap(BASIC_OWNER);
-    assert.deepEqual([lite.entitlement.enabled, lite.entitlement.reason, lite.safetyAlertsOnly, lite.modules.length, lite.org.plan], [false, "PLAN_BELOW_PRO", true, 0, "BASIC"]);
+    assert.deepEqual([lite.entitlement.enabled, lite.entitlement.reason, lite.safetyAlertsOnly, lite.org.plan], [true, null, false, "BASIC"]);
+    assert.ok(lite.modules.length > 0);
     const owner = await svc.bootstrap(PRO("demo_u_na_owner", UserRole.GROUP_ADMIN));
     assert.ok(owner.modules.find((m) => m.key === "clinic.revenue")?.enabled);
   });
 
-  it("client enforcement: kiorly client (and the legacy kiorly-team/kiorly-work names) without the entitlement is 403 FEATURE_DISABLED, except alerts/bootstrap/auth/sign-out", async () => {
+  it("client enforcement: kiorly client without the entitlement is 403 FEATURE_DISABLED, except alerts/bootstrap/auth/sign-out", async () => {
     const h = { "x-kiorly-client": "kiorly/1.0.0" };
+    // Paid Solo is entitled; force org OFF to exercise FEATURE_DISABLED without inventing a free tier.
+    snaps.setSnapshotForTests({ product: "kiorly-clinic", version: 1, generatedAt: new Date().toISOString(), signature: "x", flags: [{ key: "mobile_staff_app", class: "Module", scopes: ["global", "market", "org"], dependsOn: [], launchLocked: false, gateSatisfied: true, values: { orgs: { demo_t_bs: "OFF" } } }] } as unknown as FlagSnapshot);
     for (const legacy of ["kiorly-team/1.0.0", "kiorly-work/0.9.0"]) assert.equal(await code(() => run(BASIC_OWNER, "GET", "/patients", { "x-kiorly-client": legacy })), "FEATURE_DISABLED");
     assert.equal(await code(() => run(BASIC_OWNER, "GET", "/patients", h)), "FEATURE_DISABLED");
     assert.equal(await code(() => run(BASIC_OWNER, "GET", "/mobile/inbox")), "FEATURE_DISABLED");
@@ -106,6 +109,7 @@ describe("Kiorly backend (real DB)", () => {
     assert.equal(await run(BASIC_OWNER, "GET", "/mobile/bootstrap", h), true);
     assert.equal(await run(BASIC_OWNER, "DELETE", "/mobile/devices/xyz", h), true);
     assert.equal(await run(BASIC_OWNER, "GET", "/patients"), true, "the web app (no client header) is untouched");
+    snaps.setSnapshotForTests(null);
     assert.equal(await run(PRO(), "GET", "/patients", h), true);
     assert.equal(await run(undefined, "GET", "/public/x", h), true);
   });

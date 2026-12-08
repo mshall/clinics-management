@@ -169,7 +169,7 @@ describe("SUB-01 recurring subscription, auto-renew and Lite downgrade", () => {
     // The confirmation must come first and carries the impact.
     await assert.rejects(renewal.setAutoRenew(f.owner, f.tenantId, { enabled: false }), (e: any) => {
       assert.equal(e.getResponse().code, "AUTO_RENEW_CONFIRMATION_REQUIRED");
-      assert.ok(e.getResponse().impact.lostFeatures.includes("mod_clinical"));
+      assert.ok(e.getResponse().impact.lostFeatures.includes("mod_expenses"));
       assert.equal(e.getResponse().impact.dataRetained, true);
       return true;
     });
@@ -194,9 +194,9 @@ describe("SUB-01 recurring subscription, auto-renew and Lite downgrade", () => {
     // Nothing was deleted.
     assert.equal(await prisma.patient.count({ where: { tenantId: f.tenantId } }), 1);
     assert.equal(await prisma.encounter.count({ where: { tenantId: f.tenantId } }), 1);
-    // Lite caps clinicians at 2: the third physician is read-only, not deleted.
+    // Lite (Solo) caps clinicians at 1: seats over the cap go read-only, not deleted.
     const active = await prisma.user.count({ where: { tenantId: f.tenantId, role: UserRole.PHYSICIAN, billingSeatActive: true } });
-    assert.equal(active, 2);
+    assert.equal(active, 1);
     assert.equal(await prisma.user.count({ where: { tenantId: f.tenantId, role: UserRole.PHYSICIAN } }), 3);
   });
 
@@ -205,13 +205,13 @@ describe("SUB-01 recurring subscription, auto-renew and Lite downgrade", () => {
     await renewal.downgradeToLite(f.tenantId, "platform_forced", null);
     const resolved = await entitlements.resolve(f.tenantId);
     assert.equal(resolved.plan.key, PlanKey.LITE);
-    assert.equal(resolved.entitlements.mod_clinical, false);
-    assert.ok(resolved.liteGrace?.readOnlyKeys.includes("mod_clinical"));
-    await entitlements.requireEntitlement(f.tenantId, "mod_clinical", { readOnlyRequest: true }); // GET passes in grace
-    await assert.rejects(entitlements.requireEntitlement(f.tenantId, "mod_clinical", { readOnlyRequest: false }), (e: any) => e.getStatus() === 402);
+    assert.equal(resolved.entitlements.mod_expenses, false);
+    assert.ok(resolved.liteGrace?.readOnlyKeys.includes("mod_expenses"));
+    await entitlements.requireEntitlement(f.tenantId, "mod_expenses", { readOnlyRequest: true }); // GET passes in grace
+    await assert.rejects(entitlements.requireEntitlement(f.tenantId, "mod_expenses", { readOnlyRequest: false }), (e: any) => e.getStatus() === 402);
     // After the grace window the read access ends too (data still stored).
     await prisma.subscription.update({ where: { tenantId: f.tenantId }, data: { liteReadOnlyGraceUntil: new Date(Date.now() - 1000) } });
-    await assert.rejects(entitlements.requireEntitlement(f.tenantId, "mod_clinical", { readOnlyRequest: true }), (e: any) => e.getStatus() === 402);
+    await assert.rejects(entitlements.requireEntitlement(f.tenantId, "mod_expenses", { readOnlyRequest: true }), (e: any) => e.getStatus() === 402);
     assert.equal(await prisma.encounter.count({ where: { tenantId: f.tenantId } }), 1);
   });
 
@@ -318,10 +318,10 @@ describe("SUB-01 recurring subscription, auto-renew and Lite downgrade", () => {
   it("plan comparison: values come from the catalog; downgrade impact vs current plan; no invented prices", async () => {
     const f = await seed();
     const cmp = await compare.compare(f.owner, f.tenantId);
-    assert.deepEqual(cmp.plans.map((p) => p.key), [PlanKey.LITE, PlanKey.PRO, PlanKey.CLINIC]);
+    assert.deepEqual(cmp.plans.map((p) => p.key), [PlanKey.LITE, PlanKey.PRO, PlanKey.CLINIC, PlanKey.ENTERPRISE]);
     const lite = cmp.plans.find((p) => p.key === PlanKey.LITE)!;
     assert.equal(lite.relation, "DOWNGRADE");
-    assert.ok(lite.downgradeImpact?.lostFeatures.includes("mod_clinical"));
+    assert.ok(lite.downgradeImpact?.lostFeatures.includes("mod_expenses"));
     assert.equal(lite.downgradeImpact?.reducedLimits.find((l) => l.key === "max_clinicians")?.current, 3);
     assert.equal(cmp.plans.find((p) => p.key === PlanKey.PRO)!.relation, "CURRENT");
     const db = await prisma.planPrice.findFirstOrThrow({ where: { plan: { key: PlanKey.CLINIC }, marketId, interval: "MONTHLY", ...ACTIVE_PRICE_WHERE() } });

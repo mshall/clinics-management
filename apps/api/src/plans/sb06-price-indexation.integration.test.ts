@@ -58,6 +58,7 @@ describe("SB-06 price indexation & grandfathering (integration)", () => {
 
   before(async () => {
     await prisma.$connect();
+    process.env.ALLOW_DIRECT_PLAN_PRICE_PUBLISH = "1"; // integration path; production stays Ops propose→approve
     (platformUser as { userId: string }).userId = (await prisma.user.findFirstOrThrow({ select: { id: true } })).id;
     const market = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
     marketId = market.id;

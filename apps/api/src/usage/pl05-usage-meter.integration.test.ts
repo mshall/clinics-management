@@ -32,11 +32,11 @@ describe("PL-05 usage metering", () => {
   });
 
   it("assertWhatsAppQuota blocks when at plan limit", async () => {
-    const tenant = await prisma.tenant.findFirstOrThrow({ select: { id: true } });
-    const sub = await prisma.subscription.findUniqueOrThrow({
-      where: { tenantId: tenant.id },
+    const sub = await prisma.subscription.findFirstOrThrow({
+      where: { status: "ACTIVE" },
       include: { plan: true },
     });
+    const tenant = { id: sub.tenantId };
     const limit = usageLimitsForPlan(sub.plan.key).WHATSAPP_MESSAGES;
     const periodKey = UsageMeterService.periodKey();
     await prisma.usageCounter.upsert({
