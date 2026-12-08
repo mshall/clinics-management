@@ -1,16 +1,15 @@
 ---
-description: Push to GitHub immediately; GitHub Actions is the CI/deploy gate. Do not run local ci:test before push.
+description: CI ONLY on GitHub Actions. Local ci:test forbidden unless founder explicitly asks one-time in the same message.
 alwaysApply: true
 ---
 
-# CI runs on GitHub Actions, not on this laptop
+# CI runs ONLY on GitHub Actions
 
-**Founder standing order (7 Dec 2026, reinforced 8 Dec):** pushes must be **fast**. Do **not** run local `npm run ci:test`, full `test:unit`+`test:integration`, or Playwright as a push gate. **GitHub Actions** is the only CI (and Deploy to AWS when you omit `[skip ci]`).
+**Founder standing order (7 Dec 2026, locked 8 Dec):** Do **not** run local `npm run ci:test` / full unit+integration / Playwright as a gate. **GitHub Actions** is the only CI (and Deploy to AWS when you omit `[skip ci]`).
 
-1. Push normally (`git push` / `SKIP_CI_TEST=1 git push` — both fine). The tracked `.githooks/pre-push` **skips** local `ci:test` unless `FORCE_LOCAL_CI_TEST=1`.
-2. Omit `[skip ci]` when the founder wants Deploy to AWS. Use `[skip ci]` only when they explicitly want no live deploy.
-3. Fix **known** red tests for files you touched. Do not invent a long local CI wait.
-4. Laptop mirror **only** when debugging a red Actions job or the founder asks: `FORCE_LOCAL_CI_TEST=1 git push` / `npm run ci:test`.
-5. Prefer `gh run list` / Actions logs over re-running the suite here.
+1. Push immediately. Pre-push **skips** local `ci:test` unless `FORCE_LOCAL_CI_TEST=1`.
+2. Set `FORCE_LOCAL_CI_TEST=1` / run `npm run ci:test` **only** when the founder’s **same message** explicitly asks for a **one-time** laptop CI run.
+3. “Test it” / “make sure CI is green” without naming a one-time local run → push and use Actions.
+4. Omit `[skip ci]` when the founder wants Deploy to AWS; use `[skip ci]` only when they want no live deploy.
 
-`npm run ci:test` mirrors `.github/workflows/ci-test-reusable.yml` — on demand only, never a default push tax. Same rule for all other Kiorly verticals (see global `github-actions-owns-ci.mdc`).
+Same rule for every other Kiorly vertical (`~/.cursor/rules/github-actions-owns-ci.mdc`).
