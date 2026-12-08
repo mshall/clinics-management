@@ -1,12 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
+  evaluateLinkingAuthorization,
   hasArabicLetters,
   hasSufficientInfo,
   normalizeArabicName,
   rankCandidates,
+  resolutionStateFromMatch,
   stripNonDigits,
   toAsciiDigits,
+  type IdentityResolutionState,
   type MatchOutcome,
   type MatchReason,
   type PatientRecord,
@@ -43,6 +46,12 @@ export interface IdentityMatchCandidate {
   score: number;
   /** Attribute names and results only (never the compared values). */
   reasons: Array<Pick<MatchReason, "attribute" | "result" | "similarity">>;
+  /** EMPI resolution state derived from match outcome (before staff authorization). */
+  resolutionState: IdentityResolutionState;
+  /** Always false from match alone — staff must explicitly link; clinical access is separate. */
+  mayAutoLink: false;
+  /** Blockers explaining why match alone never creates a cross-record link. */
+  linkBlockers: string[];
 }
 
 export interface IdentityMatchResponse {
@@ -53,6 +62,8 @@ export interface IdentityMatchResponse {
   ignoredFields: string[];
   /** Always true: no government check exists behind any identifier here. */
   formatCheckOnly: true;
+  /** EMPI: probabilistic / verified match never grants clinical access from this API. */
+  clinicalAccessGranted: false;
 }
 
 const CANDIDATE_CAP = 50;
@@ -160,7 +171,14 @@ export class IdentityMatchService {
     const query = this.toQueryRecord(q, country);
     const ignoredFields = q.passportNo?.trim() ? ["passportNo"] : [];
     if (!hasSufficientInfo(query)) {
-      return { outcome: "INSUFFICIENT_INFO", sufficient: false, candidates: [], ignoredFields, formatCheckOnly: true };
+      return {
+        outcome: "INSUFFICIENT_INFO",
+        sufficient: false,
+        candidates: [],
+        ignoredFields,
+        formatCheckOnly: true,
+        clinicalAccessGranted: false,
+      };
     }
     const scopeIds = await fetchPatientListClinicScopeIds(this.prisma, tenantId, user);
     const rows = (await this.retrieve(tenantId, q, scopeIds)).filter((r) => !opts.excludePatientIds?.includes(r.id));
@@ -170,6 +188,16 @@ export class IdentityMatchService {
       .slice(0, TOP_N);
     const candidates: IdentityMatchCandidate[] = ranked.map((m) => {
       const r = byId.get(m.candidateId)!;
+      const resolutionState = resolutionStateFromMatch(m.outcome);
+      // Local tenant match is a hint for reception. Cross-provider / master linking stays gated:
+      // no automatic link, and match alone never implies clinical access.
+      const linkGate = evaluateLinkingAuthorization({
+        matchOutcome: m.outcome,
+        resolutionState,
+        assurance: m.outcome === "VERIFIED_EXISTING" ? "IA3" : "IA1",
+        linkingAuthorized: false,
+        centralMatchingPermitted: false,
+      });
       return {
         patientId: r.id,
         mrn: r.mrn,
@@ -182,8 +210,18 @@ export class IdentityMatchService {
         outcome: m.outcome,
         score: m.score,
         reasons: m.reasons.filter((x) => x.result !== "missing").map((x) => ({ attribute: x.attribute, result: x.result, ...(x.similarity !== undefined ? { similarity: x.similarity } : {}) })),
+        resolutionState,
+        mayAutoLink: false,
+        linkBlockers: linkGate.blockers,
       };
     });
-    return { outcome: candidates[0]?.outcome ?? "NO_MATCH", sufficient: true, candidates, ignoredFields, formatCheckOnly: true };
+    return {
+      outcome: candidates[0]?.outcome ?? "NO_MATCH",
+      sufficient: true,
+      candidates,
+      ignoredFields,
+      formatCheckOnly: true,
+      clinicalAccessGranted: false,
+    };
   }
 }
