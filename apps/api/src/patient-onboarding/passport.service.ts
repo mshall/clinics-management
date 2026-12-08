@@ -5,7 +5,7 @@ import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { fetchPatientListClinicScopeIds } from "../common/clinic-scope";
 import { CreatePatientDto } from "../patients/create-patient.dto.contract";
-import { IdentityMatchService, type IdentityMatchCandidate } from "../patient-identity/identity-match.service";
+import { IdentityMatchService, withLinkingGateFields, type IdentityMatchCandidate } from "../patient-identity/identity-match.service";
 import { IdentityRateLimiter } from "../patient-identity/identity-rate-limiter.service";
 import { maskedIdentifiers, toIdentityRecord } from "../patient-identity/identity-core.contract";
 import { PatientsService } from "../patients/patients.service";
@@ -154,11 +154,11 @@ export class PassportService {
     const ranked = rankCandidates(query, records, undefined, { now: new Date() }).filter((m) => m.outcome !== "NO_MATCH" && m.outcome !== "INSUFFICIENT_INFO").slice(0, 5);
     const candidates: IdentityMatchCandidate[] = ranked.map((m) => {
       const r = byId.get(m.candidateId)!;
-      return {
+      return withLinkingGateFields({
         patientId: r.id, mrn: r.mrn, fullNameEn: `${r.firstNameEn} ${r.lastNameEn}`.trim(), fullNameAr: r.firstNameAr || r.lastNameAr ? `${r.firstNameAr ?? ""} ${r.lastNameAr ?? ""}`.trim() : null,
         birthYear: r.dob ? r.dob.getUTCFullYear() : null, sex: r.gender, nationalIdMasked: maskedIdentifiers(r).nationalIdMasked, phoneMasked: maskedIdentifiers(r).phoneMasked,
         outcome: m.outcome, score: m.score, reasons: m.reasons.filter((x) => x.result !== "missing").map((x) => ({ attribute: x.attribute, result: x.result, ...(x.similarity !== undefined ? { similarity: x.similarity } : {}) })),
-      };
+      });
     });
     return { outcome: candidates[0]?.outcome ?? "NO_MATCH", candidates, refAlreadyLinked: Boolean(found), refOutOfScope, draft };
   }

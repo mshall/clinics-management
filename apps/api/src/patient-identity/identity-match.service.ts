@@ -68,6 +68,21 @@ export interface IdentityMatchResponse {
 
 const CANDIDATE_CAP = 50;
 const TOP_N = 5;
+
+/** Attach EMPI resolution / no-auto-link fields to a ranked match (shared by desk match and passport scan). */
+export function withLinkingGateFields(
+  base: Omit<IdentityMatchCandidate, "resolutionState" | "mayAutoLink" | "linkBlockers">,
+): IdentityMatchCandidate {
+  const resolutionState = resolutionStateFromMatch(base.outcome);
+  const linkGate = evaluateLinkingAuthorization({
+    matchOutcome: base.outcome,
+    resolutionState,
+    assurance: base.outcome === "VERIFIED_EXISTING" ? "IA3" : "IA1",
+    linkingAuthorized: false,
+    centralMatchingPermitted: false,
+  });
+  return { ...base, resolutionState, mayAutoLink: false, linkBlockers: linkGate.blockers };
+}
 const SELECT = {
   id: true, mrn: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true,
   dob: true, gender: true, phone: true, nationalId: true,
@@ -188,17 +203,7 @@ export class IdentityMatchService {
       .slice(0, TOP_N);
     const candidates: IdentityMatchCandidate[] = ranked.map((m) => {
       const r = byId.get(m.candidateId)!;
-      const resolutionState = resolutionStateFromMatch(m.outcome);
-      // Local tenant match is a hint for reception. Cross-provider / master linking stays gated:
-      // no automatic link, and match alone never implies clinical access.
-      const linkGate = evaluateLinkingAuthorization({
-        matchOutcome: m.outcome,
-        resolutionState,
-        assurance: m.outcome === "VERIFIED_EXISTING" ? "IA3" : "IA1",
-        linkingAuthorized: false,
-        centralMatchingPermitted: false,
-      });
-      return {
+      return withLinkingGateFields({
         patientId: r.id,
         mrn: r.mrn,
         fullNameEn: `${r.firstNameEn} ${r.lastNameEn}`.trim(),
@@ -210,10 +215,7 @@ export class IdentityMatchService {
         outcome: m.outcome,
         score: m.score,
         reasons: m.reasons.filter((x) => x.result !== "missing").map((x) => ({ attribute: x.attribute, result: x.result, ...(x.similarity !== undefined ? { similarity: x.similarity } : {}) })),
-        resolutionState,
-        mayAutoLink: false,
-        linkBlockers: linkGate.blockers,
-      };
+      });
     });
     return {
       outcome: candidates[0]?.outcome ?? "NO_MATCH",
