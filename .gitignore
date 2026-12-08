@@ -27,3 +27,9 @@ infra/lib
 dist-seed
 dist-openapi
 dist-isolation
+
+# Local agent / scratch (not product source)
+.agents/
+skills-lock.json
+.tmp-wt/
+reports/
