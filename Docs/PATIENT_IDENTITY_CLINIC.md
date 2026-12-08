@@ -1,6 +1,6 @@
 # Patient identity, Clinic stream (30 Nov 2026)
 
-First consumer of `@kiorex/patient-identity` 0.1.0 (vendored at `vendor/kiorex-patient-identity-0.1.0.tgz`, same way as `@kiorex/erx-core`). Plan of record: `kiorex-v2/_docs/identity/PATIENT_IDENTITY_GAP_ASSESSMENT.md`. Branch `feat/patient-identity` (not merged, not deployed). Everything here is a **hint for a human**: nothing merges patients automatically, nothing is government verified.
+First consumer of `@kiorex/patient-identity` (vendored tarball, currently **0.2.0** — EMPI foundation: KUPID, assurance, linking gates, registration modes). Plan of record: workspace `_docs/empi-2026-12-08/` and `_docs/identity/PATIENT_IDENTITY.md`. Everything here is a **hint for a human**: nothing merges patients automatically, nothing is government verified. Match responses expose `resolutionState` / `mayAutoLink: false` / `clinicalAccessGranted: false`.
 
 ## What was built
 
