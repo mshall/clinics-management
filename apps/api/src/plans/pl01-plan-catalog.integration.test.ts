@@ -132,9 +132,10 @@ describe("PL-01 plan catalog", () => {
           marketId: eg.id,
           currency: "EGP",
           interval: BillingInterval.MONTHLY,
-          unit: PriceUnit.PER_CLINICIAN,
-          amount: new Prisma.Decimal("1499"),
-          priceVersion: 2,
+          unit: PriceUnit.PER_TENANT,
+          amount: new Prisma.Decimal("1799"),
+          includedClinicians: 5,
+          priceVersion: (v1.priceVersion ?? 1) + 1,
           validFrom,
         },
       });
@@ -146,8 +147,8 @@ describe("PL-01 plan catalog", () => {
     });
     assert.equal(sub.planPriceId, v1.id);
     assert.ok(sub.planPrice);
-    assert.equal(sub.planPrice!.amount.toString(), "1299");
-    assert.equal(sub.planPrice!.priceVersion, 1);
+    assert.equal(sub.planPrice!.amount.toString(), "1599");
+    assert.equal(sub.planPrice!.unit, PriceUnit.PER_TENANT);
   });
 
   it("public catalog returns EN and AR names and headline entitlements", async () => {
