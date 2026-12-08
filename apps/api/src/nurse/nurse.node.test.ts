@@ -141,16 +141,20 @@ describe("edition, host and branding (KNED, ADR-031)", () => {
   });
 });
 
-describe("Nurse plans (KX-23 §05): PROPOSED prices flagged NEEDS_HUMAN, safety in every plan", () => {
-  it("every plan price is PROPOSED + NEEDS_HUMAN and no billing row is seeded", () => {
-    for (const p of NURSE_PLANS) {
-      assert.equal(p.priceStatus, "PROPOSED");
-      assert.equal(p.needsHuman, "NEEDS_HUMAN");
-    }
-    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_PRO")!.priceMonthlyEgp, 399);
+describe("Nurse plans (KX-23 §05): EG launch Agency/Agency Plus pilot + safety in every plan", () => {
+  it("Agency/Agency Plus are PILOT list prices; Lite/Enterprise stay PROPOSED; all NEEDS_HUMAN", () => {
+    for (const p of NURSE_PLANS) assert.equal(p.needsHuman, "NEEDS_HUMAN");
+    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_LITE")!.priceStatus, "PROPOSED");
+    assert.equal(NURSE_PLANS.find((p) => p.key === "ENTERPRISE")!.priceStatus, "PROPOSED");
+    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_AGENCY")!.priceStatus, "PILOT");
+    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_PRO")!.priceStatus, "PILOT");
+    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_PRO")!.priceMonthlyEgp, 1999);
+    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_AGENCY")!.priceMonthlyEgp, 999);
     assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_AGENCY")!.includedNurses, 10);
+    assert.equal(NURSE_PLANS.find((p) => p.key === "NURSE_PRO")!.includedNurses, 30);
     const seed = readFileSync(join(process.cwd(), "prisma", "plan-catalog-seed.ts"), "utf8");
-    assert.ok(!/NURSE_/.test(seed), "nurse prices must not become PlanPrice rows");
+    assert.ok(/NURSE_AGENCY/.test(seed) && /NURSE_PRO/.test(seed), "EG launch seeds Agency/Agency Plus PlanPrice rows as PILOT");
+    assert.ok(!/NURSE_LITE/.test(seed), "Nurse Lite stays unpriced in PlanPrice seed");
   });
   it("home-visit safety is in every plan including Nurse Lite (P5)", () => {
     assert.equal(NURSE_SAFETY_IN_EVERY_PLAN, true);

@@ -21,6 +21,9 @@ export type NursePlanDef = {
   includesEn: string;
 };
 
+/** Home-visit safety / clinical core ships on every Nurse plan including Lite (P5). */
+export const NURSE_SAFETY_IN_EVERY_PLAN = true;
+
 export const NURSE_PLANS: readonly NursePlanDef[] = [
   {
     key: "NURSE_LITE",
