@@ -87,6 +87,7 @@ export const TOP_LEVEL_FOLDER_TO_CONTEXT: Record<string, BoundedContextId> = {
 
   reports: "insights",
   dashboard: "insights",
+  "financial-intelligence": "insights", // FD05 pure FI read-model over engines businessMetrics
 
   messaging: "engagement",
   "dev-inbox": "engagement",
