@@ -56,12 +56,9 @@ describe("E24 price approval parity", () => {
     assert.equal(meta.proposedBy, "ops_maker");
   });
 
-  it("G1 (divergence): the Clinic platform path publishes without any approval record", async () => {
+  it("G1 closed: the Clinic platform path refuses direct publish without a Kiorex Ops proposal", async () => {
     const platformUser = { userId: (await prisma.user.findFirstOrThrow({ where: { role: UserRole.PLATFORM_SUPER_ADMIN } })).id, role: UserRole.PLATFORM_SUPER_ADMIN, email: "ops@kiorly.test", tenantId: null } as unknown as JwtUser;
-    const created = (await plans.createPlanPrice(platformUser, planId, body("222.00"))) as { id: string };
-    const meta = (await audit(created.id)).metadata as Record<string, unknown>;
-    assert.equal(meta.actorSource, "CLINIC_PLATFORM");
-    assert.equal(meta.approvalProposalId, undefined, "no maker-checker on this path today");
+    await assert.rejects(() => plans.createPlanPrice(platformUser, planId, body("222.00")), (e: any) => e?.getResponse?.()?.code === "PROPOSAL_REQUIRED" || e?.response?.code === "PROPOSAL_REQUIRED");
   });
 
   it("clinic roles cannot publish plan prices", async () => {

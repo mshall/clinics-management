@@ -32,11 +32,13 @@ describe("PL-01 plan catalog", () => {
     await prisma.$disconnect();
   });
 
-  it("seed creates the 4 Clinic plans (+ 3 non-public Nurse edition plans) and EG Pro / Clinic prices", async () => {
+  it("seed creates the 4 Clinic plans (+ 3 non-public Nurse edition plans) and EG Solo/Team/Center prices", async () => {
     const count = await prisma.plan.count();
     assert.equal(count, 7);
-    assert.equal(await prisma.plan.count({ where: { isPublic: true } }), 3, "Nurse plans are never in the public Clinic catalogue");
-    assert.equal(await prisma.planPrice.count({ where: { plan: { key: { in: [PlanKey.NURSE_LITE, PlanKey.NURSE_PRO, PlanKey.NURSE_AGENCY] } } } }), 0, "Nurse prices are PROPOSED / NEEDS_HUMAN: no PlanPrice rows");
+    assert.equal(await prisma.plan.count({ where: { isPublic: true } }), 4, "Solo/Team/Center/Enterprise quote are public; Nurse stays private");
+    assert.equal(await prisma.plan.count({ where: { key: { in: [PlanKey.NURSE_LITE, PlanKey.NURSE_PRO, PlanKey.NURSE_AGENCY] }, isPublic: true } }), 0, "Nurse plans are never in the public Clinic catalogue");
+    assert.equal(await prisma.planPrice.count({ where: { plan: { key: PlanKey.NURSE_LITE } } }), 0, "Nurse Lite stays unpriced");
+    assert.ok((await prisma.planPrice.count({ where: { plan: { key: { in: [PlanKey.NURSE_PRO, PlanKey.NURSE_AGENCY] } } } })) >= 2, "Agency/Agency Plus pilot PlanPrice rows");
 
     const eg = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
     const pro = await prisma.plan.findUniqueOrThrow({ where: { key: PlanKey.PRO } });
@@ -47,24 +49,29 @@ describe("PL-01 plan catalog", () => {
         planId: pro.id,
         marketId: eg.id,
         interval: BillingInterval.MONTHLY,
-        unit: PriceUnit.PER_CLINICIAN,
-        priceVersion: 1,
+        unit: PriceUnit.PER_TENANT,
+        cohortKey: null,
+        OR: [{ validTo: null }, { validTo: { gt: new Date() } }],
       },
+      orderBy: { priceVersion: "desc" },
     });
     assert.ok(proMonthly);
-    assert.equal(proMonthly.amount.toString(), "1299");
+    assert.equal(proMonthly.amount.toString(), "1599");
+    assert.equal(proMonthly.includedClinicians, 5);
 
     const proAnnual = await prisma.planPrice.findFirst({
       where: {
         planId: pro.id,
         marketId: eg.id,
         interval: BillingInterval.ANNUAL,
-        unit: PriceUnit.PER_CLINICIAN,
-        priceVersion: 1,
+        unit: PriceUnit.PER_TENANT,
+        cohortKey: null,
+        OR: [{ validTo: null }, { validTo: { gt: new Date() } }],
       },
+      orderBy: { priceVersion: "desc" },
     });
     assert.ok(proAnnual);
-    assert.equal(proAnnual.amount.toString(), "999");
+    assert.equal(proAnnual.amount.toString(), "15990");
 
     const clinicMonthly = await prisma.planPrice.findFirst({
       where: {
@@ -72,13 +79,14 @@ describe("PL-01 plan catalog", () => {
         marketId: eg.id,
         interval: BillingInterval.MONTHLY,
         unit: PriceUnit.PER_TENANT,
-        priceVersion: 1,
+        cohortKey: null,
+        OR: [{ validTo: null }, { validTo: { gt: new Date() } }],
       },
+      orderBy: { priceVersion: "desc" },
     });
     assert.ok(clinicMonthly);
-    assert.equal(clinicMonthly.amount.toString(), "3499");
-    assert.equal(clinicMonthly.includedClinicians, 5);
-    assert.equal(clinicMonthly.extraClinicianAmount?.toString(), "699");
+    assert.equal(clinicMonthly.amount.toString(), "2999");
+    assert.equal(clinicMonthly.includedClinicians, 10);
   });
 
   it("new price version does not change existing subscription amounts", async () => {
@@ -89,8 +97,8 @@ describe("PL-01 plan catalog", () => {
         planId: pro.id,
         marketId: eg.id,
         interval: BillingInterval.MONTHLY,
-        unit: PriceUnit.PER_CLINICIAN,
-        priceVersion: 1,
+        unit: PriceUnit.PER_TENANT,
+        cohortKey: null,
       },
     });
 
