@@ -20,13 +20,18 @@ Commercial source of truth for SaaS plans, per-market versioned prices, and head
 | `GET/POST /api/v1/admin/platform/plans/:id/prices` | Platform super admin | Price history + new version (closes prior active row). `preview: true` → impact only (SB-06) |
 | `GET /api/v1/admin/platform/plans/price-migrations?status=` | Platform super admin | SB-06 who-moves-when report |
 
-## Egypt seed (demo)
+## Egypt launch list prices (EGP)
 
-- **Pro** — 1,299 EGP/month per clinician; **999** EGP/month equivalent on annual (per-clinician annual row).
-- **Clinic** — 3,499 EGP/month per organization, **5** clinicians included, **699** EGP per extra clinician.
-- **Lite** / **Enterprise** — list prices for packaging; Enterprise hidden from public catalog (`isPublic: false`).
+Display names keep PlanKeys: **Solo** (`LITE`), **Team** (`PRO`, highlighted), **Center** (`CLINIC`), **Enterprise** (quote-only).
 
-Seeded by `ensurePlanCatalog` in `apps/api/prisma/plan-catalog-seed.ts` (entitlements from `plans.seed.ts` / PL-04 matrix; incremental seed safe).
+| Plan | Monthly | Annual | Included |
+|------|--------:|-------:|----------|
+| Solo | 699 | 6,990 | 1 doctor, 1 branch, 2 staff |
+| Team | 1,599 | 15,990 | ≤5 doctors, 1 branch |
+| Center | 2,999 | 29,990 | ≤10 doctors, 2 branches |
+| Enterprise | Quote | Quote | Contact sales |
+
+Seeded by `ensurePlanCatalog` in `apps/api/prisma/plan-catalog-seed.ts` (entitlements from `plans.seed.ts` / PL-04 matrix; incremental; never overwrites operator-changed amounts). Trial standard days → 30. Full matrix, Ops RBAC, and competitor notes: **[EG_LAUNCH_PRICING.md](./EG_LAUNCH_PRICING.md)**.
 
 See **[PLANS_AND_ENTITLEMENTS.md](./PLANS_AND_ENTITLEMENTS.md)** for the module × plan matrix and controller map.
 

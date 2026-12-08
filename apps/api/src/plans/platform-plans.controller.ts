@@ -49,7 +49,19 @@ export class PlatformPlansController {
   patch(
     @CurrentUser() user: JwtUser,
     @Param("planId") planId: string,
-    @Body() body: Partial<{ nameEn: string; nameAr: string; isPublic: boolean; sortOrder: number }>,
+    @Body()
+    body: Partial<{
+      nameEn: string;
+      nameAr: string;
+      isPublic: boolean;
+      sortOrder: number;
+      highlight: boolean;
+      quoteOnly: boolean;
+      visibility: string;
+      descriptionEn: string;
+      descriptionAr: string;
+      includedBranches: number;
+    }>,
   ) {
     return this.plans.patchPlan(user, planId, body);
   }
