@@ -90,3 +90,20 @@ export class ClaimsImportRemittanceBodyDto {
   @IsArray()
   lines!: { externalRef: string; amount: number }[];
 }
+
+/** Dry-run remittance CSV (semi-automated file exchange). */
+@Lenient()
+export class ClaimsRemittanceCsvPreviewBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  payerCompanyId!: string;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  batchId?: string;
+
+  @ApiProperty({ type: String, description: "Full CSV text including header row" })
+  @IsString()
+  csvText!: string;
+}

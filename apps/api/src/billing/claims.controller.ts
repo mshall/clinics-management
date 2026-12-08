@@ -9,7 +9,13 @@ import { EntitlementGuard } from "../entitlements/entitlement.guard";
 import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator";
 import { FeatureGuard, RequiresFeature } from "../feature-flags/feature-flags-public";
 import { ClaimsService } from "./claims.service";
-import { ClaimsUpsertPayerBodyDto, ClaimsCreateBatchBodyDto, ClaimsRejectLineBodyDto, ClaimsImportRemittanceBodyDto } from "./claims.controller.dto";
+import {
+  ClaimsUpsertPayerBodyDto,
+  ClaimsCreateBatchBodyDto,
+  ClaimsRejectLineBodyDto,
+  ClaimsImportRemittanceBodyDto,
+  ClaimsRemittanceCsvPreviewBodyDto,
+} from "./claims.controller.dto";
 
 /** MN-05 — company contracts & TPA claims. */
 @ApiTags("claims")
@@ -79,6 +85,20 @@ export class ClaimsController {
   @ApiOperation({ summary: "Resubmit a rejected claim line" })
   resubmitLine(@CurrentUser() user: JwtUser, @Param("id") id: string) {
     return this.claims.resubmitLine(requireTenantId(user), user, id);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Get("batches/:id/export.csv")
+  @ApiOperation({ summary: "Export claim batch as CSV for manual/file-based partner submission" })
+  exportBatchCsv(@CurrentUser() user: JwtUser, @Param("id") id: string) {
+    return this.claims.exportBatchCsv(requireTenantId(user), user, id);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Post("remittances/preview-csv")
+  @ApiOperation({ summary: "Dry-run remittance CSV match (no writes)" })
+  previewRemittanceCsv(@CurrentUser() user: JwtUser, @Body() body: ClaimsRemittanceCsvPreviewBodyDto) {
+    return this.claims.previewRemittanceCsvFile(requireTenantId(user), user, body);
   }
 
   @Post("remittances")
