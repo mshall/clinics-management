@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { MarketplaceAcquisitionInviteState } from "@prisma/client";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
@@ -142,11 +142,13 @@ export class AcquisitionInviteService {
     const secret = (process.env.PATIENT_ACQUISITION_CLAIM_SECRET ?? "").trim();
     if (!base || secret.length < 16) return;
     const url = `${base}/api/v1/patient-acquisition/revoke-jti`;
+    // The claim secret never travels: Kiorex verifies an HMAC over the jti.
+    const signature = createHmac("sha256", secret).update(`acq-revoke:v1:${jti}`).digest("hex");
     await fetch(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-kiorly-client-secret": secret,
+        "x-kiorly-revoke-signature": signature,
       },
       body: JSON.stringify({ jti, reason: "INVITE_CANCELLED" }),
     }).catch(() => undefined);
@@ -156,12 +158,7 @@ export class AcquisitionInviteService {
    * Mint claim into an AUTHORIZED invite and mark QUEUED for local queue only.
    * Never calls MessagingHub / never sets sentAt.
    */
-  async mintAndQueue(tenantId: string, patientId: string, inviteId: string, actor: {
-    providerDisplayName: string;
-    orgRefHash: string;
-    branchLabel?: string;
-    locale?: "ar" | "en";
-  }) {
+  async mintAndQueue(tenantId: string, patientId: string, inviteId: string, options: { locale?: "ar" | "en" } = {}) {
     await this.requireFlag(tenantId);
     const row = await this.prisma.marketplaceAcquisitionInvite.findFirst({ where: { id: inviteId, tenantId, patientId } });
     if (!row) throw new NotFoundException("INVITE_NOT_FOUND");
@@ -174,10 +171,9 @@ export class AcquisitionInviteService {
     const minted = await this.marketplace.mintActivationClaimQuietly({
       tenantId,
       patientId,
-      providerDisplayName: actor.providerDisplayName,
-      orgRefHash: actor.orgRefHash,
-      branchLabel: actor.branchLabel,
-      locale: actor.locale,
+      // Never taken from the request: a caller must not be able to name another provider or organisation in a claim.
+      ...(await this.providerIdentity(tenantId, options.locale)),
+      locale: options.locale === "en" ? "en" : "ar",
     });
     if (!minted) throw new BadRequestException("INVITE_MINT_FAILED");
 
@@ -272,6 +268,15 @@ export class AcquisitionInviteService {
     });
     // Never calls MessagingHub; sentAt intentionally omitted — fixture is audit-only evidence.
     return { invite: row, fixture, liveDispatch: false as const, recipientVerified: true as const };
+  }
+
+  private async providerIdentity(tenantId: string, locale?: "ar" | "en") {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, nameAr: true } });
+    if (!t) throw new NotFoundException("TENANT_NOT_FOUND");
+    return {
+      providerDisplayName: (locale === "en" ? t.name : t.nameAr) || t.name,
+      orgRefHash: createHash("sha256").update(`acq-org:${tenantId}`).digest("hex"),
+    };
   }
 
   private async assertPatient(tenantId: string, patientId: string) {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
 import { patientMarketplaceAcquisition as pma } from "@kiorex/engines";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
@@ -114,7 +114,7 @@ export class MarketplaceAcquisitionService {
         this.log.warn("marketplace acquisition mint skipped: claim secret not configured");
         return null;
       }
-      const jti = `acq_${input.tenantId.slice(0, 8)}_${Date.now().toString(36)}`;
+      const jti = `acq_${randomUUID()}`;
       const exp = Math.floor(Date.now() / 1000) + (input.ttlSeconds ?? 86_400 * 7);
       // Opaque binding only — never raw patientId / phone in the claim (engines refuse clinical/identity keys).
       const patientRef = createHash("sha256")
@@ -125,10 +125,12 @@ export class MarketplaceAcquisitionService {
         select: { phone: true },
       });
       const phone = (patient?.phone ?? "").trim();
-      // Recipient bind requires a desk phone on file; redeem matches Passport verified phone to this hash.
-      const recipientBind = phone
-        ? createHash("sha256").update(`acq-recipient:${input.orgRefHash}:${phone}`).digest("hex")
-        : undefined;
+      // Kiorex refuses an unbound claim, so no phone on file means no claim. Redeem matches the Passport verified phone to this hash.
+      if (!phone) {
+        this.log.warn("marketplace acquisition mint skipped: patient has no phone to bind the invitation to");
+        return null;
+      }
+      const recipientBind = createHash("sha256").update(`acq-recipient:${input.orgRefHash}:${phone}`).digest("hex");
       const token = pma.mintActivationClaim(secret, {
         jti,
         exp,
@@ -137,7 +139,7 @@ export class MarketplaceAcquisitionService {
         marketCode: "EG",
         orgRef: input.orgRefHash,
         patientRef,
-        ...(recipientBind ? { recipientBind } : {}),
+        recipientBind,
         locale: input.locale,
         branchLabel: input.branchLabel,
       });
@@ -148,7 +150,7 @@ export class MarketplaceAcquisitionService {
           resource: "Patient",
           resourceId: input.patientId,
           patientId: input.patientId,
-          metadata: { jti, patientRef, recipientBound: !!recipientBind, nextState: elig.nextState },
+          metadata: { jti, patientRef, recipientBound: true, nextState: elig.nextState },
         },
       }).catch(() => undefined);
       return { token, jti };

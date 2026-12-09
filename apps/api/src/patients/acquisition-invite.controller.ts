@@ -20,9 +20,7 @@ class InviteActionDto {
 }
 
 class MintQueueDto {
-  providerDisplayName!: string;
-  orgRefHash!: string;
-  branchLabel?: string;
+  /** The provider name and organisation reference are derived from the signed-in tenant, never from the request. */
   locale?: "ar" | "en";
 }
 
@@ -78,7 +76,7 @@ export class AcquisitionInviteController {
     @Body() body: MintQueueDto,
   ) {
     this.assertStaff(user);
-    return this.invites.mintAndQueue(requireTenantId(user), patientId, inviteId, body);
+    return this.invites.mintAndQueue(requireTenantId(user), patientId, inviteId, { locale: body?.locale });
   }
 
   @Post(":inviteId/fixture-dispatch")

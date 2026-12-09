@@ -92,3 +92,36 @@ describe("marketplace acquisition Clinic adapter (ADR-110)", () => {
     assert.equal(pma.activationLandingView(v, false).status, "FEATURE_DISABLED");
   });
 });
+
+describe("invitation claims are bound and server-identified", () => {
+  const secret = "clinic-unit-activation-secret!";
+  const svcFor = (phone: string | null) => {
+    const flags = { isEnabled: async () => true };
+    const prisma = {
+      messagingConsent: { count: async () => 1 },
+      auditLog: { count: async () => 0, create: async () => ({}) },
+      patient: { findFirst: async () => ({ phone }) },
+    };
+    return new MarketplaceAcquisitionService(flags as never, prisma as never);
+  };
+  const mint = (svc: MarketplaceAcquisitionService) =>
+    svc.mintActivationClaimQuietly({ tenantId: "t1", patientId: "p1", providerDisplayName: "Nile Clinic", orgRefHash: "org_hash", phoneVerified: true, dob: new Date("1990-01-01") });
+
+  it("mints a recipient-bound claim with a unique jti, and nothing when there is no phone", async () => {
+    const prior = process.env.PATIENT_ACQUISITION_CLAIM_SECRET;
+    process.env.PATIENT_ACQUISITION_CLAIM_SECRET = secret;
+    try {
+      const a = await mint(svcFor("+201000000001"));
+      const b = await mint(svcFor("+201000000001"));
+      assert.ok(a && b);
+      assert.notEqual(a.jti, b.jti);
+      const v = pma.verifyActivationClaim(secret, a.token);
+      assert.equal(v.ok, true);
+      assert.match((v as { payload: { recipientBind?: string } }).payload.recipientBind ?? "", /^[0-9a-f]{64}$/);
+      assert.equal(await mint(svcFor(null)), null);
+    } finally {
+      if (prior === undefined) delete process.env.PATIENT_ACQUISITION_CLAIM_SECRET;
+      else process.env.PATIENT_ACQUISITION_CLAIM_SECRET = prior;
+    }
+  });
+});
