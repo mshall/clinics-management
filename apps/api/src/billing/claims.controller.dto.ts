@@ -102,6 +102,50 @@ export class ClaimsProposeReceiptResolutionBodyDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  @ApiPropertyOptional({ type: Boolean })
+  @IsOptional()
+  @IsBoolean()
+  overrideRefMismatch?: boolean;
+}
+
+@Lenient()
+export class ClaimsApproveReceiptBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  proposalId!: string;
+}
+
+@Lenient()
+export class ClaimsReceiptReasonBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  reason!: string;
+}
+
+@Lenient()
+export class ClaimsImportStatementCsvBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  payerCompanyId!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  reference!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  csvText!: string;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  batchId?: string;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  currency?: string;
 }
 
 /** Dry-run remittance CSV (semi-automated file exchange). */

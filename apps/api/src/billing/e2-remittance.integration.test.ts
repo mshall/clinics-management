@@ -179,14 +179,14 @@ describe("E2 durable atomic remittance (real DB)", () => {
   it("suggested rows stay reviewable; maker-checker settles once; maker cannot check", async () => {
     const l = lineOf(A, 0);
     const rec = (await receipts(A)).find((x) => x.externalRef === "SOMETHING-ELSE")!;
-    await assert.rejects(svc.approveReceiptResolution(A.tenantId, A.maker, rec.id), /not been proposed|proposed/i);
-    await svc.proposeReceiptResolution(A.tenantId, A.maker, rec.id, { claimLineId: l.id, note: "payer confirmed by phone" });
-    await assert.rejects(svc.approveReceiptResolution(A.tenantId, A.maker, rec.id), /maker|different/i);
+    await assert.rejects(svc.approveReceiptResolution(A.tenantId, A.maker, rec.id, { proposalId: "none" }), /maker step/i);
+    const p = await svc.proposeReceiptResolution(A.tenantId, A.maker, rec.id, { claimLineId: l.id, note: "payer confirmed by phone", overrideRefMismatch: true });
+    await assert.rejects(svc.approveReceiptResolution(A.tenantId, A.maker, rec.id, { proposalId: p.id }), /maker|different/i);
     assert.equal(await status(l.id), "SUBMITTED");
-    const done = await svc.approveReceiptResolution(A.tenantId, A.checker, rec.id);
+    const done = await svc.approveReceiptResolution(A.tenantId, A.checker, rec.id, { proposalId: p.id });
     assert.equal(done.state, "APPLIED");
     assert.equal(await status(l.id), "PAID");
-    await assert.rejects(svc.approveReceiptResolution(A.tenantId, A.checker, rec.id), /APPLIED|not reviewable|already/i);
+    await assert.rejects(svc.approveReceiptResolution(A.tenantId, A.checker, rec.id, { proposalId: p.id }), /APPLIED|not reviewable|already/i);
   });
 
   it("unmatched references and short payments are reviewable, never consumed", async () => {
