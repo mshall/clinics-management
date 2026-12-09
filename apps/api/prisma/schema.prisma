@@ -4132,6 +4132,47 @@ model ClaimRemittanceLine {
   @@index([claimLineId])
 }
 
+/// V4.1 E2 — durable remittance receipt. The unique (tenantId, sourceKey) is the atomic dedupe arbiter; amount is NOT part of identity.
+enum ClaimRemittanceReceiptState {
+  RECEIVED
+  SUGGESTED
+  NEEDS_REVIEW
+  APPLIED
+  REJECTED
+}
+
+model ClaimRemittanceReceipt {
+  id                String                      @id @default(cuid())
+  tenantId          String
+  payerCompanyId    String
+  remittanceId      String?
+  /// tenant|payer|remittance|line|currency, length-prefixed (engines remittanceSourceKey).
+  sourceKey         String
+  /// v1:sha256 canonical payload (engines remittancePayloadHash); a replay with another hash is a conflict.
+  payloadHash       String
+  remittanceRef     String
+  lineRef           String
+  externalRef       String
+  amountMinor       BigInt
+  currency          String
+  state             ClaimRemittanceReceiptState @default(RECEIVED)
+  claimLineId       String?
+  reason            String?
+  conflictCount     Int                         @default(0)
+  lastConflictHash  String?
+  proposedClaimLineId String?
+  proposedByUserId  String?
+  proposedNote      String?
+  approvedByUserId  String?
+  version           Int                         @default(1)
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  @@unique([tenantId, sourceKey])
+  @@index([tenantId, payerCompanyId, state])
+  @@index([claimLineId])
+}
+
 model ContractServicePrice {
   id                  String             @id @default(cuid())
   tenantId            String

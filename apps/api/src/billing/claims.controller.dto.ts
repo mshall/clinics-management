@@ -88,7 +88,20 @@ export class ClaimsImportRemittanceBodyDto {
 
   @ApiProperty({ type: [Object] })
   @IsArray()
-  lines!: { externalRef: string; amount: number }[];
+  lines!: { externalRef: string; amount: number; lineRef?: string }[];
+}
+
+/** Maker step of a remittance receipt review. */
+@Lenient()
+export class ClaimsProposeReceiptResolutionBodyDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  claimLineId!: string;
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  note?: string;
 }
 
 /** Dry-run remittance CSV (semi-automated file exchange). */
