@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { AppointmentStatus, Profession, type Prisma } from "@prisma/client";
 import { coarsen } from "@kiorly/field-visit";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { EntitlementsService } from "../entitlements/entitlements.service";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { PlanUpgradeRequiredException } from "../entitlements/plan-upgrade-required.exception";
+import { dispatchGuard } from "../home-visits/home-visit.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { isShiftHours } from "./nurse-services";
 
@@ -30,9 +32,20 @@ export class ShiftService {
       this.prisma.user.findFirst({ where: { id: input.nurseId, tenantId, deletedAt: null }, select: { id: true } }),
     ]);
     if (!patient || !nurse) throw new NotFoundException("Patient or nurse not found");
-    const clash = await this.prisma.shiftBooking.findFirst({ where: { tenantId, nurseId: input.nurseId, status: { in: ["BOOKED", "IN_PROGRESS"] }, startsAt: { lt: end }, endsAt: { gt: start } }, select: { id: true } });
-    if (clash) throw new ConflictException({ code: "NURSE_BUSY", message: "The nurse already has a shift at this time" });
-    const row = await this.prisma.shiftBooking.create({ data: { tenantId, patientId: input.patientId, nurseId: input.nurseId, startsAt: start, endsAt: end, durationHours: input.durationHours } });
+    // A private-duty nurse is alone with the patient: same guard as home dispatch, and aides are never sent alone (KNAG01/04).
+    const worker = await this.prisma.user.findFirst({ where: { id: input.nurseId, tenantId }, select: { profession: true } });
+    if (worker?.profession === Profession.ASSISTANT) throw new ForbiddenException({ code: "AIDE_NEVER_SENT_ALONE", message: "An aide cannot be booked for a private-duty shift" });
+    const guard = await dispatchGuard(this.prisma, tenantId, input.nurseId);
+    if (!guard.ok) throw new ForbiddenException({ code: guard.reason, message: "Only a verified clinician can be booked for a private-duty shift" });
+    const row = await this.prisma.$transaction(async (tx) => {
+      // Same lock key as appointment booking and home-visit assignment, so the checks below cannot race.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`appt-book:${tenantId}:${input.nurseId}`}))`;
+      const clash = await tx.shiftBooking.findFirst({ where: { tenantId, nurseId: input.nurseId, status: { in: ["BOOKED", "IN_PROGRESS"] }, startsAt: { lt: end }, endsAt: { gt: start } }, select: { id: true } });
+      if (clash) throw new ConflictException({ code: "NURSE_BUSY", message: "The nurse already has a shift at this time" });
+      const visit = await tx.appointment.findFirst({ where: { tenantId, clinicianId: input.nurseId, status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN] }, startsAt: { lt: end }, endsAt: { gt: start } }, select: { id: true } });
+      if (visit) throw new ConflictException({ code: "NURSE_BUSY", message: "The nurse already has a visit or appointment at this time" });
+      return tx.shiftBooking.create({ data: { tenantId, patientId: input.patientId, nurseId: input.nurseId, startsAt: start, endsAt: end, durationHours: input.durationHours } });
+    });
     await this.audit.recordEvent({ tenantId, actorId: actor.userId, clinicId: null, action: "shift.booked", resource: "ShiftBooking", resourceId: row.id });
     return this.view(row);
   }
@@ -48,12 +61,19 @@ export class ShiftService {
     return s;
   }
 
+  /** Compare-and-set on status: a replayed or concurrent check-in/out cannot overwrite the first one. */
+  private async transition(id: string, from: string, data: Prisma.ShiftBookingUpdateManyMutationInput) {
+    const moved = await this.prisma.shiftBooking.updateMany({ where: { id, status: from }, data });
+    if (!moved.count) throw new ConflictException({ code: "SHIFT_STATE", message: "The shift changed, reload it" });
+    return this.prisma.shiftBooking.findUniqueOrThrow({ where: { id } });
+  }
+
   /** Check-in/out carry a coarse geostamp (retention: lat/lng removed after 12 months by the retention job). */
   async checkIn(tenantId: string, nurse: JwtUser, id: string, geo: { lat: number; lng: number }) {
     const s = await this.mine(tenantId, nurse, id);
     if (s.status !== "BOOKED") throw new ConflictException({ code: "SHIFT_STATE", message: `Shift is ${s.status}` });
     const g = coarsen(geo.lat, geo.lng);
-    const row = await this.prisma.shiftBooking.update({ where: { id }, data: { status: "IN_PROGRESS", checkInAt: new Date(), checkInLat: g.lat, checkInLng: g.lng } });
+    const row = await this.transition(id, "BOOKED", { status: "IN_PROGRESS", checkInAt: new Date(), checkInLat: g.lat, checkInLng: g.lng });
     return this.view(row);
   }
 
@@ -61,10 +81,8 @@ export class ShiftService {
     const s = await this.mine(tenantId, nurse, id);
     if (s.status !== "IN_PROGRESS") throw new ConflictException({ code: "SHIFT_STATE", message: `Shift is ${s.status}` });
     const g = coarsen(body.lat, body.lng);
-    const row = await this.prisma.shiftBooking.update({
-      where: { id },
-      data: { status: "COMPLETED", checkOutAt: new Date(), checkOutLat: g.lat, checkOutLng: g.lng, handoverNote: body.handoverNote?.slice(0, 4000) ?? null, handoverToNurseId: body.handoverToNurseId ?? null },
-    });
+    if (body.handoverToNurseId && !(await this.prisma.user.findFirst({ where: { id: body.handoverToNurseId, tenantId, deletedAt: null }, select: { id: true } }))) throw new NotFoundException("Handover nurse not found");
+    const row = await this.transition(id, "IN_PROGRESS", { status: "COMPLETED", checkOutAt: new Date(), checkOutLat: g.lat, checkOutLng: g.lng, handoverNote: body.handoverNote?.slice(0, 4000) ?? null, handoverToNurseId: body.handoverToNurseId ?? null });
     return this.view(row);
   }
 
