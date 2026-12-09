@@ -16,6 +16,7 @@ import { localeForLanguage } from "@/lib/locale-display";
 import { formatMoneyAmount } from "@/lib/money-display";
 import { canUsePatientMoney } from "@/lib/patient-money-policy";
 import { useAuthStore } from "@/stores/auth-store";
+import { ClaimsControlCenterPanel } from "@/features/front-desk/claims-control-center-panel";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
 type Payer = { id: string; nameEn: string; nameAr: string; contractRef: string | null };
@@ -398,6 +399,8 @@ export function ClaimsWorkspacePage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <ClaimsControlCenterPanel lines={detail.data?.lines ?? []} />
     </div>
   );
 }

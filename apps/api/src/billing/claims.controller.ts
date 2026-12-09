@@ -15,6 +15,9 @@ import {
   ClaimsRejectLineBodyDto,
   ClaimsImportRemittanceBodyDto,
   ClaimsProposeReceiptResolutionBodyDto,
+  ClaimsApproveReceiptBodyDto,
+  ClaimsReceiptReasonBodyDto,
+  ClaimsImportStatementCsvBodyDto,
   ClaimsRemittanceCsvPreviewBodyDto,
 } from "./claims.controller.dto";
 
@@ -128,8 +131,36 @@ export class ClaimsController {
 
   @RequiresFeature("clinic.payers_tpa")
   @Post("remittances/receipts/:id/approve")
-  @ApiOperation({ summary: "Checker (not the maker): approve and settle exactly once" })
-  approveReceiptResolution(@CurrentUser() user: JwtUser, @Param("id") id: string) {
-    return this.claims.approveReceiptResolution(requireTenantId(user), user, id);
+  @ApiOperation({ summary: "Checker (not the maker): apply one exact proposal version once" })
+  approveReceiptResolution(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: ClaimsApproveReceiptBodyDto) {
+    return this.claims.approveReceiptResolution(requireTenantId(user), user, id, body);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Post("remittances/receipts/:id/propose-reversal")
+  @ApiOperation({ summary: "Maker: propose reversing an applied receipt (compensating entry on approval)" })
+  proposeReceiptReversal(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: ClaimsReceiptReasonBodyDto) {
+    return this.claims.proposeReceiptReversal(requireTenantId(user), user, id, body);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Post("remittances/receipts/:id/revoke")
+  @ApiOperation({ summary: "Withdraw a receipt that was never applied" })
+  revokeReceipt(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: ClaimsReceiptReasonBodyDto) {
+    return this.claims.revokeReceipt(requireTenantId(user), user, id, body);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Post("remittances/import-csv")
+  @ApiOperation({ summary: "Manual payer statement import (CSV), durable and replay-safe" })
+  importStatementCsv(@CurrentUser() user: JwtUser, @Body() body: ClaimsImportStatementCsvBodyDto) {
+    return this.claims.importStatementCsv(requireTenantId(user), user, body);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Get("control-center/queues")
+  @ApiOperation({ summary: "Insurance Control Center work queues" })
+  insuranceQueues(@CurrentUser() user: JwtUser) {
+    return this.claims.insuranceQueues(requireTenantId(user), user);
   }
 }
