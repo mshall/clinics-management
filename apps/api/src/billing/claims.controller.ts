@@ -14,6 +14,7 @@ import {
   ClaimsCreateBatchBodyDto,
   ClaimsRejectLineBodyDto,
   ClaimsImportRemittanceBodyDto,
+  ClaimsProposeReceiptResolutionBodyDto,
   ClaimsRemittanceCsvPreviewBodyDto,
 } from "./claims.controller.dto";
 
@@ -109,5 +110,26 @@ export class ClaimsController {
     body: ClaimsImportRemittanceBodyDto,
   ) {
     return this.claims.importRemittance(requireTenantId(user), user, body);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Get("remittances/review")
+  @ApiOperation({ summary: "Remittance receipts awaiting review (suggested / unmatched / conflicting)" })
+  listReviewReceipts(@CurrentUser() user: JwtUser, @Query("payerCompanyId") payerCompanyId?: string) {
+    return this.claims.listReviewReceipts(requireTenantId(user), user, { payerCompanyId });
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Post("remittances/receipts/:id/propose")
+  @ApiOperation({ summary: "Maker: propose the claim line a reviewable receipt settles (no money moves)" })
+  proposeReceiptResolution(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: ClaimsProposeReceiptResolutionBodyDto) {
+    return this.claims.proposeReceiptResolution(requireTenantId(user), user, id, body);
+  }
+
+  @RequiresFeature("clinic.payers_tpa")
+  @Post("remittances/receipts/:id/approve")
+  @ApiOperation({ summary: "Checker (not the maker): approve and settle exactly once" })
+  approveReceiptResolution(@CurrentUser() user: JwtUser, @Param("id") id: string) {
+    return this.claims.approveReceiptResolution(requireTenantId(user), user, id);
   }
 }
