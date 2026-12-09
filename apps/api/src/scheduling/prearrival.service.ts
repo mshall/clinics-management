@@ -8,7 +8,7 @@ import { encryptJson, decryptJson } from "../common/pii-crypto";
 import { hasAnyRole } from "../common/effective-roles";
 import { FeatureFlagsService, requireFeature } from "../feature-flags/feature-flags-public";
 import { PrismaService } from "../prisma/prisma.service";
-import { phoneLast4, prearrivalPublicUrl, prearrivalReady, prearrivalSteps, type PrearrivalSteps } from "./prearrival";
+import { appendCheckinLink, phoneLast4, prearrivalPublicUrl, prearrivalReady, prearrivalSteps, type PrearrivalSteps } from "./prearrival";
 
 export const PREARRIVAL_FLAG = "clinic.prearrival_checkin";
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
@@ -41,6 +41,15 @@ export class PrearrivalService {
     if (this.flags && !(await this.flags.isEnabled(tenantId, PREARRIVAL_FLAG))) return null;
     const token = await this.ensureToken(tenantId, appointmentId);
     return token ? prearrivalPublicUrl(token) : null;
+  }
+
+  /**
+   * Public facade for the messaging module: the reminder text with the check-in link appended in the patient's language.
+   * Flag OFF (or no token): the text is returned unchanged, so callers never need prearrival internals.
+   */
+  async reminderBody(tenantId: string, appointmentId: string, body: string, language: "ar" | "en"): Promise<string> {
+    const link = await this.reminderUrl(tenantId, appointmentId);
+    return appendCheckinLink(body, link, language === "ar" ? "تسجيل الوصول قبل الحضور" : "Check in before you arrive");
   }
 
   async desk(tenantId: string, user: JwtUser, clinicId: string, date: string) {

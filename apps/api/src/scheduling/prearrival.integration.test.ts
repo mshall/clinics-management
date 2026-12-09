@@ -37,6 +37,7 @@ describe("CM11 pre-arrival check-in", () => {
 
   it("flag OFF does not mint a link and the staff route refuses; the appointment stays confirmed", async () => {
     assert.equal(await off.reminderUrl(w.tenantId, appointmentId), null);
+    assert.equal(await off.reminderBody(w.tenantId, appointmentId, "Reminder text", "en"), "Reminder text");
     assert.equal(await prisma.appointmentPrearrival.count({ where: { appointmentId } }), 0);
     const date = new Date(Date.now() + 26 * 3600_000).toISOString().slice(0, 10);
     assert.equal(await off.desk(w.tenantId, w.admin.jwt, w.clinicId, date).then(() => "OK", (e) => e.response?.code), "FEATURE_DISABLED");
@@ -64,6 +65,8 @@ describe("CM11 pre-arrival check-in", () => {
     assert.equal(way.steps.onMyWay, true);
     const again = await on.reminderUrl(w.tenantId, appointmentId);
     assert.equal(again, url);
+    assert.equal(await on.reminderBody(w.tenantId, appointmentId, "Reminder text", "en"), `Reminder text\nCheck in before you arrive: ${url}`);
+    assert.equal(await on.reminderBody(w.tenantId, appointmentId, "تذكير", "ar"), `تذكير\nتسجيل الوصول قبل الحضور: ${url}`);
     const startsAt = (await prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } })).startsAt;
     const date = DateTime.fromJSDate(startsAt, { zone: "Africa/Cairo" }).toISODate()!;
     const desk = await on.desk(w.tenantId, w.admin.jwt, w.clinicId, date);
