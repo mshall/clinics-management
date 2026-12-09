@@ -6,7 +6,6 @@ import { MessagingConsentService } from "../patients/messaging-consent.service";
 import { MESSAGING_CONSENT_TRANSACTIONAL } from "../patients/messaging-consent.constants";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { resolveMarketForTenant } from "../markets/market-resolver";
-import { appendCheckinLink } from "../scheduling/prearrival";
 import { PrearrivalService } from "../scheduling/prearrival.service";
 
 const SCAN_MS = 60_000;
@@ -135,8 +134,7 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
         .replace(/\{\{name\}\}/g, name)
         .replace(/\{\{clinic\}\}/g, clinicName)
         .replace(/\{\{time\}\}/g, when);
-      const checkin = this.prearrival ? await this.prearrival.reminderUrl(tenantId, apt.id) : null;
-      const body = appendCheckinLink(rendered, checkin, arabic ? "تسجيل الوصول قبل الحضور" : "Check in before you arrive");
+      const body = this.prearrival ? await this.prearrival.reminderBody(tenantId, apt.id, rendered, arabic ? "ar" : "en") : rendered;
 
       await this.prisma.outboundMessage.create({
         data: {
@@ -174,8 +172,7 @@ export class AppointmentReminderScheduler implements OnModuleInit, OnModuleDestr
     const name = (arabic && apt.patient.firstNameAr ? `${apt.patient.firstNameAr} ${apt.patient.lastNameAr ?? ""}` : `${apt.patient.firstNameEn} ${apt.patient.lastNameEn}`).trim();
     const template = (arabic ? tpl?.bodyAr : tpl?.bodyEn) || (arabic ? "تذكير: موعدكم {{time}} في {{clinic}}." : "Reminder: your appointment is on {{time}} at {{clinic}}.");
     const rendered = template.replace(/\{\{name\}\}/g, name).replace(/\{\{clinic\}\}/g, clinicName).replace(/\{\{time\}\}/g, when);
-    const checkin = this.prearrival ? await this.prearrival.reminderUrl(tenantId, apt.id) : null;
-    const body = appendCheckinLink(rendered, checkin, arabic ? "تسجيل الوصول قبل الحضور" : "Check in before you arrive");
+    const body = this.prearrival ? await this.prearrival.reminderBody(tenantId, apt.id, rendered, arabic ? "ar" : "en") : rendered;
     await this.prisma.outboundMessage.create({
       data: { tenantId, patientId: apt.patient.id, appointmentId: apt.id, channel: MessageChannel.SMS, templateKey: key, toPhone: phone, body, variablesJson: { name, clinic: clinicName, time: when }, status: "QUEUED", metadata: { hoursBefore: hours, scheduledStart: apt.startsAt.toISOString(), preferredChannel: "SMS", ...(language ? { language } : {}) } },
     });
