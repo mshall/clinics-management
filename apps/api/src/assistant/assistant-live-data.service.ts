@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from "@nestjs/common";
 import { EmployeeRecordStatus, ExpenseStatus, Prisma, UserRole } from "@prisma/client";
 import { fetchEmployeeManageScopeIds } from "../common/clinic-scope";
 import type { JwtUser } from "../auth/jwt-user";
-import { formatLocalYmd } from "../common/reporting-range";
+import { reportingZone } from "../common/reporting-range";
 import type { ClinicDto } from "../clinics/clinics.service";
 import { ClinicsService } from "../clinics/clinics.service";
 import { PatientsService } from "../patients/patients.service";
@@ -35,6 +35,7 @@ import { mdCallout, mdHeading, mdMetric } from "./assistant-markdown";
 import { resolveAssistantPeriod, type AssistantPeriod } from "./assistant-period";
 import type { AssistantChatActionDto } from "./dto/assistant-chat.dto";
 import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles";
+import { singleCurrencyTotal } from "../common/single-currency";
 
 const ASSISTANT_PATIENT_SEARCH_LIMIT = 8;
 
@@ -53,10 +54,11 @@ export type AssistantFinancialSummary = {
   period: AssistantPeriod;
   scope: "organization" | "personal";
   revenueByCurrency: { currency: string; grossTotal: number; netTotal: number }[];
-  revenueNetTotal: number;
-  revenueGrossTotal: number;
+  /** null: more than one currency, so there is no single total. */
+  revenueNetTotal: number | null;
+  revenueGrossTotal: number | null;
   expenseByCurrency?: { currency: string; amount: number }[];
-  expenseTotal?: number;
+  expenseTotal?: number | null;
 };
 
 export type AssistantLiveSnapshot = {
@@ -162,7 +164,7 @@ export class AssistantLiveDataService {
       snapshot.todayLive = await this.scopedQueries.todayOperations(tenantId, user);
     }
     if (canEncounters && messageAsksForEncounterCount(message)) {
-      const period = resolveAssistantPeriod(message);
+      const period = resolveAssistantPeriod(message, await reportingZone(this.prisma, user.tenantId!));
       snapshot.encounterPeriod = await this.scopedQueries.encounterCountsForPeriod(
         tenantId,
         user,
@@ -196,9 +198,9 @@ export class AssistantLiveDataService {
       return;
     }
 
-    const period = resolveAssistantPeriod(message);
-    const from = formatLocalYmd(period.start);
-    const to = formatLocalYmd(period.end);
+    const period = resolveAssistantPeriod(message, await reportingZone(this.prisma, user.tenantId!));
+    const from = period.from;
+    const to = period.to;
 
     const summary: AssistantFinancialSummary = {
       period,
@@ -233,7 +235,7 @@ export class AssistantLiveDataService {
       summary.expenseByCurrency = expenseRows
         .map((r) => ({ currency: r.currency, amount: Number(r._sum.amount ?? 0) }))
         .filter((r) => r.amount !== 0);
-      summary.expenseTotal = summary.expenseByCurrency.reduce((s, r) => s + r.amount, 0);
+      summary.expenseTotal = singleCurrencyTotal(summary.expenseByCurrency, (r) => r.amount);
     }
 
     snapshot.financialSummary = summary;
@@ -282,8 +284,8 @@ export class AssistantLiveDataService {
     if (!fin) return "";
     const org = snapshot.organization?.name ?? "Organization";
     const periodLabel = locale === "ar" ? fin.period.labelAr : fin.period.labelEn;
-    const from = formatLocalYmd(fin.period.start);
-    const to = formatLocalYmd(fin.period.end);
+    const from = fin.period.from;
+    const to = fin.period.to;
     const scopeLine =
       fin.scope === "personal"
         ? locale === "ar"
@@ -319,7 +321,7 @@ export class AssistantLiveDataService {
       parts.push(locale === "ar" ? "- لا توجد إيرادات مسجلة في هذه الفترة." : "- No posted revenue in this period.");
     }
 
-    if (fin.revenueByCurrency.length && fin.scope === "personal") {
+    if (fin.revenueByCurrency.length && fin.scope === "personal" && fin.revenueGrossTotal !== null && fin.revenueNetTotal !== null) {
       const totalLine =
         locale === "ar"
           ? `**الإجمالي:** إجمالي **${fin.revenueGrossTotal.toFixed(2)}** · صافي **${fin.revenueNetTotal.toFixed(2)}**`
@@ -528,9 +530,9 @@ export class AssistantLiveDataService {
     }
     const tenantId = user.tenantId;
     if (!tenantId) return null;
-    const period = resolveAssistantPeriod(message);
-    const from = formatLocalYmd(period.start);
-    const to = formatLocalYmd(period.end);
+    const period = resolveAssistantPeriod(message, await reportingZone(this.prisma, user.tenantId!));
+    const from = period.from;
+    const to = period.to;
     const periodLabel = locale === "ar" ? period.labelAr : period.labelEn;
     try {
       const breakdown = await this.revenue.clinicBreakdown(tenantId, from, to, user);
@@ -542,12 +544,15 @@ export class AssistantLiveDataService {
       }
       const lines = items.map((row) => {
         const name = locale === "ar" && row.nameAr.trim() ? row.nameAr : row.nameEn;
-        return `- **${name}** — Net **${row.netTotal.toFixed(2)}** · Gross ${row.grossTotal.toFixed(2)}`;
+        return `- **${name}** — Net **${row.netTotal.toFixed(2)} ${row.currency}** · Gross ${row.grossTotal.toFixed(2)} ${row.currency}`;
       });
+      // A total across currencies would be meaningless, so it is left out.
       const total =
-        locale === "ar"
-          ? `\n**الإجمالي:** صافي **${breakdown.grandNet.toFixed(2)}** · إجمالي ${breakdown.grandGross.toFixed(2)}`
-          : `\n**Total:** Net **${breakdown.grandNet.toFixed(2)}** · Gross ${breakdown.grandGross.toFixed(2)}`;
+        breakdown.grandNet === null || breakdown.grandGross === null
+          ? ""
+          : locale === "ar"
+            ? `\n**الإجمالي:** صافي **${breakdown.grandNet.toFixed(2)}** · إجمالي ${breakdown.grandGross.toFixed(2)}`
+            : `\n**Total:** Net **${breakdown.grandNet.toFixed(2)}** · Gross ${breakdown.grandGross.toFixed(2)}`;
       const title =
         locale === "ar"
           ? `إيراد كل عيادة — ${periodLabel}`
@@ -581,8 +586,8 @@ export class AssistantLiveDataService {
       employeeCountScope: snapshot.employeeCountScope,
       financialSummary: snapshot.financialSummary
         ? {
-            periodFrom: formatLocalYmd(snapshot.financialSummary.period.start),
-            periodTo: formatLocalYmd(snapshot.financialSummary.period.end),
+            periodFrom: snapshot.financialSummary.period.from,
+            periodTo: snapshot.financialSummary.period.to,
             scope: snapshot.financialSummary.scope,
             revenueByCurrency: snapshot.financialSummary.revenueByCurrency,
             revenueNetTotal: snapshot.financialSummary.revenueNetTotal,

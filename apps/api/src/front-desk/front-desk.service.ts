@@ -32,6 +32,7 @@ import { randomUUID } from "node:crypto";
 import { TrialEngineService } from "../subscriptions/trial-engine.service";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
 import { DepositSettlementService } from "../billing/deposit-settlement.service";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 const RECEIPT_MIME = new Set([
   "image/jpeg",
@@ -222,10 +223,7 @@ export class FrontDeskService {
     if (!clinic) throw new NotFoundException("Clinic not found");
     const roomLabels = parseFrontDeskRoomLabels(clinic.frontDeskRoomLabels);
 
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
+    const { start: dayStart, end: dayEnd } = clinicDay(await clinicDayZone(this.prisma, tenantId, clinicId));
 
     const dayAppointments = await this.prisma.appointment.findMany({
       where: {

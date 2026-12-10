@@ -15,6 +15,7 @@ import type { CreateKioskSessionDto, KioskCheckInDto, KioskIdentifyDto, KioskNew
 import { KIOREX_PASSPORT_CLIENT, type KiorexPassportClient, type PassportField, type PassportReleasedFields } from "./kiorex-passport.client";
 import { FLAG_KIOSK, PASSPORT_REQUESTED_FIELDS, PASSPORT_SCAN_TTL_MS, dayKey, kioskSessionTtlMs, newKioskToken, sha256Hex } from "./onboarding-config";
 import { passportRefusal } from "./passport.service";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 export interface ResolvedKioskSession { id: string; tenantId: string; clinicId: string }
 
@@ -236,8 +237,7 @@ export class KioskService {
     });
     if (agree.length !== 1) return null; // none, or ambiguous: never pick for the visitor
     const p = agree[0]!;
-    const start = new Date(); start.setHours(0, 0, 0, 0);
-    const end = new Date(start.getTime() + 86_400_000);
+    const { start, end } = clinicDay(await clinicDayZone(this.prisma, s.tenantId, s.clinicId));
     const apt = await this.prisma.appointment.findFirst({
       where: { tenantId: s.tenantId, clinicId: s.clinicId, patientId: p.id, startsAt: { gte: start, lt: end }, status: { in: ["SCHEDULED", "CONFIRMED", "CHECKED_IN"] } },
       orderBy: { startsAt: "asc" }, select: { id: true, startsAt: true },

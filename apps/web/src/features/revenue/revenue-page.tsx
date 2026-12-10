@@ -101,7 +101,7 @@ function formatLedgerTotals(
       locale,
     );
   }
-  return formatMoneyAmount(totals[field], fallbackCurrency, locale);
+  return formatMoneyAmount(totals[field] ?? 0, fallbackCurrency, locale);
 }
 
 export function RevenuePage() {
@@ -199,6 +199,14 @@ export function RevenuePage() {
   });
 
   const money = (n: number, currency?: string) => formatMoneyAmount(n, currency ?? displayCurrency, locale);
+
+  /** One total per currency: amounts in different currencies are never added together. */
+  const grandBreakdown = (total: "grandGross" | "grandNet", field: "grossTotal" | "netTotal") => {
+    const one = bd.data ? bd.data[total] : 0;
+    const items = bd.data?.items ?? [];
+    if (one !== null) return money(one, items[0]?.currency);
+    return [...new Set(items.map((i) => i.currency))].map((c) => money(items.filter((i) => i.currency === c).reduce((s, i) => s + i[field], 0), c)).join(" · ");
+  };
 
   const grossN = Number.parseFloat(gross || "0");
   const vatN = Number.parseFloat(vatPercent || "0");
@@ -652,8 +660,8 @@ export function RevenuePage() {
                 <CardTitle className="text-base">{t("revenue.byClinicTitle", "Posted revenue by clinic")}</CardTitle>
                 <CardDescription className="ltr-nums">
                   {t("revenue.byClinicSubtitle", "Same reporting period as above.")}{" "}
-                  {t("revenue.grandGross", "Gross")}: {money(bd.data?.grandGross ?? 0)} ·{" "}
-                  {t("revenue.grandNet", "Net")}: {money(bd.data?.grandNet ?? 0)}
+                  {t("revenue.grandGross", "Gross")}: {grandBreakdown("grandGross", "grossTotal")} ·{" "}
+                  {t("revenue.grandNet", "Net")}: {grandBreakdown("grandNet", "netTotal")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -675,12 +683,12 @@ export function RevenuePage() {
                       </thead>
                       <tbody>
                         {breakdownRows.map((r) => (
-                          <tr key={r.clinicId} className="border-t border-border">
+                          <tr key={`${r.clinicId}-${r.currency}`} className="border-t border-border">
                             <td className="px-3 py-2 font-medium">
                               {formatClinicName({ nameEn: r.nameEn, nameAr: r.nameAr }, i18n.language)}
                             </td>
-                            <td className="px-3 py-2 ltr-nums text-muted-foreground">{money(r.grossTotal)}</td>
-                            <td className="px-3 py-2 ltr-nums">{money(r.netTotal)}</td>
+                            <td className="px-3 py-2 ltr-nums text-muted-foreground">{money(r.grossTotal, r.currency)}</td>
+                            <td className="px-3 py-2 ltr-nums">{money(r.netTotal, r.currency)}</td>
                           </tr>
                         ))}
                         {!breakdownRows.length ? (

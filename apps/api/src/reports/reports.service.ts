@@ -9,7 +9,7 @@ import {
   RevenueStatus,
   UserRole,
 } from "@prisma/client";
-import { formatLocalYmd, resolveLedgerListingRange, resolveReportingRange } from "../common/reporting-range";
+import { resolveLedgerListingRange, resolveReportingRange, reportingZone } from "../common/reporting-range";
 import type { JwtUser } from "../auth/jwt-user";
 import { hasRole } from "../common/effective-roles";
 import { fetchClinicScopeIds } from "../common/clinic-scope";
@@ -39,6 +39,8 @@ import {
   type OpsAppointmentRow,
 } from "./operations-kpis";
 import { bucketAgingLines } from "./ar-aging";
+import { DateTime } from "luxon";
+import { singleCurrencyTotal } from "../common/single-currency";
 
 export interface PatientAcquisitionPatientsQuery {
   channel: string;
@@ -77,12 +79,12 @@ export class ReportsService {
 
   private async ensurePayrollForRange(
     tenantId: string,
-    start: Date,
-    end: Date,
+    from: string,
+    to: string,
     viewer?: JwtUser,
   ): Promise<void> {
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
-    await this.payrollExpenses.ensureForRange(tenantId, start, end, scopeClinicIds);
+    await this.payrollExpenses.ensureForRange(tenantId, from, to, scopeClinicIds);
   }
 
   async profitLoss(
@@ -92,11 +94,12 @@ export class ReportsService {
     clinicIdStr?: string,
     viewer?: JwtUser,
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim() || null;
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
     if (clinicId) this.assertClinicInScope(clinicId, scopeClinicIds);
-    await this.ensurePayrollForRange(tenantId, start, end, viewer);
+    await this.ensurePayrollForRange(tenantId, periodFrom, periodTo, viewer);
 
     const revenueWhere = buildReportsRevenueWhere(tenantId, start, end, viewer, clinicId, scopeClinicIds);
     const expenseWhere = buildReportsExpenseWhere(tenantId, start, end, clinicId, scopeClinicIds);
@@ -106,8 +109,8 @@ export class ReportsService {
       sumExpensesByCurrency(this.prisma, expenseWhere),
     ]);
     const byCurrency = mergeCurrencyTotals(revenueByCurrency, expensesByCurrency);
-    const revenue = byCurrency.reduce((sum, row) => sum + row.revenue, 0);
-    const expenses = byCurrency.reduce((sum, row) => sum + row.expenses, 0);
+    const revenue = singleCurrencyTotal(byCurrency, (row) => row.revenue);
+    const expenses = singleCurrencyTotal(byCurrency, (row) => row.expenses);
 
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -116,8 +119,8 @@ export class ReportsService {
 
     return {
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -126,7 +129,7 @@ export class ReportsService {
       byCurrency,
       revenue,
       expenses,
-      netProfit: revenue - expenses,
+      netProfit: singleCurrencyTotal(byCurrency, (row) => row.revenue - row.expenses),
     };
   }
 
@@ -137,11 +140,12 @@ export class ReportsService {
     clinicIdStr?: string,
     viewer?: JwtUser,
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim() || null;
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
     if (clinicId) this.assertClinicInScope(clinicId, scopeClinicIds);
-    await this.ensurePayrollForRange(tenantId, start, end, viewer);
+    await this.ensurePayrollForRange(tenantId, periodFrom, periodTo, viewer);
 
     const revenueWhere = buildReportsRevenueWhere(tenantId, start, end, viewer, clinicId, scopeClinicIds);
     const expenseWhere = buildReportsExpenseWhere(tenantId, start, end, clinicId, scopeClinicIds);
@@ -187,8 +191,8 @@ export class ReportsService {
     return {
       kiorexRating: weightedKiorexRating(ratings),
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -206,9 +210,10 @@ export class ReportsService {
       throw new ForbiddenException("Physicians cannot view organization clinic breakdown");
     }
 
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
-    await this.ensurePayrollForRange(tenantId, start, end, viewer);
+    await this.ensurePayrollForRange(tenantId, periodFrom, periodTo, viewer);
 
     const clinics = await this.prisma.clinic.findMany({
       where: {
@@ -437,8 +442,8 @@ export class ReportsService {
 
     return {
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -457,33 +462,28 @@ export class ReportsService {
     clinicIdStr?: string,
     viewer?: JwtUser,
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim() || null;
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
     if (clinicId) this.assertClinicInScope(clinicId, scopeClinicIds);
-    await this.ensurePayrollForRange(tenantId, start, end, viewer);
-
-    const startAnchor = new Date(start.getFullYear(), start.getMonth(), 1, 0, 0, 0, 0);
-    const endAnchor = new Date(end.getFullYear(), end.getMonth(), 1, 0, 0, 0, 0);
+    await this.ensurePayrollForRange(tenantId, periodFrom, periodTo, viewer);
 
     const buckets: {
       month: string;
       monthStart: string;
       visits: number;
-      revenue: number;
-      expenses: number;
+      revenue: number | null;
+      expenses: number | null;
       newPatients: number;
       revenueByCurrency: { currency: string; amount: number }[];
       expensesByCurrency: { currency: string; amount: number }[];
     }[] = [];
 
-    for (
-      let cursor = new Date(startAnchor);
-      cursor <= endAnchor;
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
-    ) {
-      const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1, 0, 0, 0, 0);
-      const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 23, 59, 59, 999);
+    const lastMonth = DateTime.fromJSDate(end).setZone(zone).startOf("month");
+    for (let cursor = DateTime.fromJSDate(start).setZone(zone).startOf("month"); cursor <= lastMonth; cursor = cursor.plus({ months: 1 })) {
+      const monthStart = cursor.toJSDate();
+      const monthEnd = cursor.endOf("month").toJSDate();
       const bucketStart = monthStart < start ? start : monthStart;
       const bucketEnd = monthEnd > end ? end : monthEnd;
 
@@ -532,11 +532,11 @@ export class ReportsService {
         .sort((a, b) => a.currency.localeCompare(b.currency));
 
       buckets.push({
-        month: cursor.toLocaleString("en", { month: "short", year: "2-digit" }),
-        monthStart: formatLocalYmd(monthStart).slice(0, 7),
+        month: cursor.toJSDate().toLocaleString("en", { month: "short", year: "2-digit", timeZone: zone }),
+        monthStart: cursor.toFormat("yyyy-MM"),
         visits,
-        revenue: revenueRows.reduce((sum, row) => sum + row.amount, 0),
-        expenses: expenseRows.reduce((sum, row) => sum + row.amount, 0),
+        revenue: singleCurrencyTotal(revenueRows, (row) => row.amount),
+        expenses: singleCurrencyTotal(expenseRows, (row) => row.amount),
         newPatients,
         revenueByCurrency: revenueRows,
         expensesByCurrency: expenseRows,
@@ -559,8 +559,8 @@ export class ReportsService {
 
     return {
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -582,7 +582,8 @@ export class ReportsService {
     isContractStr?: string,
     viewer?: JwtUser,
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim() || null;
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
     if (clinicId) this.assertClinicInScope(clinicId, scopeClinicIds);
@@ -666,8 +667,8 @@ export class ReportsService {
 
     return {
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -697,7 +698,8 @@ export class ReportsService {
     clinicIdStr?: string,
     viewer?: JwtUser,
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim() || null;
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
     if (clinicId) this.assertClinicInScope(clinicId, scopeClinicIds);
@@ -780,8 +782,8 @@ export class ReportsService {
 
     return {
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -795,7 +797,8 @@ export class ReportsService {
    * Count new patient registrations by acquisition channel (how they found us) in a date range.
    */
   async patientAcquisitionBreakdown(tenantId: string, fromStr?: string, toStr?: string) {
-    const { start, end } = resolveLedgerListingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveLedgerListingRange(fromStr, toStr, zone);
 
     let patients: { acquisitionChannel: PatientAcquisitionChannel | null }[];
     try {
@@ -840,8 +843,8 @@ export class ReportsService {
 
     return {
       period: {
-        from: formatLocalYmd(start),
-        to: formatLocalYmd(end),
+        from: periodFrom,
+        to: periodTo,
         start: start.toISOString(),
         end: end.toISOString(),
       },
@@ -854,7 +857,8 @@ export class ReportsService {
     const channel = q.channel?.trim();
     if (!channel) throw new BadRequestException("channel is required");
 
-    const { start, end } = resolveLedgerListingRange(q.from, q.to);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end } = resolveLedgerListingRange(q.from, q.to, zone);
     const and: Prisma.PatientWhereInput[] = [];
 
     if (channel === "UNKNOWN") {
@@ -980,7 +984,8 @@ export class ReportsService {
     clinicId?: string,
     viewer?: JwtUser,
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
     const clinicFilter =
       clinicId ? { clinicId } : scopeClinicIds?.length ? { clinicId: { in: scopeClinicIds } } : {};
@@ -1031,7 +1036,7 @@ export class ReportsService {
     for (const v of revenueByCurrency.values()) revenueTotal += v;
 
     return {
-      period: { from: formatLocalYmd(start), to: formatLocalYmd(end), start: start.toISOString(), end: end.toISOString() },
+      period: { from: periodFrom, to: periodTo, start: start.toISOString(), end: end.toISOString() },
       clinicId: clinicId ?? null,
       noShow: noShowRate(rows),
       noShowByDoctor: noShowRateByDoctor(rows),
@@ -1108,18 +1113,22 @@ export class ReportsService {
       };
     });
 
-    const grandTotal = rows.reduce((s, r) => s + r.total, 0);
-    const openClaimSum = openLines.reduce((s, l) => {
+    const grandTotal = singleCurrencyTotal(rows, (r) => r.total);
+    const totalsByCurrency = [...new Set(rows.map((r) => r.currency))].sort().map((currency) => ({ currency, total: rows.filter((r) => r.currency === currency).reduce((s, r) => s + r.total, 0) }));
+    // reconciled currency by currency: amounts in different currencies are never added together
+    const openByCurrency = new Map<string, number>();
+    for (const l of openLines) {
       const open = Number(l.amountClaimed) - Number(l.amountPaid ?? 0);
-      return s + (open > 0 ? open : 0);
-    }, 0);
+      if (open > 0) openByCurrency.set(l.batch.currency, (openByCurrency.get(l.batch.currency) ?? 0) + open);
+    }
 
     return {
       asOf: asOf.toISOString(),
       rows,
       grandTotal,
-      reconcilesWithClaimLines: Math.abs(grandTotal - openClaimSum) < 0.005,
-      openClaimLineTotal: openClaimSum,
+      totalsByCurrency,
+      reconcilesWithClaimLines: openByCurrency.size === totalsByCurrency.length && totalsByCurrency.every((t) => Math.abs(t.total - (openByCurrency.get(t.currency) ?? 0)) < 0.005),
+      openClaimLineTotal: grandTotal === null ? null : [...openByCurrency.values()].reduce((s, v) => s + v, 0),
     };
   }
 
@@ -1128,11 +1137,11 @@ export class ReportsService {
     if (viewer && hasRole(viewer, UserRole.PHYSICIAN) && !hasRole(viewer, UserRole.GROUP_ADMIN)) {
       throw new ForbiddenException("Physicians cannot view payouts report");
     }
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const kiorex = await this.prisma.kiorexPayout.findMany({
       where: { tenantId, paidAt: { gte: start, lte: end } },
       orderBy: { paidAt: "desc" },
-      take: 200,
     });
     const statements = await this.prisma.doctorStatement.findMany({
       where: { tenantId, status: "PAID", paidAt: { gte: start, lte: end } },
@@ -1146,16 +1155,17 @@ export class ReportsService {
         payoutsJson: true,
       },
       orderBy: { paidAt: "desc" },
-      take: 200,
     });
     const doctorShareOf = (totalsJson: unknown) => {
       const t = totalsJson as { doctorShare?: number; netPayable?: number } | null;
       return Number(t?.netPayable ?? t?.doctorShare ?? 0);
     };
-    const kiorexTotal = kiorex.reduce((s, p) => s + Number(p.amount), 0);
-    const doctorTotal = statements.reduce((s, st) => s + doctorShareOf(st.totalsJson), 0);
+    const kiorexRows = kiorex.map((p) => ({ currency: p.currency, amount: Number(p.amount) }));
+    const doctorRows = statements.map((st) => ({ currency: st.currency, amount: doctorShareOf(st.totalsJson) }));
+    const allRows = [...kiorexRows, ...doctorRows];
+    const totalsByCurrency = [...new Set(allRows.map((r) => r.currency))].sort().map((currency) => ({ currency, combined: allRows.filter((r) => r.currency === currency).reduce((s, r) => s + r.amount, 0) }));
     return {
-      period: { from: formatLocalYmd(start), to: formatLocalYmd(end) },
+      period: { from: periodFrom, to: periodTo },
       kiorexPayouts: kiorex.map((p) => ({
         id: p.id,
         payoutRef: p.payoutRef,
@@ -1173,7 +1183,12 @@ export class ReportsService {
         paidAt: st.paidAt?.toISOString() ?? null,
         payoutsJson: st.payoutsJson,
       })),
-      totals: { kiorex: kiorexTotal, doctor: doctorTotal, combined: kiorexTotal + doctorTotal },
+      totals: {
+        kiorex: singleCurrencyTotal(kiorexRows, (r) => r.amount),
+        doctor: singleCurrencyTotal(doctorRows, (r) => r.amount),
+        combined: singleCurrencyTotal(allRows, (r) => r.amount),
+      },
+      totalsByCurrency,
     };
   }
 
@@ -1182,9 +1197,10 @@ export class ReportsService {
     if (viewer && hasRole(viewer, UserRole.PHYSICIAN) && !hasRole(viewer, UserRole.GROUP_ADMIN)) {
       throw new ForbiddenException("Physicians cannot view branch P&L");
     }
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const scopeClinicIds = await this.resolveScopeClinicIds(tenantId, viewer);
-    await this.ensurePayrollForRange(tenantId, start, end, viewer);
+    await this.ensurePayrollForRange(tenantId, periodFrom, periodTo, viewer);
 
     const clinics = await this.prisma.clinic.findMany({
       where: {
@@ -1195,9 +1211,7 @@ export class ReportsService {
       orderBy: { nameEn: "asc" },
     });
 
-    const branches = [];
-    let revenueSum = 0;
-    let expenseSum = 0;
+    const branches: { clinicId: string; nameEn: string; nameAr: string; currency: string; revenue: number; expenses: number; netProfit: number }[] = [];
     for (const clinic of clinics) {
       const revenueWhere = buildReportsRevenueWhere(tenantId, start, end, viewer, clinic.id, scopeClinicIds);
       const expenseWhere = buildReportsExpenseWhere(tenantId, start, end, clinic.id, scopeClinicIds);
@@ -1205,21 +1219,13 @@ export class ReportsService {
         sumRevenueByCurrency(this.prisma, revenueWhere),
         sumExpensesByCurrency(this.prisma, expenseWhere),
       ]);
-      let revenue = 0;
-      let expenses = 0;
-      for (const v of revMap.values()) revenue += v;
-      for (const v of expMap.values()) expenses += v;
-      revenueSum += revenue;
-      expenseSum += expenses;
-      branches.push({
-        clinicId: clinic.id,
-        nameEn: clinic.nameEn,
-        nameAr: clinic.nameAr,
-        currency: clinic.defaultCurrency,
-        revenue,
-        expenses,
-        netProfit: revenue - expenses,
-      });
+      const currencies = new Set([...revMap.keys(), ...expMap.keys()]);
+      if (!currencies.size) currencies.add(clinic.defaultCurrency);
+      for (const currency of [...currencies].sort()) {
+        const revenue = revMap.get(currency) ?? 0;
+        const expenses = expMap.get(currency) ?? 0;
+        branches.push({ clinicId: clinic.id, nameEn: clinic.nameEn, nameAr: clinic.nameAr, currency, revenue, expenses, netProfit: revenue - expenses });
+      }
     }
 
     const orgRevenueWhere = buildReportsRevenueWhere(tenantId, start, end, viewer, null, scopeClinicIds);
@@ -1228,18 +1234,22 @@ export class ReportsService {
       sumRevenueByCurrency(this.prisma, orgRevenueWhere),
       sumExpensesByCurrency(this.prisma, orgExpenseWhere),
     ]);
-    let orgRevenue = 0;
-    let orgExpenses = 0;
-    for (const v of orgRev.values()) orgRevenue += v;
-    for (const v of orgExp.values()) orgExpenses += v;
+    const currencies = [...new Set([...branches.map((r) => r.currency), ...orgRev.keys(), ...orgExp.keys()])].sort();
+    const perCurrency = currencies.map((currency) => {
+      const of = branches.filter((r) => r.currency === currency);
+      const revenue = of.reduce((s, r) => s + r.revenue, 0);
+      const expenses = of.reduce((s, r) => s + r.expenses, 0);
+      return { currency, revenue, expenses, netProfit: revenue - expenses, billedRevenue: orgRev.get(currency) ?? 0, billedExpenses: orgExp.get(currency) ?? 0 };
+    });
+    const total = (pick: (r: (typeof perCurrency)[number]) => number) => singleCurrencyTotal(perCurrency, pick);
 
     return {
-      period: { from: formatLocalYmd(start), to: formatLocalYmd(end) },
+      period: { from: periodFrom, to: periodTo },
       branches,
-      totals: { revenue: revenueSum, expenses: expenseSum, netProfit: revenueSum - expenseSum },
-      reconcilesWithBilling:
-        Math.abs(revenueSum - orgRevenue) < 0.005 && Math.abs(expenseSum - orgExpenses) < 0.005,
-      billingTotals: { revenue: orgRevenue, expenses: orgExpenses },
+      totals: { revenue: total((r) => r.revenue), expenses: total((r) => r.expenses), netProfit: total((r) => r.netProfit) },
+      totalsByCurrency: perCurrency.map(({ currency, revenue, expenses, netProfit }) => ({ currency, revenue, expenses, netProfit })),
+      reconcilesWithBilling: perCurrency.every((r) => Math.abs(r.revenue - r.billedRevenue) < 0.005 && Math.abs(r.expenses - r.billedExpenses) < 0.005),
+      billingTotals: { revenue: total((r) => r.billedRevenue), expenses: total((r) => r.billedExpenses) },
     };
   }
 }

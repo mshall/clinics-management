@@ -6,7 +6,7 @@ import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { hasRole } from "../common/effective-roles";
-import { formatLocalYmd } from "../common/reporting-range";
+import { reportingZone } from "../common/reporting-range";
 import { EncountersService } from "../encounters/encounters.service";
 import { isHomeVisitDispatcher } from "../home-visits/home-visit-config.service";
 import { VisitRecordService } from "../nurse/visit-record.service";
@@ -19,6 +19,7 @@ import { MobileUpgradeService } from "./mobile-upgrade.service";
 import { MobilePushService } from "./mobile-push.service";
 import { NON_PRESCRIBING_PROFESSIONS, REVENUE_ROLES, SIGNING_ROLES, VITALS_ROLES, can, effectiveRoles, fieldModule, isOwner, modulesFor } from "./mobile-roles";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
+import { DateTime } from "luxon";
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const name = (p: { firstNameEn: string; lastNameEn: string; firstNameAr?: string | null; lastNameAr?: string | null }) => ({ en: `${p.firstNameEn} ${p.lastNameEn}`.trim(), ar: p.firstNameAr ? `${p.firstNameAr} ${p.lastNameAr ?? ""}`.trim() : null });
@@ -299,20 +300,25 @@ export class MobileService {
   async revenueSnapshot(u: JwtUser) {
     const tenantId = requireTenantId(u);
     if (!can(u, REVENUE_ROLES)) throw new ForbiddenException({ code: "FORBIDDEN", message: "Revenue is limited to owners, managers and finance" });
-    // Same calendar the web ledger uses (resolveReportingRange = server-local days): a UTC date string here made "today" differ from /revenue/totals near midnight.
-    const day = formatLocalYmd;
-    const today = new Date();
-    const range = async (from: Date, to: Date) => this.revenue.totals(tenantId, day(from), day(to), undefined, undefined, u);
+    // The clinic's calendar, the same one /revenue/totals uses: never the server's.
+    const zone = await reportingZone(this.prisma, tenantId);
+    const today = DateTime.now().setZone(zone);
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { baseCurrency: true } });
+    // One currency per snapshot, never a mix: the month's only currency, or else the organisation's own.
+    const rows = async (from: DateTime, to: DateTime) => (await this.revenue.totals(tenantId, from.toISODate()!, to.toISODate()!, undefined, undefined, u)).byCurrency;
+    const month = await rows(today.minus({ days: 29 }), today);
+    const currency = month.length === 1 ? month[0]!.currency : tenant.baseCurrency;
+    const pick = (list: Awaited<ReturnType<typeof rows>>) => {
+      const row = list.find((r) => r.currency === currency);
+      return { net: row?.netTotal ?? 0, gross: row?.grossTotal ?? 0 };
+    };
     const daily: { date: string; net: number; gross: number }[] = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(today.getTime() - i * 86_400_000);
-      const t = await range(d, d);
-      daily.push({ date: day(d), net: Number(t.netTotal), gross: Number(t.grossTotal) });
+      const d = today.minus({ days: i });
+      daily.push({ date: d.toISODate()!, ...pick(await rows(d, d)) });
     }
-    const d30 = await range(new Date(today.getTime() - 29 * 86_400_000), today);
-    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { baseCurrency: true } });
-    const s = new Date(today.getFullYear(), today.getMonth(), today.getDate()), e = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const { start: s, end: e } = clinicDay(zone);
     const collected = await this.prisma.appointment.count({ where: { tenantId, startsAt: { gte: s, lt: e }, status: "COMPLETED" } });
-    return { currency: tenant.baseCurrency, today: daily[6], last7: { net: daily.reduce((a, b) => a + b.net, 0), gross: daily.reduce((a, b) => a + b.gross, 0) }, last30: { net: Number(d30.netTotal), gross: Number(d30.grossTotal) }, daily, completedVisitsToday: collected };
+    return { currency, otherCurrencies: month.map((r) => r.currency).filter((c) => c !== currency), today: daily[6], last7: { net: daily.reduce((a, b) => a + b.net, 0), gross: daily.reduce((a, b) => a + b.gross, 0) }, last30: pick(month), daily, completedVisitsToday: collected };
   }
 }
