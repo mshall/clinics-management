@@ -1,71 +1,23 @@
 /*
-  Twinlit Paper tokens (ADR-112): warm paper page, matte tiles, ink text; primary stays #3730A3.
-  Loaded after brand-bridge.css in the same layer, for the default and Clinical OS themes. The Material theme is the person's own choice and is left as it was.
-  Primary, accent and ring are set only for the Clinic edition: the Nurse edition keeps its rose accent from brand-bridge.css.
-  Values mirror the card kit (brand/cards/cards.css --kc-*), written as HSL channels for the shadcn variables.
+  Local additions on top of the shared Paper layer (brand/cards/paper.css), in the same "paper" cascade layer.
+  The shared file carries the colours; this keeps the Nurse edition's rose, Tajawal for Arabic and readable small coloured text in dark.
 */
-html[data-theme="clinical-os-light"], html[data-theme="default-light"] {
-  --background: 43 13% 89%;          /* #e7e5e0 */
-  --foreground: 240 5% 8%;           /* #141416 */
-  --card: 45 22% 96%;                /* #f8f7f4 */
-  --card-foreground: 240 5% 8%;
-  --popover: 45 28% 97%;
-  --popover-foreground: 240 5% 8%;
-  --secondary: 43 17% 92%;
-  --secondary-foreground: 240 5% 8%;
-  --muted: 43 17% 93%;
-  --muted-foreground: 44 7% 28%;
-  --border: 44 9% 83%;
-  --input: 44 6% 50%;
-  --success: 143 64% 23%;
-  --warning: 23 83% 30%;
-  --info: 201 96% 28%;
-  --destructive: 0 74% 40%;
-  --danger-text: 0 74% 40%;
-}
-html:not([data-edition="nurse"])[data-theme="clinical-os-light"], html:not([data-edition="nurse"])[data-theme="default-light"] {
-  --accent: 244 40% 92%;
-  --accent-foreground: 244 55% 34%;
-  --ring: 244 55% 41%;
-}
-html.dark[data-theme="clinical-os-dark"], html.dark[data-theme="default-dark"] {
-  --background: 0 0% 16.5%;          /* #2a2a2a */
-  --foreground: 45 18% 95%;
-  --card: 0 0% 25%;                  /* #404040 */
-  --card-foreground: 45 18% 95%;
-  --popover: 0 0% 27%;
-  --popover-foreground: 45 18% 95%;
-  --secondary: 0 0% 31%;
-  --secondary-foreground: 45 18% 95%;
-  --muted: 0 0% 21%;
-  --muted-foreground: 48 5% 81%;
-  --border: 0 0% 34%;
-  --input: 45 8% 62%;
-  --success: 141 79% 85%;
-  --warning: 48 96% 77%;
-  --info: 199 95% 80%;
-  --danger-text: 0 100% 87%;
-}
-html.dark:not([data-edition="nurse"])[data-theme="clinical-os-dark"], html.dark:not([data-edition="nurse"])[data-theme="default-dark"] {
-  --primary: 244 85% 82%;            /* a step lighter than #a5a0f5 so small text passes 4.5:1 on the tile */
-  --primary-foreground: 240 5% 8%;
-  --accent: 244 22% 34%;
-  --accent-foreground: 244 90% 92%;
-  --ring: 244 85% 82%;
-  --kx-primary-hover: #c0bcf8;
-}
-
-/* Nurse keeps its rose; a step darker (light) or lighter (dark) so rose text passes 4.5:1 on the paper tile. */
-html[data-edition="nurse"][data-theme="clinical-os-light"]:not(.dark), html[data-edition="nurse"][data-theme="default-light"]:not(.dark) {
-  --primary: 347 77% 46%;
+html[data-edition="nurse"]:not(.dark) {
+  --primary: 347 77% 46%;            /* a step darker than the brand rose so rose text passes 4.5:1 on the paper tile */
+  --accent: 347 78% 96%;
+  --accent-foreground: 344 75% 37%;
   --ring: 347 77% 46%;
 }
-html.dark[data-edition="nurse"][data-theme="clinical-os-dark"], html.dark[data-edition="nurse"][data-theme="default-dark"] {
+html[data-edition="nurse"].dark {
   --primary: 351 95% 79%;
+  --primary-foreground: 341 62% 10%;
+  --accent: 335 49% 15%;
+  --accent-foreground: 349 96% 82%;
   --ring: 351 95% 79%;
 }
-/* Pages write small coloured text as *-400 in dark; on the lighter paper-dark tile those fall under 4.5:1, so use the 300 step. */
-html.dark:not(.theme-material) {
+html.dark:not([data-edition="nurse"]) { --kx-primary-hover: #c0bcf8; }
+/* Pages write small coloured text as *-400 in dark; on the paper-dark tile those fall under 4.5:1, so use the 300 step. */
+html.dark {
   --color-red-400: var(--color-red-300);
   --color-rose-400: var(--color-rose-300);
   --color-violet-400: var(--color-violet-300);
@@ -74,7 +26,7 @@ html.dark:not(.theme-material) {
   --color-blue-400: var(--color-blue-300);
 }
 
-/* Arabic headings and body use Tajawal (brief); Latin keeps Jost, IBM Plex Sans Arabic stays as the fallback for glyphs Tajawal's subset lacks. */
+/* Arabic headings and body use Tajawal; Latin keeps Jost, IBM Plex Sans Arabic stays as the fallback. */
 :root[lang="ar"], :root[dir="rtl"] {
   --kx-font: "Jost", "Tajawal", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
   --kx-font-ar: "Tajawal", "IBM Plex Sans Arabic", "Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
