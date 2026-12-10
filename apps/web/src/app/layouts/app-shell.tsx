@@ -100,7 +100,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        <header className="sticky top-0 z-10 flex min-h-14 flex-nowrap items-center gap-1 border-b border-border bg-card/95 px-3 py-2 backdrop-blur-sm supports-backdrop-filter:bg-card/80 sm:gap-3 sm:px-4 md:h-14 md:flex-nowrap md:ps-6">
+        <header className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-1 lg:flex-nowrap border-b border-border bg-card/95 px-3 py-2 backdrop-blur-sm supports-backdrop-filter:bg-card/80 sm:gap-3 sm:px-4 lg:h-14 lg:flex-nowrap md:ps-6">
           <div className="flex shrink-0 items-center gap-1.5 md:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -126,7 +126,7 @@ export function AppShell() {
             ) : null}
           </div>
           {orgName ? (
-            <div className="ms-1 min-w-0 flex-1 basis-0 md:ms-0 md:max-w-md lg:max-w-xl xl:max-w-2xl">
+            <div className="min-w-0 flex-1 basis-0 max-lg:order-last max-lg:basis-full md:max-w-md lg:max-w-xl xl:max-w-2xl">
               <OrgIdentityBar
                 name={orgName}
                 specialtyLabel={orgSpecialtyLabel}
@@ -144,7 +144,8 @@ export function AppShell() {
                 <span className="flex min-w-0 flex-col"><span className="truncate font-medium">{user.displayName}</span><span className="truncate text-xs text-muted-foreground">{formatUserRole(user.role, t)}</span></span>
               </span>
             ) : null}
-            {/* Phone: one overflow menu (help, switch workspace, sign out); theme and language live in the menu drawer. */}
+            {/* Phone: theme and language stay in the bar (also kept in the menu drawer, which has the Arabic numerals switch); the rest sits in one overflow menu. */}
+            <div className="flex items-center gap-1 md:hidden" data-testid="mobile-theme-lang"><ThemeSwitcher /><LanguageSwitcher /></div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="kx-hdr shrink-0 md:hidden" aria-label={t("common.more", "More")} data-testid="mobile-overflow"><EllipsisVertical className="size-5" /></Button>
