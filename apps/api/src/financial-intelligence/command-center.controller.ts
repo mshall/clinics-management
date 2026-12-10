@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
-import { IsInt, IsObject, Min } from "class-validator";
+import { IsInt, IsObject, IsOptional, Min } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
@@ -12,6 +12,11 @@ import { CommandCenterService } from "./command-center.service";
 class FiCommandDto {
   @ApiProperty({ type: Object }) @IsObject() command!: Record<string, unknown>;
   @ApiProperty() @IsInt() @Min(1) expectedVersion!: number;
+}
+
+class FiSimulateDto {
+  @ApiProperty({ type: Object }) @IsObject() change!: Record<string, unknown>;
+  @ApiProperty({ type: Object, required: false }) @IsOptional() @IsObject() assumptions?: Record<string, number>;
 }
 
 @ApiTags("financial-intelligence")
@@ -27,6 +32,19 @@ export class CommandCenterController {
   @ApiOkResponse()
   get(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string, @Query("currency") currency?: string, @Query("locale") locale?: string) {
     return this.commandCenter.get(requireTenantId(user), user, { from, to, currency, locale });
+  }
+
+  @Get("actions/:id/verification")
+  @ApiOperation({ summary: "Re-check an action against source records" })
+  verification(@CurrentUser() user: JwtUser, @Param("id") id: string) {
+    return this.commandCenter.verification(requireTenantId(user), user, id);
+  }
+
+  @Post("simulate")
+  @HttpCode(200)
+  @ApiOperation({ summary: "One-period scenario estimate; changes nothing" })
+  simulate(@CurrentUser() user: JwtUser, @Body() body: FiSimulateDto) {
+    return this.commandCenter.simulate(requireTenantId(user), user, body);
   }
 
   @Get("briefing")

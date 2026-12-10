@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
-import { fiActionCenter, fiActionStore, fiCommandCenter, fiDetectors, type fiMetrics } from "@kiorex/engines";
+import { fiActionCenter, fiActionStore, fiBriefing, fiCommandCenter, fiDetectors, fiTwin, type fiMetrics } from "@kiorex/engines";
 import { AppointmentStatus, EncounterStatus, LabCriticalAckStatus, OrganizationEdition, UserRole } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
@@ -120,7 +120,20 @@ export class CommandCenterService {
     });
     const byStatus: Record<string, number> = {};
     for (const a of actions) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
+    const detected = fiDetectors.runDetectors(
+      { orgRef: tenantId, currency: current.view.scope.currency, asOf: range.to },
+      await (await this.adapter(tenantId, now)).detectorInput(current.view.scope),
+    );
+    const message = fiBriefing.buildBriefing({
+      cadence: period,
+      locale: q.locale === "ar" ? "ar" : "en",
+      scope: current.view.scope,
+      metrics: current.view.sections.howIsBusiness,
+      findings: detected.findings,
+      actions,
+    });
     return {
+      message: { locale: message.locale, dir: message.dir, headline: message.headline, lines: message.lines },
       delivery: "PREVIEW_NOT_SENT" as const,
       period,
       timeZone: zone,
@@ -132,6 +145,62 @@ export class CommandCenterService {
       actionsByStatus: byStatus,
       appointmentsToday,
     };
+  }
+
+  /**
+   * V4.3 §38 — does the source data still show the problem an action was raised for? The detectors are run again over the last year of records.
+   * "Not detected" says the records no longer show it; it is not proof that the action caused this or that money was recovered.
+   */
+  async verification(tenantId: string, user: JwtUser, id: string, now = new Date()) {
+    this.viewer(tenantId, user);
+    const action = await this.store.get(tenantId, id);
+    if (!action) throw new NotFoundException("Action not found");
+    const to = clinicDay(await clinicDayZone(this.prisma, tenantId), now).date;
+    const scope = await this.scope(tenantId, { to, from: day(new Date(Date.parse(`${to}T00:00:00Z`) - 365 * DAY)), currency: action.currency ?? undefined }, now);
+    const result = fiDetectors.runDetectors({ orgRef: tenantId, currency: scope.currency, asOf: scope.to }, await (await this.adapter(tenantId, now)).detectorInput(scope));
+    const rule = action.ruleId as fiDetectors.RuleId;
+    const outcome = result.notChecked.includes(rule) ? ("NOT_CHECKED" as const) : result.findings.some((f) => f.dedupeKey === action.dedupeKey) ? ("STILL_DETECTED" as const) : ("NOT_DETECTED" as const);
+    return { actionId: id, ruleId: action.ruleId, outcome, checkedFrom: scope.from, checkedTo: scope.to, method: "DETECTOR_RERUN" as const };
+  }
+
+  /**
+   * V4.3 §41 — one-period scenario on the shared simulator. Price, demand and no-show rate come from the last 30 days of records;
+   * capacity and costs are not recorded, so they are used only when the user supplies them. Nothing is changed.
+   */
+  async simulate(tenantId: string, user: JwtUser, body: { change?: unknown; assumptions?: { capacityUnits?: number; variableCostPerUnitMinor?: number; fixedCostMinor?: number } }, now = new Date()) {
+    this.viewer(tenantId, user);
+    const change = body.change as fiTwin.Change | undefined;
+    if (!change || typeof change !== "object" || typeof change.type !== "string") throw new BadRequestException("change is required");
+    const scope = await this.scope(tenantId, {}, now);
+    const range = fiRange(scope, await clinicDayZone(this.prisma, tenantId));
+    const visits = { tenantId, startsAt: range, patient: { isSample: false } };
+    const [billed, demand, noShows, attended] = await Promise.all([
+      this.prisma.invoiceLine.aggregate({ where: { invoice: { tenantId, currency: scope.currency, issueDate: range, patient: { isSample: false } } }, _avg: { amountPaid: true } }),
+      this.prisma.appointment.count({ where: { ...visits, status: { not: AppointmentStatus.CANCELLED } } }),
+      this.prisma.appointment.count({ where: { ...visits, status: AppointmentStatus.NO_SHOW } }),
+      this.prisma.appointment.count({ where: { ...visits, status: AppointmentStatus.COMPLETED } }),
+    ]);
+    const given = body.assumptions ?? {};
+    const supplied = (["capacityUnits", "variableCostPerUnitMinor", "fixedCostMinor"] as const).filter((k) => given[k] !== undefined);
+    for (const k of supplied) if (!Number.isFinite(given[k]) || given[k]! < 0) throw new BadRequestException(`${k} must be a number of 0 or more`);
+    const baseline: fiTwin.Baseline = {
+      currency: scope.currency,
+      periodDays: 30,
+      asOf: scope.to,
+      priceMinor: billed._avg.amountPaid === null ? null : Math.round(Number(billed._avg.amountPaid) * 100),
+      demandUnits: demand || null,
+      capacityUnits: given.capacityUnits ?? null,
+      noShowBps: noShows + attended ? Math.round((noShows * 10_000) / (noShows + attended)) : null,
+      variableCostPerUnitMinor: given.variableCostPerUnitMinor ?? null,
+      fixedCostMinor: given.fixedCostMinor ?? null,
+    };
+    let result: fiTwin.Simulation;
+    try {
+      result = fiTwin.simulate(baseline, change);
+    } catch (e) {
+      throw new BadRequestException(e instanceof Error ? e.message : "The change is not valid");
+    }
+    return { from: scope.from, to: scope.to, inputs: baseline, suppliedByUser: supplied, result };
   }
 
   async actions(tenantId: string, user: JwtUser) {
