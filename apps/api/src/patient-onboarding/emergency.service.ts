@@ -6,6 +6,7 @@ import { fetchPatientListClinicScopeIds } from "../common/clinic-scope";
 import { Patient360Service } from "../patients/patient-360.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { EmergencyRegisterDto } from "./emergency.dto";
+import { registrationProvenance } from "../patient-identity/registration-provenance.contract";
 
 const MRN_RE = /^MRN-(\d+)$/;
 
@@ -37,7 +38,7 @@ export class EmergencyService {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`patient-mrn:${tenantId}`}))`;
           const mrn = await this.nextMrn(tx, tenantId);
           return tx.patient.create({
-            data: {
+            data: { ...registrationProvenance("EMERGENCY"),
               tenantId, mrn, firstNameEn: "Emergency", lastNameEn: `Unknown ${mrn.replace("MRN-", "")}`, firstNameAr: "طوارئ", lastNameAr: `مجهول ${mrn.replace("MRN-", "")}`,
               gender: body.gender ?? Gender.UNKNOWN, phone: "", approxAgeYears: body.approxAgeYears ?? null, homeBranchId: body.homeBranchId ?? null,
               acquisitionChannel: PatientAcquisitionChannel.OTHER, acquisitionOtherDetail: "Emergency registration",

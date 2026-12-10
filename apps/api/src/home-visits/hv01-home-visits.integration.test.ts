@@ -309,6 +309,19 @@ describe("HV* home visits (integration)", () => {
     await assert.rejects(off.homeVisits.suggest(w.tenantId, w.admin.jwt, visit.id), (e: { getResponse: () => { code: string; key: string } }) => e.getResponse().key === "clinic.home_dispatch");
   });
 
+  it("suggestions skip clinicians on a shift or over their daily cap when the organisation asks", async () => {
+    const start = new Date("2031-09-08T09:00:00Z");
+    const { visit } = await seedVisit(prisma, w, { start, clinicianId: w.other.row.id });
+    const ids = async () => (await kit.homeVisits.suggest(w.tenantId, w.admin.jwt, visit.id)).suggestions.map((s) => s.clinicianId);
+    const [first] = await ids();
+    assert.ok(first);
+    await prisma.orgOperatingSettings.create({ data: { tenantId: w.tenantId, settings: { suggestionsRespectTravelAndDailyCap: true, suggestionsBalanceWeeklyWorkload: true }, updatedByUserId: w.admin.row.id } });
+    await prisma.clinicianHomeSettings.updateMany({ where: { tenantId: w.tenantId, clinicianId: first }, data: { dailyVisitCap: 0 } });
+    assert.ok(!(await ids()).includes(first));
+    await prisma.orgOperatingSettings.delete({ where: { tenantId: w.tenantId } });
+    assert.ok((await ids()).includes(first));
+  });
+
   it("HVEXE01 route: list view only when clinic.home_route_view is OFF; with it ON, legs + navigation links only for entitled viewers", async () => {
     const day = new Date("2031-09-01T07:00:00Z");
     const w2 = await buildWorld(prisma, `${suffix}r`);

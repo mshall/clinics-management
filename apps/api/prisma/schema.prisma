@@ -2055,6 +2055,9 @@ model Patient {
   /// ON-08 — "Try with sample patient": excluded from reports, never revenue, commissions or messages.
   isSample                   Boolean                        @default(false)
   /// False for quick-book first-visit placeholders: appointment allowed; check-in/encounter/complete blocked until staff finish registration.
+  /// V4.3 §21: how the chart was created and under which registration policy. NULL for charts created before this was recorded.
+  registrationSource        String?
+  registrationPolicyVersion String?
   profileComplete            Boolean                        @default(true)
   /// Patient onboarding phase 1: emergency / unidentified registration. Care is never blocked (profileComplete stays false); staff reconcile it with a full record later (never automatic).
   isEmergency                Boolean                        @default(false)

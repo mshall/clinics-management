@@ -112,6 +112,18 @@ describe("Clinic command center and action center on the shared engine (integrat
     await svc.setDirectCost(w.tenantId, w.admin.jwt, item.id, null);
     assert.equal((await row()).marginMinor, null);
     await prisma.invoice.deleteMany({ where: { tenantId: w.tenantId, invoiceNumber: `SC-${suffix}` } });
+  it("checks discounts only once the organisation sets a limit", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    await invoice(w, `D-${suffix}`, ago(2), 60, { unitPrice: 100, discountPercent: 40 });
+    const rules = async () => (await svc.get(w.tenantId, w.admin.jwt, {}, now)).view.notChecked;
+    assert.ok((await rules()).includes("DISCOUNT_EXCESS"));
+    await prisma.orgOperatingSettings.create({ data: { tenantId: w.tenantId, settings: { discountLimitPercent: 20 }, updatedByUserId: w.admin.row.id } });
+    const view = (await svc.get(w.tenantId, w.admin.jwt, {}, now)).view;
+    assert.ok(!view.notChecked.includes("DISCOUNT_EXCESS"));
+    const found = [...view.sections.moneyLost, ...view.sections.waste, ...view.sections.needsAttention].filter((f) => f.ruleId === "DISCOUNT_EXCESS");
+    assert.equal(new Set(found.map((f) => f.dedupeKey)).size, 1);
+    await prisma.orgOperatingSettings.delete({ where: { tenantId: w.tenantId } });
+    await prisma.invoice.deleteMany({ where: { tenantId: w.tenantId, invoiceNumber: `D-${suffix}` } });
   });
 
   it("findings become actions once, follow the workflow with maker-checker and version checks, and stay inside the organisation", async () => {

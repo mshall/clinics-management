@@ -398,6 +398,8 @@ export class HomeVisitService {
     const patient = await this.prisma.patient.findFirst({ where: { id: v.patientId, tenantId }, select: { gender: true } });
     const candidates = await this.prisma.clinicianHomeSettings.findMany({ where: { tenantId, acceptsHomeVisits: true, coverageDistrictIds: { has: v.districtId } } });
     const dayStart = new Date(v.plannedStartsAt.getTime() - 12 * 3600_000);
+    const { suggestionsRespectTravelAndDailyCap, suggestionsBalanceWeeklyWorkload } = await getOperatingSettings(this.prisma, tenantId);
+    const tz = suggestionsRespectTravelAndDailyCap ? await resolveClinicTimezone(this.prisma, tenantId, v.clinicId) : "UTC";
     const out: { clinicianId: string; score: number; reasons: string[] }[] = [];
     for (const c of candidates) {
       const reasons: string[] = ["IN_ZONE"];
@@ -409,6 +411,23 @@ export class HomeVisitService {
         select: { id: true },
       });
       if (clash) continue;
+      // Assignment refuses a clinician on a private-duty shift, so do not suggest one.
+      const shift = await this.prisma.shiftBooking.findFirst({ where: { tenantId, nurseId: c.clinicianId, status: { in: ["BOOKED", "IN_PROGRESS"] }, startsAt: { lt: v.plannedEndsAt }, endsAt: { gt: v.plannedStartsAt } }, select: { id: true } });
+      if (shift) continue;
+      if (suggestionsRespectTravelAndDailyCap) {
+        const planned = await this.existingPlanned(tenantId, c.clinicianId, dayStart, new Date(v.plannedStartsAt.getTime() + 24 * 3600_000), v.appointmentId);
+        const fits = this.port.canBookHomeSlot(
+          { startMs: v.plannedStartsAt.getTime(), endMs: v.plannedEndsAt.getTime(), districtId: v.districtId, buffers: { beforeMinutes: 0, afterMinutes: 0 } },
+          planned,
+          { defaultBuffers: { beforeMinutes: 0, afterMinutes: 0 }, dailyCap: c.dailyVisitCap, dayKey: (ms: number) => DateTime.fromMillis(ms, { zone: tz }).toISODate()!, matrix: await this.maps.travelMatrix([v.districtId, ...planned.map((e) => e.districtId ?? "")]) },
+        );
+        if (!fits.ok) continue;
+        reasons.push("TRAVEL_AND_CAP_OK");
+      }
+      if (suggestionsBalanceWeeklyWorkload) {
+        const week = await this.prisma.homeVisit.count({ where: { tenantId, clinicianId: c.clinicianId, state: { in: [...LIVE_STATES, HomeVisitState.FINISHED] }, plannedStartsAt: { gte: new Date(v.plannedStartsAt.getTime() - 7 * 86_400_000), lt: new Date(v.plannedStartsAt.getTime() + 86_400_000) } } });
+        score -= week;
+      }
       const prior = await this.prisma.homeVisit.count({ where: { tenantId, patientId: v.patientId, clinicianId: c.clinicianId, state: HomeVisitState.FINISHED } });
       if (prior > 0) {
         score += 100;
