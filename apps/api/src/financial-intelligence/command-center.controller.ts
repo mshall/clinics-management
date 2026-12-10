@@ -29,6 +29,12 @@ export class CommandCenterController {
     return this.commandCenter.get(requireTenantId(user), user, { from, to, currency, locale });
   }
 
+  @Get("briefing")
+  @ApiOperation({ summary: "Preview of the daily or weekly briefing; nothing is sent" })
+  briefing(@CurrentUser() user: JwtUser, @Query("period") period?: string, @Query("locale") locale?: string) {
+    return this.commandCenter.briefing(requireTenantId(user), user, { period, locale });
+  }
+
   @Post("detect")
   @HttpCode(200)
   @ApiOperation({ summary: "Run the shared detectors and record new findings as actions" })
