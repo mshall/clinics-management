@@ -5081,6 +5081,8 @@
     "queueConflict": "Conflicting replay for {{ref}} ({{amount}}); nothing was paid twice",
     "queuePartial": "{{ref}}: {{amount}} still outstanding, age {{bucket}} days",
     "queueNoDate": "unknown",
+    "queueWaiting": "Open denials: {{denials}}. Pre-approvals waiting: {{preauth}}. Claims unpaid after {{days}} days: {{overdue}}.",
+    "queueOverdue": "{{ref}}: {{amount}} unpaid, {{age}} days since submission",
     "queueDone": "Saved"
   },
   "aiReceptionist": {

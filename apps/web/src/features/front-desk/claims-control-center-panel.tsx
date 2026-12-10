@@ -14,7 +14,8 @@ import { formatMoneyAmount } from "@/lib/money-display";
 type Receipt = { id: string; externalRef: string; amountMinor: number; currency: string; reason: string | null };
 type Proposal = { id: string; receiptId: string; kind: "SETTLE" | "REVERSE"; amountMinor: number; currency: string; note: string | null; version: number };
 type Partial = { claimLineId: string; externalRef: string; currency: string; outstanding: number; bucket: string };
-type Queues = { suggested: Receipt[]; needsReview: Receipt[]; conflicts: Receipt[]; awaitingApproval: Proposal[]; partiallyPaid: Partial[]; ledgerDrift: unknown[] };
+type Overdue = { claimLineId: string; externalRef: string; currency: string; outstanding: number; ageDays: number };
+type Queues = { totals: { denials: number; preauthorisations: number; overdue: number }; overdue: Overdue[]; overdueAfterDays: number; suggested: Receipt[]; needsReview: Receipt[]; conflicts: Receipt[]; awaitingApproval: Proposal[]; partiallyPaid: Partial[]; ledgerDrift: unknown[] };
 
 /** V4.2 — Insurance Control Center: remittance receipts a person has to decide. The server enforces every rule. */
 export function ClaimsControlCenterPanel({ lines }: { lines: { id: string; externalRef: string }[] }) {
@@ -47,6 +48,10 @@ export function ClaimsControlCenterPanel({ lines }: { lines: { id: string; exter
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
+        <p>{t("claims.queueWaiting", { denials: q.totals.denials, preauth: q.totals.preauthorisations, overdue: q.totals.overdue, days: q.overdueAfterDays })}</p>
+        {q.overdue.map((l) => (
+          <p key={`o-${l.claimLineId}`}>{t("claims.queueOverdue", { ref: l.externalRef, amount: formatMoneyAmount(l.outstanding, l.currency, locale), age: l.ageDays })}</p>
+        ))}
         {q.ledgerDrift.length > 0 && <p className="font-medium text-destructive">{t("claims.queueDrift", { count: q.ledgerDrift.length })}</p>}
 
         {q.awaitingApproval.map((p) => (

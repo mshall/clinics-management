@@ -5094,6 +5094,8 @@
     "queueConflict": "إعادة إرسال متعارضة للمرجع {{ref}} ({{amount}})؛ لم يُسجَّل أي دفع مرتين",
     "queuePartial": "{{ref}}: المتبقي {{amount}}، العمر {{bucket}} يوم",
     "queueNoDate": "غير معروف",
+    "queueWaiting": "حالات الرفض المفتوحة: {{denials}}. الموافقات المسبقة المنتظرة: {{preauth}}. المطالبات غير المسددة بعد {{days}} يومًا: {{overdue}}.",
+    "queueOverdue": "{{ref}}: المبلغ {{amount}} غير مسدد، مضى {{age}} يومًا على التقديم",
     "queueDone": "تم الحفظ"
   },
   "aiReceptionist": {

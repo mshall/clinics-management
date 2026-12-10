@@ -353,6 +353,17 @@ describe("V4.2 claim remittance financial regression (real DB)", () => {
     await untouched(l.id);
   });
 
+  it("the control center lists overdue claim lines and waiting pre-approvals of this tenant only", async () => {
+    const later = new Date(Date.now() + 40 * 86_400_000);
+    const q = await (svc as any).insuranceQueues(A.tenantId, A.maker, later);
+    const own = new Set(A.lines.map((l) => l.id));
+    assert.ok(q.totals.overdue > 0 && q.overdue.every((l: any) => own.has(l.claimLineId) && l.ageDays >= 30 && l.outstanding > 0));
+    assert.equal((await (svc as any).insuranceQueues(B.tenantId, B.maker)).totals.overdue, 0, "nothing is overdue on the day of submission");
+    await prisma.insurancePreauthorisation.create({ data: { tenantId: B.tenantId, patientId: B.patientId, payerCompanyId: B.payerId, mode: "MANUAL", status: "SUBMITTED", currency: "EGP", totalMinor: 100, recordJson: {}, idempotencyKey: `q-${stamp}`, createdById: B.maker.userId } });
+    assert.equal((await (svc as any).insuranceQueues(A.tenantId, A.maker)).totals.preauthorisations, 0);
+    assert.equal((await (svc as any).insuranceQueues(B.tenantId, B.maker)).totals.preauthorisations, 1);
+  });
+
   it("every money response is JSON serialisable (no BigInt)", async () => {
     const rid = await review(5);
     const l = take();

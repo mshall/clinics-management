@@ -33,6 +33,9 @@ const QUEUE_LIMIT = 500;
 const toMinor = (d: Prisma.Decimal | null | undefined): bigint => BigInt(d ? d.mul(100).toFixed(0) : 0);
 const fromMinor = (m: bigint): Prisma.Decimal => new Prisma.Decimal(m.toString()).div(100);
 
+/** An open claim line older than this since submission is listed as overdue. Fixed until payer terms are recorded. */
+export const CLAIM_OVERDUE_DAYS = 30;
+
 @Injectable()
 export class ClaimsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -837,6 +840,21 @@ export class ClaimsService {
       take: QUEUE_LIMIT + 1,
     });
     const money = <T extends { amountMinor: bigint }>(x: T) => ({ ...x, amountMinor: Number(x.amountMinor) });
+    const denialWhere = { tenantId, status: { in: ["OPEN", "IN_PROGRESS", "APPEALED"] } };
+    const preauthWhere = { tenantId, status: { in: ["SUBMITTED", "IN_REVIEW"] } };
+    const overdueWhere = {
+      tenantId,
+      status: { in: [ClaimLineStatus.SUBMITTED, ClaimLineStatus.ACCEPTED, ClaimLineStatus.RESUBMITTED] },
+      batch: { submittedAt: { lt: new Date(now.getTime() - CLAIM_OVERDUE_DAYS * 86_400_000) } },
+    };
+    const [denials, denialTotal, preauths, preauthTotal, overdue, overdueTotal] = await Promise.all([
+      this.prisma.claimDenialWork.findMany({ where: denialWhere, orderBy: { createdAt: "asc" }, take: 500, select: { id: true, claimLineId: true, reasonCode: true, status: true, createdAt: true } }),
+      this.prisma.claimDenialWork.count({ where: denialWhere }),
+      this.prisma.insurancePreauthorisation.findMany({ where: preauthWhere, orderBy: { createdAt: "asc" }, take: 500, select: { id: true, payerCompanyId: true, status: true, currency: true, totalMinor: true, createdAt: true } }),
+      this.prisma.insurancePreauthorisation.count({ where: preauthWhere }),
+      this.prisma.claimLine.findMany({ where: overdueWhere, include: { batch: { select: { submittedAt: true, currency: true, payerCompanyId: true } } }, orderBy: [{ batch: { submittedAt: "asc" } }, { id: "asc" }], take: 500 }),
+      this.prisma.claimLine.count({ where: overdueWhere }),
+    ]);
     const ledger = await this.reconcileSettlements(tenantId, user);
     const truncated = {
       receipts: receipts.length > QUEUE_LIMIT,
@@ -850,6 +868,19 @@ export class ClaimsService {
       /** false: a queue holds more rows than were returned, so its length is not the total. */
       complete: !Object.values(truncated).some(Boolean),
       truncated,
+      denials,
+      preauthorisations: preauths,
+      overdue: overdue.map((l) => ({
+        claimLineId: l.id,
+        externalRef: l.externalRef,
+        payerCompanyId: l.batch.payerCompanyId,
+        currency: l.batch.currency,
+        outstanding: Number(toMinor(l.amountApproved ?? l.amountClaimed) - toMinor(l.amountPaid)) / 100,
+        ageDays: Math.floor((now.getTime() - l.batch.submittedAt!.getTime()) / 86_400_000),
+      })),
+      /** Full counts: the lists above stop at 500. */
+      totals: { denials: denialTotal, preauthorisations: preauthTotal, overdue: overdueTotal },
+      overdueAfterDays: CLAIM_OVERDUE_DAYS,
       suggested: receipts.filter((r) => r.state === "SUGGESTED").map(money),
       needsReview: receipts.filter((r) => r.state === "NEEDS_REVIEW").map(money),
       conflicts: conflicts.map(money),
