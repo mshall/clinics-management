@@ -93,6 +93,47 @@ export class CommandCenterService {
     return { found: result.findings.length, created, reopened, escalated, notChecked: result.notChecked };
   }
 
+  /**
+   * V4.3 §40 — what a daily or weekly briefing would say, over complete days of the organisation's calendar, against the period before.
+   * A preview only: nothing is sent. A change is stated only when both periods have a value.
+   */
+  async briefing(tenantId: string, user: JwtUser, q: { period?: string; locale?: string } = {}, now = new Date()) {
+    this.viewer(tenantId, user);
+    const period = q.period ?? "daily";
+    if (period !== "daily" && period !== "weekly") throw new BadRequestException("period must be daily or weekly");
+    const days = period === "daily" ? 1 : 7;
+    const zone = await clinicDayZone(this.prisma, tenantId);
+    const today = clinicDay(zone, now);
+    const back = (n: number) => day(new Date(Date.parse(`${today.date}T00:00:00Z`) - n * DAY));
+    const range = { from: back(days), to: back(1) };
+    const before = { from: back(days * 2), to: back(days + 1) };
+    const [current, previous, actions, appointmentsToday] = await Promise.all([
+      this.get(tenantId, user, { ...range, locale: q.locale }, now),
+      this.get(tenantId, user, { ...before, locale: q.locale }, now),
+      this.store.list(tenantId),
+      this.prisma.appointment.count({ where: { tenantId, startsAt: { gte: today.start, lt: today.end }, status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED] }, patient: { isSample: false } } }),
+    ]);
+    const earlier = new Map(previous.view.sections.howIsBusiness.map((m) => [m.id, m]));
+    const figures = current.view.sections.howIsBusiness.map((m) => {
+      const was = earlier.get(m.id)?.valueMinor ?? null;
+      return { id: m.id, status: m.status, valueMinor: m.valueMinor, previousMinor: was, changeMinor: m.valueMinor === null || was === null ? null : m.valueMinor - was };
+    });
+    const byStatus: Record<string, number> = {};
+    for (const a of actions) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
+    return {
+      delivery: "PREVIEW_NOT_SENT" as const,
+      period,
+      timeZone: zone,
+      ...range,
+      comparedWith: before,
+      currency: current.view.scope.currency,
+      figures,
+      priorities: [...current.workQueue].sort((a, b) => a.severity.localeCompare(b.severity)),
+      actionsByStatus: byStatus,
+      appointmentsToday,
+    };
+  }
+
   async actions(tenantId: string, user: JwtUser) {
     this.viewer(tenantId, user);
     return { items: await this.store.list(tenantId) };

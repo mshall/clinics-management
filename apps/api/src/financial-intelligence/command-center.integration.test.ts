@@ -74,6 +74,17 @@ describe("Clinic command center and action center on the shared engine (integrat
     assert.deepEqual(empty.services.items, []);
   });
 
+  it("previews a briefing over complete days against the days before, and sends nothing", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    const b = await svc.briefing(w.tenantId, w.admin.jwt, { period: "weekly" }, now);
+    assert.equal(b.delivery, "PREVIEW_NOT_SENT");
+    assert.ok(b.to < day(now) && b.comparedWith.to < b.from);
+    const booked = b.figures.find((f) => f.id === "FI.REV.BOOKED")!;
+    assert.equal(booked.changeMinor, booked.valueMinor! - booked.previousMinor!);
+    await assert.rejects(svc.briefing(w.tenantId, w.admin.jwt, { period: "monthly" }, now), (e) => status(e) === 400);
+    await assert.rejects(svc.briefing(w.tenantId, w.clinician.jwt, {}, now), (e) => status(e) === 403);
+  });
+
   it("findings become actions once, follow the workflow with maker-checker and version checks, and stay inside the organisation", async () => {
     process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
     const item = await prisma.serviceCatalogItem.create({ data: { tenantId: w.tenantId, code: `S${suffix}`, nameEn: "Consultation" } });
