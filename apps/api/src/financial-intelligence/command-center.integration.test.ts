@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { AppointmentStatus, UserRole } from "@prisma/client";
+import { AuditService } from "../audit/audit.service";
+import { buildWorld, cleanup, type World } from "../home-visits/hv-test-kit";
+import { createPrismaClient } from "../prisma/create-prisma-client";
+import type { PrismaService } from "../prisma/prisma.service";
+import { CommandCenterService } from "./command-center.service";
+
+const prisma = createPrismaClient();
+const p = prisma as unknown as PrismaService;
+const svc = new CommandCenterService(p, new AuditService(p));
+const suffix = `${Date.now()}`.slice(-9);
+const now = new Date();
+const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+const status = (e: unknown) => (e as { getStatus: () => number }).getStatus();
+const code = (c: string) => (e: unknown) => (e as { getResponse: () => { code: string } }).getResponse().code === c;
+
+describe("Clinic command center and action center on the shared engine (integration)", () => {
+  let w: World;
+  let other: World;
+  before(async () => {
+    await prisma.$connect();
+    w = await buildWorld(prisma, `${suffix}cc`);
+    other = await buildWorld(prisma, `${suffix}cd`);
+  });
+  after(async () => {
+    delete process.env.CLINIC_COMMAND_CENTER_ENABLED;
+    // fi_action_event is append-only, so action rows of test organisations stay in the private test database.
+    await cleanup(prisma, w.tenantId);
+    await cleanup(prisma, other.tenantId);
+    await prisma.$disconnect();
+  });
+
+  const invoice = (world: World, n: string, issueDate: Date, amount: number, extra: { discountPercent?: number; unitPrice?: number; catalogItemId?: string } = {}) =>
+    prisma.invoice.create({
+      data: {
+        tenantId: world.tenantId, clinicId: world.clinicId, patientId: world.patient.id, invoiceNumber: n, issueDate, currency: "EGP", backgroundColor: "#fff", sectionsSnapshot: {},
+        patientName: "Test Patient", clinicNameEn: "B", clinicNameAr: "ف", clinicAddressEn: "S", clinicAddressAr: "ش", clinicPhone: "1", clinicEmail: "a@example.com", clinicLicenseNumber: "L",
+        lines: { create: [{ purpose: "Consultation", amountPaid: amount, discountPercent: extra.discountPercent ?? 0, unitPrice: extra.unitPrice, serviceCatalogItemId: extra.catalogItemId }] },
+      },
+    });
+  const metric = (r: Awaited<ReturnType<CommandCenterService["get"]>>, id: string) => r.view.sections.howIsBusiness.find((m) => m.id === id)!;
+
+  it("is off by default, and only the owner or a group admin may use any route", async () => {
+    delete process.env.CLINIC_COMMAND_CENTER_ENABLED;
+    await assert.rejects(svc.get(w.tenantId, w.admin.jwt), (e) => status(e) === 404);
+    await assert.rejects(svc.actions(w.tenantId, w.admin.jwt), (e) => status(e) === 404);
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    for (const call of [() => svc.get(w.tenantId, w.clinician.jwt), () => svc.detect(w.tenantId, w.clinician.jwt), () => svc.actions(w.tenantId, w.clinician.jwt), () => svc.command(w.tenantId, w.clinician.jwt, "x", { command: { type: "approve" }, expectedVersion: 1 })]) {
+      await assert.rejects(call(), (e) => status(e) === 403);
+    }
+    await assert.rejects(svc.get(w.tenantId, w.admin.jwt, { from: "2026-13-99" }), (e) => status(e) === 400);
+  });
+
+  it("metrics reconcile to the source rows, stay inside the organisation, and unsupplied sources are not shown as zero", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    await invoice(w, `A-${suffix}`, ago(5), 90, { unitPrice: 100, discountPercent: 10 });
+    await invoice(w, `B-${suffix}`, ago(10), 250.5);
+    await invoice(other, `O-${suffix}`, ago(5), 99999);
+    await prisma.appointment.create({ data: { tenantId: w.tenantId, clinicId: w.clinicId, patientId: w.patient.id, clinicianId: w.clinician.row.id, appointmentTypeId: w.homeType.id, startsAt: ago(120), endsAt: ago(120), feeAmount: 1, status: AppointmentStatus.COMPLETED } });
+
+    const r = await svc.get(w.tenantId, w.admin.jwt, { locale: "ar" }, now);
+    assert.equal(r.view.dir, "rtl");
+    assert.equal(metric(r, "FI.REV.BOOKED").valueMinor, 35_050);
+    assert.equal(metric(r, "FI.DISCOUNT").valueMinor, 1_000);
+    assert.equal(metric(r, "FI.REV.NET").valueMinor, 34_050);
+    assert.equal(metric(r, "FI.MARGIN.GROSS").status, "UNSUPPORTED");
+    assert.equal(metric(r, "FI.MARGIN.GROSS").valueMinor, null);
+    assert.deepEqual(r.services.items, [{ name: "Consultation", count: 2, revenueMinor: 34_050 }]);
+    assert.deepEqual(r.retention, { cohortSize: 1, lapsed: 1 });
+    assert.ok(r.view.notChecked.includes("RESOURCE_UNDERUSED"));
+    const empty = await svc.get(other.tenantId, other.admin.jwt, { from: day(ago(400)), to: day(ago(370)) }, now);
+    assert.deepEqual(empty.services.items, []);
+  });
+
+  it("findings become actions once, follow the workflow with maker-checker and version checks, and stay inside the organisation", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    const item = await prisma.serviceCatalogItem.create({ data: { tenantId: w.tenantId, code: `S${suffix}`, nameEn: "Consultation" } });
+    await prisma.servicePrice.create({ data: { tenantId: w.tenantId, catalogItemId: item.id, effectiveFrom: ago(100), amount: 300, currency: "EGP" } });
+    await invoice(w, `C-${suffix}`, ago(2), 200, { unitPrice: 200, catalogItemId: item.id });
+
+    const first = await svc.detect(w.tenantId, w.admin.jwt, {}, now);
+    assert.ok(first.created >= 1);
+    assert.equal((await svc.detect(w.tenantId, w.admin.jwt, {}, now)).created, 0, "the same finding is recorded once");
+    const action = (await svc.actions(w.tenantId, w.admin.jwt)).items.find((a) => a.ruleId === "PRICE_MISMATCH")!;
+    assert.equal(action.status, "DETECTED");
+    assert.deepEqual((await svc.actions(other.tenantId, other.admin.jwt)).items, []);
+    await assert.rejects(svc.command(other.tenantId, other.admin.jwt, action.id, { command: { type: "investigate" }, expectedVersion: action.version }), (e) => status(e) === 404);
+    await assert.rejects(svc.events(other.tenantId, other.admin.jwt, action.id), (e) => status(e) === 404);
+
+    const run = (command: object, version: number, as = w.admin.jwt) => svc.command(w.tenantId, as, action.id, { command, expectedVersion: version });
+    await assert.rejects(run({ type: "approve" }, action.version), code("ILLEGAL_TRANSITION"));
+    await assert.rejects(run({ type: "nonsense" }, action.version), (e) => status(e) === 400);
+    let a = await run({ type: "investigate" }, action.version);
+    await assert.rejects(run({ type: "investigate" }, action.version), code("VERSION_CONFLICT"));
+    a = await run({ type: "analyze", facts: ["billed below list"], causes: ["manual override"] }, a.version);
+    a = await run({ type: "recommend", recommendation: "Review the price list" }, a.version);
+    await assert.rejects(run({ type: "approve" }, a.version), code("MAKER_CANNOT_CHECK"));
+    const second = await prisma.user.create({ data: { tenantId: w.tenantId, email: `ga.${suffix}@example.com`, passwordHash: "x", displayName: "Group admin", role: UserRole.GROUP_ADMIN } });
+    const jwt2 = { ...w.admin.jwt, userId: second.id, role: UserRole.GROUP_ADMIN, isTenantOwner: false };
+    a = await run({ type: "approve" }, a.version, jwt2);
+    assert.equal(a.status, "APPROVED");
+    await assert.rejects(run({ type: "assign", assigneeId: other.admin.row.id }, a.version), (e) => status(e) === 404);
+    const history = (await svc.events(w.tenantId, w.admin.jwt, action.id)).items;
+    assert.equal(history.length, 5);
+    await assert.rejects(prisma.$executeRawUnsafe("delete from fi_action_event where org_id = $1", w.tenantId), /append-only/);
+  });
+});
+
+function day(d: Date) {
+  return d.toISOString().slice(0, 10);
+}

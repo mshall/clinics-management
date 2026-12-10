@@ -9,6 +9,7 @@ import { AppointmentsModule } from "./appointments/appointments.module";
 import { AuthModule } from "./auth/auth.module";
 import { ClinicsModule } from "./clinics/clinics.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
+import { CommandCenterModule } from "./financial-intelligence/command-center.module";
 import { EncountersModule } from "./encounters/encounters.module";
 import { ExpensesModule } from "./expenses/expenses.module";
 import { HealthModule } from "./health/health.module";
@@ -88,6 +89,7 @@ import { PushModule } from "./push/push.module";
     PatientOnboardingModule,
     ClinicsModule,
     DashboardModule,
+    CommandCenterModule,
     HealthModule,
     EncountersModule,
     ExpensesModule,

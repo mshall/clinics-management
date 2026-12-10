@@ -203,3 +203,4 @@ export const PublicHepPage = lazyNamed(() => import("@/features/physio/physio-pu
 export const LabOrdersPage = lazyNamed(() => import("@/features/lab-orders/lab-orders-page"), "LabOrdersPage");
 export const LabPolicyPage = lazyNamed(() => import("@/features/lab-orders/lab-policy-page"), "LabPolicyPage");
 export const LabOrderDetailPage = lazyNamed(() => import("@/features/lab-orders/lab-order-detail-page"), "LabOrderDetailPage");
+export const CommandCenterPage = lazyNamed(() => import("@/features/command-center/command-center-page"), "CommandCenterPage");

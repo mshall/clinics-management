@@ -1,5 +1,5 @@
 import {
-  BadRequestException,
+  BadRequestException, ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -16,7 +16,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { canApproveRefunds, canHandlePatientMoney, roundMoney } from "./patient-money";
 import { insuranceRcm as rcm } from "@kiorex/engines";
 import { PAYER_B2B_INVOICE_TOPIC } from "./claims";
-import {
+import { parseRemittanceCsv,
   claimExportChecklist,
   exportClaimBatchCsv,
   previewRemittanceCsv,
@@ -24,6 +24,10 @@ import {
 } from "./claims-file-exchange";
 
 const num = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d));
+
+/** Money columns are Decimal(14,2): exact conversion to and from minor units. */
+const toMinor = (d: Prisma.Decimal | null | undefined): bigint => BigInt(d ? d.mul(100).toFixed(0) : 0);
+const fromMinor = (m: bigint): Prisma.Decimal => new Prisma.Decimal(m.toString()).div(100);
 
 @Injectable()
 export class ClaimsService {
@@ -289,10 +293,13 @@ export class ClaimsService {
     if (!reason?.trim()) throw new BadRequestException("rejection reason is required");
     const line = await this.prisma.claimLine.findFirst({ where: { id: lineId, tenantId } });
     if (!line) throw new NotFoundException("Claim line not found");
-    const updated = await this.prisma.claimLine.update({
-      where: { id: lineId },
+    // Money already received stays visible: a settled or part-settled line is reversed first, then rejected.
+    const guarded = await this.prisma.claimLine.updateMany({
+      where: { id: lineId, tenantId, status: { not: ClaimLineStatus.PAID }, OR: [{ amountPaid: null }, { amountPaid: 0 }] },
       data: { status: ClaimLineStatus.REJECTED, rejectionReason: reason.trim() },
     });
+    if (guarded.count !== 1) throw new ConflictException("Claim line has a payment: reverse the receipt before rejecting");
+    const updated = await this.prisma.claimLine.findUniqueOrThrow({ where: { id: lineId } });
     await this.prisma.auditLog.create({
       data: {
         tenantId,
@@ -506,22 +513,24 @@ export class ClaimsService {
         headerId = header.id;
 
         // Lock candidate claim lines (same tenant, payer, currency) so racing remittances serialize on the claim.
-        const open = await tx.$queryRaw<Array<{ id: string; externalRef: string; amountClaimed: Prisma.Decimal }>>`
-          SELECT l."id", l."externalRef", l."amountClaimed"
+        const open = await tx.$queryRaw<Array<{ id: string; externalRef: string; outstandingMinor: bigint }>>`
+          SELECT l."id", l."externalRef",
+                 ((COALESCE(l."amountApproved", l."amountClaimed") - COALESCE(l."amountPaid", 0)) * 100)::bigint AS "outstandingMinor"
           FROM "ClaimLine" l JOIN "ClaimBatch" b ON b."id" = l."batchId"
           WHERE l."tenantId" = ${tenantId} AND b."payerCompanyId" = ${payer.id} AND b."currency" = ${currency}
             AND l."status" IN ('SUBMITTED','ACCEPTED','PENDING','RESUBMITTED')
             ${body.batchId ? Prisma.sql`AND l."batchId" = ${body.batchId}` : Prisma.empty}
           FOR UPDATE OF l`;
+        // An exact match is against what is still outstanding, never the original claimed amount.
         const c = rcm.classifyRemittanceLine(
-          open.map((o) => ({ claimId: o.id, externalClaimRef: o.externalRef, expectedMinor: Math.round(Number(o.amountClaimed) * 100), currency })),
+          open.map((o) => ({ claimId: o.id, externalClaimRef: o.externalRef, expectedMinor: Number(o.outstandingMinor), currency })),
           new Set<string>(),
           line,
         );
         let state: LineResult["state"];
         let claimLineId: string | undefined;
         if (c.state === "MATCHED") {
-          await tx.claimLine.update({ where: { id: c.claimId! }, data: { status: ClaimLineStatus.PAID, amountPaid: new Prisma.Decimal(amount), amountApproved: new Prisma.Decimal(amount) } });
+          await this.postSettlement(tx, { tenantId, receiptId, claimLineId: c.claimId!, payerCompanyId: payer.id, currency, amountMinor: BigInt(line.amountMinor), actorUserId: user.userId });
           state = "APPLIED";
           claimLineId = c.claimId;
         } else {
@@ -572,7 +581,7 @@ export class ClaimsService {
   private async refreshBatchStatus(tx: Prisma.TransactionClient, batchId: string) {
     const open = [ClaimLineStatus.SUBMITTED, ClaimLineStatus.ACCEPTED, ClaimLineStatus.PENDING, ClaimLineStatus.RESUBMITTED];
     const remaining = await tx.claimLine.count({ where: { batchId, status: { in: open } } });
-    const paid = await tx.claimLine.count({ where: { batchId, status: ClaimLineStatus.PAID } });
+    const paid = await tx.claimLine.count({ where: { batchId, OR: [{ status: ClaimLineStatus.PAID }, { amountPaid: { gt: 0 } }] } });
     await tx.claimBatch.update({
       where: { id: batchId },
       data: { status: remaining === 0 && paid > 0 ? ClaimBatchStatus.PAID : paid > 0 ? ClaimBatchStatus.PARTIALLY_PAID : ClaimBatchStatus.SUBMITTED },
@@ -582,49 +591,241 @@ export class ClaimsService {
   /** Receipts that need a human: suggested, unmatched, conflicting. Never consumed by import. */
   async listReviewReceipts(tenantId: string, user: JwtUser, q: { payerCompanyId?: string }) {
     this.assertFinance(user);
-    return this.prisma.claimRemittanceReceipt.findMany({
+    const rows = await this.prisma.claimRemittanceReceipt.findMany({
       where: { tenantId, state: { in: ["SUGGESTED", "NEEDS_REVIEW"] }, ...(q.payerCompanyId ? { payerCompanyId: q.payerCompanyId } : {}) },
       orderBy: { createdAt: "asc" },
       take: 500,
     });
+    return rows.map((r) => ({ ...r, amountMinor: Number(r.amountMinor) }));
+  }
+
+  /**
+   * The only writer of claim money: ledger entry + claim line balance + outbox event, inside the caller's transaction.
+   * The caller holds the claim line row lock. A line is PAID only when nothing is outstanding.
+   */
+  private async postSettlement(
+    tx: Prisma.TransactionClient,
+    p: { tenantId: string; receiptId: string; claimLineId: string; payerCompanyId: string; currency: string; amountMinor: bigint; actorUserId: string },
+  ) {
+    const line = await tx.claimLine.findUniqueOrThrow({ where: { id: p.claimLineId } });
+    const cap = toMinor(line.amountApproved ?? line.amountClaimed);
+    const paid = toMinor(line.amountPaid) + p.amountMinor;
+    if (paid > cap) throw new ConflictException("Amount exceeds the outstanding balance of the claim line");
+    const complete = paid === cap;
+    const entry = await tx.claimSettlementEntry.create({ data: { ...p, kind: "APPLY", previousLineStatus: line.status } });
+    await tx.claimLine.update({
+      where: { id: line.id },
+      data: { amountPaid: fromMinor(paid), ...(complete ? { status: ClaimLineStatus.PAID, amountApproved: fromMinor(cap) } : {}) },
+    });
+    await this.emitSettlement(tx, p.tenantId, entry.id, { claimLineId: line.id, receiptId: p.receiptId, kind: "APPLY" });
+    return { entry, batchId: line.batchId };
+  }
+
+  private async emitSettlement(tx: Prisma.TransactionClient, tenantId: string, entryId: string, payload: { claimLineId: string; receiptId: string; kind: string }) {
+    // Opaque ids only; INTERNAL target, never sent to Kiorex.
+    await tx.outboxEvent.create({ data: { tenantId, aggregateType: "ClaimSettlementEntry", aggregateId: entryId, type: "claims.settlement.posted", target: "INTERNAL", payload } });
+  }
+
+  private lineSnapshot(l: { status: string; amountClaimed: Prisma.Decimal; amountApproved: Prisma.Decimal | null; amountPaid: Prisma.Decimal | null; batchId: string; externalRef: string }) {
+    return JSON.stringify([l.status, l.amountClaimed.toFixed(2), l.amountApproved?.toFixed(2) ?? null, (l.amountPaid ?? new Prisma.Decimal(0)).toFixed(2), l.batchId, l.externalRef]);
+  }
+
+  /** Row lock on the receipt: every proposal, approval and revocation of one receipt is serialized. */
+  private async lockReceipt(tx: Prisma.TransactionClient, tenantId: string, receiptId: string) {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "ClaimRemittanceReceipt" WHERE "id" = ${receiptId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+    if (rows.length === 0) throw new NotFoundException("Receipt not found");
+    return tx.claimRemittanceReceipt.findUniqueOrThrow({ where: { id: receiptId } });
+  }
+
+  private async lockLine(tx: Prisma.TransactionClient, tenantId: string, claimLineId: string) {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "ClaimLine" WHERE "id" = ${claimLineId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+    if (rows.length === 0) throw new NotFoundException("Claim line not found");
+    return tx.claimLine.findUniqueOrThrow({ where: { id: claimLineId }, include: { batch: true } });
+  }
+
+  /** Tenant is enforced by lockReceipt / lockLine; this enforces payer, currency, claim, open status and balance. */
+  private async assertSettleable(
+    tx: Prisma.TransactionClient,
+    r: { remittanceId: string | null; payerCompanyId: string; currency: string; amountMinor: bigint },
+    line: Awaited<ReturnType<ClaimsService["lockLine"]>>,
+  ) {
+    if (line.batch.payerCompanyId !== r.payerCompanyId) throw new ConflictException("Claim line belongs to another payer than the receipt");
+    if (line.batch.currency !== r.currency) throw new ConflictException(`Claim currency ${line.batch.currency} differs from receipt currency ${r.currency}`);
+    if (r.remittanceId) {
+      const header = await tx.claimRemittance.findUnique({ where: { id: r.remittanceId }, select: { batchId: true } });
+      if (header?.batchId && header.batchId !== line.batchId) throw new ConflictException("Remittance was imported for another claim batch");
+    }
+    const open: ClaimLineStatus[] = [ClaimLineStatus.SUBMITTED, ClaimLineStatus.ACCEPTED, ClaimLineStatus.PENDING, ClaimLineStatus.RESUBMITTED];
+    if (!open.includes(line.status)) throw new ConflictException(`Claim line is ${line.status}, not open for settlement`);
+    const outstanding = toMinor(line.amountApproved ?? line.amountClaimed) - toMinor(line.amountPaid);
+    if (r.amountMinor <= 0 || r.amountMinor > outstanding) throw new ConflictException("Amount exceeds the outstanding balance of the claim line (or is zero)");
+  }
+
+  private async newProposal(
+    tx: Prisma.TransactionClient,
+    r: { id: string; tenantId: string; amountMinor: bigint; currency: string },
+    p: { kind: "SETTLE" | "REVERSE"; line: Parameters<ClaimsService["lineSnapshot"]>[0] & { id: string }; makerUserId: string; note: string | null },
+  ) {
+    const last = await tx.claimRemittanceProposal.aggregate({ where: { receiptId: r.id }, _max: { version: true } });
+    await tx.claimRemittanceProposal.updateMany({ where: { receiptId: r.id, status: "PROPOSED" }, data: { status: "SUPERSEDED", decidedAt: new Date() } });
+    const proposal = await tx.claimRemittanceProposal.create({
+      data: { tenantId: r.tenantId, receiptId: r.id, version: (last._max.version ?? 0) + 1, kind: p.kind, claimLineId: p.line.id, amountMinor: r.amountMinor, currency: r.currency, lineSnapshot: this.lineSnapshot(p.line), note: p.note, makerUserId: p.makerUserId },
+    });
+    await tx.claimRemittanceReceipt.update({ where: { id: r.id }, data: { proposedClaimLineId: p.line.id, proposedByUserId: p.makerUserId, proposedNote: p.note, version: { increment: 1 } } });
+    await tx.auditLog.create({ data: { tenantId: r.tenantId, actorId: p.makerUserId, action: "CLAIM_REMITTANCE_PROPOSED", resource: "ClaimRemittanceReceipt", resourceId: r.id, metadata: { proposalId: proposal.id, kind: p.kind, version: proposal.version, claimLineId: p.line.id } } });
+    return { ...proposal, amountMinor: Number(proposal.amountMinor) };
   }
 
   /** Maker step: propose which claim line a reviewable receipt settles. Nothing is settled yet. */
-  async proposeReceiptResolution(tenantId: string, user: JwtUser, receiptId: string, body: { claimLineId: string; note?: string }) {
+  async proposeReceiptResolution(tenantId: string, user: JwtUser, receiptId: string, body: { claimLineId: string; note?: string; overrideRefMismatch?: boolean }) {
     this.assertFinance(user);
-    const r = await this.prisma.claimRemittanceReceipt.findFirst({ where: { id: receiptId, tenantId } });
-    if (!r) throw new NotFoundException("Receipt not found");
-    if (r.state !== "SUGGESTED" && r.state !== "NEEDS_REVIEW") throw new BadRequestException(`Receipt is ${r.state}, not reviewable`);
-    const line = await this.prisma.claimLine.findFirst({ where: { id: body.claimLineId, tenantId } });
-    if (!line) throw new NotFoundException("Claim line not found");
-    return this.prisma.claimRemittanceReceipt.update({
-      where: { id: r.id },
-      data: { proposedClaimLineId: line.id, proposedByUserId: user.userId, proposedNote: body.note?.trim() || null, version: { increment: 1 } },
+    return this.prisma.$transaction(async (tx) => {
+      const r = await this.lockReceipt(tx, tenantId, receiptId);
+      if (r.state !== "SUGGESTED" && r.state !== "NEEDS_REVIEW") throw new BadRequestException(`Receipt is ${r.state}, not reviewable`);
+      const line = await this.lockLine(tx, tenantId, body.claimLineId);
+      await this.assertSettleable(tx, r, line);
+      const note = body.note?.trim() || null;
+      if (line.externalRef.trim().toUpperCase() !== r.externalRef.trim().toUpperCase() && !(body.overrideRefMismatch && note)) {
+        throw new ConflictException("Claim reference differs from the receipt reference: set overrideRefMismatch and give a note");
+      }
+      return this.newProposal(tx, r, { kind: "SETTLE", line, makerUserId: user.userId, note });
     });
   }
 
-  /** Checker step (must differ from the maker): settles exactly once in a single transaction. */
-  async approveReceiptResolution(tenantId: string, user: JwtUser, receiptId: string) {
+  /** Maker step of a reversal: the original ledger entry stays; approval writes the compensating entry. */
+  async proposeReceiptReversal(tenantId: string, user: JwtUser, receiptId: string, body: { reason: string }) {
+    this.assertFinance(user);
+    const reason = body.reason?.trim();
+    if (!reason) throw new BadRequestException("reason is required");
+    return this.prisma.$transaction(async (tx) => {
+      const r = await this.lockReceipt(tx, tenantId, receiptId);
+      if (r.state !== "APPLIED" || !r.claimLineId) throw new BadRequestException(`Receipt is ${r.state}, only an APPLIED receipt can be reversed`);
+      const line = await this.lockLine(tx, tenantId, r.claimLineId);
+      return this.newProposal(tx, r, { kind: "REVERSE", line, makerUserId: user.userId, note: reason });
+    });
+  }
+
+  /** Withdraws a not-yet-applied receipt (payer cancelled the advice). Open proposals are superseded. */
+  async revokeReceipt(tenantId: string, user: JwtUser, receiptId: string, body: { reason: string }) {
+    this.assertFinance(user);
+    const reason = body.reason?.trim();
+    if (!reason) throw new BadRequestException("reason is required");
+    return this.prisma.$transaction(async (tx) => {
+      const r = await this.lockReceipt(tx, tenantId, receiptId);
+      if (r.state !== "SUGGESTED" && r.state !== "NEEDS_REVIEW") throw new BadRequestException(`Receipt is ${r.state}, cannot be revoked (reverse an applied receipt)`);
+      await tx.claimRemittanceProposal.updateMany({ where: { receiptId: r.id, status: "PROPOSED" }, data: { status: "SUPERSEDED", decidedByUserId: user.userId, decidedAt: new Date() } });
+      const done = await tx.claimRemittanceReceipt.update({ where: { id: r.id }, data: { state: "REJECTED", reason: "REVOKED", version: { increment: 1 } } });
+      await tx.auditLog.create({ data: { tenantId, actorId: user.userId, action: "CLAIM_REMITTANCE_REVOKED", resource: "ClaimRemittanceReceipt", resourceId: r.id, metadata: { reason } } });
+      return { ...done, amountMinor: Number(done.amountMinor) };
+    });
+  }
+
+  /** Checker step (must differ from the maker): applies one exact proposal version once, in a single transaction. */
+  async approveReceiptResolution(tenantId: string, user: JwtUser, receiptId: string, body: { proposalId: string }) {
     this.assertFinance(user);
     return this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "ClaimRemittanceReceipt" WHERE "id" = ${receiptId} AND "tenantId" = ${tenantId} FOR UPDATE`;
-      if (rows.length === 0) throw new NotFoundException("Receipt not found");
-      const r = await tx.claimRemittanceReceipt.findUniqueOrThrow({ where: { id: receiptId } });
-      if (r.state !== "SUGGESTED" && r.state !== "NEEDS_REVIEW") throw new BadRequestException(`Receipt is ${r.state}: already applied or not reviewable`);
-      if (!r.proposedClaimLineId || !r.proposedByUserId) throw new BadRequestException("A resolution has not been proposed (maker step missing)");
-      if (r.proposedByUserId === user.userId) throw new ForbiddenException("The maker cannot approve their own resolution — a different user must check it");
-      const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`SELECT "id","status" FROM "ClaimLine" WHERE "id" = ${r.proposedClaimLineId} AND "tenantId" = ${tenantId} FOR UPDATE`;
-      if (locked.length === 0) throw new NotFoundException("Claim line not found");
-      if (!["SUBMITTED", "ACCEPTED", "PENDING", "RESUBMITTED"].includes(locked[0]!.status)) throw new BadRequestException(`Claim line is ${locked[0]!.status}, not open for settlement`);
-      const amount = new Prisma.Decimal(Number(r.amountMinor) / 100);
-      const line = await tx.claimLine.update({ where: { id: r.proposedClaimLineId }, data: { status: ClaimLineStatus.PAID, amountPaid: amount, amountApproved: amount }, include: { batch: true } });
-      const done = await tx.claimRemittanceReceipt.update({ where: { id: r.id }, data: { state: "APPLIED", claimLineId: line.id, approvedByUserId: user.userId, reason: "REVIEWED_MAKER_CHECKER", version: { increment: 1 } } });
+      const r = await this.lockReceipt(tx, tenantId, receiptId);
+      const p = await tx.claimRemittanceProposal.findFirst({ where: { id: body?.proposalId ?? "", tenantId, receiptId } });
+      if (!p) throw new NotFoundException("Proposal not found for this receipt (the maker step is missing)");
+      if (p.status !== "PROPOSED") throw new ConflictException(`Proposal is ${p.status === "APPROVED" ? "already APPLIED" : "superseded"} (receipt is ${r.state})`);
+      if (p.makerUserId === user.userId) throw new ForbiddenException("The maker cannot approve their own resolution — a different user must check it");
+      const expected = p.kind === "SETTLE" ? ["SUGGESTED", "NEEDS_REVIEW"] : ["APPLIED"];
+      if (!expected.includes(r.state)) throw new ConflictException(`Receipt is ${r.state}: this proposal can no longer be applied`);
+      if (p.amountMinor !== r.amountMinor || p.currency !== r.currency) throw new ConflictException("Receipt changed since the proposal");
+      const line = await this.lockLine(tx, tenantId, p.claimLineId);
+      if (this.lineSnapshot(line) !== p.lineSnapshot) throw new ConflictException("Claim line changed since the proposal: propose again");
+      // compare-and-set on the proposal version
+      const cas = await tx.claimRemittanceProposal.updateMany({ where: { id: p.id, status: "PROPOSED" }, data: { status: "APPROVED", decidedByUserId: user.userId, decidedAt: new Date() } });
+      if (cas.count !== 1) throw new ConflictException("Proposal was decided by someone else");
+
+      if (p.kind === "SETTLE") {
+        await this.assertSettleable(tx, r, line);
+        await this.postSettlement(tx, { tenantId, receiptId: r.id, claimLineId: line.id, payerCompanyId: r.payerCompanyId, currency: r.currency, amountMinor: r.amountMinor, actorUserId: user.userId });
+      } else {
+        const applied = await tx.claimSettlementEntry.findFirst({ where: { tenantId, receiptId: r.id, kind: "APPLY" } });
+        if (!applied) throw new ConflictException("No ledger entry to reverse");
+        const entry = await tx.claimSettlementEntry.create({
+          data: { tenantId, receiptId: r.id, claimLineId: line.id, payerCompanyId: r.payerCompanyId, currency: r.currency, amountMinor: -applied.amountMinor, kind: "REVERSAL", reversesEntryId: applied.id, previousLineStatus: line.status, actorUserId: user.userId },
+        });
+        const paid = toMinor(line.amountPaid) - applied.amountMinor;
+        if (paid < 0) throw new ConflictException("Reversal would make the paid amount negative");
+        await tx.claimLine.update({
+          where: { id: line.id },
+          data: { amountPaid: fromMinor(paid), ...(line.status === ClaimLineStatus.PAID ? { status: applied.previousLineStatus as ClaimLineStatus } : {}) },
+        });
+        await this.emitSettlement(tx, tenantId, entry.id, { claimLineId: line.id, receiptId: r.id, kind: "REVERSAL" });
+      }
+
+      const done = await tx.claimRemittanceReceipt.update({
+        where: { id: r.id },
+        data: { state: p.kind === "SETTLE" ? "APPLIED" : "REVERSED", claimLineId: line.id, approvedByUserId: user.userId, reason: p.kind === "SETTLE" ? "REVIEWED_MAKER_CHECKER" : "REVERSED_MAKER_CHECKER", version: { increment: 1 } },
+      });
       if (r.remittanceId) {
-        await tx.claimRemittanceLine.updateMany({ where: { remittanceId: r.remittanceId, externalRef: r.externalRef, claimLineId: null }, data: { claimLineId: line.id, status: RemittanceLineMatchStatus.MATCHED } });
+        await tx.claimRemittanceLine.updateMany({
+          where: { remittanceId: r.remittanceId, externalRef: r.externalRef, claimLineId: p.kind === "SETTLE" ? null : line.id },
+          data: p.kind === "SETTLE" ? { claimLineId: line.id, status: RemittanceLineMatchStatus.MATCHED } : { status: RemittanceLineMatchStatus.UNMATCHED },
+        });
       }
       await this.refreshBatchStatus(tx, line.batchId);
-      await tx.auditLog.create({ data: { tenantId, actorId: user.userId, action: "CLAIM_REMITTANCE_REVIEW_APPROVED", resource: "ClaimRemittanceReceipt", resourceId: r.id, metadata: { makerId: r.proposedByUserId, claimLineId: line.id } } });
-      return done;
+      await tx.auditLog.create({ data: { tenantId, actorId: user.userId, action: p.kind === "SETTLE" ? "CLAIM_REMITTANCE_REVIEW_APPROVED" : "CLAIM_REMITTANCE_REVERSED", resource: "ClaimRemittanceReceipt", resourceId: r.id, metadata: { makerId: p.makerUserId, proposalId: p.id, claimLineId: line.id } } });
+      return { ...done, amountMinor: Number(done.amountMinor) };
     });
+  }
+
+  /** Manual payer statement (CSV: externalRef,amount). Any bad row rejects the whole file before anything is written. */
+  async importStatementCsv(tenantId: string, user: JwtUser, body: { payerCompanyId: string; reference: string; csvText: string; batchId?: string; currency?: string }) {
+    this.assertFinance(user);
+    const parsed = parseRemittanceCsv(body.csvText ?? "");
+    if (parsed.problems.length) {
+      throw new BadRequestException(`Statement rejected: ${parsed.problems.map((p) => `row ${p.row}: ${p.detail}`).join("; ")}`);
+    }
+    return this.importRemittance(tenantId, user, { payerCompanyId: body.payerCompanyId, reference: body.reference, batchId: body.batchId, currency: body.currency, lines: parsed.rows.map((x) => ({ externalRef: x.externalRef, amount: x.amount })) });
+  }
+
+  /** Lines whose paid amount disagrees with the ledger. Report only: a correction is a reversal, never an edit. */
+  async reconcileSettlements(tenantId: string, user: JwtUser) {
+    this.assertFinance(user);
+    const drift = await this.prisma.$queryRaw<Array<{ claimLineId: string; paidMinor: bigint; ledgerMinor: bigint }>>`
+      SELECT l."id" AS "claimLineId", (COALESCE(l."amountPaid", 0) * 100)::bigint AS "paidMinor", COALESCE(SUM(e."amountMinor"), 0)::bigint AS "ledgerMinor"
+      FROM "ClaimLine" l LEFT JOIN "ClaimSettlementEntry" e ON e."claimLineId" = l."id" AND e."tenantId" = l."tenantId"
+      WHERE l."tenantId" = ${tenantId}
+      GROUP BY l."id"
+      HAVING (COALESCE(l."amountPaid", 0) * 100)::bigint <> COALESCE(SUM(e."amountMinor"), 0)::bigint
+      LIMIT 500`;
+    return { drift: drift.map((d) => ({ claimLineId: d.claimLineId, paid: Number(d.paidMinor) / 100, ledger: Number(d.ledgerMinor) / 100 })) };
+  }
+
+  /** Insurance Control Center work queues. Ageing runs from the immutable batch submission date, never updatedAt. */
+  async insuranceQueues(tenantId: string, user: JwtUser, now: Date = new Date()) {
+    this.assertFinance(user);
+    const receipts = await this.prisma.claimRemittanceReceipt.findMany({ where: { tenantId, state: { in: ["SUGGESTED", "NEEDS_REVIEW"] } }, orderBy: { createdAt: "asc" }, take: 500 });
+    const conflicts = await this.prisma.claimRemittanceReceipt.findMany({ where: { tenantId, conflictCount: { gt: 0 } }, orderBy: { createdAt: "asc" }, take: 500 });
+    const awaiting = await this.prisma.claimRemittanceProposal.findMany({ where: { tenantId, status: "PROPOSED" }, orderBy: { createdAt: "asc" }, take: 500 });
+    const partial = await this.prisma.claimLine.findMany({
+      where: { tenantId, amountPaid: { gt: 0 }, status: { notIn: [ClaimLineStatus.PAID, ClaimLineStatus.REJECTED] } },
+      include: { batch: { select: { submittedAt: true, currency: true, payerCompanyId: true } } },
+      orderBy: { createdAt: "asc" },
+      take: 500,
+    });
+    const money = <T extends { amountMinor: bigint }>(x: T) => ({ ...x, amountMinor: Number(x.amountMinor) });
+    return {
+      suggested: receipts.filter((r) => r.state === "SUGGESTED").map(money),
+      needsReview: receipts.filter((r) => r.state === "NEEDS_REVIEW").map(money),
+      conflicts: conflicts.map(money),
+      awaitingApproval: awaiting.map(money),
+      partiallyPaid: partial.map((l) => {
+        const ageDays = l.batch.submittedAt ? Math.max(0, Math.floor((now.getTime() - l.batch.submittedAt.getTime()) / 86_400_000)) : null;
+        return {
+          claimLineId: l.id,
+          externalRef: l.externalRef,
+          payerCompanyId: l.batch.payerCompanyId,
+          currency: l.batch.currency,
+          outstanding: Number(toMinor(l.amountApproved ?? l.amountClaimed) - toMinor(l.amountPaid)) / 100,
+          ageDays,
+          bucket: ageDays === null ? "NEEDS_REVIEW" : ageDays <= 30 ? "0-30" : ageDays <= 60 ? "31-60" : ageDays <= 90 ? "61-90" : "90+",
+        };
+      }),
+      ledgerDrift: (await this.reconcileSettlements(tenantId, user)).drift,
+    };
   }
 }

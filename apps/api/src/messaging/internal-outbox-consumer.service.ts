@@ -22,6 +22,8 @@ export class InternalOutboxConsumerService implements OnModuleInit, OnModuleDest
     @Optional() emailOutbox?: EmailOutboxService,
   ) {
     this.handlers = {
+      // Local record of a posted claim settlement; no consumer yet, so it is acknowledged here.
+      "claims.settlement.posted": async () => undefined,
       "billing.shift_closed": (tenantId, payload) => owners.shiftClosed(tenantId, payload as ShiftClosedPayload),
     };
     if (emailOutbox) {

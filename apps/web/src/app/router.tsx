@@ -27,6 +27,7 @@ import {
   LabOrdersPage,
   LabOrderDetailPage,
   LabPolicyPage,
+  CommandCenterPage,
   ExpensesPage,
   CashDrawerPage,
   AiReceptionistInboxPage,
@@ -218,6 +219,7 @@ export const router = createBrowserRouter([
       { path: "patients/:id", element: <NavGate tab="patients">{defer(PatientDetailPage)}</NavGate> },
       { path: "encounters", element: <NavGate tab="encounters">{defer(EncountersListPage)}</NavGate> },
       { path: "lab-orders", element: <NavGate tab="encounters">{defer(LabOrdersPage)}</NavGate> },
+      { path: "command-center", element: <NavGate tab="reports">{defer(CommandCenterPage)}</NavGate> },
       { path: "lab-orders/policy", element: <NavGate tab="encounters">{defer(LabPolicyPage)}</NavGate> },
       { path: "lab-orders/:id", element: <NavGate tab="encounters">{defer(LabOrderDetailPage)}</NavGate> },
       {

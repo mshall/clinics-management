@@ -41,6 +41,20 @@ export type HomeBookingCtx = {
 
 const LIVE_STATES: HomeVisitState[] = [HomeVisitState.REQUESTED, HomeVisitState.CONFIRMED, HomeVisitState.ON_MY_WAY, HomeVisitState.ARRIVED];
 
+/** The dispatch guard (PRVER): the clinician exists, is active, has a clinical profession and is VERIFIED for it. */
+export async function dispatchGuard(db: Pick<PrismaService, "user">, tenantId: string, clinicianId: string): Promise<{ ok: boolean; reason?: string }> {
+  const u = await db.user.findFirst({
+    where: { id: clinicianId, tenantId, deletedAt: null, deactivatedAt: null },
+    select: { id: true, role: true, additionalRoles: true, profession: true, tenant: { select: { market: { select: { code: true, clinicalConfig: true } } } }, clinicianVerification: { select: { status: true, verifiedProfession: true } } },
+  });
+  if (!u) return { ok: false, reason: "CLINICIAN_NOT_FOUND" };
+  const profession = effectiveProfession(u);
+  if (!profession) return { ok: false, reason: "NOT_A_CLINICIAN" };
+  const status = effectiveVerificationStatus(u.clinicianVerification, profession, resolveProfessionPack(u.tenant?.market));
+  if (status !== VerificationStatus.VERIFIED) return { ok: false, reason: "CLINICIAN_NOT_VERIFIED" };
+  return { ok: true };
+}
+
 @Injectable()
 export class HomeVisitService {
   constructor(
@@ -313,17 +327,7 @@ export class HomeVisitService {
 
   /** True when the clinician is VERIFIED for their CURRENT profession (PRVER): the dispatch guard; aides never pass (no home scope). */
   async isDispatchable(tenantId: string, clinicianId: string): Promise<{ ok: boolean; reason?: string }> {
-    const u = await this.prisma.user.findFirst({
-      where: { id: clinicianId, tenantId, deletedAt: null, deactivatedAt: null },
-      select: { id: true, role: true, additionalRoles: true, profession: true, tenant: { select: { market: { select: { code: true, clinicalConfig: true } } } }, clinicianVerification: { select: { status: true, verifiedProfession: true } } },
-    });
-    if (!u) return { ok: false, reason: "CLINICIAN_NOT_FOUND" };
-    const profession = effectiveProfession(u);
-    if (!profession) return { ok: false, reason: "NOT_A_CLINICIAN" };
-    const pack = resolveProfessionPack(u.tenant?.market);
-    const status = effectiveVerificationStatus(u.clinicianVerification, profession, pack);
-    if (status !== VerificationStatus.VERIFIED) return { ok: false, reason: "CLINICIAN_NOT_VERIFIED" };
-    return { ok: true };
+    return dispatchGuard(this.prisma, tenantId, clinicianId);
   }
 
   async assign(tenantId: string, actor: JwtUser, visitId: string, clinicianId: string, now = new Date()) {
@@ -336,14 +340,19 @@ export class HomeVisitService {
     if (!guard.ok) throw new HomeVisitRuleException(guard.reason === "CLINICIAN_NOT_VERIFIED" ? "CLINICIAN_NOT_VERIFIED" : guard.reason!, "This clinician cannot be assigned home visits");
     await this.scope.assertCan(clinicianId, "home_visits.perform");
     await this.assertCovered(tenantId, clinicianId, v.districtId);
-    const clash = await this.prisma.appointment.findFirst({
-      where: { tenantId, clinicianId, id: { not: v.appointmentId }, status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN] }, startsAt: { lt: v.plannedEndsAt }, endsAt: { gt: v.plannedStartsAt } },
-      select: { id: true },
-    });
-    if (clash) throw new ConflictException({ code: "CLINICIAN_BUSY", message: "The clinician has another appointment at this time" });
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.homeVisit.update({ where: { id: v.id }, data: { clinicianId, assignedById: actor.userId, assignedAt: now } });
+      // Same lock key as appointment booking and shift booking: two dispatchers cannot give one clinician two things at once.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`appt-book:${tenantId}:${clinicianId}`}))`;
+      const clash = await tx.appointment.findFirst({
+        where: { tenantId, clinicianId, id: { not: v.appointmentId }, status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN] }, startsAt: { lt: v.plannedEndsAt }, endsAt: { gt: v.plannedStartsAt } },
+        select: { id: true },
+      });
+      if (clash) throw new ConflictException({ code: "CLINICIAN_BUSY", message: "The clinician has another appointment at this time" });
+      const shift = await tx.shiftBooking.findFirst({ where: { tenantId, nurseId: clinicianId, status: { in: ["BOOKED", "IN_PROGRESS"] }, startsAt: { lt: v.plannedEndsAt }, endsAt: { gt: v.plannedStartsAt } }, select: { id: true } });
+      if (shift) throw new ConflictException({ code: "CLINICIAN_BUSY", message: "The clinician has a private-duty shift at this time" });
+      const moved = await tx.homeVisit.updateMany({ where: { id: v.id, tenantId, state: { in: [HomeVisitState.REQUESTED, HomeVisitState.CONFIRMED] } }, data: { clinicianId, assignedById: actor.userId, assignedAt: now } });
+      if (!moved.count) throw new HomeVisitRuleException("HOME_VISIT_NOT_REASSIGNABLE", "Only a visit that has not started can be (re)assigned", 409);
       await tx.appointment.update({ where: { id: v.appointmentId }, data: { clinicianId } });
     });
     const clinician = await this.prisma.user.findFirst({

@@ -4139,6 +4139,7 @@ enum ClaimRemittanceReceiptState {
   NEEDS_REVIEW
   APPLIED
   REJECTED
+  REVERSED
 }
 
 model ClaimRemittanceReceipt {
@@ -4171,6 +4172,46 @@ model ClaimRemittanceReceipt {
   @@unique([tenantId, sourceKey])
   @@index([tenantId, payerCompanyId, state])
   @@index([claimLineId])
+}
+
+/// V4.2 — immutable proposal versions (database trigger: only status and decision fields may change, once).
+model ClaimRemittanceProposal {
+  id              String    @id @default(cuid())
+  tenantId        String
+  receiptId       String
+  version         Int
+  kind            String
+  claimLineId     String
+  amountMinor     BigInt
+  currency        String
+  lineSnapshot    String
+  note            String?
+  makerUserId     String
+  status          String    @default("PROPOSED")
+  decidedByUserId String?
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@unique([receiptId, version])
+  @@index([tenantId, status])
+}
+
+/// V4.2 — append-only claim settlement ledger (database trigger). Corrections are compensating REVERSAL rows.
+model ClaimSettlementEntry {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  receiptId          String
+  claimLineId        String
+  payerCompanyId     String
+  currency           String
+  amountMinor        BigInt
+  kind               String
+  reversesEntryId    String?  @unique
+  previousLineStatus String
+  actorUserId        String
+  createdAt          DateTime @default(now())
+
+  @@index([tenantId, claimLineId])
 }
 
 model ContractServicePrice {
