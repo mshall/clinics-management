@@ -26,8 +26,6 @@ export function MarketplaceAcquisitionInviteCard({ patientId }: Props) {
   const navTabKeys = useAuthStore((s) => s.user?.navTabKeys);
   const navTabAccessModes = useAuthStore((s) => s.user?.navTabAccessModes);
   const canEdit = canEditPatientDetails(role, navTabKeys, navTabAccessModes);
-  const orgName = useAuthStore((s) => s.user?.tenantName) ?? "Clinic";
-  const tenantId = useAuthStore((s) => s.user?.tenantId) ?? "org";
   const qc = useQueryClient();
 
   const list = useQuery({
@@ -57,8 +55,6 @@ export function MarketplaceAcquisitionInviteCard({ patientId }: Props) {
   const mint = useMutation({
     mutationFn: (id: string) =>
       apiPost(`/api/v1/patients/${patientId}/marketplace-invites/${id}/mint-queue`, {
-        providerDisplayName: orgName,
-        orgRefHash: tenantId.slice(0, 16),
         locale: "ar",
       }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["marketplace-acquisition-invites", patientId] }),

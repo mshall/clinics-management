@@ -89,6 +89,15 @@ describe("PL-01 plan catalog", () => {
     assert.equal(clinicMonthly.includedClinicians, 10);
   });
 
+  it("a published price cannot be rewritten in place; it can only be closed", async () => {
+    const row = await prisma.planPrice.findFirstOrThrow({ where: { cohortKey: null } });
+    await assert.rejects(prisma.planPrice.update({ where: { id: row.id }, data: { amount: new Prisma.Decimal("1") } }), /PLAN_PRICE_IMMUTABLE/);
+    await assert.rejects(prisma.planPrice.update({ where: { id: row.id }, data: { validFrom: new Date("2020-01-01T00:00:00Z") } }), /PLAN_PRICE_IMMUTABLE/);
+    const closed = await prisma.planPrice.update({ where: { id: row.id }, data: { validTo: row.validTo ?? new Date("2099-01-01T00:00:00Z") } });
+    assert.equal(String(closed.amount), String(row.amount));
+    await prisma.planPrice.update({ where: { id: row.id }, data: { validTo: row.validTo } });
+  });
+
   it("new price version does not change existing subscription amounts", async () => {
     const eg = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
     const pro = await prisma.plan.findUniqueOrThrow({ where: { key: PlanKey.PRO } });
