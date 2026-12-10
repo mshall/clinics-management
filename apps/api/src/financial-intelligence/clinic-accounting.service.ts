@@ -7,8 +7,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { clinicDayZone } from "../scheduling/clinic-day.contract";
 import { balances, buildClinicJournal, type ExceptionRow, type PayerReceivable, type PostingInput } from "./clinic-posting-map";
 
-/** Off unless explicitly enabled. */
-export const accountingMapEnabled = (): boolean => process.env.CLINIC_ACCOUNTING_MAP_ENABLED === "true";
+/** On unless switched off with CLINIC_ACCOUNTING_MAP_ENABLED=false. */
+export const accountingMapEnabled = (): boolean => process.env.CLINIC_ACCOUNTING_MAP_ENABLED !== "false";
 
 const MAX_ROWS = 20_000;
 const minor = (v: unknown) => Math.round(Number(v ?? 0) * 100);

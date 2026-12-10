@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
 
 /**
- * Command Center, end to end against a local stack started with CLINIC_COMMAND_CENTER_ENABLED=true (off by default, so the spec is skipped
+ * Command Center, end to end against a local stack with the command center on (the default; the spec is still opt-in, so it is skipped
  * unless E2E_COMMAND_CENTER=1). Signs in with the local demo seed owner; synthetic data only.
  */
 const OWNER = "owner.na@demo.kiorex.test";
