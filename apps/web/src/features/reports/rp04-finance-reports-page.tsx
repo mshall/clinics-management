@@ -17,14 +17,16 @@ type AgingRow = {
   buckets: { b0_30: number; b31_60: number; b61_90: number; b90_plus: number };
   total: number;
 };
-type AgingDto = { rows: AgingRow[]; grandTotal: number; reconcilesWithClaimLines: boolean };
+/** A total is null when the amounts are in more than one currency: the rows carry them separately. */
+type AgingDto = { rows: AgingRow[]; grandTotal: number | null; reconcilesWithClaimLines: boolean };
 type BranchDto = {
   branches: { clinicId: string; nameEn: string; nameAr: string; currency: string; revenue: number; expenses: number; netProfit: number }[];
-  totals: { revenue: number; expenses: number; netProfit: number };
+  totals: { revenue: number | null; expenses: number | null; netProfit: number | null };
   reconcilesWithBilling: boolean;
 };
 type PayoutsDto = {
-  totals: { kiorex: number; doctor: number; combined: number };
+  totals: { kiorex: number | null; doctor: number | null; combined: number | null };
+  totalsByCurrency: { currency: string; combined: number }[];
   kiorexPayouts: { payoutRef: string; amount: number; currency: string; paidAt: string | null }[];
   doctorPayouts: { periodKey: string; amount: number; currency: string; paidAt: string | null }[];
 };
@@ -150,7 +152,7 @@ export function Rp04FinanceReportsPage({ embedded = false }: Rp04Props) {
               </thead>
               <tbody>
                 {(branch.data?.branches ?? []).map((b) => (
-                  <tr key={b.clinicId} className="border-t">
+                  <tr key={`${b.clinicId}-${b.currency}`} className="border-t">
                     <td className="p-2">{i18n.language.startsWith("ar") && b.nameAr ? b.nameAr : b.nameEn}</td>
                     <td className="p-2 ltr-nums">{money(b.revenue, b.currency)}</td>
                     <td className="p-2 ltr-nums">{money(b.expenses, b.currency)}</td>
@@ -170,7 +172,7 @@ export function Rp04FinanceReportsPage({ embedded = false }: Rp04Props) {
             {t("rp04.payoutsHint")}{" "}
             {payouts.data ? (
               <span className="ltr-nums">
-                {t("rp04.payoutsTotal")}: {money(payouts.data.totals.combined, "EGP")}
+                {t("rp04.payoutsTotal")}: {payouts.data.totalsByCurrency.length ? payouts.data.totalsByCurrency.map((c) => money(c.combined, c.currency)).join(" · ") : "—"}
               </span>
             ) : null}
           </CardDescription>

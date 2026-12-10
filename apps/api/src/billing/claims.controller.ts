@@ -73,18 +73,21 @@ export class ClaimsController {
     return this.claims.createBatch(requireTenantId(user), user, body);
   }
 
+  @RequiresFeature("clinic.payers_tpa")
   @Post("batches/:id/submit")
   @ApiOperation({ summary: "Submit batch + queue the payer claim invoice outbox (no tax-authority reporting)" })
   submitBatch(@CurrentUser() user: JwtUser, @Param("id") id: string) {
     return this.claims.submitBatch(requireTenantId(user), user, id);
   }
 
+  @RequiresFeature("clinic.payers_tpa")
   @Post("lines/:id/reject")
   @ApiOperation({ summary: "Reject a claim line with a reason" })
   rejectLine(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: ClaimsRejectLineBodyDto) {
     return this.claims.rejectLine(requireTenantId(user), user, id, body.reason);
   }
 
+  @RequiresFeature("clinic.payers_tpa")
   @Post("lines/:id/resubmit")
   @ApiOperation({ summary: "Resubmit a rejected claim line" })
   resubmitLine(@CurrentUser() user: JwtUser, @Param("id") id: string) {
@@ -105,6 +108,7 @@ export class ClaimsController {
     return this.claims.previewRemittanceCsvFile(requireTenantId(user), user, body);
   }
 
+  @RequiresFeature("clinic.payers_tpa")
   @Post("remittances")
   @ApiOperation({ summary: "Import a remittance and auto-match claim lines" })
   importRemittance(

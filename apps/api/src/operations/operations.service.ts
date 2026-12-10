@@ -23,7 +23,7 @@ import { isBaseCurrency } from "../common/base-currencies";
 import { canAdminEditCompletedOperation } from "../common/operation-admin-roles";
 import { pickSortField, parseSortOrder } from "../common/list-sort";
 import { paginate, parsePageParams } from "../common/pagination";
-import { resolveReportingRange } from "../common/reporting-range";
+import { resolveReportingRange, reportingZone } from "../common/reporting-range";
 import { PrismaService } from "../prisma/prisma.service";
 import { postRevenue } from "../compliance/post-revenue";
 import { syncPostedOperationContractRevenue } from "../compliance/operation-revenue-ledger";
@@ -53,6 +53,7 @@ import type { CreateOperationDto } from "./dto/create-operation.dto";
 import type { OperationDto } from "./dto/operation.dto";
 import type { OperationDetailDto } from "./dto/operation-detail.dto";
 import type { UpdateOperationDto } from "./dto/update-operation.dto";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 const MAX_UPLOAD_BYTES = SHARED_MAX_UPLOAD_BYTES;
 const ALLOWED_MIME = new Set([
@@ -384,7 +385,8 @@ export class OperationsService {
 
     const and: Prisma.OperationWhereInput[] = [{ tenantId }];
 
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     and.push({ operationDate: { gte: start, lte: end } });
 
     if (hasRole(user, UserRole.PHYSICIAN)) {
@@ -477,7 +479,8 @@ export class OperationsService {
     }
 
     const and: Prisma.OperationWhereInput[] = [{ tenantId }];
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     and.push({ operationDate: { gte: start, lte: end } });
     if (hasRole(user, UserRole.PHYSICIAN)) {
       and.push({ clinicianId: user.userId });
@@ -612,10 +615,7 @@ export class OperationsService {
     if (Number.isNaN(operationDate.getTime())) {
       throw new BadRequestException("Invalid operation date");
     }
-    const dayStart = new Date(operationDate);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
+    const { start: dayStart, end: dayEnd } = clinicDay(await clinicDayZone(this.prisma, tenantId), operationDate);
 
     const moneyVis = await this.moneyOverrides(tenantId, user);
     const scopeIds = await fetchClinicScopeIds(this.prisma, tenantId, user);

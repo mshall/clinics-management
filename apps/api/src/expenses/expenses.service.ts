@@ -12,7 +12,7 @@ import { randomUUID } from "crypto";
 import * as path from "path";
 import { pickSortField, parseSortOrder } from "../common/list-sort";
 import { paginate, parsePageParams } from "../common/pagination";
-import { resolveReportingRange } from "../common/reporting-range";
+import { resolveReportingRange, reportingZone } from "../common/reporting-range";
 import { isBaseCurrency } from "../common/base-currencies";
 import { PrismaService } from "../prisma/prisma.service";
 import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-blob.storage";
@@ -33,6 +33,13 @@ const ALLOWED_PROOF_MIME = new Set([
 ]);
 
 type ProofFile = { buffer: Buffer; originalname: string; mimetype: string; size: number };
+
+function requestedCurrency(value: string | undefined): string | undefined {
+  const code = value?.trim();
+  if (!code) return undefined;
+  if (!isBaseCurrency(code)) throw new BadRequestException("Invalid currency");
+  return code;
+}
 
 @Injectable()
 export class ExpensesService {
@@ -80,13 +87,14 @@ export class ExpensesService {
     sortOrderStr?: string,
     clinicIdStr?: string
   ) {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const scopeIds = await fetchClinicScopeIds(this.prisma, tenantId, user);
     if (scopeIds !== null && !scopeIds.length) {
       const { page, pageSize } = parsePageParams(pageStr, pageSizeStr);
       return paginate([], 0, page, pageSize);
     }
-    await this.payrollExpenses.ensureForRange(tenantId, start, end, scopeIds);
+    await this.payrollExpenses.ensureForRange(tenantId, periodFrom, periodTo, scopeIds);
     const { page, pageSize, skip } = parsePageParams(pageStr, pageSizeStr);
     const sortField = pickSortField(sortByStr, ["incurredAt", "amount", "category", "status", "vendorName"] as const, "incurredAt");
     const sortDir = parseSortOrder(sortOrderStr);
@@ -127,10 +135,7 @@ export class ExpensesService {
     const clinic = await this.prisma.clinic.findFirst({ where: { id: dto.clinicId, tenantId } });
     if (!clinic) throw new BadRequestException("Invalid clinicId");
 
-    const currency =
-      dto.currency?.trim() && isBaseCurrency(dto.currency.trim())
-        ? dto.currency.trim()
-        : clinic.defaultCurrency;
+    const currency = requestedCurrency(dto.currency) ?? clinic.defaultCurrency;
 
     let row = await this.prisma.expense.create({
       data: {
@@ -207,8 +212,9 @@ export class ExpensesService {
     if (!clinic) throw new BadRequestException("Invalid clinicId");
 
     let currency = existing.currency;
-    if (dto.currency?.trim() && isBaseCurrency(dto.currency.trim())) {
-      currency = dto.currency.trim();
+    const asked = requestedCurrency(dto.currency);
+    if (asked) {
+      currency = asked;
     } else if (dto.clinicId && nextClinicId !== existing.clinicId) {
       currency = clinic.defaultCurrency;
     }

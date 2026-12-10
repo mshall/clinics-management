@@ -22,8 +22,12 @@ import { parseRemittanceCsv,
   previewRemittanceCsv,
   type ClaimExportLine,
 } from "./claims-file-exchange";
+import { resolveClinicCurrency } from "../common/clinic-currency";
 
 const num = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d));
+
+/** Rows returned per work queue. */
+const QUEUE_LIMIT = 500;
 
 /** Money columns are Decimal(14,2): exact conversion to and from minor units. */
 const toMinor = (d: Prisma.Decimal | null | undefined): bigint => BigInt(d ? d.mul(100).toFixed(0) : 0);
@@ -141,6 +145,16 @@ export class ClaimsService {
       },
       include: { lines: true },
     });
+    // The batch takes its currency from the invoices on it: a request can narrow to it, never relabel it.
+    const currencies = [...new Set(invoices.map((i) => i.currency))];
+    const asked = body.currency?.trim().toUpperCase();
+    if (currencies.length > 1) {
+      throw new BadRequestException({ code: "CLAIM_BATCH_MIXED_CURRENCY", message: `The selected invoices are in ${currencies.join(", ")}: create one batch per currency` });
+    }
+    if (asked && currencies[0] && asked !== currencies[0]) {
+      throw new BadRequestException({ code: "CLAIM_BATCH_CURRENCY_MISMATCH", message: `The invoices are in ${currencies[0]}, not ${asked}` });
+    }
+    const currency = currencies[0] ?? asked ?? (await this.defaultCurrency(tenantId));
 
     return this.prisma.$transaction(async (tx) => {
       const batch = await tx.claimBatch.create({
@@ -149,7 +163,7 @@ export class ClaimsService {
           payerCompanyId: body.payerCompanyId,
           periodFrom,
           periodTo,
-          currency: body.currency ?? invoices[0]?.currency ?? "EGP",
+          currency,
           status: ClaimBatchStatus.DRAFT,
           createdByUserId: user.userId,
         },
@@ -396,7 +410,7 @@ export class ClaimsService {
       serviceDate: periodFrom,
       code: l.externalRef,
       amountClaimed: num(l.amountClaimed),
-      currency: batch.currency ?? "EGP",
+      currency: batch.currency,
       status: l.status,
       payerCompanyId: batch.payerCompanyId,
     }));
@@ -455,10 +469,10 @@ export class ClaimsService {
     const reference = body.reference?.trim();
     if (!reference) throw new BadRequestException("reference is required");
     if (!body.lines?.length) throw new BadRequestException("remittance lines required");
-    const currency = (body.currency ?? "EGP").trim();
-    if (!/^[A-Z]{3}$/.test(currency)) throw new BadRequestException("currency must be an ISO 4217 code");
     const payer = await this.prisma.payerCompany.findFirst({ where: { id: body.payerCompanyId, tenantId } });
     if (!payer) throw new NotFoundException("Payer company not found");
+    const currency = body.currency?.trim() || (await this.remittanceCurrency(tenantId, payer.id, body.batchId));
+    if (!/^[A-Z]{3}$/.test(currency)) throw new BadRequestException("currency must be an ISO 4217 code");
 
     // Money: whole minor units only — never silently rounded.
     const occurrences = new Map<string, number>();
@@ -579,6 +593,21 @@ export class ClaimsService {
       matchedRatio: fresh === 0 ? 1 : applied / fresh,
       results,
     } as NonNullable<typeof header> & { matchedRatio: number; results: LineResult[] };
+  }
+
+  /** The organisation's own currency, for records that have no money behind them yet. */
+  private async defaultCurrency(tenantId: string): Promise<string> {
+    const clinic = await this.prisma.clinic.findFirst({ where: { tenantId }, orderBy: { createdAt: "asc" }, select: { id: true } });
+    return resolveClinicCurrency(this.prisma, tenantId, clinic?.id ?? "");
+  }
+
+  /** A statement without a currency takes it from the batch (or the payer's claims); several currencies must be named. */
+  private async remittanceCurrency(tenantId: string, payerCompanyId: string, batchId?: string): Promise<string> {
+    const batches = await this.prisma.claimBatch.findMany({ where: { tenantId, payerCompanyId, ...(batchId ? { id: batchId } : {}) }, select: { currency: true }, distinct: ["currency"] });
+    if (batches.length > 1) {
+      throw new BadRequestException({ code: "REMITTANCE_CURRENCY_REQUIRED", message: "This payer has claims in more than one currency: state the currency of the statement" });
+    }
+    return batches[0]?.currency ?? this.defaultCurrency(tenantId);
   }
 
   private async refreshBatchStatus(tx: Prisma.TransactionClient, batchId: string) {
@@ -794,21 +823,21 @@ export class ClaimsService {
       WHERE l."tenantId" = ${tenantId}
       GROUP BY l."id"
       HAVING (COALESCE(l."amountPaid", 0) * 100)::bigint <> COALESCE(SUM(e."amountMinor"), 0)::bigint
-      LIMIT 500`;
-    return { drift: drift.map((d) => ({ claimLineId: d.claimLineId, paid: Number(d.paidMinor) / 100, ledger: Number(d.ledgerMinor) / 100 })) };
+      LIMIT ${QUEUE_LIMIT + 1}`;
+    return { truncated: drift.length > QUEUE_LIMIT, drift: drift.slice(0, QUEUE_LIMIT).map((d) => ({ claimLineId: d.claimLineId, paid: Number(d.paidMinor) / 100, ledger: Number(d.ledgerMinor) / 100 })) };
   }
 
   /** Insurance Control Center work queues. Ageing runs from the immutable batch submission date, never updatedAt. */
   async insuranceQueues(tenantId: string, user: JwtUser, now: Date = new Date()) {
     this.assertFinance(user);
-    const receipts = await this.prisma.claimRemittanceReceipt.findMany({ where: { tenantId, state: { in: ["SUGGESTED", "NEEDS_REVIEW"] } }, orderBy: { createdAt: "asc" }, take: 500 });
-    const conflicts = await this.prisma.claimRemittanceReceipt.findMany({ where: { tenantId, conflictCount: { gt: 0 } }, orderBy: { createdAt: "asc" }, take: 500 });
-    const awaiting = await this.prisma.claimRemittanceProposal.findMany({ where: { tenantId, status: "PROPOSED" }, orderBy: { createdAt: "asc" }, take: 500 });
+    const receipts = await this.prisma.claimRemittanceReceipt.findMany({ where: { tenantId, state: { in: ["SUGGESTED", "NEEDS_REVIEW"] } }, orderBy: { createdAt: "asc" }, take: QUEUE_LIMIT + 1 });
+    const conflicts = await this.prisma.claimRemittanceReceipt.findMany({ where: { tenantId, conflictCount: { gt: 0 } }, orderBy: { createdAt: "asc" }, take: QUEUE_LIMIT + 1 });
+    const awaiting = await this.prisma.claimRemittanceProposal.findMany({ where: { tenantId, status: "PROPOSED" }, orderBy: { createdAt: "asc" }, take: QUEUE_LIMIT + 1 });
     const partial = await this.prisma.claimLine.findMany({
       where: { tenantId, amountPaid: { gt: 0 }, status: { notIn: [ClaimLineStatus.PAID, ClaimLineStatus.REJECTED] } },
       include: { batch: { select: { submittedAt: true, currency: true, payerCompanyId: true } } },
       orderBy: { createdAt: "asc" },
-      take: 500,
+      take: QUEUE_LIMIT + 1,
     });
     const money = <T extends { amountMinor: bigint }>(x: T) => ({ ...x, amountMinor: Number(x.amountMinor) });
     const denialWhere = { tenantId, status: { in: ["OPEN", "IN_PROGRESS", "APPEALED"] } };
@@ -826,7 +855,19 @@ export class ClaimsService {
       this.prisma.claimLine.findMany({ where: overdueWhere, include: { batch: { select: { submittedAt: true, currency: true, payerCompanyId: true } } }, orderBy: [{ batch: { submittedAt: "asc" } }, { id: "asc" }], take: 500 }),
       this.prisma.claimLine.count({ where: overdueWhere }),
     ]);
+    const ledger = await this.reconcileSettlements(tenantId, user);
+    const truncated = {
+      receipts: receipts.length > QUEUE_LIMIT,
+      conflicts: conflicts.length > QUEUE_LIMIT,
+      awaitingApproval: awaiting.length > QUEUE_LIMIT,
+      partiallyPaid: partial.length > QUEUE_LIMIT,
+      ledgerDrift: ledger.truncated,
+    };
+    for (const rows of [receipts, conflicts, awaiting, partial]) rows.splice(QUEUE_LIMIT);
     return {
+      /** false: a queue holds more rows than were returned, so its length is not the total. */
+      complete: !Object.values(truncated).some(Boolean),
+      truncated,
       denials,
       preauthorisations: preauths,
       overdue: overdue.map((l) => ({
@@ -856,7 +897,7 @@ export class ClaimsService {
           bucket: ageDays === null ? "NEEDS_REVIEW" : ageDays <= 30 ? "0-30" : ageDays <= 60 ? "31-60" : ageDays <= 90 ? "61-90" : "90+",
         };
       }),
-      ledgerDrift: (await this.reconcileSettlements(tenantId, user)).drift,
+      ledgerDrift: ledger.drift,
     };
   }
 }

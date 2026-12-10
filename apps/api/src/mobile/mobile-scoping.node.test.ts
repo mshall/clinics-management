@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { UserRole } from "@prisma/client";
-import { formatLocalYmd } from "../common/reporting-range";
+import { DateTime } from "luxon";
 import { MobileService, sha256 } from "./mobile.service";
 
 const user = (role: UserRole, extra: Record<string, unknown> = {}) => ({ userId: "u1", tenantId: "t1", email: "e", role, ...extra });
 /** MobileService with just enough stubbed to exercise endpoint scoping, the revenue calendar and the vitals idempotency key (no DB). */
-function svc(opts: { edition?: string; profession?: string | null; totals?: (from: string, to: string) => unknown; recordVitals?: (...a: unknown[]) => unknown } = {}) {
+function svc(opts: { edition?: string; profession?: string | null; totals?: (from: string, to: string) => unknown; zone?: string; recordVitals?: (...a: unknown[]) => unknown } = {}) {
   const prisma = {
     tenant: { findUniqueOrThrow: async () => ({ edition: opts.edition ?? "CLINIC", baseCurrency: "EGP" }) },
     user: { findUnique: async () => ({ profession: opts.profession ?? null }) },
     appointment: { count: async () => 0 },
+    clinic: { findFirst: async () => ({ id: "c1", timezone: opts.zone ?? "Africa/Cairo" }) },
     mobilePush: { findMany: async () => [] },
   };
   const revenue = { totals: async (_t: string, from: string, to: string) => (opts.totals ?? (() => ({ netTotal: 0, grossTotal: 0 })))(from, to) };
@@ -34,14 +35,25 @@ describe("Kiorly: endpoint role scoping matches the module a role gets", () => {
 });
 
 describe("Kiorly: revenue snapshot uses the web ledger calendar", () => {
-  it("asks the ledger for server-local YYYY-MM-DD days (same as /revenue/totals), 7 daily + 30-day window", async () => {
+  it("asks the ledger for the clinic's calendar days, not the server's: 7 daily + 30-day window", async () => {
+    // a zone whose date differs from UTC at this hour
+    const zone = new Date().getUTCHours() >= 12 ? "Pacific/Kiritimati" : "Etc/GMT+12";
     const asked: [string, string][] = [];
-    const s = svc({ totals: (from, to) => { asked.push([from, to]); return { netTotal: 10, grossTotal: 12 }; } });
+    const s = svc({ zone, totals: (from, to) => { asked.push([from, to]); return { byCurrency: [{ currency: "EGP", netTotal: 10, grossTotal: 12 }] }; } });
     const r = await s.revenueSnapshot(user(UserRole.FINANCE_OFFICER) as never);
-    assert.equal(r.today.date, formatLocalYmd(new Date()));
+    const today = DateTime.now().setZone(zone);
+    assert.equal(r.today?.date, today.toISODate());
     assert.equal(asked.length, 8);
-    assert.deepEqual(asked[6], [formatLocalYmd(new Date()), formatLocalYmd(new Date())]);
+    assert.deepEqual(asked[0], [today.minus({ days: 29 }).toISODate(), today.toISODate()]);
+    assert.deepEqual(asked[7], [today.toISODate(), today.toISODate()]);
     assert.equal(r.last7.net, 70);
+    assert.equal(r.last30.net, 10);
+  });
+  it("never adds two currencies into one figure", async () => {
+    const s = svc({ totals: () => ({ byCurrency: [{ currency: "EGP", netTotal: 10, grossTotal: 10 }, { currency: "SAR", netTotal: 5, grossTotal: 5 }] }) });
+    const r = await s.revenueSnapshot(user(UserRole.FINANCE_OFFICER) as never);
+    assert.equal(r.currency, "EGP");
+    assert.deepEqual(r.otherCurrencies, ["SAR"]);
     assert.equal(r.last30.net, 10);
   });
 });
