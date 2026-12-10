@@ -7,6 +7,8 @@
     "saved": "Saved",
     "noLimit": "No limit",
     "fields": {
+      "suggestionsBalanceWeeklyWorkload": "Suggestions balance the week's work",
+      "suggestionsRespectTravelAndDailyCap": "Suggestions must fit travel and daily cap",
       "lateVisitMinutes": "Minutes before a visit counts as late",
       "credentialWarningDays": "Days ahead to flag re-verification",
       "claimOverdueDays": "Days before an unpaid claim is overdue",
@@ -15,6 +17,8 @@
       "refundSecondApproverAlways": "Every refund needs a second person"
     },
     "help": {
+      "suggestionsBalanceWeeklyWorkload": "Ranks clinicians with fewer visits in the past week higher.",
+      "suggestionsRespectTravelAndDailyCap": "Leaves out clinicians who cannot reach the visit or are at their daily limit.",
       "lateVisitMinutes": "Nurse operations: after the planned start with nobody on the way.",
       "credentialWarningDays": "Nurse operations.",
       "claimOverdueDays": "Counted from the date the claim batch was submitted.",

@@ -7,6 +7,8 @@
     "saved": "تم الحفظ",
     "noLimit": "بلا حد",
     "fields": {
+      "suggestionsBalanceWeeklyWorkload": "الاقتراحات توازن عبء الأسبوع",
+      "suggestionsRespectTravelAndDailyCap": "الاقتراحات تراعي التنقل والحد اليومي",
       "lateVisitMinutes": "الدقائق قبل اعتبار الزيارة متأخرة",
       "credentialWarningDays": "أيام التنبيه المسبق بإعادة التحقق",
       "claimOverdueDays": "الأيام قبل اعتبار المطالبة غير المدفوعة متأخرة",
@@ -15,6 +17,8 @@
       "refundSecondApproverAlways": "كل استرداد يحتاج إلى شخص ثانٍ"
     },
     "help": {
+      "suggestionsBalanceWeeklyWorkload": "يقدّم من لديه زيارات أقل خلال الأسبوع الماضي.",
+      "suggestionsRespectTravelAndDailyCap": "يستبعد من لا يمكنه الوصول للزيارة أو بلغ حده اليومي.",
       "lateVisitMinutes": "عمليات التمريض: بعد الموعد المخطط دون وجود أحد في الطريق.",
       "credentialWarningDays": "عمليات التمريض.",
       "claimOverdueDays": "تُحسب من تاريخ إرسال دفعة المطالبات.",
