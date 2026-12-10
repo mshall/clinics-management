@@ -1,3 +1,4 @@
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { Reflector } from "@nestjs/core";
@@ -321,7 +322,8 @@ describe("kiosk: sessions, flag, queue, anti-enumeration, tenant isolation", () 
     before(async () => {
       session = await kioskSession(A);
       pat = await mkPatient(A, { first: "Hoda", last: "Said", firstAr: "هدى", lastAr: "سعيد", phone: PHONE, nid: "29001011234999", dob: "1990-01-01" });
-      const noon = new Date(); noon.setHours(12, 0, 0, 0);
+      // midday of the clinic's day, which is not always the server's day
+      const noon = new Date(clinicDay(await clinicDayZone(prisma as never, A.tenantId, A.clinicId)).start.getTime() + 12 * 3_600_000);
       await prisma.appointment.create({ data: { tenantId: A.tenantId, clinicId: A.clinicId, patientId: pat.id, clinicianId: A.userId, startsAt: noon, status: "SCHEDULED" } });
     });
     const ck = (token: string, b: Record<string, string>, ip = "10.4.0.1") => kioskPublic.checkIn(token, { ...b, idempotencyKey: `ck-${nonce()}${nonce()}` }, req(ip), res()) as Promise<any>;

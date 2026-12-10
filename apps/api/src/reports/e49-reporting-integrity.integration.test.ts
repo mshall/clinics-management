@@ -1,3 +1,4 @@
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { ForbiddenException } from "@nestjs/common";
@@ -34,14 +35,15 @@ describe("E49 reporting integrity", () => {
     const mkUser = async (tenantId: string, role: UserRole, n: string) => { const u = await prisma.user.create({ data: { tenantId, email: `e49.${n}.${stamp}@example.com`, passwordHash: "x", displayName: n, role } }); return ju(tenantId, u.id, role); };
     const A = await mkTenant("A"); const B = await mkTenant("B");
     S.A = A; S.c1 = await mkClinic(A, "A1"); S.c2 = await mkClinic(A, "A2"); S.cb = await mkClinic(B, "B1");
+    S.zone = await clinicDayZone(p, A);
     adminA = await mkUser(A, UserRole.GROUP_ADMIN, "adminA"); mgrA1 = await mkUser(A, UserRole.BRANCH_MANAGER, "mgrA1"); mgrNone = await mkUser(A, UserRole.BRANCH_MANAGER, "mgrNone"); docA = await mkUser(A, UserRole.PHYSICIAN, "docA"); adminB = await mkUser(B, UserRole.GROUP_ADMIN, "adminB");
     await prisma.clinicAdminScope.create({ data: { tenantId: A, userId: mgrA1.userId, clinicId: S.c1 } });
     const rev = (tenantId: string, clinicId: string, net: string) => prisma.revenueEntry.create({ data: { tenantId, clinicId, category: "VISIT", grossAmount: net, taxAmount: "0", netAmount: net, currency: "EGP", postedAt: new Date() } });
     await rev(A, S.c1, "100.00"); await rev(A, S.c1, "50.50"); await rev(A, S.c2, "300.00"); await rev(B, S.cb, "99999.00");
   });
   after(async () => { await prisma.$disconnect(); });
-  // today in the server's local calendar, as resolveReportingRange reads YYYY-MM-DD (toISOString is UTC: between 20:00 and 24:00 UTC on a +04 machine it named yesterday)
-  const ymd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  // "today" is the business day of the organisation, not the server: reports resolve YYYY-MM-DD in the clinic zone
+  const ymd = () => clinicDay(S.zone).date;
 
   it("P&L equals the seeded ledger and excludes the other organisation", async () => {
     const pl = await reports.profitLoss(S.A, ymd(), ymd(), undefined, adminA);
