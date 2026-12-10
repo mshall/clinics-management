@@ -47,6 +47,7 @@ describe("ADR-113 Clinic accounting journal (integration)", () => {
 
     const r = await svc.journal(w.tenantId, w.admin.jwt, q);
     assert.equal(r.status, "PREVIEW_NO_CUT_OVER");
+    assert.deepEqual(r.claimReconciliation, { totalsByCurrency: {}, differences: [] });
     assert.deepEqual(r.movementByAccountMinor.EGP, { PATIENT_RECEIVABLE: 15_050, SERVICE_REVENUE: -25_050, CASH: 10_000 });
     await prisma.revenueEntry.create({ data: { tenantId: w.tenantId, clinicId: w.clinicId, category: "VISIT", grossAmount: 40, taxAmount: 0, netAmount: 40, currency: "EGP", postedAt: at } });
     const again = await svc.journal(w.tenantId, w.admin.jwt, q);

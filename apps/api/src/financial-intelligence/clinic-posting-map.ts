@@ -35,7 +35,10 @@ const money = (method: string): Account => (method === "CASH" ? "CASH" : "BANK")
 const dr = (account: Account, amount: number): Line => ({ account, debitMinor: amount, creditMinor: 0 });
 const cr = (account: Account, amount: number): Line => ({ account, debitMinor: 0, creditMinor: amount });
 
-export function buildClinicJournal(input: PostingInput): { entries: Entry[]; exceptions: ExceptionRow[] } {
+/** What the journal opened with a payer for one invoice, and what is still open after settlements and reversals. */
+export type PayerReceivable = { invoiceId: string; currency: string; openedMinor: number; stillOpenMinor: number };
+
+export function buildClinicJournal(input: PostingInput): { entries: Entry[]; exceptions: ExceptionRow[]; payerReceivables: PayerReceivable[] } {
   const entries: Entry[] = [];
   const exceptions: ExceptionRow[] = [];
   const open = new Map<string, { patient: number; payer: number }>();
@@ -179,7 +182,11 @@ export function buildClinicJournal(input: PostingInput): { entries: Entry[]; exc
 
   steps.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);
   for (const s of steps) s.run();
-  return { entries, exceptions };
+  const payerReceivables = input.invoices.flatMap((i) => {
+    const state = open.get(i.id);
+    return state && i.claimedMinor ? [{ invoiceId: i.id, currency: i.currency, openedMinor: i.claimedMinor, stillOpenMinor: state.payer }] : [];
+  });
+  return { entries, exceptions, payerReceivables };
 }
 
 /** Net debit balance per currency and account (credits are negative). */

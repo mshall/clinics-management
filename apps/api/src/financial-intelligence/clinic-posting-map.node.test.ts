@@ -28,6 +28,7 @@ describe("ADR-113 Clinic posting map", () => {
     );
     balanced(r);
     assert.deepEqual(balances(r.entries).EGP, { PATIENT_RECEIVABLE: 0, PAYER_RECEIVABLE: 10_000, SERVICE_REVENUE: -100_000, CASH: 20_000, BANK: 70_000 });
+    assert.deepEqual(r.payerReceivables, [{ invoiceId: "inv", currency: "EGP", openedMinor: 80_000, stillOpenMinor: 10_000 }]);
   });
 
   it("overpayment is a liability, and a reversal swaps the original and names it", () => {

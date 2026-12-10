@@ -5,7 +5,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { hasRole } from "../common/effective-roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { clinicDayZone } from "../scheduling/clinic-day.contract";
-import { balances, buildClinicJournal, type ExceptionRow, type PostingInput } from "./clinic-posting-map";
+import { balances, buildClinicJournal, type ExceptionRow, type PayerReceivable, type PostingInput } from "./clinic-posting-map";
 
 /** Off unless explicitly enabled. */
 export const accountingMapEnabled = (): boolean => process.env.CLINIC_ACCOUNTING_MAP_ENABLED === "true";
@@ -50,9 +50,31 @@ export class ClinicAccountingService {
       entries: period,
       movementByAccountMinor: balances(period),
       exceptions: open,
+      claimReconciliation: await this.reconcile(tenantId, mapped.payerReceivables),
       /** Events of ADR-113 that Clinic keeps no record of, so they never post. */
       notRecorded: ["payer shortfall moved to the patient", "contractual disallowance", "write-off"],
     };
+  }
+
+  /**
+   * ADR-113 / V4.3 §33 — for every invoice the journal opened with a payer (all dates, not just the period): opened = settled + still open,
+   * and what is still open must equal what the claim lines themselves say is unpaid. Differences are listed, never netted off.
+   */
+  private async reconcile(tenantId: string, receivables: PayerReceivable[]) {
+    const lines = await this.prisma.claimLine.findMany({ where: { tenantId, invoiceId: { in: receivables.map((r) => r.invoiceId) } }, select: { invoiceId: true, amountClaimed: true, amountPaid: true, resubmissionOfId: true } });
+    const unpaid = new Map<string, number>();
+    for (const l of lines) unpaid.set(l.invoiceId, (unpaid.get(l.invoiceId) ?? 0) + (l.resubmissionOfId ? 0 : minor(l.amountClaimed)) - minor(l.amountPaid));
+    const totals: Record<string, { openedMinor: number; settledMinor: number; stillOpenMinor: number }> = {};
+    for (const r of receivables) {
+      const t = (totals[r.currency] ??= { openedMinor: 0, settledMinor: 0, stillOpenMinor: 0 });
+      t.openedMinor += r.openedMinor;
+      t.stillOpenMinor += r.stillOpenMinor;
+      t.settledMinor += r.openedMinor - r.stillOpenMinor;
+    }
+    const differences = receivables
+      .map((r) => ({ invoiceId: r.invoiceId, currency: r.currency, journalOpenMinor: r.stillOpenMinor, claimLinesOpenMinor: unpaid.get(r.invoiceId) ?? 0 }))
+      .filter((d) => d.journalOpenMinor !== d.claimLinesOpenMinor);
+    return { totalsByCurrency: totals, differences };
   }
 
   /** Money Clinic holds that no posting rule reaches. Listed so it is not silently missing; nothing is posted for it. */
