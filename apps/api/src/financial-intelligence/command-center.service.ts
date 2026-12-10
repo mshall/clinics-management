@@ -7,6 +7,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { hasRole } from "../common/effective-roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { tenantSqlFor } from "../provider-host/provider-host.service";
+import { assertEvidenceExists } from "./action-evidence";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 import { clinicFiAdapter, fiRange } from "./clinic-fi.adapter";
 
@@ -107,6 +108,8 @@ export class CommandCenterService {
     const actor = this.viewer(tenantId, user);
     const cmd = parseCommand(body.command);
     if (cmd.type === "assign" && !(await this.prisma.user.findFirst({ where: { id: cmd.assigneeId, tenantId, deletedAt: null, deactivatedAt: null }, select: { id: true } }))) throw new NotFoundException("Assignee not found");
+    if (cmd.type === "complete") await assertEvidenceExists(this.prisma, tenantId, cmd.evidence);
+    if (cmd.type === "measure") await assertEvidenceExists(this.prisma, tenantId, cmd.measurement.sources);
     try {
       const item = await this.store.run(tenantId, id, cmd, actor, now.toISOString(), body.expectedVersion);
       await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: `fi.action.${cmd.type}`, resource: "FiAction", resourceId: id, metadata: { status: item.status, version: item.version } });
