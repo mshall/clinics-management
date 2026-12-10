@@ -20,6 +20,7 @@ import {
 import { normalizeWeekJson, parseAndValidateWeekJson, parseBlockedJson } from "./availability-week-schema";
 import { resolveClinicTimezone } from "./clinic-scheduling-timezone";
 import { SlotService } from "./slot.service";
+import { assertNoShiftOverlap } from "../nurse/shift-overlap.contract";
 
 @Injectable()
 export class SchedulingService {
@@ -366,6 +367,7 @@ export class SchedulingService {
         const start = new Date(startBase);
         start.setDate(start.getDate() + i * cadence);
         const end = addMinutes(start, duration);
+        await assertNoShiftOverlap(tx, tenantId, body.clinicianId, start, end);
         await tx.appointment.create({
           data: {
             tenantId,
