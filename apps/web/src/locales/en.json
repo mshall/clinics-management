@@ -1,4 +1,11 @@
 {
+  "shell": {
+    "railExpand": "Expand sidebar",
+    "railCollapse": "Collapse sidebar",
+    "palette": "Go to a screen",
+    "paletteHint": "Type a screen name",
+    "paletteEmpty": "No matching screen"
+  },
   "operatingSettings": {
     "nav": "Operating settings",
     "title": "Operating settings",

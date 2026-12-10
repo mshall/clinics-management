@@ -45,6 +45,7 @@ export function KeyboardShortcuts() {
         </DialogHeader>
         <dl className="space-y-1.5 text-sm">
           <Row keys={["Ctrl/⌘", "K"]} label={t("frontDesk.searchPatients", "Find patient")} />
+          <Row keys={["Ctrl/⌘", "Shift", "K"]} label={t("shell.palette")} />
           <Row keys={["Shift", "D"]} label={t("kx2.shortcuts.density", "Toggle compact density")} />
           <Row keys={["?"]} label={t("kx2.shortcuts.title", "Keyboard shortcuts")} />
           <div className="my-2 border-t border-border/70 pt-2 text-xs font-medium uppercase tracking-wider text-muted-foreground rtl:normal-case rtl:tracking-normal">{t("kx2.shortcuts.goTo", "Go to")}</div>
