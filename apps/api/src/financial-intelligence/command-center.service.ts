@@ -7,8 +7,9 @@ import type { JwtUser } from "../auth/jwt-user";
 import { hasRole } from "../common/effective-roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { tenantSqlFor } from "../provider-host/provider-host.service";
-import { clinicFiAdapter } from "./clinic-fi.adapter";
 import { assertEvidenceExists } from "./action-evidence";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
+import { clinicFiAdapter, fiRange } from "./clinic-fi.adapter";
 
 const DAY = 86_400_000;
 export const commandCenterEnabled = (): boolean => process.env.CLINIC_COMMAND_CENTER_ENABLED === "true";
@@ -47,7 +48,7 @@ export class CommandCenterService {
   }
 
   private async scope(tenantId: string, q: ViewQuery, now: Date): Promise<fiMetrics.FiScope> {
-    const to = q.to ?? day(now);
+    const to = q.to ?? clinicDay(await clinicDayZone(this.prisma, tenantId), now).date;
     const from = q.from ?? day(new Date(Date.parse(`${to}T00:00:00Z`) - 29 * DAY));
     const iso = /^\d{4}-\d{2}-\d{2}$/;
     if (!iso.test(from) || !iso.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)) || from > to) throw new BadRequestException("from and to must be dates (YYYY-MM-DD) with from <= to");
@@ -59,7 +60,7 @@ export class CommandCenterService {
 
   private async adapter(tenantId: string, now: Date) {
     const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { edition: true } });
-    return clinicFiAdapter(this.prisma, this.store, tenant.edition === OrganizationEdition.NURSE ? "nurse" : "clinic", day(now));
+    return clinicFiAdapter(this.prisma, this.store, tenant.edition === OrganizationEdition.NURSE ? "nurse" : "clinic", now);
   }
 
   async get(tenantId: string, user: JwtUser, q: ViewQuery = {}, now = new Date()) {
@@ -149,7 +150,7 @@ export class CommandCenterService {
   /** Invoiced amount per service. Direct cost per service is not recorded, so no margin is shown. */
   private async services(tenantId: string, scope: fiMetrics.FiScope) {
     const lines = await this.prisma.invoiceLine.findMany({
-      where: { invoice: { tenantId, currency: scope.currency, issueDate: { gte: new Date(`${scope.from}T00:00:00Z`), lte: new Date(`${scope.to}T23:59:59.999Z`) }, patient: { isSample: false } } },
+      where: { invoice: { tenantId, currency: scope.currency, issueDate: fiRange(scope, await clinicDayZone(this.prisma, tenantId)), patient: { isSample: false } } },
       select: { purpose: true, amountPaid: true, serviceCatalogItemId: true },
     });
     const by = new Map<string, { name: string; count: number; revenueMinor: number }>();

@@ -3,7 +3,7 @@ import { OperationStatus, Prisma, RevenueStatus, UserRole } from "@prisma/client
 import { pickSortField, parseSortOrder } from "../common/list-sort";
 import { paginate, parsePageParams } from "../common/pagination";
 import { fetchClinicScopeIds, fetchPhysicianNetworkClinicIds } from "../common/clinic-scope";
-import { resolveLedgerListingRange } from "../common/reporting-range";
+import { resolveLedgerListingRange, reportingZone } from "../common/reporting-range";
 import { isBaseCurrency } from "../common/base-currencies";
 import { resolveClinicCurrency } from "../common/clinic-currency";
 import type { JwtUser } from "../auth/jwt-user";
@@ -16,6 +16,7 @@ import type { RevenueTotalsDto } from "./dto/revenue-totals.dto";
 import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { REVENUE_MUTATE_ROLES, REVENUE_VIEW_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { singleCurrencyTotal } from "../common/single-currency";
 
 const B2B_COUNTERPARTY_ROLES: ReadonlySet<UserRole> = new Set([
   UserRole.GROUP_ADMIN,
@@ -96,7 +97,8 @@ export class RevenueService {
     user: JwtUser
   ) {
     await this.assertLedgerAccess(user);
-    const { start, end } = resolveLedgerListingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, to: periodTo } = resolveLedgerListingRange(fromStr, toStr, zone);
     const { page, pageSize, skip } = parsePageParams(pageStr, pageSizeStr);
     const clinicId = clinicIdStr?.trim();
 
@@ -220,7 +222,8 @@ export class RevenueService {
     user: JwtUser
   ): Promise<RevenueTotalsDto> {
     await this.assertLedgerAccess(user);
-    const { start, end } = resolveLedgerListingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, to: periodTo } = resolveLedgerListingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim();
 
     let clinicScope: Prisma.RevenueEntryWhereInput = {};
@@ -264,17 +267,11 @@ export class RevenueService {
           }
         : {}),
     };
-    const [agg, grouped] = await Promise.all([
-      this.prisma.revenueEntry.aggregate({
-        where,
-        _sum: { grossAmount: true, netAmount: true },
-      }),
-      this.prisma.revenueEntry.groupBy({
-        by: ["currency"],
-        where,
-        _sum: { grossAmount: true, netAmount: true },
-      }),
-    ]);
+    const grouped = await this.prisma.revenueEntry.groupBy({
+      by: ["currency"],
+      where,
+      _sum: { grossAmount: true, netAmount: true },
+    });
     const byCurrency = grouped
       .map((row) => ({
         currency: row.currency,
@@ -284,8 +281,8 @@ export class RevenueService {
       .filter((row) => row.grossTotal !== 0 || row.netTotal !== 0)
       .sort((a, b) => a.currency.localeCompare(b.currency));
     return {
-      grossTotal: Number(agg._sum.grossAmount ?? 0),
-      netTotal: Number(agg._sum.netAmount ?? 0),
+      grossTotal: singleCurrencyTotal(byCurrency, (row) => row.grossTotal),
+      netTotal: singleCurrencyTotal(byCurrency, (row) => row.netTotal),
       byCurrency,
     };
   }
@@ -490,13 +487,14 @@ export class RevenueService {
     if (!hasAnyRoleInSet(user, allowed)) {
       throw new ForbiddenException("Only administrators may view clinic revenue breakdown");
     }
-    const { start, end } = resolveLedgerListingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, to: periodTo } = resolveLedgerListingRange(fromStr, toStr, zone);
     let scopeClinicIds: string[] | null = null;
     const bdScope = await fetchClinicScopeIds(this.prisma, tenantId, user);
     if (bdScope !== null) {
       scopeClinicIds = bdScope;
       if (!scopeClinicIds.length) {
-        return { items: [] as { clinicId: string; nameEn: string; nameAr: string; grossTotal: number; netTotal: number; taxTotal: number }[], grandGross: 0, grandNet: 0 };
+        return { items: [] as { clinicId: string; nameEn: string; nameAr: string; currency: string; grossTotal: number; netTotal: number; taxTotal: number }[], grandGross: 0, grandNet: 0 };
       }
     }
     const where: Prisma.RevenueEntryWhereInput = {
@@ -506,7 +504,7 @@ export class RevenueService {
       ...(scopeClinicIds ? { clinicId: { in: scopeClinicIds } } : {}),
     };
     const grouped = await this.prisma.revenueEntry.groupBy({
-      by: ["clinicId"],
+      by: ["clinicId", "currency"],
       where,
       _sum: { grossAmount: true, netAmount: true, taxAmount: true },
     });
@@ -522,13 +520,14 @@ export class RevenueService {
         clinicId: g.clinicId,
         nameEn: c?.nameEn ?? g.clinicId,
         nameAr: c?.nameAr ?? "",
+        currency: g.currency,
         grossTotal: Number(g._sum.grossAmount ?? 0),
         netTotal: Number(g._sum.netAmount ?? 0),
         taxTotal: Number(g._sum.taxAmount ?? 0),
       };
     });
-    const grandGross = items.reduce((a, i) => a + i.grossTotal, 0);
-    const grandNet = items.reduce((a, i) => a + i.netTotal, 0);
+    const grandGross = singleCurrencyTotal(items, (i) => i.grossTotal);
+    const grandNet = singleCurrencyTotal(items, (i) => i.netTotal);
     return { items, grandGross, grandNet };
   }
 }

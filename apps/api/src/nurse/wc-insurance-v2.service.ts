@@ -9,6 +9,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ageing, DENIAL_CODES, DENIAL_REASONS, DENIAL_WORK_STATUSES, type AgeingBucket } from "./insurance-denial-codes";
 import { WcInsuranceService } from "./wc-insurance.service";
 import { isAgencyManager, trimText } from "./wc-nurse-scope";
+import { singleCurrencyTotal } from "../common/single-currency";
 
 export const INSURANCE_V2_FLAG = "clinic.insurance_v2";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -226,7 +227,6 @@ export class WcInsuranceV2Service {
       where: { tenantId, status: "REJECTED" },
       select: { id: true, externalRef: true, amountClaimed: true, rejectionReason: true, updatedAt: true, patientId: true, batch: { select: { payerCompanyId: true, currency: true, payerCompany: { select: { nameEn: true, nameAr: true } } } }, denialWork: true, _count: { select: { resubmissions: true } } },
       orderBy: { updatedAt: "asc" },
-      take: 1000,
     });
     const items = lines.map((l) => {
       const a = ageing(l.updatedAt, now);
@@ -239,8 +239,13 @@ export class WcInsuranceV2Service {
       };
     });
     const filtered = items.filter((i) => (!q.status || i.status === q.status) && (!q.bucket || i.bucket === q.bucket));
-    const buckets: Record<AgeingBucket, { count: number; amountMinor: number }> = { "0_30": { count: 0, amountMinor: 0 }, "31_60": { count: 0, amountMinor: 0 }, "61_90": { count: 0, amountMinor: 0 }, OVER_90: { count: 0, amountMinor: 0 } };
-    for (const i of items) if (i.status === "OPEN" || i.status === "IN_PROGRESS" || i.status === "APPEALED") { buckets[i.bucket].count++; buckets[i.bucket].amountMinor += i.amountMinor; }
+    const buckets: Record<AgeingBucket, { count: number; amountMinor: number | null }> = { "0_30": { count: 0, amountMinor: 0 }, "31_60": { count: 0, amountMinor: 0 }, "61_90": { count: 0, amountMinor: 0 }, OVER_90: { count: 0, amountMinor: 0 } };
+    const open = items.filter((i) => i.status === "OPEN" || i.status === "IN_PROGRESS" || i.status === "APPEALED");
+    // The age chips are money totals: with claims in several currencies there is no total, only counts.
+    for (const b of Object.keys(buckets) as AgeingBucket[]) {
+      const of = open.filter((i) => i.bucket === b);
+      buckets[b] = { count: of.length, amountMinor: singleCurrencyTotal(open, (i) => (i.bucket === b ? i.amountMinor : 0)) };
+    }
     return { reasons: DENIAL_REASONS, items: filtered, openByAge: buckets, uncoded: items.filter((i) => !i.reasonCode && i.status !== "RESUBMITTED").length };
   }
 

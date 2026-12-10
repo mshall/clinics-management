@@ -388,8 +388,9 @@ export interface ProfitLossDto {
 }
 
 export interface RevenueTotalsDto {
-  grossTotal: number;
-  netTotal: number;
+  /** null when the period has more than one currency: use byCurrency. */
+  grossTotal: number | null;
+  netTotal: number | null;
   byCurrency: Array<{ currency: string; grossTotal: number; netTotal: number }>;
 }
 
@@ -684,12 +685,13 @@ export interface ClinicRevenueBreakdownDto {
     clinicId: string;
     nameEn: string;
     nameAr: string;
+    currency: string;
     grossTotal: number;
     netTotal: number;
     taxTotal: number;
   }>;
-  grandGross: number;
-  grandNet: number;
+  grandGross: number | null;
+  grandNet: number | null;
 }
 
 export interface ReportsCurrencyTotalsDto {
@@ -707,8 +709,9 @@ export interface ReportsMonthlySeriesItemDto {
   month: string;
   monthStart: string;
   visits: number;
-  revenue: number;
-  expenses: number;
+  /** null when the month has more than one currency: use the by-currency rows. */
+  revenue: number | null;
+  expenses: number | null;
   newPatients: number;
   revenueByCurrency: { currency: string; amount: number }[];
   expensesByCurrency: { currency: string; amount: number }[];

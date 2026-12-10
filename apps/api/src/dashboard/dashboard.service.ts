@@ -8,20 +8,22 @@ import {
   RevenueStatus,
   UserRole,
 } from "@prisma/client";
-import { formatLocalYmd, resolveReportingRange } from "../common/reporting-range";
+import { resolveReportingRange, reportingZone } from "../common/reporting-range";
 import { PayrollExpensesService } from "../payroll/payroll-expenses.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { canViewDashboardFinancialKpis, canViewDashboardHrKpis } from "./dashboard-kpi-policy";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
+import { singleCurrencyTotal } from "../common/single-currency";
 
 export interface GroupOverviewKpis {
   patients: number;
   encounters30d: number;
   encountersPeriodTotal: number;
   appointmentsPeriodTotal: number;
-  revenueMonth: number;
-  expensesMonth: number;
-  netProfitMonth: number;
+  /** null: the period has more than one currency, so there is no single total; see the by-currency rows. */
+  revenueMonth: number | null;
+  expensesMonth: number | null;
+  netProfitMonth: number | null;
   revenueByCurrency: { currency: string; amount: number }[];
   expensesByCurrency: { currency: string; amount: number }[];
   branches: number;
@@ -57,8 +59,9 @@ export class DashboardService {
     toStr?: string,
     viewerRole?: UserRole,
   ): Promise<GroupOverviewKpis> {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
-    await this.payrollExpenses.ensureForRange(tenantId, start, end, null);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, from: periodFrom, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
+    await this.payrollExpenses.ensureForRange(tenantId, periodFrom, periodTo, null);
 
     const revenueWhere: Prisma.RevenueEntryWhereInput = {
       tenantId,
@@ -116,8 +119,10 @@ export class DashboardService {
 
     const revenueByCurrency = mapCurrencyTotals(revenueByCurrencyRows, "netAmount");
     const expensesByCurrency = mapCurrencyTotals(expensesByCurrencyRows, "amount");
-    const revenueMonth = revenueByCurrency.reduce((sum, row) => sum + row.amount, 0);
-    const expensesMonth = expensesByCurrency.reduce((sum, row) => sum + row.amount, 0);
+    const money = [...revenueByCurrency.map((r) => ({ ...r, signed: r.amount })), ...expensesByCurrency.map((r) => ({ ...r, signed: -r.amount }))];
+    const revenueMonth = singleCurrencyTotal(revenueByCurrency, (r) => r.amount);
+    const expensesMonth = singleCurrencyTotal(expensesByCurrency, (r) => r.amount);
+    const netProfitMonth = singleCurrencyTotal(money, (r) => r.signed);
 
     const showFinancial = viewerRole == null || canViewDashboardFinancialKpis(viewerRole);
     const showHr = viewerRole == null || canViewDashboardHrKpis(viewerRole);
@@ -129,14 +134,14 @@ export class DashboardService {
       appointmentsPeriodTotal: appointmentsInRange,
       revenueMonth: showFinancial ? revenueMonth : 0,
       expensesMonth: showFinancial ? expensesMonth : 0,
-      netProfitMonth: showFinancial ? revenueMonth - expensesMonth : 0,
+      netProfitMonth: showFinancial ? netProfitMonth : 0,
       revenueByCurrency: showFinancial ? revenueByCurrency : [],
       expensesByCurrency: showFinancial ? expensesByCurrency : [],
       branches: branchCount,
       headcount: showHr ? headcount : 0,
       employeeCount: showHr ? employeeCount : 0,
-      periodFrom: formatLocalYmd(start),
-      periodTo: formatLocalYmd(end),
+      periodFrom,
+      periodTo,
     };
   }
 
