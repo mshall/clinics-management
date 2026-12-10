@@ -85,6 +85,21 @@ describe("Clinic command center and action center on the shared engine (integrat
     await assert.rejects(svc.briefing(w.tenantId, w.clinician.jwt, {}, now), (e) => status(e) === 403);
   });
 
+  it("simulates only with supplied capacity and cost, and re-checks an action against the records", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    const change = { type: "NO_SHOW", noShowBps: 0 };
+    const bare = await svc.simulate(w.tenantId, w.admin.jwt, { change }, now);
+    assert.equal(bare.result.status, "UNSUPPORTED");
+    assert.ok(bare.result.missing.includes("capacityUnits") && bare.result.missing.includes("fixedCostMinor"));
+    await prisma.appointment.create({ data: { tenantId: w.tenantId, clinicId: w.clinicId, patientId: w.patient.id, clinicianId: w.clinician.row.id, appointmentTypeId: w.homeType.id, startsAt: ago(3), endsAt: ago(3), feeAmount: 1, status: AppointmentStatus.NO_SHOW } });
+    const full = await svc.simulate(w.tenantId, w.admin.jwt, { change, assumptions: { capacityUnits: 100, variableCostPerUnitMinor: 0, fixedCostMinor: 0 } }, now);
+    assert.equal(full.result.status, "OK");
+    assert.deepEqual(full.suppliedByUser, ["capacityUnits", "variableCostPerUnitMinor", "fixedCostMinor"]);
+    await assert.rejects(svc.simulate(w.tenantId, w.admin.jwt, { change, assumptions: { capacityUnits: -1 } }, now), (e) => status(e) === 400);
+    await assert.rejects(svc.simulate(w.tenantId, w.clinician.jwt, { change }, now), (e) => status(e) === 403);
+    await assert.rejects(svc.verification(w.tenantId, w.admin.jwt, "missing", now), (e) => status(e) === 404);
+  });
+
   it("findings become actions once, follow the workflow with maker-checker and version checks, and stay inside the organisation", async () => {
     process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
     const item = await prisma.serviceCatalogItem.create({ data: { tenantId: w.tenantId, code: `S${suffix}`, nameEn: "Consultation" } });
@@ -94,6 +109,7 @@ describe("Clinic command center and action center on the shared engine (integrat
     const first = await svc.detect(w.tenantId, w.admin.jwt, {}, now);
     assert.ok(first.created >= 1);
     assert.equal((await svc.detect(w.tenantId, w.admin.jwt, {}, now)).created, 0, "the same finding is recorded once");
+    for (const a of (await svc.actions(w.tenantId, w.admin.jwt)).items) assert.equal((await svc.verification(w.tenantId, w.admin.jwt, a.id, now)).outcome, "STILL_DETECTED", a.ruleId);
     const action = (await svc.actions(w.tenantId, w.admin.jwt)).items.find((a) => a.ruleId === "PRICE_MISMATCH")!;
     assert.equal(action.status, "DETECTED");
     assert.deepEqual((await svc.actions(other.tenantId, other.admin.jwt)).items, []);
