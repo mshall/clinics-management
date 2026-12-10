@@ -35,6 +35,7 @@ export const TOP_LEVEL_FOLDER_TO_CONTEXT: Record<string, BoundedContextId> = {
   legal: "kernel",
 
   clinics: "organization",
+  "org-settings": "organization",
   users: "organization",
   admin: "organization",
   markets: "organization",

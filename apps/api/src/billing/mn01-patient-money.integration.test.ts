@@ -142,6 +142,19 @@ describe("MN-01 refunds, credit notes, deposits & prepaid packages", () => {
     assert.equal(audits, 2);
   });
 
+  it("an organisation can require a second person for every refund", async () => {
+    const revId = await collectVisitFee(300);
+    await prisma.orgOperatingSettings.create({ data: { tenantId, settings: { refundSecondApproverAlways: true }, updatedByUserId: owner.userId } });
+    try {
+      const pending = await money.createRefund(tenantId, owner, { revenueEntryId: revId, amount: 5, reason: "Small refund by an approver" });
+      assert.equal(pending.status, "PENDING_APPROVAL");
+      await assert.rejects(money.decideRefund(tenantId, owner, pending.id, "approve"), /own refund/);
+      await money.decideRefund(tenantId, finance, pending.id, "reject");
+    } finally {
+      await prisma.orgOperatingSettings.delete({ where: { tenantId } });
+    }
+  });
+
   it("packages: sale is a liability, each session recognises revenue, sessions sum to the price", async () => {
     const pkg = await money.sellPackage(tenantId, desk, {
       clinicId,

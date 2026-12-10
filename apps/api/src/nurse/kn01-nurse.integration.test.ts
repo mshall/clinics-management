@@ -190,6 +190,9 @@ describe("KN* Kiorly Nurse edition (integration)", () => {
     await assert.rejects(shifts.book(w.tenantId, w.admin.jwt, { patientId: w.patient.id, nurseId: w.clinician.row.id, startsAt: start.toISOString(), durationHours: 10 }), /8, 12 or 24/);
     const s = await shifts.book(w.tenantId, w.admin.jwt, { patientId: w.patient.id, nurseId: w.clinician.row.id, startsAt: start.toISOString(), durationHours: 12 });
     await assert.rejects(shifts.book(w.tenantId, w.admin.jwt, { patientId: w.patient.id, nurseId: w.clinician.row.id, startsAt: start.toISOString(), durationHours: 8 }), (e: { getResponse: () => { code: string } }) => e.getResponse().code === "NURSE_BUSY");
+    await prisma.orgOperatingSettings.create({ data: { tenantId: w.tenantId, settings: { maxWeeklyShiftHours: 12 }, updatedByUserId: w.admin.row.id } });
+    await assert.rejects(shifts.book(w.tenantId, w.admin.jwt, { patientId: w.patient.id, nurseId: w.clinician.row.id, startsAt: new Date(start.getTime() + 12 * 3600_000).toISOString(), durationHours: 8 }), (e: { getResponse: () => { code: string } }) => e.getResponse().code === "WEEKLY_HOURS_EXCEEDED");
+    await prisma.orgOperatingSettings.delete({ where: { tenantId: w.tenantId } });
     await assert.rejects(shifts.checkIn(w.tenantId, w.other.jwt, s.id, { lat: 30, lng: 31 }), /not assigned to you/);
     const inn = await shifts.checkIn(w.tenantId, w.clinician.jwt, s.id, { lat: 30.056123, lng: 31.330987 });
     assert.equal(inn.status, "IN_PROGRESS");

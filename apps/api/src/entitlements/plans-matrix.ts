@@ -126,6 +126,8 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "expenses/expenses.controller.ts": { kind: "gated", entitlement: "mod_expenses" },
   "front-desk/front-desk.controller.ts": { kind: "gated", entitlement: "mod_front_desk" },
   "health/health.controller.ts": { kind: "open" },
+  /** Owner and group admin only; available on every plan (checked in the controller). */
+  "org-settings/operating-settings.controller.ts": { kind: "open" },
   "hr/hr.controller.ts": { kind: "gated", entitlement: "mod_hr" },
   "integrations/integration-admin.controller.ts": { kind: "gated", entitlement: "mod_integrations" },
   "integrations/integration-webhooks-admin.controller.ts": { kind: "gated", entitlement: "mod_integrations" },

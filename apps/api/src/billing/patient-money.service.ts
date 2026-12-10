@@ -22,6 +22,7 @@ import {
   refundableRemaining,
   roundMoney,
 } from "./patient-money";
+import { getOperatingSettings } from "../org-settings/operating-settings.contract";
 
 type Tx = Prisma.TransactionClient;
 
@@ -121,7 +122,8 @@ export class PatientMoneyService {
         });
       }
       const method = body.method ? assertMethod(body.method) : source.method;
-      const needsApproval = refundNeedsApproval(amount, threshold, approver);
+      const { refundSecondApproverAlways } = await getOperatingSettings(tx, tenantId);
+      const needsApproval = refundSecondApproverAlways || refundNeedsApproval(amount, threshold, approver);
       const refund = await tx.billingRefund.create({
         data: {
           tenantId,

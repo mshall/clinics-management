@@ -156,6 +156,8 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   // CM09: records retention and legal holds for the owner once clinic.data_retention_v2 is ON
   if (orgCtx.data?.edition === "CLINIC" && (isOwner || isGroupAdmin) && flagOnStrict("clinic.data_retention_v2")) qualityLinks.push({ to: "/quality/retention", on: true, icon: FileLock2, label: t("retention.nav"), testId: "nav-retention" });
   // S03: managers write and approve forms; the front desk opens them for patients
+  // Operating settings: owner and group administrators (the API enforces it)
+  if (orgCtx.data?.edition === "CLINIC" && (isOwner || isGroupAdmin)) qualityLinks.push({ to: "/settings/operating", on: true, icon: ClipboardList, label: t("operatingSettings.nav"), testId: "nav-operating-settings" });
   // CM03: branch hours for managers once clinic.branch_hours_v2 is ON for the organisation
   if (qualityManager && flagOnStrict("clinic.branch_hours_v2")) qualityLinks.push({ to: "/settings/opening-hours", on: true, icon: CalendarDays, label: t("branchHours.nav"), testId: "nav-branch-hours" });
   if (orgCtx.data?.edition === "CLINIC" && (qualityManager || role === "receptionist") && flagOnStrict("clinic.digital_forms")) qualityLinks.push({ to: "/quality/forms", on: true, icon: ClipboardList, label: t("forms.nav"), testId: "nav-quality-forms" });
