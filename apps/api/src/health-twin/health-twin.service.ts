@@ -4,7 +4,7 @@ import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { fetchPatientListClinicScopeIds } from "../common/clinic-scope";
 import { hasAnyRole } from "../common/effective-roles";
-import { CONSENT_PURPOSE_DATA } from "../compliance/consent-policy.constants";
+import { CONSENT_PURPOSE_DATA } from "../compliance/consent-policy.contract";
 import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import { EntitlementsService } from "../entitlements/entitlements.service";
 import { PrismaService } from "../prisma/prisma.service";
