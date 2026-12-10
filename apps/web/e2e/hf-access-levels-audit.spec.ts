@@ -14,7 +14,7 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      let json: unknown = null;
+      let json: unknown;
       try {
         json = await res.json();
       } catch {
