@@ -28,7 +28,8 @@ on:
 jobs:
   ci_test:
     name: CI test
-    runs-on: ubuntu-latest
+    # Pinned: on the ubuntu-26.04 image `playwright install-deps` cannot find its apt packages, so E2E never ran.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       postgres:
@@ -117,7 +118,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          key: playwright-ubuntu-24.04-${{ steps.pw.outputs.version }}
 
       - name: Install Playwright (Chromium)
         if: ${{ inputs.run_e2e }}
