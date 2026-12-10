@@ -13,6 +13,7 @@ import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-b
 import { ensureTenantSubscription } from "../subscriptions/subscription-provision";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { FeatureDisabledException, FeatureFlagsService } from "../feature-flags/feature-flags-public";
+import { REGISTRATION_MIN_PHONE_DIGITS } from "../patient-identity/registration-guard.contract";
 
 /**
  * Kiorex org-onboarding import receiver (contract: kiorex-contracts docs/ORG_IMPORT.md).
@@ -297,6 +298,7 @@ export class KiorexImportService {
     const phoneRaw = str(d.phone, 40);
     if (!first || !phoneRaw) throw new UnprocessableEntityException({ code: "PATIENT_INVALID", message: "firstName/fullName and phone are required" });
     const phone = normalizePhoneToE164(phoneRaw) ?? phoneRaw;
+    if (phone.replace(/\D/g, "").length < REGISTRATION_MIN_PHONE_DIGITS) throw new UnprocessableEntityException({ code: "PATIENT_INVALID", message: "phone is not a usable number" });
     const nationalId = str(d.nationalId, 30) ?? null;
     const lastName = last || "-";
 
