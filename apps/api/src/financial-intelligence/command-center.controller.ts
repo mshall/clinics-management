@@ -8,6 +8,7 @@ import { requireTenantId } from "../auth/require-tenant";
 import { EntitlementGuard } from "../entitlements/entitlement.guard.contract";
 import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator.contract";
 import { CommandCenterService } from "./command-center.service";
+import { ClinicAccountingService } from "./clinic-accounting.service";
 
 class FiCommandDto {
   @ApiProperty({ type: Object }) @IsObject() command!: Record<string, unknown>;
@@ -20,7 +21,16 @@ class FiCommandDto {
 @UseGuards(JwtAuthGuard, EntitlementGuard)
 @RequiresEntitlement("mod_reports")
 export class CommandCenterController {
-  constructor(private readonly commandCenter: CommandCenterService) {}
+  constructor(
+    private readonly commandCenter: CommandCenterService,
+    private readonly accounting: ClinicAccountingService,
+  ) {}
+
+  @Get("accounting/journal")
+  @ApiOperation({ summary: "Management accounting journal (ADR-113), computed read-only (404 unless CLINIC_ACCOUNTING_MAP_ENABLED=true); owner or group admin" })
+  journal(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string) {
+    return this.accounting.journal(requireTenantId(user), user, { from, to });
+  }
 
   @Get("command-center")
   @ApiOperation({ summary: "Organisation command center (404 unless CLINIC_COMMAND_CENTER_ENABLED=true); owner or group admin" })
