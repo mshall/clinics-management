@@ -104,6 +104,18 @@ describe("Clinic command center and action center on the shared engine (integrat
     await assert.rejects(run({ type: "assign", assigneeId: other.admin.row.id }, a.version), (e) => status(e) === 404);
     const history = (await svc.events(w.tenantId, w.admin.jwt, action.id)).items;
     assert.equal(history.length, 5);
+
+    // Completion evidence and measurement sources must be real records of this organisation (V4.3 §36).
+    const own = (await prisma.invoice.findFirstOrThrow({ where: { tenantId: w.tenantId } })).id;
+    const foreign = (await prisma.invoice.findFirstOrThrow({ where: { tenantId: other.tenantId } })).id;
+    a = await run({ type: "assign", assigneeId: w.admin.row.id }, a.version, jwt2);
+    a = await run({ type: "start" }, a.version);
+    await assert.rejects(run({ type: "complete", evidence: [{ sourceType: "note", sourceId: "done" }] }, a.version), code("EVIDENCE_TYPE_UNSUPPORTED"));
+    await assert.rejects(run({ type: "complete", evidence: [{ sourceType: "invoice", sourceId: "made-up" }] }, a.version), code("EVIDENCE_NOT_FOUND"));
+    await assert.rejects(run({ type: "complete", evidence: [{ sourceType: "invoice", sourceId: foreign }] }, a.version), code("EVIDENCE_NOT_FOUND"));
+    a = await run({ type: "complete", evidence: [{ sourceType: "invoice", sourceId: own }] }, a.version);
+    const measurement = { method: "invoice after correction", baselineMinor: 0, observedMinor: 100, currency: "EGP", sources: [{ sourceType: "invoice", sourceId: foreign }] };
+    await assert.rejects(run({ type: "measure", measurement }, a.version), code("EVIDENCE_NOT_FOUND"));
     await assert.rejects(prisma.$executeRawUnsafe("delete from fi_action_event where org_id = $1", w.tenantId), /append-only/);
   });
 });
