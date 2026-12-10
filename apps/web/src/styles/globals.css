@@ -1,3 +1,5 @@
+/* "paper" sits above base so the shared Paper surface colours win over the theme selectors, and below components and utilities. */
+@layer theme, base, paper, components, utilities;
 @import '@fontsource-variable/jost/index.css' layer(base);
 @import '@fontsource/ibm-plex-sans-arabic/arabic-400.css' layer(base);
 @import '@fontsource/ibm-plex-sans-arabic/arabic-500.css' layer(base);
@@ -7,7 +9,8 @@
 @import './material-theme.css' layer(base);
 @import './clinical-os-theme.css' layer(base);
 @import '../brand/brand-bridge.css' layer(base);
-@import './paper-tokens.css' layer(base);
+@import '../brand/cards/paper.css' layer(paper);
+@import './paper-tokens.css' layer(paper);
 @import '../brand/cards/tajawal.css' layer(base);
 
 @import 'tailwindcss';
