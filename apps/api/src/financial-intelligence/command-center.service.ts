@@ -257,21 +257,40 @@ export class CommandCenterService {
     ].filter((x) => x.count > 0);
   }
 
-  /** Invoiced amount per service. Direct cost per service is not recorded, so no margin is shown. */
+  /** Invoiced amount per service, with a margin only where the organisation has entered that service's direct cost. */
   private async services(tenantId: string, scope: fiMetrics.FiScope) {
     const lines = await this.prisma.invoiceLine.findMany({
       where: { invoice: { tenantId, currency: scope.currency, issueDate: fiRange(scope, await clinicDayZone(this.prisma, tenantId)), patient: { isSample: false } } },
-      select: { purpose: true, amountPaid: true, serviceCatalogItemId: true },
+      select: { purpose: true, amountPaid: true, quantity: true, serviceCatalogItemId: true, serviceCatalogItem: { select: { directCost: true, directCostCurrency: true } } },
     });
-    const by = new Map<string, { name: string; count: number; revenueMinor: number }>();
+    const by = new Map<string, { catalogItemId: string | null; name: string; count: number; revenueMinor: number; directCostMinor: number | null; marginMinor: number | null }>();
     for (const l of lines) {
       const key = l.serviceCatalogItemId ?? l.purpose.trim().toLowerCase();
-      const row = by.get(key) ?? { name: l.purpose.trim(), count: 0, revenueMinor: 0 };
+      const cost = l.serviceCatalogItem?.directCostCurrency === scope.currency && l.serviceCatalogItem.directCost !== null ? Math.round(Number(l.serviceCatalogItem.directCost) * 100) : null;
+      const row = by.get(key) ?? { catalogItemId: l.serviceCatalogItemId, name: l.purpose.trim(), count: 0, revenueMinor: 0, directCostMinor: cost, marginMinor: null };
       row.count += 1;
-      row.revenueMinor += Math.round(Number(l.amountPaid) * 100);
+      const paid = Math.round(Number(l.amountPaid) * 100);
+      row.revenueMinor += paid;
+      if (row.directCostMinor !== null) row.marginMinor = (row.marginMinor ?? 0) + paid - Math.round(row.directCostMinor * Number(l.quantity));
       by.set(key, row);
     }
-    return { currency: scope.currency, directCost: "UNKNOWN" as const, items: [...by.values()].sort((a, b) => b.revenueMinor - a.revenueMinor).slice(0, 10) };
+    const items = [...by.values()].sort((a, b) => b.revenueMinor - a.revenueMinor).slice(0, 10);
+    const known = items.filter((i) => i.directCostMinor !== null).length;
+    // Doctor compensation, room use and overhead are not recorded, so a margin is never a full profit.
+    return { currency: scope.currency, directCost: known === 0 ? ("UNKNOWN" as const) : known === items.length ? ("RECORDED" as const) : ("PARTIAL" as const), items };
+  }
+
+  /** The organisation enters or clears what one delivery of a service costs. */
+  async setDirectCost(tenantId: string, user: JwtUser, catalogItemId: string, directCostMinor: number | null) {
+    this.viewer(tenantId, user);
+    const currency = (await this.scope(tenantId, {}, new Date())).currency;
+    const { count } = await this.prisma.serviceCatalogItem.updateMany({
+      where: { id: catalogItemId, tenantId },
+      data: directCostMinor === null ? { directCost: null, directCostCurrency: null } : { directCost: directCostMinor / 100, directCostCurrency: currency },
+    });
+    if (!count) throw new NotFoundException("Service not found");
+    await this.audit.recordEvent({ tenantId, actorId: user.userId, clinicId: null, action: "fi.service_cost_set", resource: "ServiceCatalogItem", resourceId: catalogItemId, metadata: { directCostMinor, currency } });
+    return { catalogItemId, directCostMinor, currency };
   }
 
   /** Lapsed = completed a visit 90 to 180 days ago, none since and nothing booked ahead. */

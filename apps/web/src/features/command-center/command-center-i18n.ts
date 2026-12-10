@@ -35,6 +35,16 @@ export const commandCenterEn = {
   notSent: "Preview only. Nothing is sent.",
   recheck: "Check the records again",
   outcome: { STILL_DETECTED: "The records still show this.", NOT_DETECTED: "The records no longer show this. That does not prove money was recovered.", NOT_CHECKED: "This cannot be checked: the data it needs is not available." },
+  cost: { label: "Direct cost of {{name}}", placeholder: "Cost", save: "Save", unknown: "Cost not entered", margin: "{{amount}} after direct cost", note: "Doctor pay, rooms and overhead are not included, so this is not profit." },
+  scenario: {
+    title: "What would change", run: "Estimate", now: "Monthly margin now", after: "Monthly margin after", difference: "Difference",
+    change: { NO_SHOW: "Fewer no-shows", PRICE: "New price", SUPPLIER_COST: "Supplier cost change" },
+    value: { NO_SHOW: "No-show rate (%)", PRICE: "New average price", SUPPLIER_COST: "Cost change (%)" },
+    capacityUnits: "Visits you can take a month", variableCost: "Cost per visit", fixedCost: "Fixed costs a month",
+    missing: "Not enough to estimate. Add: {{list}}",
+    input: { priceMinor: "an average price (no invoices in the last 30 days)", demandUnits: "bookings (none in the last 30 days)", capacityUnits: "visits you can take", noShowBps: "a no-show rate (no completed visits)", variableCostPerUnitMinor: "cost per visit", fixedCostMinor: "fixed costs" },
+    note: "An estimate for one month, not a forecast. Nothing is changed.",
+  },
   errors: { generic: "The step could not be saved.", MAKER_CANNOT_CHECK: "A different person must approve this.", VERSION_CONFLICT: "Someone else changed it. Reload and try again.", NOT_ASSIGNEE: "Only the assigned person can do this.", EXECUTOR_CANNOT_VERIFY: "The person who did the work cannot verify it.", EVIDENCE_REQUIRED: "Evidence is required." },
   codes: {
     CRITICAL_RESULTS_UNACKNOWLEDGED: "Critical lab results not acknowledged",
@@ -80,6 +90,16 @@ export const commandCenterAr: typeof commandCenterEn = {
   notSent: "معاينة فقط. لا يتم إرسال أي شيء.",
   recheck: "إعادة فحص السجلات",
   outcome: { STILL_DETECTED: "ما زالت السجلات تُظهر ذلك.", NOT_DETECTED: "لم تعد السجلات تُظهر ذلك. هذا لا يثبت استرداد أي مبلغ.", NOT_CHECKED: "لا يمكن الفحص: البيانات المطلوبة غير متاحة." },
+  cost: { label: "التكلفة المباشرة لـ {{name}}", placeholder: "التكلفة", save: "حفظ", unknown: "لم تُدخل التكلفة", margin: "{{amount}} بعد التكلفة المباشرة", note: "أجر الطبيب والغرف والمصاريف العامة غير محسوبة، لذلك هذا ليس ربحًا." },
+  scenario: {
+    title: "ماذا لو", run: "تقدير", now: "الهامش الشهري الآن", after: "الهامش الشهري بعد التغيير", difference: "الفرق",
+    change: { NO_SHOW: "تقليل عدم الحضور", PRICE: "سعر جديد", SUPPLIER_COST: "تغير تكلفة المورد" },
+    value: { NO_SHOW: "نسبة عدم الحضور (%)", PRICE: "متوسط السعر الجديد", SUPPLIER_COST: "تغير التكلفة (%)" },
+    capacityUnits: "الزيارات الممكنة شهريًا", variableCost: "تكلفة الزيارة", fixedCost: "التكاليف الثابتة شهريًا",
+    missing: "البيانات لا تكفي للتقدير. أضف: {{list}}",
+    input: { priceMinor: "متوسط السعر (لا فواتير في آخر 30 يومًا)", demandUnits: "الحجوزات (لا يوجد في آخر 30 يومًا)", capacityUnits: "الزيارات الممكنة", noShowBps: "نسبة عدم الحضور (لا زيارات مكتملة)", variableCostPerUnitMinor: "تكلفة الزيارة", fixedCostMinor: "التكاليف الثابتة" },
+    note: "تقدير لشهر واحد وليس توقعًا. لا يتم تغيير أي شيء.",
+  },
   errors: { generic: "تعذر حفظ الخطوة.", MAKER_CANNOT_CHECK: "يجب أن يعتمدها شخص آخر.", VERSION_CONFLICT: "قام شخص آخر بتغييرها. أعد التحميل وحاول مرة أخرى.", NOT_ASSIGNEE: "الشخص المكلف فقط يمكنه ذلك.", EXECUTOR_CANNOT_VERIFY: "لا يمكن لمن نفذ العمل أن يتحقق منه.", EVIDENCE_REQUIRED: "يلزم تقديم دليل." },
   codes: {
     CRITICAL_RESULTS_UNACKNOWLEDGED: "نتائج تحاليل حرجة لم يتم الإقرار بها",

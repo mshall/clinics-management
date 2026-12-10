@@ -7,7 +7,9 @@ import { localeForLanguage } from "@/lib/locale-display";
 import "./command-center-i18n";
 import { ActionRow } from "./action-card";
 import { BriefingCard } from "./briefing-card";
+import { ScenarioCard } from "./scenario-card";
 import { useCommandCenter, useCommandCenterActions } from "./command-center-api";
+import { ServicesCard } from "./services-card";
 
 export function CommandCenterPage() {
   const { t, i18n } = useTranslation();
@@ -59,12 +61,8 @@ export function CommandCenterPage() {
 
         <BriefingCard />
 
-        {services.items.length ? (
-          <Card wide>
-            <CardLabel>{t("commandCenter.services")}</CardLabel>
-            <CardList>{services.items.map((s) => <ListRow key={s.name} title={s.name} sub={t("commandCenter.times", { count: s.count })} end={money(s.revenueMinor, services.currency)} />)}</CardList>
-          </Card>
-        ) : null}
+        {services.items.length ? <ServicesCard services={services} money={money} /> : null}
+        <ScenarioCard money={money} />
 
         <Card wide>
           <CardLabel>{t("commandCenter.retention")}</CardLabel>

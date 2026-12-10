@@ -6,6 +6,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { getOperatingSettings, operatingDefaults } from "./operating-settings.contract";
 import { OperatingSettingsController } from "./operating-settings.controller";
+import { assertPatientProfileComplete } from "../patients/patient-profile.guard";
 
 const prisma = createPrismaClient();
 const p = prisma as unknown as PrismaService;
@@ -21,6 +22,17 @@ describe("organisation operating settings (integration)", () => {
   after(async () => {
     await cleanup(prisma, w.tenantId);
     await prisma.$disconnect();
+  });
+
+  it("can require date of birth and sex before a clinical action, never for an emergency chart", async () => {
+    const check = () => assertPatientProfileComplete(prisma, w.tenantId, w.patient.id);
+    await prisma.patient.update({ where: { id: w.patient.id }, data: { dob: null, profileComplete: true, isEmergency: false } });
+    await check();
+    await api.save(w.admin.jwt, { settings: { clinicalActionsRequireDateOfBirthAndSex: true } });
+    await assert.rejects(check(), (e) => status(e) === 400);
+    await prisma.patient.update({ where: { id: w.patient.id }, data: { isEmergency: true } });
+    await check();
+    await prisma.orgOperatingSettings.delete({ where: { tenantId: w.tenantId } });
   });
 
   it("starts at the defaults, keeps other values on a partial change, and refuses what is not allowed", async () => {

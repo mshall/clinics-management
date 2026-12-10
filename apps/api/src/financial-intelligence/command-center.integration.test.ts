@@ -67,7 +67,7 @@ describe("Clinic command center and action center on the shared engine (integrat
     assert.equal(metric(r, "FI.REV.NET").valueMinor, 34_050);
     assert.equal(metric(r, "FI.MARGIN.GROSS").status, "UNSUPPORTED");
     assert.equal(metric(r, "FI.MARGIN.GROSS").valueMinor, null);
-    assert.deepEqual(r.services.items, [{ name: "Consultation", count: 2, revenueMinor: 34_050 }]);
+    assert.deepEqual(r.services.items, [{ catalogItemId: null, name: "Consultation", count: 2, revenueMinor: 34_050, directCostMinor: null, marginMinor: null }]);
     assert.deepEqual(r.retention, { cohortSize: 1, lapsed: 1 });
     assert.ok(r.view.notChecked.includes("RESOURCE_UNDERUSED"));
     const empty = await svc.get(other.tenantId, other.admin.jwt, { from: day(ago(400)), to: day(ago(370)) }, now);
@@ -98,6 +98,34 @@ describe("Clinic command center and action center on the shared engine (integrat
     await assert.rejects(svc.simulate(w.tenantId, w.admin.jwt, { change, assumptions: { capacityUnits: -1 } }, now), (e) => status(e) === 400);
     await assert.rejects(svc.simulate(w.tenantId, w.clinician.jwt, { change }, now), (e) => status(e) === 403);
     await assert.rejects(svc.verification(w.tenantId, w.admin.jwt, "missing", now), (e) => status(e) === 404);
+  });
+
+  it("shows a service margin only once its direct cost is entered", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    const item = await prisma.serviceCatalogItem.create({ data: { tenantId: w.tenantId, code: `SC-${suffix}`, nameEn: "Costed" } });
+    await invoice(w, `SC-${suffix}`, ago(2), 100, { unitPrice: 100, catalogItemId: item.id });
+    const row = async () => (await svc.get(w.tenantId, w.admin.jwt, {}, now)).services.items.find((i) => i.catalogItemId === item.id)!;
+    assert.equal((await row()).marginMinor, null);
+    await svc.setDirectCost(w.tenantId, w.admin.jwt, item.id, 3000);
+    const costed = await row();
+    assert.equal(costed.marginMinor, costed.revenueMinor - 3000);
+    await svc.setDirectCost(w.tenantId, w.admin.jwt, item.id, null);
+    assert.equal((await row()).marginMinor, null);
+    await prisma.invoice.deleteMany({ where: { tenantId: w.tenantId, invoiceNumber: `SC-${suffix}` } });
+  });
+
+  it("checks discounts only once the organisation sets a limit", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    await invoice(w, `D-${suffix}`, ago(2), 60, { unitPrice: 100, discountPercent: 40 });
+    const rules = async () => (await svc.get(w.tenantId, w.admin.jwt, {}, now)).view.notChecked;
+    assert.ok((await rules()).includes("DISCOUNT_EXCESS"));
+    await prisma.orgOperatingSettings.create({ data: { tenantId: w.tenantId, settings: { discountLimitPercent: 20 }, updatedByUserId: w.admin.row.id } });
+    const view = (await svc.get(w.tenantId, w.admin.jwt, {}, now)).view;
+    assert.ok(!view.notChecked.includes("DISCOUNT_EXCESS"));
+    const found = [...view.sections.moneyLost, ...view.sections.waste, ...view.sections.needsAttention].filter((f) => f.ruleId === "DISCOUNT_EXCESS");
+    assert.equal(new Set(found.map((f) => f.dedupeKey)).size, 1);
+    await prisma.orgOperatingSettings.delete({ where: { tenantId: w.tenantId } });
+    await prisma.invoice.deleteMany({ where: { tenantId: w.tenantId, invoiceNumber: `D-${suffix}` } });
   });
 
   it("findings become actions once, follow the workflow with maker-checker and version checks, and stay inside the organisation", async () => {
