@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": { "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.health-twin.tsbuildinfo" },
+  "include": ["src/features/health-twin", "src/vite-env.d.ts"],
+  "exclude": ["src/**/*.node.test.ts"]
+}

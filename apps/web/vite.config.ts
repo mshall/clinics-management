@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -57,13 +58,21 @@ const apiDevProxy = {
   },
 } as const;
 
+// Health Twin 3D (E51) is a private package that this public repository never contains. scripts/build-web.sh installs it
+// for the AWS build; every other build (CI, pull requests, forks, local) has no package and gets the empty stub.
+const healthTwinDir = path.resolve(import.meta.dirname, "node_modules/@kiorex/health-twin");
+const healthTwin = process.env.VITE_HEALTH_TWIN === "1" && existsSync(path.join(healthTwinDir, "package.json"));
+const healthTwinPlugins = healthTwin ? [(await import(pathToFileURL(path.join(healthTwinDir, "vite-plugin.mjs")).href)).default()] : [];
+
 export default defineConfig({
   define: {
     "import.meta.env.VITE_BUILD_ID": JSON.stringify(loadBuildId()),
+    "import.meta.env.VITE_HEALTH_TWIN": JSON.stringify(healthTwin ? "1" : ""),
     "import.meta.env.VITE_BUILD_BUILT_AT": JSON.stringify(loadBuildBuiltAt()),
     "import.meta.env.VITE_DEV_API_PORT": JSON.stringify(String(apiPort)),
   },
   plugins: [
+    ...healthTwinPlugins,
     // Kiorly Pay threat 5: the document's Content-Security-Policy, with the hash of each inline script, written into the built index.html (scripts/csp.mjs).
     // Not in dev (Vite's dev server injects its own inline code). Runs after every other HTML transform so the hashes match what ships.
     { name: "kx-csp", apply: "build", enforce: "post", transformIndexHtml: { order: "post", handler: async (html: string) => (await import("./scripts/csp.mjs")).withCsp(html, process.env) } },
@@ -161,6 +170,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
+      "virtual:health-twin-page": path.resolve(
+        import.meta.dirname,
+        healthTwin ? "./src/features/health-twin/health-twin-page.tsx" : "./src/health-twin-stub.ts",
+      ),
     },
   },
   server: {

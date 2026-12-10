@@ -1,0 +1,20 @@
+# Health Twin 3D (shared engine E51) in Kiorly Clinic
+
+This folder is only the product adapter. Rendering, anatomy, layers and UI come from `@kiorex/health-twin`.
+
+- **How it is built in:** the engine is private (licensed source and anatomy) and this repository is public, so it is
+  not in `package.json` or git. `scripts/build-web.sh` with `HEALTH_TWIN=1` (set in `deploy-aws.yml`) fetches the
+  packed engine from a private S3 bucket in the AWS account, checks its SHA-256, builds, and removes it again. The route
+  `/patients/:id/health-twin` exists only in such a build; every other build gets `src/health-twin-stub.ts`.
+- **Turn off:** set `HEALTH_TWIN: "0"` in the workflow and redeploy.
+- **Upgrade:** `npm run build && npm pack` in the engine repository, upload the tarball to the same bucket, then change
+  `VERSION` and `SHA256` in the script.
+- **Type check and tests:** the adapter is checked by `tsc -p tsconfig.health-twin.json` during that build; its tests
+  are skipped where the engine is not installed.
+- **CSP:** uses the WebAssembly-free model variant; the policy is unchanged.
+- **Data:** `GET /patients/:id`, `/summary`, `/timeline` (visits, operations, documents). No money or messages. No
+  anatomy is inferred, so no structure is painted.
+
+## Specialties
+
+Off. `build-web.sh` builds with no specialty modules because there is no server-side authorization for them yet.

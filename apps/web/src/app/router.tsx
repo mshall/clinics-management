@@ -140,6 +140,10 @@ const PublicLabOrderVerifyPage = lazy(() => import("@/features/lab-orders/public
 const DevInboxPage = lazy(() => import("@/features/dev/dev-inbox-page").then((m) => ({ default: m.DevInboxPage })));
 const PublicPrearrivalPage = lazy(() => import("@/features/front-desk/public-prearrival-page").then((m) => ({ default: m.PublicPrearrivalPage })));
 
+// Health Twin 3D (shared engine E51). Off unless the AWS build has the private engine package (see vite.config.ts).
+const HealthTwinPage =
+  import.meta.env.VITE_HEALTH_TWIN === "1" ? lazy(() => import("virtual:health-twin-page").then((m) => ({ default: m.HealthTwinPage }))) : null;
+
 function defer(Page: LazyExoticComponent<ComponentType>) {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
@@ -218,6 +222,7 @@ export const router = createBrowserRouter([
       { path: "patients/registration-requests", element: <NavGate tab="patients">{defer(RegistrationRequestsPage)}</NavGate> },
       { path: "patients/duplicates", element: <NavGate tab="patients">{defer(DuplicatePatientsPage)}</NavGate> },
       { path: "patients/:id", element: <NavGate tab="patients">{defer(PatientDetailPage)}</NavGate> },
+      ...(HealthTwinPage ? [{ path: "patients/:id/health-twin", element: <NavGate tab="patients">{defer(HealthTwinPage)}</NavGate> }] : []),
       { path: "encounters", element: <NavGate tab="encounters">{defer(EncountersListPage)}</NavGate> },
       { path: "lab-orders", element: <NavGate tab="encounters">{defer(LabOrdersPage)}</NavGate> },
       { path: "command-center", element: <NavGate tab="reports">{defer(CommandCenterPage)}</NavGate> },

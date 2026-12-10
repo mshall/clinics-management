@@ -202,6 +202,8 @@ jobs:
         env:
           CI: true
           DEPLOY_SCOPE: ${{ needs.changes.outputs.scope }}
+          # Health Twin 3D patient view (private engine, fetched by scripts/build-web.sh). Set to "0" to turn it off.
+          HEALTH_TWIN: "1"
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -o pipefail
