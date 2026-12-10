@@ -13,6 +13,8 @@ export const OPERATING_SETTING_DEFS = {
   claimOverdueDays: { type: "int", min: 1, max: 365, default: 30 },
   /** Private-duty shift hours one clinician may be booked for in a calendar week. Empty means no limit. */
   maxWeeklyShiftHours: { type: "int", min: 8, max: 168, default: null },
+  /** Check-in, encounter and visit completion: also require date of birth and sex on the chart (emergency charts are exempt). */
+  clinicalActionsRequireDateOfBirthAndSex: { type: "bool", default: false },
   /** Home visits: refuse a visit for a patient with no recorded date of birth. */
   homeVisitRequiresDateOfBirth: { type: "bool", default: false },
   /** Refunds: require a second person even below the market approval threshold, and for people who may approve. */
