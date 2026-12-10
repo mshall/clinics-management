@@ -139,7 +139,7 @@ export function AppShell() {
           <div className="ms-auto flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
             <GlobalPatientSearch />
             {user ? (
-              <span className="hidden max-w-[16rem] items-center gap-2 truncate border-s border-border/70 ps-3 text-sm leading-tight lg:inline-flex">
+              <span className="hidden max-w-[10rem] 2xl:max-w-[16rem] items-center gap-2 truncate border-s border-border/70 ps-3 text-sm leading-tight lg:inline-flex">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground" aria-hidden>{user.displayName.trim().charAt(0).toUpperCase()}</span>
                 <span className="flex min-w-0 flex-col"><span className="truncate font-medium">{user.displayName}</span><span className="truncate text-xs text-muted-foreground">{formatUserRole(user.role, t)}</span></span>
               </span>
