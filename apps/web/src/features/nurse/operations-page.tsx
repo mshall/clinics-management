@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/http";
 import { localeForLanguage } from "@/lib/locale-display";
 import { EmptyBlock, ErrorBlock, LoadingBlock, PageShell, StatusPill } from "./nurse-shared";
+import { OperationsMetrics } from "./operations-metrics";
 
 type OperationsDay = {
   date: string;
@@ -63,6 +64,7 @@ export function OperationsPage() {
               </Card>
             ))}
           </dl>
+          <OperationsMetrics />
           {d.truncated && <p className="text-sm text-destructive">{t("nurse.operations.truncated", { count: d.visits.length })}</p>}
           {d.visits.length === 0 ? (
             <EmptyBlock message={t("nurse.operations.noVisits")} />
