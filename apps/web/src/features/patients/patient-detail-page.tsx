@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RouteLoadingFallback } from "@/components/route-loading-fallback";
 import {
   ArrowLeft,
   Bell,
@@ -15,12 +16,13 @@ import {
   Sparkles,
   Users,
   Wallet,
+  PersonStanding,
 } from "lucide-react";
 import { AppointmentCreateWizard } from "@/features/appointments/appointment-create-wizard";
 import { PatientEncounterCreateDialog } from "@/features/encounters/patient-encounter-create-dialog";
 import { PatientMoneySection } from "@/features/patients/patient-money-section";
 import { canUsePatientMoney } from "@/lib/patient-money-policy";
-import { useMemo, useState } from "react";
+import { useMemo, useState, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -73,6 +75,9 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
+// Health Twin 3D (shared engine E51): present only in a build that has the private engine package.
+const HealthTwin = import.meta.env.VITE_HEALTH_TWIN === "1" ? lazy(() => import("virtual:health-twin-page").then((m) => ({ default: m.HealthTwinPage }))) : null;
+
 export function PatientDetailPage() {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
@@ -106,7 +111,8 @@ export function PatientDetailPage() {
     | "medicalDocuments"
     | "invoices"
     | "money"
-    | "notifications";
+    | "notifications"
+    | "healthTwin";
   const canViewMoney = canUsePatientMoney(authUser);
   const [profileTab, setProfileTab] = useState<ProfileTab>("overview");
   const [editOpen, setEditOpen] = useState(false);
@@ -377,6 +383,12 @@ export function PatientDetailPage() {
             <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden />
             {t("patients.tabOverview", "Overview")}
           </TabsTrigger>
+          {HealthTwin ? (
+            <TabsTrigger value="healthTwin" className={featureTabTriggerClassName("emerald")} data-testid="patient-tab-health-twin">
+              <PersonStanding className="h-4 w-4 shrink-0" aria-hidden />
+              {t("patients.tabHealthTwin", "Health Twin 3D")}
+            </TabsTrigger>
+          ) : null}
           <TabsTrigger value="smartSummary" className={featureTabTriggerClassName("violet")}>
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
             {t("patients.tabSmartSummary", "Smart summary")}
@@ -568,6 +580,14 @@ export function PatientDetailPage() {
       ) : null}
 
         </TabsContent>
+
+        {HealthTwin ? (
+          <TabsContent value="healthTwin" className="mt-0">
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <HealthTwin />
+            </Suspense>
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="smartSummary" className="mt-0">
           <PreVisitSmartSummaryCard patientId={patient.id} />
