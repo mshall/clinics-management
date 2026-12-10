@@ -66,6 +66,7 @@ import { STAFF_SHARED_PHONE_CONFIRMED } from "../patient-identity/identity-core.
 import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-override.contract";
 import { guardNationalId, type NationalIdDecoded } from "../patient-identity/national-id.guard.contract";
 import { assertIdentityNotRemoved } from "../patient-identity/registration-guard.contract";
+import { registrationProvenance } from "../patient-identity/registration-provenance.contract";
 
 const MAX_PATIENT_DOC_BYTES = MAX_UPLOAD_BYTES;
 const ALLOWED_PATIENT_DOC_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -546,7 +547,7 @@ export class PatientsService {
         const mrn = await this.nextMrn(tenantId, tx as unknown as PrismaService);
         try {
           return await tx.patient.create({
-            data: {
+            data: { ...registrationProvenance("STAFF"),
               tenantId,
               mrn,
               firstNameEn: dto.firstNameEn,

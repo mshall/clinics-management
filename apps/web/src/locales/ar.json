@@ -9,6 +9,8 @@
     "fields": {
       "suggestionsBalanceWeeklyWorkload": "الاقتراحات توازن عبء الأسبوع",
       "suggestionsRespectTravelAndDailyCap": "الاقتراحات تراعي التنقل والحد اليومي",
+      "discountLimitPercent": "أقصى خصم دون مراجعة (%)",
+      "clinicalActionsRequireDateOfBirthAndSex": "الإجراءات السريرية تتطلب تاريخ الميلاد والجنس",
       "lateVisitMinutes": "الدقائق قبل اعتبار الزيارة متأخرة",
       "credentialWarningDays": "أيام التنبيه المسبق بإعادة التحقق",
       "claimOverdueDays": "الأيام قبل اعتبار المطالبة غير المدفوعة متأخرة",
@@ -19,6 +21,8 @@
     "help": {
       "suggestionsBalanceWeeklyWorkload": "يقدّم من لديه زيارات أقل خلال الأسبوع الماضي.",
       "suggestionsRespectTravelAndDailyCap": "يستبعد من لا يمكنه الوصول للزيارة أو بلغ حده اليومي.",
+      "discountLimitPercent": "نتائج مركز التحكم. اتركه فارغًا لتخطي فحص الخصومات.",
+      "clinicalActionsRequireDateOfBirthAndSex": "تسجيل الوصول والزيارات وإتمام الموعد. لا تُحجب سجلات الطوارئ أبدًا.",
       "lateVisitMinutes": "عمليات التمريض: بعد الموعد المخطط دون وجود أحد في الطريق.",
       "credentialWarningDays": "عمليات التمريض.",
       "claimOverdueDays": "تُحسب من تاريخ إرسال دفعة المطالبات.",
