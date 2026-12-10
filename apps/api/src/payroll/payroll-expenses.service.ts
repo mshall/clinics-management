@@ -5,17 +5,15 @@ import { PrismaService } from "../prisma/prisma.service";
 
 export const PAYROLL_EXPENSE_CATEGORY = "PAYROLL";
 
-function listPayrollMonths(start: Date, end: Date): string[] {
+function listPayrollMonths(from: string, to: string): string[] {
   const out: string[] = [];
-  let y = start.getFullYear();
-  let m = start.getMonth();
-  const endY = end.getFullYear();
-  const endM = end.getMonth();
-  while (y < endY || (y === endY && m <= endM)) {
-    out.push(`${y}-${String(m + 1).padStart(2, "0")}`);
+  let [y, m] = from.split("-").map(Number) as [number, number];
+  const last = to.slice(0, 7);
+  for (let key = from.slice(0, 7); key <= last; key = `${y}-${String(m).padStart(2, "0")}`) {
+    out.push(key);
     m += 1;
-    if (m > 11) {
-      m = 0;
+    if (m > 12) {
+      m = 1;
       y += 1;
     }
   }
@@ -33,13 +31,14 @@ function monthBounds(payrollMonth: string): { start: Date; end: Date; incurredAt
 export class PayrollExpensesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** `from` / `to` are the report period as calendar dates in the business zone. */
   async ensureForRange(
     tenantId: string,
-    start: Date,
-    end: Date,
+    from: string,
+    to: string,
     scopeClinicIds: string[] | null,
   ): Promise<void> {
-    for (const payrollMonth of listPayrollMonths(start, end)) {
+    for (const payrollMonth of listPayrollMonths(from, to)) {
       await this.ensureForMonth(tenantId, payrollMonth, scopeClinicIds);
     }
   }

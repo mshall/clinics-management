@@ -40,7 +40,7 @@ export function DoctorRevenuePage() {
         locale,
       );
     }
-    return formatMoneyAmount(data[field], resolveClinicCurrency(undefined), locale);
+    return formatMoneyAmount(data[field] ?? 0, resolveClinicCurrency(undefined), locale);
   };
 
   const rowMoney = (r: RevenueEntryDto) => formatMoneyAmount(r.netAmount, r.currency, locale);

@@ -1,20 +1,21 @@
 import type { fiActionStore, fiCommandCenter, fiDetectors, fiMetrics } from "@kiorex/engines";
 import { ClaimLineStatus, ExpenseStatus } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 const minor = (n: unknown): number => Math.round(Number(String(n)) * 100);
-const day = (d: Date): string => d.toISOString().slice(0, 10);
-const range = (s: fiMetrics.FiScope) => ({ gte: new Date(`${s.from}T00:00:00.000Z`), lte: new Date(`${s.to}T23:59:59.999Z`) });
+/** The period's calendar dates as UTC instants, on the organisation's calendar. */
+export const fiRange = (s: fiMetrics.FiScope, zone: string) => ({ gte: clinicDay(zone, s.from).start, lt: clinicDay(zone, s.to).end });
 const OPEN_CLAIM = [ClaimLineStatus.SUBMITTED, ClaimLineStatus.ACCEPTED, ClaimLineStatus.PENDING, ClaimLineStatus.RESUBMITTED];
 
 /**
  * Clinic / Nurse source adapter for the shared Financial Intelligence engine. Read-only and organisation-scoped.
  * Coverage is stated honestly: a source the Clinic does not record is omitted (shown as "not available", never zero).
  */
-export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.ActionStore, product: "clinic" | "nurse", today = day(new Date())): fiCommandCenter.FiAdapter {
-  const invoiceLines = (scope: fiMetrics.FiScope) =>
+export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.ActionStore, product: "clinic" | "nurse", now: Date = new Date()): fiCommandCenter.FiAdapter {
+  const invoiceLines = (scope: fiMetrics.FiScope, zone: string) =>
     prisma.invoiceLine.findMany({
-      where: { invoice: { tenantId: scope.orgRef, currency: scope.currency, issueDate: range(scope), patient: { isSample: false } } },
+      where: { invoice: { tenantId: scope.orgRef, currency: scope.currency, issueDate: fiRange(scope, zone), patient: { isSample: false } } },
       select: {
         id: true, amountPaid: true, quantity: true, unitPrice: true, discountPercent: true, serviceCatalogItemId: true,
         invoice: { select: { id: true, clinicId: true, issueDate: true, payerCompanyId: true } },
@@ -25,11 +26,15 @@ export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.Acti
     product,
 
     async facts(scope) {
+      const zone = await clinicDayZone(prisma, scope.orgRef);
+      const range = fiRange(scope, zone);
+      const day = (d: Date): string => clinicDay(zone, d).date;
+      const today = day(now);
       const [lines, payments, refunds, expenses, claims] = await Promise.all([
-        invoiceLines(scope),
-        prisma.billingPayment.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, createdAt: range(scope), patient: { isSample: false } }, select: { id: true, clinicId: true, totalAmount: true, createdAt: true } }),
-        prisma.billingRefund.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, status: "COMPLETED", createdAt: range(scope) }, select: { id: true, clinicId: true, amount: true, createdAt: true } }),
-        prisma.expense.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, status: { not: ExpenseStatus.REJECTED }, incurredAt: range(scope) }, select: { id: true, clinicId: true, amount: true, incurredAt: true } }),
+        invoiceLines(scope, zone),
+        prisma.billingPayment.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, createdAt: range, patient: { isSample: false } }, select: { id: true, clinicId: true, totalAmount: true, createdAt: true } }),
+        prisma.billingRefund.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, status: "COMPLETED", createdAt: range }, select: { id: true, clinicId: true, amount: true, createdAt: true } }),
+        prisma.expense.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, status: { not: ExpenseStatus.REJECTED }, incurredAt: range }, select: { id: true, clinicId: true, amount: true, incurredAt: true } }),
         // A balance can only be stated as of today: no snapshot history exists, so earlier periods leave it out.
         scope.to < today
           ? Promise.resolve([])
@@ -66,11 +71,14 @@ export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.Acti
     },
 
     async detectorInput(scope) {
+      const zone = await clinicDayZone(prisma, scope.orgRef);
+      const range = fiRange(scope, zone);
+      const day = (d: Date): string => clinicDay(zone, d).date;
       const [lines, refunds, encounters] = await Promise.all([
-        invoiceLines(scope),
-        prisma.billingRefund.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, status: "COMPLETED", paymentId: { not: null }, createdAt: range(scope) }, select: { id: true, clinicId: true, paymentId: true, amount: true } }),
+        invoiceLines(scope, zone),
+        prisma.billingRefund.findMany({ where: { tenantId: scope.orgRef, currency: scope.currency, status: "COMPLETED", paymentId: { not: null }, createdAt: range }, select: { id: true, clinicId: true, paymentId: true, amount: true } }),
         prisma.encounter.findMany({
-          where: { tenantId: scope.orgRef, status: { in: ["FINALIZED", "AMENDED"] }, createdAt: range(scope), patient: { isSample: false } },
+          where: { tenantId: scope.orgRef, status: { in: ["FINALIZED", "AMENDED"] }, createdAt: range, patient: { isSample: false } },
           select: { id: true, clinicId: true, createdAt: true, appointmentId: true },
         }),
       ]);

@@ -4,6 +4,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { fetchClinicScopeIds } from "../common/clinic-scope";
 import { parseInsightsRange, resolveStaffPerformanceRange } from "../common/insights-range";
 import { PrismaService } from "../prisma/prisma.service";
+import { reportingZone } from "../common/reporting-range";
 
 const MAX_STAFF_ROWS = 500;
 
@@ -104,7 +105,7 @@ export class AdminInsightsService {
   }
 
   async staffPerformance(tenantId: string, user: JwtUser, fromStr?: string, toStr?: string) {
-    const { from, to } = resolveStaffPerformanceRange(fromStr, toStr);
+    const { from, to } = resolveStaffPerformanceRange(fromStr, toStr, await reportingZone(this.prisma, tenantId));
     const scopeClinicIds = await fetchClinicScopeIds(this.prisma, tenantId, user);
 
     const users = await this.prisma.user.findMany({

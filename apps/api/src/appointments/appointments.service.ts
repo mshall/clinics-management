@@ -61,6 +61,7 @@ import { notifyTelehealthChanged } from "../telehealth/telehealth-hooks";
 import { telehealthBlock } from "../telehealth/telehealth-events";
 import { ensureTelehealthSession, syncTelehealthWithAppointment } from "../telehealth/telehealth-sync";
 import { assertNoShiftOverlap } from "../nurse/shift-overlap.contract";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 const appointmentDtoInclude = {
   patient: {
@@ -366,10 +367,12 @@ export class AppointmentsService {
     const from = fromStr?.trim();
     const to = toStr?.trim();
     if (from && to) {
-      const start = new Date(from);
-      const end = new Date(to);
+      // A bare date is a day on the clinic's calendar; a timestamp is already an instant.
+      const dayOnly = /^\d{4}-\d{2}-\d{2}$/;
+      const zone = dayOnly.test(from) || dayOnly.test(to) ? await clinicDayZone(this.prisma, tenantId, clinicIdStr?.trim() || undefined) : "UTC";
+      const start = dayOnly.test(from) ? clinicDay(zone, from).start : new Date(from);
+      const end = dayOnly.test(to) ? new Date(clinicDay(zone, to).end.getTime() - 1) : new Date(to);
       if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
-        end.setHours(23, 59, 59, 999);
         and.push({ startsAt: { gte: start, lte: end } });
       }
     }
@@ -504,17 +507,14 @@ export class AppointmentsService {
     excludeId?: string,
     db: Pick<PrismaService, "appointment"> = this.prisma,
   ): Promise<AppointmentRow[]> {
-    const dayStart = new Date(start);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(start);
-    dayEnd.setHours(23, 59, 59, 999);
-
+    // By overlap, not by calendar day: a visit that starts before midnight (anywhere) can still collide.
+    // No appointment is longer than a day, so one day of look-back finds every candidate.
     const candidates = await db.appointment.findMany({
       where: {
         tenantId,
         clinicianId,
         status: { in: [...ACTIVE_APPOINTMENT_STATUSES] },
-        startsAt: { gte: dayStart, lte: dayEnd },
+        startsAt: { gte: new Date(start.getTime() - 86_400_000), lt: end },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       include: appointmentDtoInclude,
