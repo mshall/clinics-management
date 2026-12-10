@@ -28,10 +28,10 @@ describe("ADR-113 Clinic accounting journal (integration)", () => {
     await prisma.$disconnect();
   });
 
-  it("is off by default, owner or group admin only, and maps the records of the period", async () => {
-    delete process.env.CLINIC_ACCOUNTING_MAP_ENABLED;
+  it("can be switched off, is owner or group admin only, and maps the records of the period", async () => {
+    process.env.CLINIC_ACCOUNTING_MAP_ENABLED = "false";
     await assert.rejects(svc.journal(w.tenantId, w.admin.jwt, q), (e) => status(e) === 404);
-    process.env.CLINIC_ACCOUNTING_MAP_ENABLED = "true";
+    delete process.env.CLINIC_ACCOUNTING_MAP_ENABLED; // unset = on
     await assert.rejects(svc.journal(w.tenantId, w.clinician.jwt, q), (e) => status(e) === 403);
 
     const at = new Date("2027-03-10T10:00:00Z");

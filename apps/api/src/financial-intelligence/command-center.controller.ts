@@ -38,13 +38,13 @@ export class CommandCenterController {
   ) {}
 
   @Get("accounting/journal")
-  @ApiOperation({ summary: "Management accounting journal (ADR-113), computed read-only (404 unless CLINIC_ACCOUNTING_MAP_ENABLED=true); owner or group admin" })
+  @ApiOperation({ summary: "Management accounting journal (ADR-113), computed read-only (404 when CLINIC_ACCOUNTING_MAP_ENABLED=false); owner or group admin" })
   journal(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string) {
     return this.accounting.journal(requireTenantId(user), user, { from, to });
   }
 
   @Get("command-center")
-  @ApiOperation({ summary: "Organisation command center (404 unless CLINIC_COMMAND_CENTER_ENABLED=true); owner or group admin" })
+  @ApiOperation({ summary: "Organisation command center (404 when CLINIC_COMMAND_CENTER_ENABLED=false); owner or group admin" })
   @ApiOkResponse()
   get(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string, @Query("currency") currency?: string, @Query("locale") locale?: string) {
     return this.commandCenter.get(requireTenantId(user), user, { from, to, currency, locale });

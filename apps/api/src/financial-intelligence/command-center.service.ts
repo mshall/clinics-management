@@ -12,7 +12,7 @@ import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 import { clinicFiAdapter, fiRange } from "./clinic-fi.adapter";
 
 const DAY = 86_400_000;
-export const commandCenterEnabled = (): boolean => process.env.CLINIC_COMMAND_CENTER_ENABLED === "true";
+export const commandCenterEnabled = (): boolean => process.env.CLINIC_COMMAND_CENTER_ENABLED !== "false";
 const ALL_PERMISSIONS: fiActionCenter.Permission[] = ["fi.view", "fi.action.investigate", "fi.action.approve", "fi.action.assign", "fi.action.execute", "fi.action.verify"];
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -28,7 +28,7 @@ export type ViewQuery = { from?: string; to?: string; currency?: string; locale?
 
 /**
  * Clinic / Nurse surface of the shared Financial Intelligence and Business Action Center (@kiorex/engines fi-*).
- * Off (404) unless CLINIC_COMMAND_CENTER_ENABLED=true. Organisation-wide money: owner or group administrator only.
+ * On unless CLINIC_COMMAND_CENTER_ENABLED=false (then 404). Organisation-wide money: owner or group administrator only.
  */
 @Injectable()
 export class CommandCenterService {

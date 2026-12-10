@@ -42,11 +42,11 @@ describe("Clinic command center and action center on the shared engine (integrat
     });
   const metric = (r: Awaited<ReturnType<CommandCenterService["get"]>>, id: string) => r.view.sections.howIsBusiness.find((m) => m.id === id)!;
 
-  it("is off by default, and only the owner or a group admin may use any route", async () => {
-    delete process.env.CLINIC_COMMAND_CENTER_ENABLED;
+  it("can be switched off, and only the owner or a group admin may use any route", async () => {
+    process.env.CLINIC_COMMAND_CENTER_ENABLED = "false";
     await assert.rejects(svc.get(w.tenantId, w.admin.jwt), (e) => status(e) === 404);
     await assert.rejects(svc.actions(w.tenantId, w.admin.jwt), (e) => status(e) === 404);
-    process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
+    delete process.env.CLINIC_COMMAND_CENTER_ENABLED; // unset = on
     for (const call of [() => svc.get(w.tenantId, w.clinician.jwt), () => svc.detect(w.tenantId, w.clinician.jwt), () => svc.actions(w.tenantId, w.clinician.jwt), () => svc.command(w.tenantId, w.clinician.jwt, "x", { command: { type: "approve" }, expectedVersion: 1 })]) {
       await assert.rejects(call(), (e) => status(e) === 403);
     }
