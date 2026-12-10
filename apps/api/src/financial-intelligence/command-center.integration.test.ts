@@ -1,3 +1,4 @@
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { AppointmentStatus, UserRole } from "@prisma/client";
@@ -78,7 +79,7 @@ describe("Clinic command center and action center on the shared engine (integrat
     process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
     const b = await svc.briefing(w.tenantId, w.admin.jwt, { period: "weekly" }, now);
     assert.equal(b.delivery, "PREVIEW_NOT_SENT");
-    assert.ok(b.to < day(now) && b.comparedWith.to < b.from);
+    assert.ok(b.to < clinicDay(await clinicDayZone(prisma as never, w.tenantId), now).date && b.comparedWith.to < b.from);
     const booked = b.figures.find((f) => f.id === "FI.REV.BOOKED")!;
     assert.equal(booked.changeMinor, booked.valueMinor! - booked.previousMinor!);
     await assert.rejects(svc.briefing(w.tenantId, w.admin.jwt, { period: "monthly" }, now), (e) => status(e) === 400);
