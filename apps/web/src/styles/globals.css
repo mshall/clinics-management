@@ -7,9 +7,12 @@
 @import './material-theme.css' layer(base);
 @import './clinical-os-theme.css' layer(base);
 @import '../brand/brand-bridge.css' layer(base);
+@import './paper-tokens.css' layer(base);
+@import '../brand/cards/tajawal.css' layer(base);
 
 @import 'tailwindcss';
 @import '../brand/cards/cards.css' layer(components);
+@import './paper.css';
 
 @config '../../tailwind.config.js';
 

@@ -10,3 +10,17 @@ export class UserPreferencesPutBodyDto {
   @Allow()
   keys?: unknown;
 }
+
+/** Body of the dashboard layout save; the controller rebuilds the layout from allow-listed parts. */
+@Lenient()
+export class DashboardLayoutPutBodyDto {
+  @ApiPropertyOptional({ type: Object })
+  @IsOptional()
+  @Allow()
+  layout?: unknown;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Allow()
+  revision?: unknown;
+}

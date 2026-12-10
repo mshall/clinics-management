@@ -53,7 +53,7 @@ export function PageHeader({ title, description, actions, eyebrow, className }: 
 }
 
 export function Surface({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={kcn("rounded-xl border border-border/80 bg-card text-card-foreground shadow-kx-1", className)} {...p} />;
+  return <div className={kcn("kx-paper rounded-xl border border-border/80 bg-card text-card-foreground shadow-kx-1", className)} {...p} />;
 }
 
 export function StatCard({ label, value, hint, icon, tone = "neutral", className }: { label: ReactNode; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: KTone; className?: string }) {

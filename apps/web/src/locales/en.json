@@ -755,6 +755,43 @@
       "collected": "Collected",
       "noShows": "No-shows",
       "checkedIn": "Checked in"
+    },
+    "flow": "Patient flow today",
+    "unknown": "Not known",
+    "layout": {
+      "edit": "Edit layout",
+      "save": "Save",
+      "cancel": "Cancel",
+      "undo": "Undo",
+      "reset": "Reset to default",
+      "add": "Add a tile",
+      "search": "Search tiles",
+      "noneToAdd": "No more tiles to add",
+      "loading": "Loading your dashboard",
+      "loadFailed": "Your saved layout could not be loaded. The standard layout is shown and cannot be edited.",
+      "saveFailed": "The layout could not be saved. Your changes are still here; try again.",
+      "conflict": "The layout was changed somewhere else. The latest saved one is shown.",
+      "changed": "Some tiles in your saved layout are no longer available.",
+      "widgetFailed": "This tile could not be shown.",
+      "required": "Always shown",
+      "drag": "Drag to move",
+      "earlier": "Move {{title}} earlier",
+      "later": "Move {{title}} later",
+      "remove": "Remove {{title}}",
+      "size": "Size of {{title}}",
+      "moved": "{{title}} moved to position {{position}} of {{of}}",
+      "sizes": {
+        "s": "Small",
+        "m": "Wide",
+        "l": "Large",
+        "t": "Tall",
+        "xl": "Full width"
+      },
+      "category": {
+        "today": "Today",
+        "period": "Reporting period",
+        "money": "Money"
+      }
     }
   },
   "patients": {

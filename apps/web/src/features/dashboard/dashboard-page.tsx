@@ -1,9 +1,14 @@
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Building2, CalendarDays, CalendarPlus, MonitorUp, Stethoscope, Users } from "lucide-react";
+import { CalendarPlus, MonitorUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader, StatCard } from "@/brand/ui-kit";
-import { StatSkeleton } from "@/components/skeleton";
+import { EmptyState, PageHeader } from "@/brand/ui-kit";
+import { Card, CardLabel, CardState, Stat } from "@/brand/cards/Cards";
+import { Dashboard } from "@/brand/cards/Dashboard";
+import type { Eligibility } from "@/brand/cards/dashboard-engine";
+import { apiLayoutStore } from "@/lib/dashboard-layout-store";
+import { dashboardRegistry, dashboardStoreKey, dashboardTemplate } from "@/features/dashboard/dashboard-registry";
+import { dashboardLabels } from "@/features/dashboard/dashboard-labels";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
 import { defaultHomeForRole } from "@/lib/nav-policy";
@@ -15,6 +20,8 @@ import { localeForLanguage } from "@/lib/locale-display";
 import { OnboardingChecklistCard } from "@/features/dashboard/onboarding-checklist-card";
 import { KiorexHomeCard } from "@/features/kiorex/kiorex-home-card";
 import { CommandCenterCard } from "@/features/command-center/command-center-card";
+
+type Tone = "good" | "warn" | "bad";
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -34,6 +41,10 @@ export function DashboardPage() {
   }, [todayQ.data?.date, locale]);
   const showFinancial = canViewDashboardFinancialKpis(role);
   const showHr = canViewDashboardHrKpis(role);
+  const who = useMemo<Eligibility>(
+    () => ({ context: "clinic", capabilities: new Set([...(showFinancial ? ["money"] : []), ...(showHr ? ["hr"] : [])]) }),
+    [showFinancial, showHr],
+  );
 
   const revenueDisplay = formatMultiCurrencyAmounts(data?.revenueByCurrency ?? [], locale);
   const expensesDisplay = formatMultiCurrencyAmounts(data?.expensesByCurrency ?? [], locale);
@@ -55,8 +66,61 @@ export function DashboardPage() {
     return <Navigate to={home} replace />;
   }
 
-  const flowTotal = Math.max(todayQ.data?.appointments ?? 0, 1);
+  const today = todayQ.data;
+  const flowTotal = Math.max(today?.appointments ?? 0, 1);
   const pct = (n: number) => Math.min(100, Math.round((n / flowTotal) * 100));
+
+  const todayValues: Record<string, { value: number | undefined; tone?: Tone; money?: boolean }> = {
+    "today-appointments": { value: today?.appointments },
+    "today-checked-in": { value: today?.checkedIn },
+    "today-waiting": { value: today?.waiting, tone: "warn" },
+    "today-seen": { value: today?.seen, tone: "good" },
+    "today-no-shows": { value: today?.noShows, tone: "bad" },
+    "today-collected": { value: today?.collected, tone: "good", money: true },
+  };
+  const periodValues: Record<string, number | undefined> = {
+    patients: data?.patients,
+    encounters: data?.encountersPeriodTotal ?? data?.encounters30d,
+    appointments: data?.appointmentsPeriodTotal,
+    branches: data?.branches,
+    headcount: data?.headcount,
+    employees: data?.employeeCount,
+  };
+  const moneyValues: Record<string, { display: string; tone?: Tone }> = {
+    revenue: { display: revenueDisplay, tone: "good" },
+    expenses: { display: expensesDisplay, tone: "warn" },
+    net: { display: netDisplay },
+  };
+
+  const renderWidget = (typeId: string, category: string, title: string): ReactNode => {
+    const isToday = category === "today";
+    const pending = isToday ? todayQ.isPending : isPending;
+    const failed = isToday ? todayQ.isError : isError;
+    const tone = todayValues[typeId]?.tone ?? moneyValues[typeId]?.tone;
+    const state = pending ? "loading" : failed ? "error" : "ready";
+    let body: ReactNode;
+    if (typeId === "today-flow") {
+      body = today ? (
+        <div role="img" aria-label={`${t("dashboard.today.seen")} ${pct(today.seen)}%`} className="flex h-3 overflow-hidden rounded-full bg-muted">
+          <span className="bg-[hsl(var(--success))]" style={{ width: `${pct(today.seen)}%` }} />
+          <span className="bg-[hsl(var(--info))]" style={{ width: `${pct(Math.max(today.checkedIn - today.seen, 0))}%` }} />
+          <span className="bg-[hsl(var(--warning))]" style={{ width: `${pct(today.noShows)}%` }} />
+        </div>
+      ) : <Stat value={null} unknownLabel={t("dashboard.unknown")} />;
+    } else if (typeId in moneyValues) {
+      body = <p className="kc-stat kc-stat--dense kc-static"><span className="ltr-nums wrap-break-word">{moneyValues[typeId].display || "—"}</span></p>;
+    } else {
+      const money = todayValues[typeId]?.money;
+      const value = isToday ? todayValues[typeId]?.value : periodValues[typeId];
+      body = <Stat size="dense" value={value ?? null} unknownLabel={t("dashboard.unknown")} critical={money || tone === "bad" || tone === "warn"} format={(n) => fmt(n, locale, money)} />;
+    }
+    return (
+      <Card size="dense" critical={tone === "bad" || tone === "warn" || category === "money" || typeId === "today-collected"} className={tone ? `kc-tone-${tone}` : undefined}>
+        <CardLabel as="h3">{title}</CardLabel>
+        <CardState state={state} loading={t("common.loading")} empty={null} error={t("dashboard.loadError")}>{body}</CardState>
+      </Card>
+    );
+  };
 
   return (
     <div className="min-w-0 space-y-5">
@@ -86,71 +150,28 @@ export function DashboardPage() {
       ) : null}
 
       {todayQ.data ? (
-        <section aria-labelledby="dash-today" className="space-y-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="dash-today" className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className="relative inline-flex size-2"><span className="absolute inset-0 rounded-full bg-[hsl(var(--success))] opacity-60 motion-safe:animate-ping" /><span className="relative size-2 rounded-full bg-[hsl(var(--success))]" /></span>{t("dashboard.todayLive")}</h2>
-            <span className="text-xs text-muted-foreground ltr-nums">{todayDateLabel}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <StatCard tone="brand" label={t("dashboard.today.appointments")} value={fmt(todayQ.data.appointments, locale)} />
-            <StatCard tone="info" label={t("dashboard.today.checkedIn")} value={fmt(todayQ.data.checkedIn, locale)} />
-            <StatCard tone="warn" label={t("dashboard.today.waiting")} value={fmt(todayQ.data.waiting, locale)} />
-            <StatCard tone="good" label={t("dashboard.today.seen")} value={fmt(todayQ.data.seen, locale)} />
-            <StatCard tone="bad" label={t("dashboard.today.noShows")} value={fmt(todayQ.data.noShows, locale)} />
-            <StatCard tone="good" label={t("dashboard.today.collected")} value={fmt(todayQ.data.collected, locale, true)} />
-          </div>
-          <div className="space-y-1.5" role="img" aria-label={`${t("dashboard.today.seen")} ${pct(todayQ.data.seen)}%`}>
-            <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-              <span className="bg-[hsl(var(--success))] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct(todayQ.data.seen)}%` }} />
-              <span className="bg-[hsl(var(--info))] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct(Math.max(todayQ.data.checkedIn - todayQ.data.seen, 0))}%` }} />
-              <span className="bg-[hsl(var(--warning))] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct(todayQ.data.noShows)}%` }} />
-            </div>
-          </div>
-        </section>
-      ) : todayQ.isPending ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <StatSkeleton key={i} />)}</div>
+        <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <span aria-hidden className="relative inline-flex size-2"><span className="absolute inset-0 rounded-full bg-[hsl(var(--success))] opacity-60 motion-safe:animate-ping" /><span className="relative size-2 rounded-full bg-[hsl(var(--success))]" /></span>
+          {t("dashboard.todayLive")}
+          <span className="text-xs font-normal text-muted-foreground ltr-nums">{todayDateLabel}</span>
+        </h2>
       ) : null}
 
-      <section aria-labelledby="dash-period" className="space-y-3">
-        <h2 id="dash-period" className="text-sm font-semibold">{t("dashboard.period", "Reporting period")}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label={t("dashboard.kpi.patients")} value={data?.patients} loading={isPending} locale={locale} icon={<Users className="size-4" />} />
-          <Kpi label={t("dashboard.kpi.encountersPeriod", "Encounters (period)")} value={data?.encountersPeriodTotal ?? data?.encounters30d} loading={isPending} locale={locale} icon={<Stethoscope className="size-4" />} />
-          <Kpi label={t("dashboard.kpi.appointmentsPeriod", "Appointments (period)")} value={data?.appointmentsPeriodTotal} loading={isPending} locale={locale} icon={<CalendarDays className="size-4" />} />
-          <Kpi label={t("dashboard.kpi.branches")} value={data?.branches} loading={isPending} locale={locale} icon={<Building2 className="size-4" />} />
-          {showHr ? (
-            <>
-              <Kpi label={t("dashboard.kpi.headcount")} value={data?.headcount} loading={isPending} locale={locale} />
-              <Kpi label={t("dashboard.kpi.employees")} value={data?.employeeCount} loading={isPending} locale={locale} />
-            </>
-          ) : null}
-        </div>
-      </section>
-
-      {showFinancial ? (
-        <section aria-labelledby="dash-money" className="space-y-3">
-          <h2 id="dash-money" className="text-sm font-semibold">{t("nav.revenue", "Revenue")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <MoneyKpi label={t("dashboard.kpi.revenuePeriod", "Revenue (period)")} display={revenueDisplay} loading={isPending} tone="good" />
-            <MoneyKpi label={t("dashboard.kpi.expensesPeriod", "Expenses (period)")} display={expensesDisplay} loading={isPending} tone="warn" />
-            <MoneyKpi label={t("dashboard.kpi.netPeriod", "Net (period)")} display={netDisplay} loading={isPending} tone="brand" />
-          </div>
-        </section>
-      ) : null}
+      <Dashboard
+        registry={dashboardRegistry}
+        template={dashboardTemplate}
+        who={who}
+        store={apiLayoutStore}
+        storeKey={dashboardStoreKey}
+        labels={dashboardLabels(t)}
+        title={(d) => t(d.titleKey)}
+        category={(key) => t(`dashboard.layout.category.${key}`)}
+        renderWidget={(x, d) => renderWidget(x.typeId, d.category, t(d.titleKey))}
+      />
     </div>
   );
 }
 
 function fmt(value: number, locale: string, money?: boolean) {
   return new Intl.NumberFormat(locale, money ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined).format(value);
-}
-
-function Kpi({ label, value, loading, locale, icon }: { label: string; value: number | undefined; loading: boolean; locale: string; icon?: ReactNode }) {
-  if (loading || value === undefined) return <StatSkeleton />;
-  return <StatCard label={label} value={<span className="ltr-nums">{fmt(value, locale)}</span>} icon={icon} />;
-}
-
-function MoneyKpi({ label, display, loading, tone }: { label: string; display: string; loading: boolean; tone: "good" | "warn" | "brand" }) {
-  if (loading) return <StatSkeleton />;
-  return <StatCard tone={tone} label={label} value={<span className="ltr-nums wrap-break-word text-xl sm:text-2xl">{display || "—"}</span>} />;
 }
