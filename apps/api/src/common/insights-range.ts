@@ -17,11 +17,11 @@ export function parseInsightsRange(fromStr?: string, toStr?: string): { from: Da
  * Staff performance insights: when both bounds are calendar days (YYYY-MM-DD), use the same
  * inclusive local range as operations/encounters lists so admin “performed” counts match physician views.
  */
-export function resolveStaffPerformanceRange(fromStr?: string, toStr?: string): { from: Date; to: Date } {
+export function resolveStaffPerformanceRange(fromStr: string | undefined, toStr: string | undefined, zone: string): { from: Date; to: Date } {
   const f = fromStr?.trim() ?? "";
   const t = toStr?.trim() ?? "";
   if (ISO_DAY.test(f) && ISO_DAY.test(t)) {
-    const { start, end } = resolveReportingRange(f, t);
+    const { start, end } = resolveReportingRange(f, t, zone);
     return { from: start, to: end };
   }
   return parseInsightsRange(fromStr, toStr);

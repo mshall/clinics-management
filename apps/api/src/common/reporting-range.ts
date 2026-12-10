@@ -1,27 +1,41 @@
 import { BadRequestException } from "@nestjs/common";
+import { DateTime } from "luxon";
+import { clinicDayZone } from "../scheduling/clinic-day.contract";
+import type { PrismaService } from "../prisma/prisma.service";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function formatLocalYmd(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+/** The organisation's (or one branch's) IANA zone: the business calendar for every report. */
+export const reportingZone = clinicDayZone as (prisma: PrismaService, tenantId: string, clinicId?: string) => Promise<string>;
+
+export type ReportingRange = {
+  /** UTC instants bounding the period, both inclusive. */
+  start: Date;
+  end: Date;
+  /** The same period as calendar dates (YYYY-MM-DD) in the business zone. */
+  from: string;
+  to: string;
+};
+
+export function formatLocalYmd(d: Date, zone: string): string {
+  return DateTime.fromJSDate(d).setZone(zone).toISODate()!;
+}
+
+function range(first: DateTime, last: DateTime): ReportingRange {
+  return { start: first.startOf("day").toJSDate(), end: last.endOf("day").toJSDate(), from: first.toISODate()!, to: last.toISODate()! };
 }
 
 /**
- * Inclusive local calendar range for reporting.
+ * Inclusive calendar range in the business time zone (not the server's).
  * If `from` and `to` are omitted or blank, uses the current calendar month.
  */
-export function resolveReportingRange(fromStr?: string, toStr?: string): { start: Date; end: Date } {
+export function resolveReportingRange(fromStr: string | undefined, toStr: string | undefined, zone: string, now: Date = new Date()): ReportingRange {
   const f = fromStr?.trim() ?? "";
   const t = toStr?.trim() ?? "";
 
   if (f.length === 0 && t.length === 0) {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-    return { start, end };
+    const today = DateTime.fromJSDate(now).setZone(zone);
+    return range(today.startOf("month"), today.endOf("month"));
   }
 
   if (f.length === 0 || t.length === 0) {
@@ -32,19 +46,16 @@ export function resolveReportingRange(fromStr?: string, toStr?: string): { start
     throw new BadRequestException("Invalid date format. Use YYYY-MM-DD for from and to.");
   }
 
-  const [fy, fm, fd] = f.split("-").map((x) => Number.parseInt(x, 10));
-  const [ty, tm, td] = t.split("-").map((x) => Number.parseInt(x, 10));
-  const start = new Date(fy, fm - 1, fd, 0, 0, 0, 0);
-  const end = new Date(ty, tm - 1, td, 23, 59, 59, 999);
-
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+  const first = DateTime.fromISO(f, { zone });
+  const last = DateTime.fromISO(t, { zone });
+  if (!first.isValid || !last.isValid) {
     throw new BadRequestException("Invalid calendar date in from or to.");
   }
-  if (start.getTime() > end.getTime()) {
+  if (first > last) {
     throw new BadRequestException("from must be on or before to.");
   }
 
-  return { start, end };
+  return range(first, last);
 }
 
 /**
@@ -52,18 +63,11 @@ export function resolveReportingRange(fromStr?: string, toStr?: string): { start
  * partially cleared in the UI or persisted oddly: never throw; fall back to the
  * current calendar month instead of {@link resolveReportingRange} rejecting the request.
  */
-export function resolveLedgerListingRange(fromStr?: string, toStr?: string): { start: Date; end: Date } {
-  const f = fromStr?.trim() ?? "";
-  const t = toStr?.trim() ?? "";
-  if (f.length === 0 && t.length === 0) {
-    return resolveReportingRange(undefined, undefined);
-  }
-  if (f.length === 0 || t.length === 0 || !ISO_DAY.test(f) || !ISO_DAY.test(t)) {
-    return resolveReportingRange(undefined, undefined);
-  }
+export function resolveLedgerListingRange(fromStr: string | undefined, toStr: string | undefined, zone: string, now: Date = new Date()): ReportingRange {
   try {
-    return resolveReportingRange(f, t);
-  } catch {
-    return resolveReportingRange(undefined, undefined);
+    return resolveReportingRange(fromStr, toStr, zone, now);
+  } catch (e) {
+    if (!(e instanceof BadRequestException)) throw e;
+    return resolveReportingRange(undefined, undefined, zone, now);
   }
 }

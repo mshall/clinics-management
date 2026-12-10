@@ -14,7 +14,7 @@ type Plan = { id: string; planRef: string; nameEn: string; nameAr: string; cover
 type Registry = { payers: { id: string; nameEn: string; nameAr: string; active: boolean; plans: Plan[] }[] };
 type Reason = { code: string; en: string; ar: string };
 type Item = { claimLineId: string; externalRef: string; payerNameEn: string; payerNameAr: string; amountMinor: number; currency: string; payerReason: string | null; deniedAt: string; ageDays: number; bucket: string; reasonCode: string | null; note: string | null; status: string };
-type Queue = { reasons: Reason[]; items: Item[]; openByAge: Record<string, { count: number; amountMinor: number }>; uncoded: number };
+type Queue = { reasons: Reason[]; items: Item[]; openByAge: Record<string, { count: number; amountMinor: number | null }>; uncoded: number };
 const BASE = "/api/v1/clinic/insurance-v2";
 const BUCKETS = ["0_30", "31_60", "61_90", "OVER_90"] as const;
 const STATUSES = ["OPEN", "IN_PROGRESS", "APPEALED", "WRITTEN_OFF", "CLOSED"] as const;
@@ -113,7 +113,7 @@ function Denials() {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="iv2-ageing">
         {BUCKETS.map((b) => (
-          <Card key={b}><CardContent className="pt-4 text-sm"><div className="text-muted-foreground">{t(`insuranceV2.bucket.${b}`)}</div><div className="text-lg font-semibold ltr-nums">{d.openByAge[b]?.count ?? 0}</div><div className="ltr-nums text-muted-foreground">{money(d.openByAge[b]?.amountMinor ?? 0)}</div></CardContent></Card>
+          <Card key={b}><CardContent className="pt-4 text-sm"><div className="text-muted-foreground">{t(`insuranceV2.bucket.${b}`)}</div><div className="text-lg font-semibold ltr-nums">{d.openByAge[b]?.count ?? 0}</div><div className="ltr-nums text-muted-foreground">{d.openByAge[b]?.amountMinor === null ? "—" : money(d.openByAge[b]?.amountMinor ?? 0)}</div></CardContent></Card>
         ))}
       </div>
       <p className="text-sm text-muted-foreground">{t("insuranceV2.uncoded", { count: d.uncoded })}</p>

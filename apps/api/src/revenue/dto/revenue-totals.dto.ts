@@ -2,11 +2,11 @@ import { ApiProperty } from "@nestjs/swagger";
 import { CurrencyRevenueTotalsDto } from "../../common/dto/currency-totals.dto";
 
 export class RevenueTotalsDto {
-  @ApiProperty({ description: "Legacy mixed-currency sum; prefer byCurrency when multiple currencies are present" })
-  grossTotal!: number;
+  @ApiProperty({ type: Number, nullable: true, description: "null when the period has more than one currency: use byCurrency" })
+  grossTotal!: number | null;
 
-  @ApiProperty({ description: "Legacy mixed-currency sum; prefer byCurrency when multiple currencies are present" })
-  netTotal!: number;
+  @ApiProperty({ type: Number, nullable: true, description: "null when the period has more than one currency: use byCurrency" })
+  netTotal!: number | null;
 
   @ApiProperty({ type: [CurrencyRevenueTotalsDto] })
   byCurrency!: CurrencyRevenueTotalsDto[];

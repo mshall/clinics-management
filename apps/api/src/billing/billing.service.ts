@@ -6,6 +6,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { resolveMarketForTenant } from "../markets/market-resolver";
 import { flattenBillingPaymentAllocations, sumExpectedCashAndCard } from "./billing-cash-close";
 import { signedMovement } from "./patient-money";
+import { resolveClinicCurrency } from "../common/clinic-currency";
+import { isBaseCurrency } from "../common/base-currencies";
 
 const DISCOUNT_APPROVAL_THRESHOLD = 15;
 
@@ -134,7 +136,14 @@ export class BillingService {
       where: { id: body.clinicId, tenantId },
       select: { taxRegistrationNumber: true, invoiceVatPercent: true },
     });
-    const currency = await this.resolveTenantCurrency(tenantId, body.currency);
+    const asked = body.currency?.trim().toUpperCase();
+    if (asked && !isBaseCurrency(asked)) throw new BadRequestException("Invalid currency");
+    const invoice = body.invoiceId ? await this.prisma.invoice.findFirst({ where: { id: body.invoiceId, tenantId }, select: { currency: true } }) : null;
+    if (body.invoiceId && !invoice) throw new NotFoundException("Invoice not found");
+    if (invoice && asked && asked !== invoice.currency) {
+      throw new BadRequestException(`Payment currency must match the invoice currency (${invoice.currency})`);
+    }
+    const currency = invoice?.currency ?? asked ?? (await resolveClinicCurrency(this.prisma, tenantId, body.clinicId));
 
     return this.prisma.$transaction(async (tx) => {
       const payment = await tx.billingPayment.create({

@@ -1,7 +1,7 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { FinancialVisibilityOverride, Prisma } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
-import { resolveReportingRange, formatLocalYmd } from "../common/reporting-range";
+import { resolveReportingRange, formatLocalYmd, reportingZone } from "../common/reporting-range";
 import {
   DEFAULT_MONEY_VISIBILITY_OVERRIDES,
   loadUserMoneyVisibilityOverrides,
@@ -27,6 +27,8 @@ export type ReportExportResult = {
   body: Buffer;
   rowCount: number;
 };
+
+const EXPORT_ROW_LIMIT = 10_000;
 
 @Injectable()
 export class ReportsExportService {
@@ -167,7 +169,8 @@ export class ReportsExportService {
     clinicIdStr?: string,
     viewer?: JwtUser,
   ): Promise<ExportRow[]> {
-    const { start, end } = resolveReportingRange(fromStr, toStr);
+    const zone = await reportingZone(this.prisma, tenantId);
+    const { start, end, to: periodTo } = resolveReportingRange(fromStr, toStr, zone);
     const clinicId = clinicIdStr?.trim() || null;
     const where: Prisma.BillingPaymentWhereInput = {
       tenantId,
@@ -178,7 +181,7 @@ export class ReportsExportService {
     const payments = await this.prisma.billingPayment.findMany({
       where,
       orderBy: { createdAt: "asc" },
-      take: 10_000,
+      take: EXPORT_ROW_LIMIT + 1,
       select: {
         id: true,
         createdAt: true,
@@ -193,6 +196,10 @@ export class ReportsExportService {
         },
       },
     });
+    // An export is a complete record of its period or it is refused: never a silent first slice.
+    if (payments.length > EXPORT_ROW_LIMIT) {
+      throw new BadRequestException({ code: "EXPORT_TOO_LARGE", message: `This period has more than ${EXPORT_ROW_LIMIT} payments: export a shorter period` });
+    }
     const revenueIds = payments.flatMap((p) =>
       p.allocations.map((a) => a.revenueEntryId).filter((id): id is string => Boolean(id)),
     );
@@ -217,7 +224,7 @@ export class ReportsExportService {
         `${p.patient.firstNameAr ?? ""} ${p.patient.lastNameAr ?? ""}`.trim();
       if (p.allocations.length === 0) {
         rows.push({
-          date: formatLocalYmd(p.createdAt),
+          date: formatLocalYmd(p.createdAt, zone),
           patient: patientName,
           mrn: p.patient.mrn,
           service: "",
@@ -233,7 +240,7 @@ export class ReportsExportService {
       for (const a of p.allocations) {
         const rev = a.revenueEntryId ? revenueById.get(a.revenueEntryId) : undefined;
         rows.push({
-          date: formatLocalYmd(p.createdAt),
+          date: formatLocalYmd(p.createdAt, zone),
           patient: patientName,
           mrn: p.patient.mrn,
           service: rev?.description || rev?.category || "",
@@ -265,7 +272,7 @@ export class ReportsExportService {
     const format = (formatRaw ?? "xlsx").toLowerCase() === "pdf" ? "pdf" : "xlsx";
     if (viewer) await this.assertMoneyVisible(tenantId, viewer, keyRaw);
     const rows = await this.buildRows(tenantId, keyRaw, from, to, clinicId, viewer);
-    const stamp = formatLocalYmd(new Date());
+    const stamp = formatLocalYmd(new Date(), await reportingZone(this.prisma, tenantId));
     if (format === "pdf") {
       return {
         key: keyRaw,

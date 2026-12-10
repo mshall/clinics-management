@@ -25,7 +25,7 @@ import { CommissionChargeService } from "../kiorex/commission-charge.service";
 import * as path from "path";
 import { pickSortField, parseSortOrder } from "../common/list-sort";
 import { assertOrgClinicalDeleteRole } from "../common/org-clinical-delete-roles";
-import { resolveLedgerListingRange } from "../common/reporting-range";
+import { resolveLedgerListingRange, reportingZone } from "../common/reporting-range";
 import { paginate, parsePageParams } from "../common/pagination";
 import type { JwtUser } from "../auth/jwt-user";
 import { assertActiveSchedulingPhysician } from "../common/active-scheduling-physician";
@@ -366,7 +366,8 @@ export class EncountersService {
       };
     }
     if (!patientId) {
-      const { start, end } = resolveLedgerListingRange(fromStr, toStr);
+      const zone = await reportingZone(this.prisma, tenantId);
+      const { start, end, to: periodTo } = resolveLedgerListingRange(fromStr, toStr, zone);
       where.createdAt = { gte: start, lte: end };
     }
     const [total, rows] = await Promise.all([

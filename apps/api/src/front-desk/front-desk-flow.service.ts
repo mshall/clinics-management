@@ -3,6 +3,7 @@ import { AppointmentQueueStage, AppointmentStatus, Prisma, type PrismaClient } f
 import { parseFrontDeskRoomLabels } from "../common/front-desk-room-labels";
 import { PrismaService } from "../prisma/prisma.service";
 import { resolveExamRoomLabel } from "./front-desk-room-assign";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 type Tx = Prisma.TransactionClient;
 
@@ -11,10 +12,7 @@ export class FrontDeskFlowService {
   constructor(private readonly prisma: PrismaService) {}
 
   async nextQueueTicket(tx: Tx, tenantId: string, clinicId: string): Promise<number> {
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
+    const { start: dayStart, end: dayEnd } = clinicDay(await clinicDayZone(tx as unknown as PrismaService, tenantId, clinicId));
     // E14-G1: MAX+1 without a lock handed the same ticket to every simultaneous check-in. The lock is transaction-scoped, so it is released when the
     // caller commits the appointment update that stores the ticket. Kill switch: QUEUE_TICKET_LOCK=off restores the previous behaviour.
     if ((process.env.QUEUE_TICKET_LOCK ?? "").trim().toLowerCase() !== "off") {
@@ -172,8 +170,8 @@ export class FrontDeskFlowService {
     clinicId: string,
     excludeAppointmentId?: string,
   ): Promise<Set<string>> {
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
+    // read through the caller's transaction: a second pool connection here starves concurrent check-ins
+    const { start: dayStart } = clinicDay(await clinicDayZone(tx as unknown as PrismaService, tenantId, clinicId));
     const rows = await tx.appointment.findMany({
       where: {
         tenantId,
