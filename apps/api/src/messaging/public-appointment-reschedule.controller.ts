@@ -5,6 +5,7 @@ import { AppointmentStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { AppointmentRescheduleTokenService } from "./appointment-reschedule-token.service";
 import { PublicAppointmentRescheduleApplyBodyDto } from "./public-appointment-reschedule.controller.dto";
+import { assertNoShiftOverlap } from "../nurse/shift-overlap.contract";
 
 @ApiTags("public")
 @Controller("public/appointments/reschedule")
@@ -38,14 +39,17 @@ export class PublicAppointmentRescheduleController {
     const durationMs = apt.endsAt ? apt.endsAt.getTime() - apt.startsAt.getTime() : 30 * 60_000;
     const endsAt = new Date(start.getTime() + Math.max(durationMs, 15 * 60_000));
 
-    await this.prisma.appointment.update({
-      where: { id: appointmentId },
-      data: {
-        startsAt: start,
-        endsAt,
-        status: AppointmentStatus.SCHEDULED,
-        whatsappConfirmedAt: null,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await assertNoShiftOverlap(tx, tenantId, apt.clinicianId, start, endsAt);
+      await tx.appointment.update({
+        where: { id: appointmentId },
+        data: {
+          startsAt: start,
+          endsAt,
+          status: AppointmentStatus.SCHEDULED,
+          whatsappConfirmedAt: null,
+        },
+      });
     });
     await this.tokens.markUsed(token);
     return { ok: true, startsAt: start.toISOString(), endsAt: endsAt.toISOString() };
