@@ -5,9 +5,11 @@ import { buildWorld, cleanup, type World } from "../home-visits/hv-test-kit";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { NurseOperationsService } from "./nurse-operations.service";
+import { NurseMetricsService } from "./nurse-metrics.service";
 
 const prisma = createPrismaClient();
 const svc = new NurseOperationsService(prisma as unknown as PrismaService);
+const metrics = new NurseMetricsService(prisma as unknown as PrismaService);
 const status = (e: unknown) => (e as { getStatus: () => number }).getStatus();
 
 describe("nurse operations day (integration)", () => {
@@ -32,6 +34,7 @@ describe("nurse operations day (integration)", () => {
     await prisma.shiftBooking.create({ data: { tenantId: w.tenantId, patientId: w.patient.id, nurseId: w.clinician.row.id, startsAt: at(14), endsAt: at(22), durationHours: 8 } });
   });
   after(async () => {
+    await prisma.nurseRosterProfile.deleteMany({ where: { tenantId: w.tenantId } });
     await prisma.homeVisit.deleteMany({ where: { tenantId: w.tenantId } });
     await prisma.shiftBooking.deleteMany({ where: { tenantId: w.tenantId } });
     await cleanup(prisma, w.tenantId);
@@ -48,6 +51,23 @@ describe("nurse operations day (integration)", () => {
     assert.equal(r.shifts.length, 1);
     assert.deepEqual(r.missed, []);
     assert.equal(JSON.stringify(r).includes(w.patient.id), false, "no patient reference leaves this view");
+  });
+
+  it("states money only when every input is recorded", async () => {
+    await prisma.homeVisit.update({ where: { id: busy }, data: { state: "FINISHED", arrivedAt: at(15), finishedAt: at(16) } });
+    const q = { from: "2027-03-01", to: "2027-03-01" };
+    const unknown = await metrics.summary(w.tenantId, w.admin.jwt, q);
+    assert.equal(unknown.visits.finished, 1);
+    assert.equal(unknown.money.visitPayMinor, null, "no pay rate is recorded, so pay is unknown, not zero");
+    assert.equal(unknown.money.visitContributionMinor, null);
+    await prisma.nurseRosterProfile.create({ data: { tenantId: w.tenantId, userId: w.clinician.row.id, payPerVisit: 100, payPerShiftHour: 10 } });
+    const known = await metrics.summary(w.tenantId, w.admin.jwt, q);
+    assert.equal(known.money.visitPayMinor, 10_000);
+    assert.equal(known.money.shiftPayMinor, 0, "the shift is booked, not completed");
+    assert.equal(known.money.visitContributionMinor, known.money.visitRevenueMinor! - 10_000);
+    assert.equal(known.staff[0]!.busiestWeekHours, 9);
+    await assert.rejects(metrics.summary(w.tenantId, w.clinician.jwt, q), (e) => status(e) === 403);
+    await assert.rejects(metrics.summary(w.tenantId, w.admin.jwt, { from: "2027-01-01", to: "2027-12-31" }), (e) => status(e) === 400);
   });
 
   it("is for nursing organisations and their dispatchers only", async () => {

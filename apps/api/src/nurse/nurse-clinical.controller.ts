@@ -15,6 +15,7 @@ import { VisitRecordService, type VisitRecordPatch } from "./visit-record.servic
 import type { VitalsInput } from "./vitals";
 import { NurseClinicalResumePlanBodyDto, NurseClinicalExtendPlanBodyDto, NurseClinicalEndPlanBodyDto, NurseClinicalDeclinePlanRequestBodyDto, NurseClinicalEscalationBodyDto, NurseClinicalBookShiftBodyDto, NurseClinicalCheckInBodyDto, NurseClinicalCheckOutBodyDto, NurseClinicalSetFamilyConsentBodyDto, NurseClinicalSignBodyDto } from "./nurse-clinical.controller.dto";
 import { NurseOperationsService } from "./nurse-operations.service";
+import { NurseMetricsService } from "./nurse-metrics.service";
 
 /** KNCP (care plans), KNREC (visit record, vitals), KNESC (escalation), KNSH (shifts), KNFAM (family), KNRPT (reports). Flags are enforced inside the services (new capabilities only). */
 @ApiTags("nurse")
@@ -30,7 +31,13 @@ export class NurseClinicalController {
     private readonly family: FamilyUpdateService,
     private readonly reports: NurseReportsService,
     private readonly operations: NurseOperationsService,
+    private readonly metrics: NurseMetricsService,
   ) {}
+
+  @Get("operations/metrics")
+  operationsMetrics(@CurrentUser() u: JwtUser, @Query("from") from?: string, @Query("to") to?: string) {
+    return this.metrics.summary(requireTenantId(u), u, { from, to });
+  }
 
   @Get("operations/day")
   operationsDay(@CurrentUser() u: JwtUser, @Query("date") date?: string) {
