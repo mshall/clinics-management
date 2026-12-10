@@ -64,13 +64,6 @@ export function CommandCenterPage() {
         {services.items.length ? <ServicesCard services={services} money={money} /> : null}
         <ScenarioCard money={money} />
 
-        {services.items.length ? (
-          <Card wide>
-            <CardLabel>{t("commandCenter.services")}</CardLabel>
-            <CardList>{services.items.map((s) => <ListRow key={s.name} title={s.name} sub={t("commandCenter.times", { count: s.count })} end={money(s.revenueMinor, services.currency)} />)}</CardList>
-          </Card>
-        ) : null}
-
         <Card wide>
           <CardLabel>{t("commandCenter.retention")}</CardLabel>
           <p className="kc-sub">{t("commandCenter.retentionText", { lapsed: retention.lapsed, cohort: retention.cohortSize })}</p>

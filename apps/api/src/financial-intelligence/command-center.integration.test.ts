@@ -112,6 +112,8 @@ describe("Clinic command center and action center on the shared engine (integrat
     await svc.setDirectCost(w.tenantId, w.admin.jwt, item.id, null);
     assert.equal((await row()).marginMinor, null);
     await prisma.invoice.deleteMany({ where: { tenantId: w.tenantId, invoiceNumber: `SC-${suffix}` } });
+  });
+
   it("checks discounts only once the organisation sets a limit", async () => {
     process.env.CLINIC_COMMAND_CENTER_ENABLED = "true";
     await invoice(w, `D-${suffix}`, ago(2), 60, { unitPrice: 100, discountPercent: 40 });
