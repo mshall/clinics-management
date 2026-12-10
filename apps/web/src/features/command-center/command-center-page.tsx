@@ -7,6 +7,7 @@ import { localeForLanguage } from "@/lib/locale-display";
 import "./command-center-i18n";
 import { ActionRow } from "./action-card";
 import { BriefingCard } from "./briefing-card";
+import { ScenarioCard } from "./scenario-card";
 import { useCommandCenter, useCommandCenterActions } from "./command-center-api";
 
 export function CommandCenterPage() {
@@ -58,6 +59,8 @@ export function CommandCenterPage() {
         </Card>
 
         <BriefingCard />
+
+        <ScenarioCard money={money} />
 
         {services.items.length ? (
           <Card wide>
