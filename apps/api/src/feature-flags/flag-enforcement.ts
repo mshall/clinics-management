@@ -33,6 +33,7 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   },
   "clinic.eprescription_handoff": { kind: "controller", files: ["clinical/rx-share.controller.ts"] },
   "clinic.lab_order_handoff": { kind: "controller", files: ["clinical/clinical.controller.ts", "nurse/lab-sample.service.ts"] },
+  "clinic.health_twin_marks": { kind: "controller", files: ["health-twin/health-twin.controller.ts"] },
   "clinic.radiology_referral_handoff": { kind: "controller", files: ["clinical/radiology-referrals.controller.ts"] },
   "clinic.payers_tpa": { kind: "controller", files: ["billing/claims.controller.ts"] },
   "clinic.specialty_templates.<code>": { kind: "controller", files: ["clinical/clinical.controller.ts"] },
