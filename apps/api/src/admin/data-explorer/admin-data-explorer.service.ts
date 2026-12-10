@@ -30,6 +30,7 @@ import { createTenantDocumentsArchive } from "./tenant-documents-export";
 import { generateTenantSqlExport, SQL_EXPORT_ENTITY_KEYS } from "./tenant-sql-export";
 import { assertEncounterWritable } from "../../common/encounter-lock";
 import { assertIdentityNotRemoved, assertMinimumIdentity } from "../../patient-identity/registration-guard.contract";
+import { registrationProvenance } from "../../patient-identity/registration-provenance.contract";
 
 /** URL-safe table keys (allowlisted). */
 export const DATA_EXPLORER_TABLES = [
@@ -478,7 +479,7 @@ export class AdminDataExplorerService {
         if (!phone) throw new BadRequestException("phone is required");
         assertMinimumIdentity({ firstNameEn, lastNameEn, phone });
         const row = await this.prisma.patient.create({
-          data: {
+          data: { ...registrationProvenance("PLATFORM_ADMIN"),
             tenantId,
             mrn,
             firstNameEn,

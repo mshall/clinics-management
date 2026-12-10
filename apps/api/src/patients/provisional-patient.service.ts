@@ -8,6 +8,7 @@ import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-ove
 import { MIN_PHONE_DIGITS, normalizePhoneDigits } from "./patient-phone";
 import type { ProvisionalPatientDto } from "../appointments/dto/provisional-patient.dto";
 import type { PatientPhoneConflictPatientDto } from "./dto/patient-phone-conflict.dto";
+import { registrationProvenance } from "../patient-identity/registration-provenance.contract";
 
 @Injectable()
 export class ProvisionalPatientService {
@@ -57,7 +58,7 @@ export class ProvisionalPatientService {
       }
       const mrn = await this.nextMrn(tenantId);
       return tx.patient.create({
-        data: {
+        data: { ...registrationProvenance("QUICK_BOOK"),
           tenantId,
           mrn,
           firstNameEn,

@@ -8,6 +8,7 @@
     "noLimit": "No limit",
     "fields": {
       "discountLimitPercent": "Largest discount without review (%)",
+      "clinicalActionsRequireDateOfBirthAndSex": "Clinical actions need date of birth and sex",
       "lateVisitMinutes": "Minutes before a visit counts as late",
       "credentialWarningDays": "Days ahead to flag re-verification",
       "claimOverdueDays": "Days before an unpaid claim is overdue",
@@ -17,6 +18,7 @@
     },
     "help": {
       "discountLimitPercent": "Command center findings. Leave empty to skip the discount check.",
+      "clinicalActionsRequireDateOfBirthAndSex": "Check-in, encounters and visit completion. Emergency charts are never blocked.",
       "lateVisitMinutes": "Nurse operations: after the planned start with nobody on the way.",
       "credentialWarningDays": "Nurse operations.",
       "claimOverdueDays": "Counted from the date the claim batch was submitted.",
