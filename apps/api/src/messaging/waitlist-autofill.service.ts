@@ -460,7 +460,9 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
       },
       select: { id: true },
     });
-    return Boolean(clash);
+    if (clash) return true;
+    const shift = await this.prisma.shiftBooking.findFirst({ where: { tenantId: slot.tenantId, nurseId: slot.clinicianId, status: { in: ["BOOKED", "IN_PROGRESS"] }, startsAt: { lt: end }, endsAt: { gt: slot.startsAt } }, select: { id: true } });
+    return Boolean(shift);
   }
 
   private async notify(offer: { tenantId: string; patientId: string; slotId: string }, templateKey: string): Promise<void> {

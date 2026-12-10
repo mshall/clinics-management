@@ -60,6 +60,7 @@ import { assertTelehealthBookable } from "../telehealth/telehealth-availability"
 import { notifyTelehealthChanged } from "../telehealth/telehealth-hooks";
 import { telehealthBlock } from "../telehealth/telehealth-events";
 import { ensureTelehealthSession, syncTelehealthWithAppointment } from "../telehealth/telehealth-sync";
+import { assertNoShiftOverlap } from "../nurse/shift-overlap.contract";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 const appointmentDtoInclude = {
@@ -828,6 +829,7 @@ export class AppointmentsService {
           throw new ConflictException({ message: "This clinician already has an appointment during this time.", conflicts: again.map((c) => this.mapRow(c)) });
         }
       }
+      await assertNoShiftOverlap(tx, tenantId, dto.clinicianId.trim(), start, end);
       const created = await tx.appointment.create({
       data: {
         ...(wantsVideo ? { serviceLocation: ServiceLocation.VIDEO } : {}),

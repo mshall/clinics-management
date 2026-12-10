@@ -59,6 +59,7 @@ import { assertTelehealthBookable } from "../telehealth/telehealth-availability"
 import { telehealthBlock } from "../telehealth/telehealth-events";
 import { ensureTelehealthSession, syncTelehealthWithAppointment } from "../telehealth/telehealth-sync";
 import { writeMessagingConsent } from "../patients/messaging-consent-write.service";
+import { assertNoShiftOverlap } from "../nurse/shift-overlap.contract";
 
 export type MarketplaceBookingBody = {
   clinicId: string;
@@ -336,6 +337,8 @@ export class MarketplaceBookingService {
         const confirmationDueAt = autoConfirm
           ? null
           : addMinutes(new Date(), confirmHours * 60);
+
+        await assertNoShiftOverlap(tx, tenantId, body.clinicianId, start, end);
 
         const appt = await tx.appointment.create({
           data: {
@@ -662,6 +665,7 @@ export class MarketplaceBookingService {
         if (conflicting || conflictingHold) {
           throw new ConflictException({ code: SLOT_TAKEN_CODE, message: "Slot already taken" });
         }
+        await assertNoShiftOverlap(tx, appt.tenantId, appt.clinicianId, start, end);
         const row = await tx.appointment.update({
           where: { id: appt.id },
           data: { startsAt: start, endsAt: end, rescheduleCount: { increment: 1 } },
