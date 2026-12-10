@@ -11,7 +11,7 @@ html[data-theme="material-light"] {
   --card-foreground: 210 25% 12%;
   --popover: 210 40% 99%;
   --popover-foreground: 210 25% 12%;
-  --primary: 200 85% 48%;
+  --primary: 200 90% 32%;
   --primary-foreground: 0 0% 100%;
   --secondary: 200 45% 92%;
   --secondary-foreground: 200 70% 28%;
@@ -23,7 +23,7 @@ html[data-theme="material-light"] {
   --destructive-foreground: 0 0% 100%;
   --border: 200 18% 82%;
   --input: 200 18% 82%;
-  --ring: 200 85% 48%;
+  --ring: 200 90% 32%;
   --radius: 0.75rem;
   --md-elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 1px 3px 1px rgb(0 0 0 / 0.06);
   --md-elevation-2: 0 1px 2px 0 rgb(0 0 0 / 0.1), 0 2px 6px 2px rgb(0 0 0 / 0.08);
