@@ -216,7 +216,9 @@ export class KiorlyClinicsManagementStack extends cdk.Stack {
     // regional AWS APIs on the public internet. Private interface endpoints keep SDK traffic
     // (Secrets Manager for DATABASE_URL, KMS decrypt, STS for SigV4) inside the VPC.
     // Step B option 1 (1 Dec 2026): one zone only (about half the cost). The seed Lambda is pinned to the same zone below.
-    const awsApiEndpointSubnets = { subnetType: ec2.SubnetType.PRIVATE_ISOLATED, availabilityZones: ["eu-central-1a"] };
+    // The zone is read from the VPC, not written as a literal: a synth without AWS credentials (CI) gets placeholder zones and a literal matches no subnet.
+    // With the deploy account's zones this is the first isolated subnet's zone, eu-central-1a, so the template does not change.
+    const awsApiEndpointSubnets = { subnetType: ec2.SubnetType.PRIVATE_ISOLATED, availabilityZones: [vpc.isolatedSubnets[0]!.availabilityZone] };
     const secretsManagerEndpoint = vpc.addInterfaceEndpoint("SecretsManagerEndpoint", {
       service: ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       subnets: awsApiEndpointSubnets,
