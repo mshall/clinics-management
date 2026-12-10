@@ -38,5 +38,10 @@ describe("a private-duty shift blocks visit booking (integration)", () => {
     const controller = new PublicAppointmentRescheduleController(tokens, prisma as unknown as PrismaService);
     await assert.rejects(controller.apply("t", { startsAt: at(9).toISOString() }), busy);
     assert.equal((await prisma.appointment.findUniqueOrThrow({ where: { id: apt.id } })).startsAt.toISOString(), at(21).toISOString());
+
+    await prisma.appointment.create({ data: { tenantId: w.tenantId, clinicId: w.clinicId, patientId: w.patient.id, clinicianId: w.clinician.row.id, appointmentTypeId: w.homeType.id, startsAt: at(23), endsAt: at(24) } });
+    const taken = (e: unknown) => (e as { getResponse?: () => { code?: string } }).getResponse?.()?.code === "SLOT_TAKEN";
+    await assert.rejects(controller.apply("t", { startsAt: at(23).toISOString() }), taken);
+    await controller.apply("t", { startsAt: at(20).toISOString() });
   });
 });

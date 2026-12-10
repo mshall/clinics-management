@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { AppointmentStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { AppointmentRescheduleTokenService } from "./appointment-reschedule-token.service";
@@ -41,6 +41,19 @@ export class PublicAppointmentRescheduleController {
 
     await this.prisma.$transaction(async (tx) => {
       await assertNoShiftOverlap(tx, tenantId, apt.clinicianId, start, endsAt);
+      // Under the clinician lock taken above: the new time must be free of other live appointments.
+      const other = await tx.appointment.findFirst({
+        where: {
+          tenantId,
+          clinicianId: apt.clinicianId,
+          id: { not: appointmentId },
+          status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
+          startsAt: { lt: endsAt },
+          OR: [{ endsAt: { gt: start } }, { endsAt: null, startsAt: { gte: start } }],
+        },
+        select: { id: true },
+      });
+      if (other) throw new ConflictException({ code: "SLOT_TAKEN", message: "That time is no longer available" });
       await tx.appointment.update({
         where: { id: appointmentId },
         data: {
