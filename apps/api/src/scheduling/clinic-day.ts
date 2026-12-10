@@ -1,0 +1,25 @@
+import { DateTime } from "luxon";
+import type { PrismaService } from "../prisma/prisma.service";
+import { resolveClinicTimezone } from "./clinic-scheduling-timezone";
+
+/**
+ * The clinic's calendar day as a UTC window. "Today" belongs to the clinic, not the server: a UTC server
+ * would still show yesterday for the first hours after midnight in Cairo.
+ * `at` is an instant, or a "YYYY-MM-DD" calendar date already meant in the clinic's zone.
+ */
+export function clinicDay(zone: string, at: Date | string = new Date()): { start: Date; end: Date; date: string } {
+  const read = (z: string) =>
+    typeof at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(at)
+      ? DateTime.fromISO(at, { zone: z })
+      : DateTime.fromJSDate(new Date(at)).setZone(z);
+  let day = read(zone);
+  if (!day.isValid) day = read("UTC");
+  const start = day.startOf("day");
+  return { start: start.toJSDate(), end: start.plus({ days: 1 }).toJSDate(), date: start.toISODate()! };
+}
+
+/** The clinic's zone; without a clinic, the organisation's first clinic (then its market default). */
+export async function clinicDayZone(prisma: PrismaService, tenantId: string, clinicId?: string): Promise<string> {
+  const id = clinicId ?? (await prisma.clinic.findFirst({ where: { tenantId }, orderBy: { createdAt: "asc" }, select: { id: true } }))?.id;
+  return resolveClinicTimezone(prisma, tenantId, id ?? "");
+}
