@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, OnModuleInit, Optional } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleInit, Optional } from "@nestjs/common";
 import {
   ClinicRecordStatus,
   ListingStatus,
@@ -46,7 +46,9 @@ function weekHasBookableSlots(weekJson: unknown): boolean {
 }
 
 @Injectable()
-export class MarketplaceListingService implements OnModuleInit {
+export class MarketplaceListingService implements OnModuleInit, OnApplicationBootstrap {
+  private readonly logger = new Logger(MarketplaceListingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxEventService,
@@ -63,6 +65,21 @@ export class MarketplaceListingService implements OnModuleInit {
       const broad = relevant.some((c) => c.scope !== "org");
       await this.recomputeAllLiveOrPaused(broad ? undefined : orgIds);
     });
+  }
+
+  /**
+   * A recompute is driven by a flag *change*, so one interrupted by a restart (a deploy while listings were being resumed) would leave them paused
+   * for good. At startup, once every module has loaded its flag snapshot, re-derive the listings that a flag paused. In the background: it never delays boot.
+   */
+  onApplicationBootstrap(): void {
+    void this.recomputeFlagPaused().catch((e: unknown) => this.logger.warn(`startup listing recompute failed: ${e instanceof Error ? e.message : String(e)}`));
+  }
+
+  /** Recompute the tenants that have a listing paused by a flag. Returns the number of tenants touched. */
+  async recomputeFlagPaused(): Promise<number> {
+    const rows = await this.prisma.marketplaceListing.findMany({ where: { status: ListingStatus.PAUSED, pausedReason: "feature_disabled" }, select: { tenantId: true }, distinct: ["tenantId"] });
+    for (const r of rows) await this.recomputeTenantListings(r.tenantId);
+    return rows.length;
   }
 
   /** Recompute every LIVE/PAUSED listing (optionally only the given tenants). Returns the number of tenants touched. */
