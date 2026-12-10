@@ -68,7 +68,9 @@ describe("G-XP-03 identity events on by default, Kiorex target not configured", 
     await prisma.outboxEvent.createMany({ data: Array.from({ length: 3 }, (_, i) => ({ tenantId, type: "CHECKED_IN", aggregateType: "Visit", aggregateId: `other-${i}`, payload: { i }, target: "KIOREX", status: "PENDING", attempts: 0, nextAttemptAt: new Date(Date.now() - 1000) })) });
     const seen: string[] = [];
     const stub = { deliver: async (row: { type: string; tenantId: string }) => { if (row.tenantId === tenantId) seen.push(row.type); return { ok: true as const }; } };
-    for (let i = 0; i < 3; i++) await dispatcher(stub).processBatch(50); // several scheduler ticks
+    // Several scheduler ticks. The database is shared with every earlier test, so drain until nothing dispatchable is left (bounded); if the 60 held
+    // rows took batch slots they would stay at the head untouched, and our "Visit" rows would still never be reached.
+    for (let i = 0; i < 100; i++) if ((await dispatcher(stub).processBatch(50)).processed === 0) break;
     assert.ok(seen.length >= 3 && seen.every((t) => t === "CHECKED_IN"), `delivered for this tenant: ${seen.join(",")}`);
     assert.equal((await mine({ type: "CHECKED_IN", status: "SENT" })).length, 3, "other traffic was not blocked by 60 older held rows");
     const held = await mine({ type: { startsWith: "Patient" } });
