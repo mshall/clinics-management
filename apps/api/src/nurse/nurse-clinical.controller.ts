@@ -14,6 +14,7 @@ import { ShiftService } from "./shift.service";
 import { VisitRecordService, type VisitRecordPatch } from "./visit-record.service";
 import type { VitalsInput } from "./vitals";
 import { NurseClinicalResumePlanBodyDto, NurseClinicalExtendPlanBodyDto, NurseClinicalEndPlanBodyDto, NurseClinicalDeclinePlanRequestBodyDto, NurseClinicalEscalationBodyDto, NurseClinicalBookShiftBodyDto, NurseClinicalCheckInBodyDto, NurseClinicalCheckOutBodyDto, NurseClinicalSetFamilyConsentBodyDto, NurseClinicalSignBodyDto } from "./nurse-clinical.controller.dto";
+import { NurseOperationsService } from "./nurse-operations.service";
 
 /** KNCP (care plans), KNREC (visit record, vitals), KNESC (escalation), KNSH (shifts), KNFAM (family), KNRPT (reports). Flags are enforced inside the services (new capabilities only). */
 @ApiTags("nurse")
@@ -28,7 +29,13 @@ export class NurseClinicalController {
     private readonly shifts: ShiftService,
     private readonly family: FamilyUpdateService,
     private readonly reports: NurseReportsService,
+    private readonly operations: NurseOperationsService,
   ) {}
+
+  @Get("operations/day")
+  operationsDay(@CurrentUser() u: JwtUser, @Query("date") date?: string) {
+    return this.operations.day(requireTenantId(u), u, { date });
+  }
 
   // ---- care plans ----
   @Post("care-plans")

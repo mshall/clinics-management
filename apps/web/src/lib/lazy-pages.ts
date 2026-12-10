@@ -167,6 +167,7 @@ export const VisitRecordPage = lazyNamed(() => import("@/features/nurse/visit-re
 export const MarPage = lazyNamed(() => import("@/features/nurse/mar-page"), "MarPage");
 export const MarIndexPage = lazyNamed(() => import("@/features/nurse/mar-page"), "MarIndexPage");
 export const NurseServicesPage = lazyNamed(() => import("@/features/nurse/services-page"), "ServicesPage");
+export const NurseOperationsPage = lazyNamed(() => import("@/features/nurse/operations-page"), "OperationsPage");
 export const NurseDispatchPage = lazyNamed(() => import("@/features/nurse/dispatch-page"), "DispatchPage");
 export const NurseShiftsPage = lazyNamed(() => import("@/features/nurse/dispatch-page"), "ShiftsPage");
 export const NurseSafetyPage = lazyNamed(() => import("@/features/nurse/safety-page"), "SafetyPage");
