@@ -14,6 +14,7 @@ import { formatMultiCurrencyAmounts } from "@/lib/money-display";
 import { localeForLanguage } from "@/lib/locale-display";
 import { OnboardingChecklistCard } from "@/features/dashboard/onboarding-checklist-card";
 import { KiorexHomeCard } from "@/features/kiorex/kiorex-home-card";
+import { CommandCenterCard } from "@/features/command-center/command-center-card";
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -71,6 +72,7 @@ export function DashboardPage() {
         }
         actions={
           <>
+            <CommandCenterCard />
             <Button asChild variant="outline" size="sm"><Link to="/front-desk/board"><MonitorUp className="size-4" />{t("frontDesk.liveBoard", "Live clinic board")}</Link></Button>
             <Button asChild size="sm"><Link to="/appointments?book=1"><CalendarPlus className="size-4" />{t("appointments.book", "Book an appointment")}</Link></Button>
           </>

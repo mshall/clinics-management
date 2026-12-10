@@ -119,7 +119,13 @@ describe("KXW marketplace extras: slot-capacity, waitlist, flag-driven listing s
       }),
     );
 
+    // a restart that lost the change event (a deploy while the listing was being resumed): the startup recompute re-derives it from the current flag
     const on = snapshot(12, [flag("clinic.kiorex_listing")]);
+    snaps.setSnapshotForTests(on);
+    assert.ok((await listings.recomputeFlagPaused()) >= 1);
+    assert.equal((await prisma.marketplaceListing.findFirstOrThrow({ where: { clinicId, clinicianId } })).status, ListingStatus.LIVE);
+    snaps.setSnapshotForTests(off);
+    await snaps.notifyChanged(diffSnapshots(on, off));
     snaps.setSnapshotForTests(on);
     await snaps.notifyChanged(diffSnapshots(off, on));
     const live = await prisma.marketplaceListing.findFirstOrThrow({ where: { clinicId, clinicianId } });

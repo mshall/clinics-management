@@ -1,0 +1,54 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
+import { IsInt, IsObject, Min } from "class-validator";
+import { CurrentUser } from "../auth/current-user.decorator";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import type { JwtUser } from "../auth/jwt-user";
+import { requireTenantId } from "../auth/require-tenant";
+import { EntitlementGuard } from "../entitlements/entitlement.guard.contract";
+import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator.contract";
+import { CommandCenterService } from "./command-center.service";
+
+class FiCommandDto {
+  @ApiProperty({ type: Object }) @IsObject() command!: Record<string, unknown>;
+  @ApiProperty() @IsInt() @Min(1) expectedVersion!: number;
+}
+
+@ApiTags("financial-intelligence")
+@ApiBearerAuth("bearer")
+@Controller("fi")
+@UseGuards(JwtAuthGuard, EntitlementGuard)
+@RequiresEntitlement("mod_reports")
+export class CommandCenterController {
+  constructor(private readonly commandCenter: CommandCenterService) {}
+
+  @Get("command-center")
+  @ApiOperation({ summary: "Organisation command center (404 unless CLINIC_COMMAND_CENTER_ENABLED=true); owner or group admin" })
+  @ApiOkResponse()
+  get(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string, @Query("currency") currency?: string, @Query("locale") locale?: string) {
+    return this.commandCenter.get(requireTenantId(user), user, { from, to, currency, locale });
+  }
+
+  @Post("detect")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Run the shared detectors and record new findings as actions" })
+  detect(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string, @Query("currency") currency?: string) {
+    return this.commandCenter.detect(requireTenantId(user), user, { from, to, currency });
+  }
+
+  @Get("actions")
+  actions(@CurrentUser() user: JwtUser) {
+    return this.commandCenter.actions(requireTenantId(user), user);
+  }
+
+  @Get("actions/:id/events")
+  events(@CurrentUser() user: JwtUser, @Param("id") id: string) {
+    return this.commandCenter.events(requireTenantId(user), user, id);
+  }
+
+  @Post("actions/:id/commands")
+  @HttpCode(200)
+  command(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: FiCommandDto) {
+    return this.commandCenter.command(requireTenantId(user), user, id, body);
+  }
+}
