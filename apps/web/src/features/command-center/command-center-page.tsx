@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { localeForLanguage } from "@/lib/locale-display";
 import "./command-center-i18n";
 import { ActionRow } from "./action-card";
+import { BriefingCard } from "./briefing-card";
 import { useCommandCenter, useCommandCenterActions } from "./command-center-api";
 
 export function CommandCenterPage() {
@@ -55,6 +56,8 @@ export function CommandCenterPage() {
           </div>
           {view.notChecked.length ? <p className="kc-sub">{t("commandCenter.notChecked", { list: view.notChecked.map((r) => t(`commandCenter.rules.${r}`, { defaultValue: r })).join("، ") })}</p> : null}
         </Card>
+
+        <BriefingCard />
 
         {services.items.length ? (
           <Card wide>

@@ -1,9 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiError } from "@/lib/http";
+import { apiGet, ApiError } from "@/lib/http";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCommandCenterActions, type ActionItem } from "./command-center-api";
 
@@ -15,6 +16,7 @@ export function ActionRow({ item, money }: { item: ActionItem; money: (minor: nu
   const me = useAuthStore((s) => s.user?.id);
   const { run } = useCommandCenterActions();
   const [text, setText] = useState("");
+  const check = useMutation({ mutationFn: () => apiGet<{ outcome: "STILL_DETECTED" | "NOT_DETECTED" | "NOT_CHECKED" }>(`/api/v1/fi/actions/${item.id}/verification`) });
   const needs = NEEDS_TEXT[item.status as keyof typeof NEEDS_TEXT];
 
   const next = (): Record<string, unknown> | null => {
@@ -56,6 +58,10 @@ export function ActionRow({ item, money }: { item: ActionItem; money: (minor: nu
         <span className="kc-chip">{t(`commandCenter.status.${item.status}`)}</span>
         {item.estimatedImpactMinor !== null && item.currency ? <span className="text-muted-foreground">{t("commandCenter.estimated", { amount: money(item.estimatedImpactMinor, item.currency) })}</span> : null}
         {item.realisedMinor !== null && item.currency ? <span>{t("commandCenter.realised", { amount: money(item.realisedMinor, item.currency) })}</span> : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Button size="sm" variant="ghost" disabled={check.isPending} onClick={() => check.mutate()}>{t("commandCenter.recheck")}</Button>
+        <span role="status">{check.data ? t(`commandCenter.outcome.${check.data.outcome}`) : check.isError ? t("commandCenter.errors.generic") : null}</span>
       </div>
       {item.recommendation ? <p className="text-sm text-muted-foreground">{item.recommendation}</p> : null}
       {open ? (
