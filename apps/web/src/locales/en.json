@@ -5192,6 +5192,19 @@
   },
   "nurse": {
     "operations": {
+      "metrics": {
+        "title": "Last 30 days",
+        "notRecorded": "Not recorded",
+        "finished": "Visits finished",
+        "missed": "Missed visits",
+        "cancelled": "Cancelled",
+        "continuity": "Same nurse",
+        "revenue": "Visit fees booked",
+        "visitPay": "Visit pay",
+        "shiftPay": "Shift pay",
+        "contribution": "Fees less visit pay",
+        "note": "Fees booked are not money collected. Travel, consumables and overheads are not recorded, so this is not profit."
+      },
       "title": "Operations",
       "subtitle": "{{date}}, times in {{zone}}",
       "date": "Day",
