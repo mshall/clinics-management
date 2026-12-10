@@ -32,6 +32,7 @@ import { IntegrationsModule } from "./integrations/integrations.module";
 import { UsersModule } from "./users/users.module";
 import { AssistantModule } from "./assistant/assistant.module";
 import { ClinicalModule } from "./clinical/clinical.module";
+import { HealthTwinModule } from "./health-twin/health-twin.module";
 import { RxShareModule } from "./clinical/rx-share.module";
 import { ProviderHostModule } from "./provider-host/provider-host.module";
 import { CommsHubModule } from "./comms-hub/comms-hub.module";
@@ -110,6 +111,7 @@ import { OperatingSettingsModule } from "./org-settings/operating-settings.modul
     IntegrationsModule,
     AssistantModule,
     ClinicalModule,
+    HealthTwinModule,
     RxShareModule,
     CarePathwayModule,
     FhirModule,
