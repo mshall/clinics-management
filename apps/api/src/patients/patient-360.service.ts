@@ -470,6 +470,7 @@ export class Patient360Service {
       await tx.patientDocument.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.patientAllergy.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.patientActiveProblem.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
+      await tx.healthTwinAnatomyConfirmation.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.patientClinicalPhoto.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.invoice.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });
       await tx.appointmentWaitlistEntry.updateMany({ where: { tenantId, patientId: sourcePatientId }, data: move });

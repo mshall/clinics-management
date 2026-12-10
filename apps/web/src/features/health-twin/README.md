@@ -12,8 +12,12 @@ This folder is only the product adapter. Rendering, anatomy, layers and UI come 
 - **Type check and tests:** the adapter is checked by `tsc -p tsconfig.health-twin.json` during that build; its tests
   are skipped where the engine is not installed.
 - **CSP:** uses the WebAssembly-free model variant; the policy is unchanged.
-- **Data:** `GET /patients/:id`, `/summary`, `/timeline` (visits, operations, documents). No money or messages. No
-  anatomy is inferred, so no structure is painted.
+- **Data:** `GET /patients/:id`, `/summary`, `/timeline` (visits, operations, documents). No money or messages.
+- **Marks:** `GET /patients/:id/health-twin/marks` (flag `clinic.health_twin_marks`, off). It returns coded (FDI) and
+  clinician-confirmed locations only, after role, clinic, consent and plan checks. Nothing else paints a structure; no
+  anatomy is inferred from codes or text. The mode line says reference anatomy or patient records on reference anatomy.
+- **List view:** every record as text with date, source and location; the fallback when WebGL2 is unavailable, and
+  where a physician confirms or withdraws a location.
 
 ## Specialties
 

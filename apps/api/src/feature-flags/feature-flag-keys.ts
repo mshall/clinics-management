@@ -546,6 +546,18 @@ export const CLINIC_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
    * tolerates it through PENDING_CONTRACT_FLAG_KEYS in ff01-registry.node.test.ts.
    */
   clinic({
+    key: "clinic.health_twin_marks",
+    scopes: GMO,
+    class: "Launch-locked",
+    launchLocked: true,
+    gate: "Founder enables after clinical review of how records are shown on reference anatomy",
+    dependsOn: [],
+    descriptionEn: "Health Twin: show coded and clinician-confirmed record locations on the reference anatomy",
+    descriptionAr: "التوأم الصحي: عرض مواضع السجلات المرمّزة أو المؤكدة من الطبيب على التشريح المرجعي",
+    whenOffEn: "The anatomy view shows reference anatomy and a record list only; saved confirmations are kept",
+    whenOffAr: "يعرض منظر التشريح النموذج المرجعي وقائمة السجلات فقط؛ تُحفظ التأكيدات السابقة",
+  }),
+  clinic({
     key: "telehealth.video",
     scopes: GMO,
     class: "Module",
