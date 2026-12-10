@@ -5188,6 +5188,32 @@
     "loadError": "Today's visits could not be loaded. Your visits are not cancelled: check your connection and try again."
   },
   "nurse": {
+    "operations": {
+      "title": "Operations",
+      "subtitle": "{{date}}, times in {{zone}}",
+      "date": "Day",
+      "safetyAlerts": "Open safety alerts",
+      "late": "Late",
+      "unassigned": "Unassigned",
+      "conflicts": "Shift conflict",
+      "missed": "Missed",
+      "unsigned": "Record not signed",
+      "incidents": "Open incidents",
+      "credentials": "Verification due",
+      "shifts": "Shifts",
+      "truncated": "Only the first {{count}} visits are listed.",
+      "noVisits": "No visits on this day.",
+      "state": {
+        "REQUESTED": "Requested",
+        "CONFIRMED": "Confirmed",
+        "ON_MY_WAY": "On the way",
+        "ARRIVED": "Arrived",
+        "FINISHED": "Finished",
+        "ABORTED_UNSAFE": "Ended as unsafe",
+        "CANCELLED": "Cancelled",
+        "NO_SHOW": "No show"
+      }
+    },
     "common": {
       "loading": "Loading...",
       "retry": "Try again",
@@ -5238,6 +5264,7 @@
       "clinic_lab_order_handoff": "Handing samples to the lab is switched off. You can still read past orders and their status."
     },
     "nav": {
+      "operations": "Operations",
       "today": "Today",
       "carePlans": "Care plans",
       "inbox": "Kiorex requests",
