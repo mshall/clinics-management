@@ -14,6 +14,7 @@ import { ensureTenantSubscription } from "../subscriptions/subscription-provisio
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { FeatureDisabledException, FeatureFlagsService } from "../feature-flags/feature-flags-public";
 import { REGISTRATION_MIN_PHONE_DIGITS } from "../patient-identity/registration-guard.contract";
+import { registrationProvenance } from "../patient-identity/registration-provenance.contract";
 
 /**
  * Kiorex org-onboarding import receiver (contract: kiorex-contracts docs/ORG_IMPORT.md).
@@ -332,7 +333,7 @@ export class KiorexImportService {
     const arabic = ARABIC.test(first) || ARABIC.test(lastName);
     const mrn = `MRN-${String(ctx.mrn.next++).padStart(5, "0")}`;
     const row = await tx.patient.create({
-      data: {
+      data: { ...registrationProvenance("KIOREX_IMPORT"),
         tenantId: org.tenantId, mrn, firstNameEn: first, lastNameEn: lastName,
         firstNameAr: arabic ? first : null, lastNameAr: arabic ? lastName : null,
         dob: date(d.dob) ?? null, gender, phone, email: str(d.email, 200)?.toLowerCase() ?? null, nationalId,

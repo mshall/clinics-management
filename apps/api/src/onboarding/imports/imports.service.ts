@@ -33,6 +33,7 @@ import {
   type PriceImportRow,
   type StaffImportRow,
 } from "./import-validate";
+import { registrationProvenance } from "../../patient-identity/registration-provenance.contract";
 
 export const IMPORT_UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const IMPORT_MAX_ROWS = 20_000;
@@ -487,7 +488,7 @@ export class ImportsService {
     created.patients ??= [];
     for (let i = 0; i < fresh.length; i += CHUNK) {
       const slice = fresh.slice(i, i + CHUNK);
-      const data: Prisma.PatientCreateManyInput[] = slice.map((r) => ({
+      const data: Prisma.PatientCreateManyInput[] = slice.map((r) => ({ ...registrationProvenance("BULK_IMPORT"),
         id: randomUUID(), tenantId: job.tenantId, mrn: `MRN-${String(mrn++).padStart(5, "0")}`,
         firstNameEn: r.firstNameEn, lastNameEn: r.lastNameEn, firstNameAr: r.firstNameAr, lastNameAr: r.lastNameAr,
         phone: r.phone, nationalId: r.nationalId, dob: r.dob ? new Date(r.dob) : null, gender: r.gender, email: r.email,
@@ -554,7 +555,7 @@ export class ImportsService {
       for (let attempt = 0; ; attempt++) {
         try {
           const created = await this.prisma.patient.create({
-            data: {
+            data: { ...registrationProvenance("BULK_IMPORT"),
               tenantId: actor.tenantId, mrn: `MRN-${String(await this.nextMrnNumber(actor.tenantId)).padStart(5, "0")}`, firstNameEn: r.firstNameEn, lastNameEn: r.lastNameEn, firstNameAr: r.firstNameAr, lastNameAr: r.lastNameAr,
               phone: r.phone, nationalId: r.nationalId, dob: r.dob ? new Date(r.dob) : null, gender: r.gender, email: r.email, acquisitionChannel: PatientAcquisitionChannel.IMPORT,
             },
@@ -605,7 +606,7 @@ export class ImportsService {
     const fresh = rows.filter((r) => !r.matchPatientId);
     created.patients = [];
     for (let i = 0; i < fresh.length; i += CHUNK) {
-      const data: Prisma.PatientCreateManyInput[] = fresh.slice(i, i + CHUNK).map((r) => ({
+      const data: Prisma.PatientCreateManyInput[] = fresh.slice(i, i + CHUNK).map((r) => ({ ...registrationProvenance("BULK_IMPORT"),
         id: randomUUID(),
         tenantId: job.tenantId,
         mrn: `MRN-${String(mrn++).padStart(5, "0")}`,

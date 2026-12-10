@@ -12,6 +12,7 @@ import {
   PATIENT_IDENTITY_CONFLICT,
   toIdentityRecord,
 } from "../patient-identity/identity-core.contract";
+import { registrationProvenance } from "../patient-identity/registration-provenance.contract";
 
 /** Never let an unrecognised gender string reach Prisma (it threw a 500, which Kiorex reads as "clinic busy"). */
 export function normalizeMarketplaceGender(raw: unknown): Gender {
@@ -111,7 +112,7 @@ export class MarketplacePatientIntakeService {
 
       const mrn = await this.nextMrn(tx, tenantId);
       const created = await tx.patient.create({
-        data: {
+        data: { ...registrationProvenance("MARKETPLACE"),
           tenantId,
           mrn,
           firstNameEn: input.firstNameEn.trim(),

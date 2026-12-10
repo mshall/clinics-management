@@ -2,6 +2,7 @@ import type { fiActionStore, fiCommandCenter, fiDetectors, fiMetrics } from "@ki
 import { ClaimLineStatus, ExpenseStatus } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
+import { getOperatingSettings } from "../org-settings/operating-settings.contract";
 
 const minor = (n: unknown): number => Math.round(Number(String(n)) * 100);
 /** The period's calendar dates as UTC instants, on the organisation's calendar. */
@@ -17,7 +18,7 @@ export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.Acti
     prisma.invoiceLine.findMany({
       where: { invoice: { tenantId: scope.orgRef, currency: scope.currency, issueDate: fiRange(scope, zone), patient: { isSample: false } } },
       select: {
-        id: true, amountPaid: true, quantity: true, unitPrice: true, discountPercent: true, serviceCatalogItemId: true,
+        id: true, amountPaid: true, quantity: true, unitPrice: true, discountPercent: true, discountNeedsApproval: true, serviceCatalogItemId: true,
         invoice: { select: { id: true, clinicId: true, issueDate: true, payerCompanyId: true } },
       },
     });
@@ -82,6 +83,11 @@ export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.Acti
           select: { id: true, clinicId: true, createdAt: true, appointmentId: true },
         }),
       ]);
+      const settings = await getOperatingSettings(prisma, scope.orgRef);
+      const submitted = await prisma.claimLine.findMany({
+        where: { tenantId: scope.orgRef, status: { in: OPEN_CLAIM }, batch: { currency: scope.currency, submittedAt: { not: null } } },
+        select: { id: true, amountClaimed: true, amountPaid: true, batch: { select: { submittedAt: true } }, invoice: { select: { clinicId: true } } },
+      });
       const ids = encounters.map((e) => e.id);
       const appointmentIds = encounters.flatMap((e) => (e.appointmentId ? [e.appointmentId] : []));
       const [invoices, revenue, paid, prices] = await Promise.all([
@@ -108,6 +114,24 @@ export function clinicFiAdapter(prisma: PrismaService, store: fiActionStore.Acti
           const price = listPrice(l.serviceCatalogItemId, l.invoice.issueDate);
           return [{ ref: { sourceType: "invoice_line", sourceId: l.id }, branchRef: l.invoice.clinicId, serviceCode: l.serviceCatalogItemId, billedMinor: minor(l.unitPrice), listPriceMinor: price ? minor(price.amount) : null }];
         }),
+        // A line still waiting for its discount approval is the unapproved case; there is nothing to check until a limit is set.
+        ...(settings.discountLimitPercent === null
+          ? {}
+          : {
+              discounts: lines.flatMap((l) => {
+                const percent = Number(l.discountPercent);
+                if (percent <= 0 || !l.unitPrice) return [];
+                const amountMinor = Math.round((minor(l.unitPrice) * Number(l.quantity) * percent) / 100);
+                return [{ ref: { sourceType: "invoice_line", sourceId: l.id }, branchRef: l.invoice.clinicId, discountBps: Math.round(percent * 100), limitBps: settings.discountLimitPercent! * 100, amountMinor, approved: false }];
+              }),
+            }),
+        claims: submitted.map((c) => ({
+          ref: { sourceType: "claim_line", sourceId: c.id },
+          branchRef: c.invoice.clinicId,
+          amountMinor: minor(c.amountClaimed) - minor(c.amountPaid ?? 0),
+          state: "SUBMITTED" as const,
+          expectedPaymentBy: day(new Date(c.batch.submittedAt!.getTime() + settings.claimOverdueDays * 86_400_000)),
+        })),
         refunds: refunds.flatMap((r) => {
           const paymentAmountMinor = r.paymentId ? total.get(r.paymentId) : undefined;
           return r.paymentId && paymentAmountMinor !== undefined ? [{ ref: { sourceType: "billing_refund", sourceId: r.id }, branchRef: r.clinicId, paymentId: r.paymentId, amountMinor: minor(r.amount), paymentAmountMinor }] : [];
