@@ -8525,3 +8525,21 @@ model OrgOperatingSettings {
   updatedByUserId String
   updatedAt       DateTime @updatedAt
 }
+
+/// E51 — a clinician's confirmation that one source record is located at one anatomy structure of the reference model.
+/// Append-only apart from the withdrawal fields. No relation to the source row: a confirmation whose source is gone is not shown.
+model HealthTwinAnatomyConfirmation {
+  id               String    @id @default(cuid())
+  tenantId         String
+  patientId        String
+  sourceRecordType String
+  sourceRecordId   String
+  /// Structure id from the engine's anatomy manifest, e.g. "organ.liver".
+  anatomyId        String
+  confirmedById    String
+  confirmedAt      DateTime  @default(now())
+  withdrawnAt      DateTime?
+  withdrawnById    String?
+
+  @@index([tenantId, patientId])
+}

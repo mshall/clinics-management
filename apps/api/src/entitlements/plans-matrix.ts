@@ -104,6 +104,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "billing-platform/monthly-statement.controller.ts": { kind: "open" },
   "clinic-ai/clinic-ai.controller.ts": { kind: "mixed", entitlement: "ai_scribe", minDecorators: 4 },
   "clinical/clinical.controller.ts": { kind: "gated", entitlement: "mod_clinical" },
+  "health-twin/health-twin.controller.ts": { kind: "gated", entitlement: "mod_clinical" }, // E51: also off by default (clinic.health_twin_marks); role, clinic scope and consent checked in the service, audited
   "clinical/rx-share.controller.ts": { kind: "open" },
   "clinical/rx-jwks.controller.ts": { kind: "open" }, // ADR-066: public key set, public keys only, 404 while ERX_JWKS_ENABLED is off
   "clinical/erx-notices.controller.ts": { kind: "open" }, // own eRx notices (JWT) and the signed Kiorex pharmacy-chosen event; both off unless ERX_DOCTOR_NOTICES
