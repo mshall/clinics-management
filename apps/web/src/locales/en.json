@@ -7,6 +7,7 @@
     "saved": "Saved",
     "noLimit": "No limit",
     "fields": {
+      "discountLimitPercent": "Largest discount without review (%)",
       "lateVisitMinutes": "Minutes before a visit counts as late",
       "credentialWarningDays": "Days ahead to flag re-verification",
       "claimOverdueDays": "Days before an unpaid claim is overdue",
@@ -15,6 +16,7 @@
       "refundSecondApproverAlways": "Every refund needs a second person"
     },
     "help": {
+      "discountLimitPercent": "Command center findings. Leave empty to skip the discount check.",
       "lateVisitMinutes": "Nurse operations: after the planned start with nobody on the way.",
       "credentialWarningDays": "Nurse operations.",
       "claimOverdueDays": "Counted from the date the claim batch was submitted.",
