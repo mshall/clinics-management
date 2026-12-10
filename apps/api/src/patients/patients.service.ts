@@ -65,6 +65,7 @@ import { AuditService } from "../audit/audit.service";
 import { STAFF_SHARED_PHONE_CONFIRMED } from "../patient-identity/identity-core.contract";
 import { sharedPhoneOverrideAllowed } from "../patient-identity/shared-phone-override.contract";
 import { guardNationalId, type NationalIdDecoded } from "../patient-identity/national-id.guard.contract";
+import { assertIdentityNotRemoved } from "../patient-identity/registration-guard.contract";
 
 const MAX_PATIENT_DOC_BYTES = MAX_UPLOAD_BYTES;
 const ALLOWED_PATIENT_DOC_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -719,6 +720,7 @@ export class PatientsService {
       });
       if (clash) throw new BadRequestException("nationalId already in use");
     }
+    assertIdentityNotRemoved(existing, { firstNameEn: dto.firstNameEn, lastNameEn: dto.lastNameEn, phone: dto.phone });
     const data: Prisma.PatientUpdateInput = {};
     if (dto.firstNameEn !== undefined) data.firstNameEn = dto.firstNameEn;
     if (dto.lastNameEn !== undefined) data.lastNameEn = dto.lastNameEn;

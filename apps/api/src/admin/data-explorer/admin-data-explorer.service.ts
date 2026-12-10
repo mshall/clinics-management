@@ -29,6 +29,7 @@ import {
 import { createTenantDocumentsArchive } from "./tenant-documents-export";
 import { generateTenantSqlExport, SQL_EXPORT_ENTITY_KEYS } from "./tenant-sql-export";
 import { assertEncounterWritable } from "../../common/encounter-lock";
+import { assertIdentityNotRemoved, assertMinimumIdentity } from "../../patient-identity/registration-guard.contract";
 
 /** URL-safe table keys (allowlisted). */
 export const DATA_EXPLORER_TABLES = [
@@ -475,6 +476,7 @@ export class AdminDataExplorerService {
         if (!Object.values(Gender).includes(gender)) throw new BadRequestException("Invalid gender");
         const phone = String(body.phone ?? "").trim();
         if (!phone) throw new BadRequestException("phone is required");
+        assertMinimumIdentity({ firstNameEn, lastNameEn, phone });
         const row = await this.prisma.patient.create({
           data: {
             tenantId,
@@ -780,6 +782,11 @@ export class AdminDataExplorerService {
         }
         if (body.deletedAt !== undefined) {
           data.deletedAt = body.deletedAt === null ? null : new Date(String(body.deletedAt));
+        }
+        const before = await this.prisma.patient.findFirst({ where: { id, tenantId }, select: { firstNameEn: true, lastNameEn: true, phone: true } });
+        if (before) {
+          const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+          assertIdentityNotRemoved(before, { firstNameEn: text(data.firstNameEn), lastNameEn: text(data.lastNameEn), phone: text(data.phone) });
         }
         if (Object.keys(data).length === 0) throw new BadRequestException("No patchable fields");
         const row = await this.prisma.patient.update({ where: { id }, data });
