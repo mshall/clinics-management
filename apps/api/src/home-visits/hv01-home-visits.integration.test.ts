@@ -93,6 +93,9 @@ describe("HV* home visits (integration)", () => {
     assert.equal(appt.serviceLocation, "HOME");
     assert.equal(Number(appt.feeAmount), 300, "feeAmount (the commission/revenue-share base) excludes the surcharge, BR56");
     assert.equal(Number(appt.homeSurchargeAmount), 60);
+    await prisma.orgOperatingSettings.create({ data: { tenantId: w.tenantId, settings: { homeVisitRequiresDateOfBirth: true }, updatedByUserId: w.admin.row.id } });
+    await assert.rejects(kit.booking.bookFromFrontDesk(w.tenantId, w.admin.jwt, { ...input, startsAt: "2031-04-08T08:00:00.000Z" }), (e: { getResponse: () => { code: string } }) => e.getResponse().code === "PATIENT_DATE_OF_BIRTH_REQUIRED");
+    await prisma.orgOperatingSettings.delete({ where: { tenantId: w.tenantId } });
     await prisma.appointmentType.update({ where: { id: w.homeType.id }, data: { depositAmount: null } });
   });
 

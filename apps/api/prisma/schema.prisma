@@ -1513,6 +1513,7 @@ model Tenant {
   kiorexCommissionRateView                   KiorexCommissionRateView?
   prescriptionSignatures                     PrescriptionSignature[]
   erxNotices                                 ErxNotice[]
+  operatingSettings OrgOperatingSettings?
 }
 
 model OnboardingProgress {
@@ -8508,4 +8509,13 @@ model DashboardLayout {
   updatedAt   DateTime @updatedAt
 
   @@id([userId, dashboardId, context])
+}
+
+/// Per-organisation operating settings. No row means the built-in defaults, which match behaviour before the setting existed.
+model OrgOperatingSettings {
+  tenantId        String   @id
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  settings        Json
+  updatedByUserId String
+  updatedAt       DateTime @updatedAt
 }

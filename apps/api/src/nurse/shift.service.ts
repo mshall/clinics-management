@@ -9,6 +9,9 @@ import { PlanUpgradeRequiredException } from "../entitlements/plan-upgrade-requi
 import { dispatchGuard } from "../home-visits/home-visit.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { isShiftHours } from "./nurse-services";
+import { getOperatingSettings } from "../org-settings/operating-settings.contract";
+import { DateTime } from "luxon";
+import { clinicDayZone } from "../scheduling/clinic-day.contract";
 
 /** KNSH01 — private-duty shifts (8/12/24 h): booking, geostamped check-in/out and the handover note between nurses. */
 @Injectable()
@@ -44,6 +47,12 @@ export class ShiftService {
       if (clash) throw new ConflictException({ code: "NURSE_BUSY", message: "The nurse already has a shift at this time" });
       const visit = await tx.appointment.findFirst({ where: { tenantId, clinicianId: input.nurseId, status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN] }, startsAt: { lt: end }, endsAt: { gt: start } }, select: { id: true } });
       if (visit) throw new ConflictException({ code: "NURSE_BUSY", message: "The nurse already has a visit or appointment at this time" });
+      const { maxWeeklyShiftHours } = await getOperatingSettings(tx, tenantId);
+      if (maxWeeklyShiftHours !== null) {
+        const week = DateTime.fromJSDate(start).setZone(await clinicDayZone(this.prisma, tenantId)).startOf("week");
+        const booked = await tx.shiftBooking.aggregate({ where: { tenantId, nurseId: input.nurseId, status: { not: "CANCELLED" }, startsAt: { gte: week.toJSDate(), lt: week.plus({ weeks: 1 }).toJSDate() } }, _sum: { durationHours: true } });
+        if ((booked._sum.durationHours ?? 0) + input.durationHours > maxWeeklyShiftHours) throw new ConflictException({ code: "WEEKLY_HOURS_EXCEEDED", message: `This would take the clinician over ${maxWeeklyShiftHours} shift hours that week` });
+      }
       return tx.shiftBooking.create({ data: { tenantId, patientId: input.patientId, nurseId: input.nurseId, startsAt: start, endsAt: end, durationHours: input.durationHours } });
     });
     await this.audit.recordEvent({ tenantId, actorId: actor.userId, clinicId: null, action: "shift.booked", resource: "ShiftBooking", resourceId: row.id });

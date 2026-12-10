@@ -19,6 +19,7 @@ export const NURSE_NAV_ITEMS: NurseNavItem[] = [
   { to: "/nurse/family", labelKey: "nurse.nav.family", icon: HeartHandshake },
   { to: "/nurse/reports", labelKey: "nurse.nav.reports", icon: FileBarChart },
   { to: "/nurse/safety", labelKey: "nurse.nav.safety", icon: ShieldAlert },
+  { to: "/settings/operating", labelKey: "operatingSettings.nav", icon: ListChecks, agencyOnly: true },
   { to: "/nurse/onboarding", labelKey: "nurse.nav.onboarding", icon: Rocket },
 ];
 

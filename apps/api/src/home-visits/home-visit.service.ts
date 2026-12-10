@@ -24,6 +24,7 @@ import { HomeVisitPrivacyService } from "./home-visit-privacy.service";
 import { ROUTE_MAPS_PORT, type RouteMapsPort } from "./maps/route-maps.port";
 import type { VisitAddress } from "./visit-address";
 import { districtsFromMarket } from "../field-visit/field-visit.service";
+import { getOperatingSettings } from "../org-settings/operating-settings.contract";
 
 export type HomeBookingCtx = {
   tenantId: string;
@@ -191,7 +192,7 @@ export class HomeVisitService {
 
   /** HVBK03 — persist the home visit for an appointment (inside the booking transaction). The address is stored encrypted only. */
   async createForAppointment(
-    tx: Pick<Prisma.TransactionClient, "homeVisit">,
+    tx: Pick<Prisma.TransactionClient, "homeVisit" | "patient" | "orgOperatingSettings">,
     input: {
       tenantId: string;
       clinicId: string;
@@ -209,6 +210,10 @@ export class HomeVisitService {
   ): Promise<HomeVisit> {
     const district = input.address?.district ? normalizeDistrictId(input.address.district) : "";
     if (!district) throw new HomeVisitRuleException("VISIT_ADDRESS_REQUIRED", "visitAddress is required for HOME visit types");
+    if ((await getOperatingSettings(tx, input.tenantId)).homeVisitRequiresDateOfBirth) {
+      const patient = await tx.patient.findFirst({ where: { id: input.patientId, tenantId: input.tenantId }, select: { dob: true } });
+      if (!patient?.dob) throw new HomeVisitRuleException("PATIENT_DATE_OF_BIRTH_REQUIRED", "Record the patient's date of birth before booking a home visit");
+    }
     const ciphertext = input.addressCiphertext ?? (input.address ? encryptVisitAddress(input.address, input.tenantId) : null);
     return tx.homeVisit.create({
       data: {

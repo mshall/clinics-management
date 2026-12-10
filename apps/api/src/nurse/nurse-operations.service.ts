@@ -4,12 +4,11 @@ import type { JwtUser } from "../auth/jwt-user";
 import { isHomeVisitDispatcher } from "../home-visits/home-visit-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
+import { getOperatingSettings } from "../org-settings/operating-settings.contract";
 
 const LIMIT = 500;
 const DAY_MS = 86_400_000;
 /** A planned start this far in the past with nobody on the way is shown as late. */
-export const LATE_AFTER_MINUTES = 15;
-export const CREDENTIAL_WARNING_DAYS = 30;
 const OVER: HomeVisitState[] = [HomeVisitState.FINISHED, HomeVisitState.CANCELLED, HomeVisitState.NO_SHOW, HomeVisitState.ABORTED_UNSAFE];
 const NOT_STARTED: HomeVisitState[] = [HomeVisitState.REQUESTED, HomeVisitState.CONFIRMED];
 
@@ -28,10 +27,11 @@ export class NurseOperationsService {
     if (q.date && !/^\d{4}-\d{2}-\d{2}$/.test(q.date)) throw new BadRequestException("date must be YYYY-MM-DD");
     const zone = await clinicDayZone(this.prisma, tenantId);
     const { start, end, date } = clinicDay(zone, q.date ?? now);
+    const settings = await getOperatingSettings(this.prisma, tenantId);
 
     const incidentWhere = { tenantId, category: { not: null }, status: { not: "CLOSED" } };
     const alertWhere = { tenantId, resolvedAt: null };
-    const expiringWhere = { tenantId, nextReverifyAt: { not: null, lte: new Date(now.getTime() + CREDENTIAL_WARNING_DAYS * DAY_MS) } };
+    const expiringWhere = { tenantId, nextReverifyAt: { not: null, lte: new Date(now.getTime() + settings.credentialWarningDays * DAY_MS) } };
     const [visits, shifts, incidents, incidentTotal, alerts, alertTotal, expiring] = await Promise.all([
       this.prisma.homeVisit.findMany({
         where: { tenantId, plannedStartsAt: { gte: start, lt: end } },
@@ -58,7 +58,7 @@ export class NurseOperationsService {
     const signed = new Set(
       (await this.prisma.visitRecord.findMany({ where: { tenantId, appointmentId: { in: finished.map((v) => v.appointmentId) }, signedAt: { not: null } }, select: { appointmentId: true } })).map((r) => r.appointmentId),
     );
-    const lateBefore = new Date(now.getTime() - LATE_AFTER_MINUTES * 60_000);
+    const lateBefore = new Date(now.getTime() - settings.lateVisitMinutes * 60_000);
     const ref = (v: (typeof items)[number]) => v.id;
     const conflicts = items.flatMap((v) => {
       if (!v.clinicianId || OVER.includes(v.state)) return [];

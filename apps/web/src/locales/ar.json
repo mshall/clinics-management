@@ -1,4 +1,28 @@
 {
+  "operatingSettings": {
+    "nav": "إعدادات التشغيل",
+    "title": "إعدادات التشغيل",
+    "subtitle": "طريقة عمل مؤسستك. يبدأ كل إعداد بالسلوك المعمول به اليوم.",
+    "save": "حفظ التغييرات",
+    "saved": "تم الحفظ",
+    "noLimit": "بلا حد",
+    "fields": {
+      "lateVisitMinutes": "الدقائق قبل اعتبار الزيارة متأخرة",
+      "credentialWarningDays": "أيام التنبيه المسبق بإعادة التحقق",
+      "claimOverdueDays": "الأيام قبل اعتبار المطالبة غير المدفوعة متأخرة",
+      "maxWeeklyShiftHours": "الحد الأقصى لساعات المناوبة للممارس أسبوعيًا",
+      "homeVisitRequiresDateOfBirth": "الزيارات المنزلية تتطلب تاريخ الميلاد",
+      "refundSecondApproverAlways": "كل استرداد يحتاج إلى شخص ثانٍ"
+    },
+    "help": {
+      "lateVisitMinutes": "عمليات التمريض: بعد الموعد المخطط دون وجود أحد في الطريق.",
+      "credentialWarningDays": "عمليات التمريض.",
+      "claimOverdueDays": "تُحسب من تاريخ إرسال دفعة المطالبات.",
+      "maxWeeklyShiftHours": "ساعات المناوبات الخاصة فقط. اتركه فارغًا لعدم وضع حد.",
+      "homeVisitRequiresDateOfBirth": "يرفض الزيارة المنزلية عندما لا يكون تاريخ ميلاد المريض مسجلًا.",
+      "refundSecondApproverAlways": "ينطبق على المبالغ الصغيرة وعلى من يحق لهم اعتماد الاسترداد."
+    }
+  },
   "app": {
     "name": "كيورلي",
     "docTitle": "كيورلي للعيادات من كيوريكس",

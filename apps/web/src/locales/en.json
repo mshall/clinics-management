@@ -1,4 +1,28 @@
 {
+  "operatingSettings": {
+    "nav": "Operating settings",
+    "title": "Operating settings",
+    "subtitle": "How your organisation works. Each starts at the behaviour you have today.",
+    "save": "Save changes",
+    "saved": "Saved",
+    "noLimit": "No limit",
+    "fields": {
+      "lateVisitMinutes": "Minutes before a visit counts as late",
+      "credentialWarningDays": "Days ahead to flag re-verification",
+      "claimOverdueDays": "Days before an unpaid claim is overdue",
+      "maxWeeklyShiftHours": "Most shift hours per clinician per week",
+      "homeVisitRequiresDateOfBirth": "Home visits need a date of birth",
+      "refundSecondApproverAlways": "Every refund needs a second person"
+    },
+    "help": {
+      "lateVisitMinutes": "Nurse operations: after the planned start with nobody on the way.",
+      "credentialWarningDays": "Nurse operations.",
+      "claimOverdueDays": "Counted from the date the claim batch was submitted.",
+      "maxWeeklyShiftHours": "Private-duty shift hours only. Leave empty for no limit.",
+      "homeVisitRequiresDateOfBirth": "Refuses a home visit when the patient has no date of birth recorded.",
+      "refundSecondApproverAlways": "Applies to small refunds and to people who can approve refunds."
+    }
+  },
   "app": {
     "name": "Kiorly",
     "docTitle": "Kiorly Clinic by Kiorex",
