@@ -35,6 +35,7 @@ export const commandCenterEn = {
   notSent: "Preview only. Nothing is sent.",
   recheck: "Check the records again",
   outcome: { STILL_DETECTED: "The records still show this.", NOT_DETECTED: "The records no longer show this. That does not prove money was recovered.", NOT_CHECKED: "This cannot be checked: the data it needs is not available." },
+  cost: { label: "Direct cost of {{name}}", placeholder: "Cost", save: "Save", unknown: "Cost not entered", margin: "{{amount}} after direct cost", note: "Doctor pay, rooms and overhead are not included, so this is not profit." },
   errors: { generic: "The step could not be saved.", MAKER_CANNOT_CHECK: "A different person must approve this.", VERSION_CONFLICT: "Someone else changed it. Reload and try again.", NOT_ASSIGNEE: "Only the assigned person can do this.", EXECUTOR_CANNOT_VERIFY: "The person who did the work cannot verify it.", EVIDENCE_REQUIRED: "Evidence is required." },
   codes: {
     CRITICAL_RESULTS_UNACKNOWLEDGED: "Critical lab results not acknowledged",
@@ -80,6 +81,7 @@ export const commandCenterAr: typeof commandCenterEn = {
   notSent: "معاينة فقط. لا يتم إرسال أي شيء.",
   recheck: "إعادة فحص السجلات",
   outcome: { STILL_DETECTED: "ما زالت السجلات تُظهر ذلك.", NOT_DETECTED: "لم تعد السجلات تُظهر ذلك. هذا لا يثبت استرداد أي مبلغ.", NOT_CHECKED: "لا يمكن الفحص: البيانات المطلوبة غير متاحة." },
+  cost: { label: "التكلفة المباشرة لـ {{name}}", placeholder: "التكلفة", save: "حفظ", unknown: "لم تُدخل التكلفة", margin: "{{amount}} بعد التكلفة المباشرة", note: "أجر الطبيب والغرف والمصاريف العامة غير محسوبة، لذلك هذا ليس ربحًا." },
   errors: { generic: "تعذر حفظ الخطوة.", MAKER_CANNOT_CHECK: "يجب أن يعتمدها شخص آخر.", VERSION_CONFLICT: "قام شخص آخر بتغييرها. أعد التحميل وحاول مرة أخرى.", NOT_ASSIGNEE: "الشخص المكلف فقط يمكنه ذلك.", EXECUTOR_CANNOT_VERIFY: "لا يمكن لمن نفذ العمل أن يتحقق منه.", EVIDENCE_REQUIRED: "يلزم تقديم دليل." },
   codes: {
     CRITICAL_RESULTS_UNACKNOWLEDGED: "نتائج تحاليل حرجة لم يتم الإقرار بها",

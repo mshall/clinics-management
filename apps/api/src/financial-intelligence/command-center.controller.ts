@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
-import { IsInt, IsObject, IsOptional, Min } from "class-validator";
+import { IsInt, IsObject, IsOptional, Max, Min, ValidateIf } from "class-validator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
@@ -18,6 +18,12 @@ class FiCommandDto {
 class FiSimulateDto {
   @ApiProperty({ type: Object }) @IsObject() change!: Record<string, unknown>;
   @ApiProperty({ type: Object, required: false }) @IsOptional() @IsObject() assumptions?: Record<string, number>;
+}
+
+class FiServiceCostDto {
+  @ApiProperty({ type: Number, nullable: true, description: "Minor units; null clears the cost (unknown)" })
+  @ValidateIf((_, v) => v !== null) @IsInt() @Min(0) @Max(100_000_000_00)
+  directCostMinor!: number | null;
 }
 
 @ApiTags("financial-intelligence")
@@ -42,6 +48,12 @@ export class CommandCenterController {
   @ApiOkResponse()
   get(@CurrentUser() user: JwtUser, @Query("from") from?: string, @Query("to") to?: string, @Query("currency") currency?: string, @Query("locale") locale?: string) {
     return this.commandCenter.get(requireTenantId(user), user, { from, to, currency, locale });
+  }
+
+  @Put("services/:id/direct-cost")
+  @ApiOperation({ summary: "Enter or clear the direct cost of one delivery of a service" })
+  serviceCost(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: FiServiceCostDto) {
+    return this.commandCenter.setDirectCost(requireTenantId(user), user, id, body.directCostMinor);
   }
 
   @Get("actions/:id/verification")

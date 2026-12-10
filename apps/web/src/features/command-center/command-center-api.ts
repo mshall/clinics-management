@@ -24,7 +24,7 @@ export type CommandCenter = {
     notChecked: string[];
   };
   workQueue: { code: string; severity: "P0" | "P1" | "P2"; count: number; oldestAt: string | null; href: string }[];
-  services: { currency: string; items: { name: string; count: number; revenueMinor: number }[] };
+  services: { currency: string; items: { catalogItemId: string | null; name: string; count: number; revenueMinor: number; directCostMinor: number | null; marginMinor: number | null }[] };
   retention: { cohortSize: number; lapsed: number };
 };
 

@@ -3973,6 +3973,9 @@ model ServiceCatalogItem {
   nameAr         String                 @default("")
   category       String                 @default("GENERAL")
   active         Boolean                @default(true)
+  /// V4.3 §30: cost of delivering the service once, entered by the organisation. NULL means unknown.
+  directCost         Decimal? @db.Decimal(14, 2)
+  directCostCurrency String?
   prices         ServicePrice[]
   contractPrices ContractServicePrice[]
   invoiceLines   InvoiceLine[]
