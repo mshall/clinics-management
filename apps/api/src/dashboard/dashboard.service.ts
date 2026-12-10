@@ -12,6 +12,7 @@ import { formatLocalYmd, resolveReportingRange } from "../common/reporting-range
 import { PayrollExpensesService } from "../payroll/payroll-expenses.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { canViewDashboardFinancialKpis, canViewDashboardHrKpis } from "./dashboard-kpi-policy";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 export interface GroupOverviewKpis {
   patients: number;
@@ -140,10 +141,7 @@ export class DashboardService {
   }
 
   async clinicToday(tenantId: string, clinicId?: string) {
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
+    const { start: dayStart, end: dayEnd, date } = clinicDay(await clinicDayZone(this.prisma, tenantId, clinicId));
 
     const apptWhere: Prisma.AppointmentWhereInput = {
       tenantId,
@@ -195,7 +193,7 @@ export class DashboardService {
 
     return {
       clinicId: clinicId ?? null,
-      date: dayStart.toISOString().slice(0, 10),
+      date,
       appointments: appointmentsTotal,
       waiting: waitingNow,
       seen: encountersSeen,

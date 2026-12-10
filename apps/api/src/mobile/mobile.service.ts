@@ -18,9 +18,9 @@ import { MOBILE_ENTITLEMENT_KEY, MobileEntitlementService } from "./mobile-entit
 import { MobileUpgradeService } from "./mobile-upgrade.service";
 import { MobilePushService } from "./mobile-push.service";
 import { NON_PRESCRIBING_PROFESSIONS, REVENUE_ROLES, SIGNING_ROLES, VITALS_ROLES, can, effectiveRoles, fieldModule, isOwner, modulesFor } from "./mobile-roles";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
-const dayRange = (d: Date) => { const s = new Date(d); s.setUTCHours(0, 0, 0, 0); const e = new Date(s.getTime() + 86_400_000); return { s, e }; };
 const name = (p: { firstNameEn: string; lastNameEn: string; firstNameAr?: string | null; lastNameAr?: string | null }) => ({ en: `${p.firstNameEn} ${p.lastNameEn}`.trim(), ar: p.firstNameAr ? `${p.firstNameAr} ${p.lastNameAr ?? ""}`.trim() : null });
 const age = (dob: Date | null) => (dob ? Math.floor((Date.now() - dob.getTime()) / (365.25 * 86_400_000)) : null);
 
@@ -145,10 +145,9 @@ export class MobileService {
   }
 
   // ------------------------------------------------------------------- schedule
-  private scheduleWhere(u: JwtUser, date: Date, clinicId?: string) {
-    const { s, e } = dayRange(date);
+  private scheduleWhere(u: JwtUser, day: { start: Date; end: Date }, clinicId?: string) {
     const own = hasRole(u, UserRole.PHYSICIAN) && !isOwner(u);
-    return { tenantId: requireTenantId(u), startsAt: { gte: s, lt: e }, ...(clinicId ? { clinicId } : {}), ...(own ? { clinicianId: u.userId } : {}) };
+    return { tenantId: requireTenantId(u), startsAt: { gte: day.start, lt: day.end }, ...(clinicId ? { clinicId } : {}), ...(own ? { clinicianId: u.userId } : {}) };
   }
 
   /** Today's schedule + live queue (checked-in patients ordered by ticket). Clinicians see their own; staff/managers see the clinic. */
@@ -158,10 +157,10 @@ export class MobileService {
   }
 
   private async scheduleData(u: JwtUser, q: { date?: string; clinicId?: string }) {
-    const date = q.date ? new Date(q.date) : new Date();
-    if (Number.isNaN(date.getTime())) throw new BadRequestException("Invalid date");
+    if (q.date && Number.isNaN(new Date(q.date).getTime())) throw new BadRequestException("Invalid date");
+    const day = clinicDay(await clinicDayZone(this.prisma, requireTenantId(u), q.clinicId), q.date || new Date());
     const rows = await this.prisma.appointment.findMany({
-      where: this.scheduleWhere(u, date, q.clinicId), orderBy: { startsAt: "asc" }, take: 300,
+      where: this.scheduleWhere(u, day, q.clinicId), orderBy: { startsAt: "asc" }, take: 300,
       include: { patient: { select: { id: true, mrn: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true, gender: true, dob: true } }, clinician: { select: { id: true, displayName: true } }, appointmentType: { select: { nameEn: true, nameAr: true } }, clinic: { select: { id: true, nameEn: true, nameAr: true } } },
     });
     const homeRows = await this.prisma.homeVisit.findMany({ where: { appointmentId: { in: rows.map((r) => r.id) } }, select: { appointmentId: true, state: true, arrivedOffSite: true, arrivalDistanceM: true } });
@@ -178,7 +177,7 @@ export class MobileService {
       type: a.appointmentType ? { name: a.appointmentType.nameEn, nameAr: a.appointmentType.nameAr } : null,
     }));
     const queue = items.filter((i) => i.status === "CHECKED_IN").sort((a, b) => (a.queueTicketNumber ?? 9999) - (b.queueTicketNumber ?? 9999));
-    return { date: dayRange(date).s.toISOString().slice(0, 10), items, queue, counts: { total: items.length, scheduled: items.filter((i) => ["SCHEDULED", "CONFIRMED"].includes(i.status)).length, waiting: queue.filter((i) => i.queueStage !== "IN_EXAM").length, inExam: queue.filter((i) => i.queueStage === "IN_EXAM").length, completed: items.filter((i) => i.status === "COMPLETED").length, cancelled: items.filter((i) => i.status === "CANCELLED" || i.status === "NO_SHOW").length } };
+    return { date: day.date, items, queue, counts: { total: items.length, scheduled: items.filter((i) => ["SCHEDULED", "CONFIRMED"].includes(i.status)).length, waiting: queue.filter((i) => i.queueStage !== "IN_EXAM").length, inExam: queue.filter((i) => i.queueStage === "IN_EXAM").length, completed: items.filter((i) => i.status === "COMPLETED").length, cancelled: items.filter((i) => i.status === "CANCELLED" || i.status === "NO_SHOW").length } };
   }
 
   // -------------------------------------------------------------------- summary
@@ -216,7 +215,7 @@ export class MobileService {
       where: { tenantId, deletedAt: null, OR: [{ firstNameEn: { contains: q, mode: "insensitive" } }, { lastNameEn: { contains: q, mode: "insensitive" } }, { firstNameAr: { contains: q } }, { lastNameAr: { contains: q } }, { phone: { contains: q } }, { mrn: { contains: q, mode: "insensitive" } }] },
       select: { id: true, mrn: true, firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true, gender: true, dob: true, phone: true }, take: 10,
     });
-    const { s, e } = dayRange(new Date());
+    const { start: s, end: e } = clinicDay(await clinicDayZone(this.prisma, tenantId));
     const appts = await this.prisma.appointment.findMany({ where: { tenantId, startsAt: { gte: s, lt: e }, patientId: { in: patients.map((p) => p.id) } }, select: { id: true, patientId: true, startsAt: true, status: true } });
     return { query: q, patients: patients.map((p) => ({ id: p.id, mrn: p.mrn, name: name(p).en, nameAr: name(p).ar, gender: p.gender, age: age(p.dob), phone: p.phone })), appointmentsToday: appts };
   }
