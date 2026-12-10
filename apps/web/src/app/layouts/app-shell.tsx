@@ -1,10 +1,12 @@
 import { usePageTitle } from "@/lib/page-title";
 import { ArrowLeftRight, CircleHelp, EllipsisVertical, LogOut, Menu, Rows3, Rows4 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { showReportingPeriodBar } from "@/lib/permissions";
 import { AppNavLinks } from "@/components/app-nav-links";
+import { NavPalette } from "@/components/nav-palette";
+import { RailToggle, useRail } from "@/brand/cards/ShellKit";
 import { DateRangeBar } from "@/components/date-range-bar";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -59,6 +61,8 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const openHelp = useHelpStore((s) => s.setDrawerOpen);
   useA11yAutoFixes();
+  const sidebar = useRef<HTMLElement>(null);
+  const rail = useRail("kx-rail", false);
   const nurseEdition = useNurseEditionDom();
   const switchHref = switchWorkspaceHref(homeUrlFromEnv({ VITE_KIORLY_HOME_URL: import.meta.env.VITE_KIORLY_HOME_URL as string | undefined, DEV: import.meta.env.DEV, localDefault: import.meta.env.DEV ? LOCAL_HOME_URL : undefined }));
   const density = useDensityStore((s) => s.density);
@@ -90,9 +94,15 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-muted/40">
-      <aside className="sticky top-0 hidden h-screen min-h-0 w-60 shrink-0 border-e border-border bg-card md:flex md:flex-col">
+      <aside ref={sidebar} data-kx-rail={rail.state} className="sticky top-0 hidden h-screen min-h-0 w-60 shrink-0 border-e border-border bg-card md:flex md:flex-col">
         <div className="flex min-h-18 shrink-0 items-center gap-3 border-b border-border px-4 py-3">
-          <BrandLockup />
+          <div data-kx-hide className="min-w-0 flex-1">
+            <BrandLockup />
+          </div>
+          {rail.collapsed ? <span className="-mx-2 hidden w-full justify-center lg:flex"><KiorlyMark size={30} nurse={nurseEdition} /></span> : null}
+        </div>
+        <div className="hidden justify-end px-3 pt-2 lg:flex">
+          <RailToggle collapsed={rail.collapsed} onToggle={rail.toggle} expandLabel={t("shell.railExpand")} collapseLabel={t("shell.railCollapse")} />
         </div>
         <div className="flex min-h-0 flex-1 flex-col">
           <AppNavLinks />
@@ -186,6 +196,7 @@ export function AppShell() {
           <Outlet />
         </main>
         <KeyboardShortcuts />
+        <NavPalette nav={sidebar} />
         <RoleAssistantWidget />
         <UpgradePaywallModal />
         <HelpDrawer />

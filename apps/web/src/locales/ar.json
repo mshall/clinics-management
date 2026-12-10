@@ -1,4 +1,11 @@
 {
+  "shell": {
+    "railExpand": "توسيع الشريط الجانبي",
+    "railCollapse": "طي الشريط الجانبي",
+    "palette": "الانتقال إلى شاشة",
+    "paletteHint": "اكتب اسم الشاشة",
+    "paletteEmpty": "لا توجد شاشة مطابقة"
+  },
   "operatingSettings": {
     "nav": "إعدادات التشغيل",
     "title": "إعدادات التشغيل",

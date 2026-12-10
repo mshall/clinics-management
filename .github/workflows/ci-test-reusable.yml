@@ -83,6 +83,9 @@ jobs:
         # Keep both workspaces green before any deploy that can touch the API image.
         run: npm run typecheck
 
+      - name: Vendored UI kit was not edited by hand
+        run: node apps/web/src/brand/cards/verify-kit.cjs
+
       - name: Unit tests (web)
         if: ${{ inputs.run_web_unit }}
         run: npm run test:unit -w web
