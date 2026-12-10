@@ -4,6 +4,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { fetchClinicScopeIds } from "../common/clinic-scope";
 import { PrismaService } from "../prisma/prisma.service";
 import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles";
+import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
 
 export type AssistantTodaySnapshot = {
   date: string;
@@ -34,12 +35,8 @@ export class AssistantScopedQueriesService {
   }
 
   async todayOperations(tenantId: string, user: JwtUser): Promise<AssistantTodaySnapshot> {
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
-
     const clinicIds = await this.scopedClinicIds(tenantId, user);
+    const { start: dayStart, end: dayEnd, date } = clinicDay(await clinicDayZone(this.prisma, tenantId, clinicIds?.[0]));
     const clinicClause =
       clinicIds === null ? {} : clinicIds.length ? { clinicId: { in: clinicIds } } : { clinicId: { in: [] } };
 
@@ -93,7 +90,7 @@ export class AssistantScopedQueriesService {
       ]);
 
     return {
-      date: dayStart.toISOString().slice(0, 10),
+      date,
       scope: clinicIds === null ? "organization" : "clinic_scope",
       appointmentsToday,
       checkedInWaiting,
