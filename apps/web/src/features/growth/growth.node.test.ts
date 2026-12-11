@@ -26,7 +26,7 @@ describe("Growth workspace wording", () => {
     }
   });
   it("the promise is stated and the fee is never described as removable by anything but evidence", () => {
-    assert.match(growthEn.promise, /never carry a Kiorex fee/);
+    assert.match(growthEn.promise, /never carry a Kiorly marketplace fee/);
     assert.match(growthEn.promiseDetail, /Evidence can remove a fee, never add one/);
   });
   it("guardrail: recommendations never encourage over-treatment, price pressure or testimonial tactics (EN and AR)", () => {

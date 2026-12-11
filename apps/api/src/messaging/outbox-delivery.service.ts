@@ -65,11 +65,11 @@ export class OutboxDeliveryService {
       const secret = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
       if (!url || !secret) {
         // G-XP-03: identity/consent events are never reported delivered without a send; the dispatcher keeps them PENDING (this is a backstop)
-        if (heldUntilMarketplaceConfigured(row)) return { ok: false, message: "Kiorex outbox target not configured", retryable: true };
+        if (heldUntilMarketplaceConfigured(row)) return { ok: false, message: "Kiorly outbox target not configured", retryable: true };
         this.log.debug(`KIOREX outbox skip (no URL): ${row.id} ${row.type}`);
         return { ok: true };
       }
-      return this.post(url, secret, row.type, row.id, timestamp, body, false); // operator-configured Kiorex URL: trusted, not tenant input
+      return this.post(url, secret, row.type, row.id, timestamp, body, false); // operator-configured Kiorly URL: trusted, not tenant input
     }
 
     if (row.target.startsWith("TENANT_WEBHOOK:")) {

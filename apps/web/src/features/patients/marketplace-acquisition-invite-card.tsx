@@ -65,11 +65,11 @@ export function MarketplaceAcquisitionInviteCard({ patientId }: Props) {
   return (
     <Card data-testid="marketplace-acquisition-invite-card">
       <CardHeader>
-        <CardTitle className="text-base">{t("acqInvite.title", "Kiorex invitation permission")}</CardTitle>
+        <CardTitle className="text-base">{t("acqInvite.title", "Kiorly invitation permission")}</CardTitle>
         <p className="text-sm text-muted-foreground">
           {t(
             "acqInvite.hint",
-            "Request and authorize permission before any optional Kiorex activation link. Messages are never sent from this screen.",
+            "Request and authorize permission before any optional Kiorly activation link. Messages are never sent from this screen.",
           )}
         </p>
       </CardHeader>

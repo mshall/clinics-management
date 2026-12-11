@@ -59,7 +59,7 @@ describe("GRW-GC-2 KIOREX_WHATSAPP booking channel (real Postgres)", () => {
     assert.equal(first.appointmentId, again.appointmentId);
   });
 
-  it("the Kiorex tab and growth performance count a WhatsApp booking as a Kiorex booking", async () => {
+  it("the Kiorly tab and growth performance count a WhatsApp booking as a Kiorly marketplace booking", async () => {
     const perf = await w.svc.insights.performance(w.A.admin, { clinicId: w.A.clinicId, days: 30 });
     assert.ok(JSON.stringify(perf).length > 10);
     const n = await prisma.appointment.count({ where: { tenantId: w.A.tenantId, bookingSource: "KIOREX_WHATSAPP" } });

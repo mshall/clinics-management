@@ -34,11 +34,11 @@ export const NURSE_PLANS: readonly NursePlanDef[] = [
     needsHuman: "NEEDS_HUMAN",
     priceMonthlyEgp: 0,
     priceAnnualEquivalentEgp: 0,
-    unit: "per nurse per month + Kiorex fees",
+    unit: "per nurse per month + Kiorly marketplace fees",
     includedNurses: 1,
     extraNurseMonthlyEgp: null,
     minimumInvoiceEgp: 100,
-    includesEn: "Visits, records, vitals, MAR, safety, Kiorex listing (when allowed)",
+    includesEn: "Visits, records, vitals, MAR, safety, Kiorly listing (when allowed)",
   },
   {
     key: "NURSE_AGENCY",

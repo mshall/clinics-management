@@ -24,7 +24,7 @@ describe("GRW-P1-D1 provider links (real Postgres)", () => {
     await w.cleanup();
   });
 
-  it("creates links for every scope with unique 8-char Crockford codes, audited, standalone (no Kiorex connection)", async () => {
+  it("creates links for every scope with unique 8-char Crockford codes, audited, standalone (no Kiorly connection)", async () => {
     const { links } = w.svc;
     const org = await links.create(w.A.admin, { ownerScope: "ORG", label: "Whole organisation", channelKind: "WEB_LINK" });
     const clinic = await links.create(w.A.admin, { clinicId: w.A.clinicId, ownerScope: "CLINIC", label: "Main clinic QR", channelKind: "QR_POSTER", tags: { utm_campaign: "Ramadan-2027" } });
@@ -189,7 +189,7 @@ describe("GRW-P1-D1 provider links (real Postgres)", () => {
     }
   });
 
-  it("widget settings: validated like the contract, audited, projected to Kiorex as PROVIDER_PROFILE_UPDATED.widgetOrigins", async () => {
+  it("widget settings: validated like the contract, audited, projected to Kiorly as PROVIDER_PROFILE_UPDATED.widgetOrigins", async () => {
     const { links } = w.svc;
     const codeOf = async (p: Promise<unknown>) => {
       try {

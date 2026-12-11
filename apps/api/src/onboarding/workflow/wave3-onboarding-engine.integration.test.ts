@@ -68,7 +68,7 @@ describe("wave 3: onboarding on the engine workflow (clinic.onboarding_engine)",
     assert.equal(s0.status, "DRAFT");
     assert.equal(s0.platformMirror, "MOCK");
     assert.ok(s0.tasks.some((t) => t.kind === "CREDENTIAL" && t.mandatory), "credential tasks from the pack");
-    assert.equal(s0.gates.regulatedClinical, false, "gates stay closed (fixture verification, Kiorex facts absent)");
+    assert.equal(s0.gates.regulatedClinical, false, "gates stay closed (fixture verification, Kiorly facts absent)");
     await on.onPrincipalCredential(w.tenantId, w.admin.row.id, "SUBMITTED", { actorId: w.admin.row.id, eventRef: "prver:1:submit" });
     let r = (await rec(w.tenantId))!.recordJson as { status: string; tasks: Record<string, { kind: string; mandatory: boolean; status: string; verifiedBy?: { kind: string; ref: string } }>; revision: number };
     assert.equal(r.status, "SUBMITTED");
@@ -142,7 +142,7 @@ describe("wave 3: onboarding on the engine workflow (clinic.onboarding_engine)",
     assert.equal((await prisma.clinicianVerification.findUnique({ where: { userId: u.id } }))?.status, VerificationStatus.UNVERIFIED);
   });
 
-  it("Kiorex's server-side gates are stored and shown (MOCK by default); a failing platform keeps onboarding working and records only an error code", async () => {
+  it("Kiorly's server-side gates are stored and shown (MOCK by default); a failing platform keeps onboarding working and records only an error code", async () => {
     const s = (await on.summary(w.tenantId))!;
     assert.equal(s.platformMirror, "MOCK");
     assert.match(s.platform.applicationId ?? "", /^pap_/);

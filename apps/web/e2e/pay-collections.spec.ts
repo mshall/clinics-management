@@ -192,7 +192,7 @@ test("refund request: from the invoice status card and the Refunds tab; the list
   expect(await fx.prisma.billingRefund.count({ where: { tenantId: fx.org.tenantId } })).toBe(2);
 });
 
-test("deposit checkout routing: the dialog offers Let Kiorly choose, explains where it goes and creates the link there (mock Kiorex Pay host)", async ({ page }) => {
+test("deposit checkout routing: the dialog offers Let Kiorly choose, explains where it goes and creates the link there (mock Kiorly Pay host)", async ({ page }) => {
   await pinLocaleAndTheme(page, "en", "light");
   const doctor = await fx.prisma.user.findFirstOrThrow({ where: { tenantId: fx.org.tenantId, role: "PHYSICIAN" } });
   const startsAt = new Date(Date.now() + 5 * 86_400_000);
@@ -202,7 +202,7 @@ test("deposit checkout routing: the dialog offers Let Kiorly choose, explains wh
   const open = page.getByTestId("deposit-send-link").or(page.getByTestId("deposit-ask-optional"));
   await open.first().click({ timeout: 60_000 });
   await page.getByRole("radio", { name: "Let Kiorly choose" }).click();
-  await expect(page.getByTestId("deposit-route-hint")).toContainText("Kiorex Pay");
+  await expect(page.getByTestId("deposit-route-hint")).toContainText("Kiorly Pay");
   await page.getByRole("button", { name: "Send link" }).click();
   await expect(page.getByTestId("deposit-link-created")).toContainText("https://pay.kiorex.example/deposit/");
   const dep = await fx.prisma.patientDeposit.findFirstOrThrow({ where: { tenantId: fx.org.tenantId, appointmentId: apt.id } });

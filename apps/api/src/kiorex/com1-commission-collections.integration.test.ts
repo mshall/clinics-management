@@ -48,7 +48,7 @@ describe("COM-1 provider-side commission transparency (Clinic)", () => {
     await prisma.$disconnect();
   });
 
-  it("confirming a charge tells Kiorex with tenant, clinic, decision amount and dispute window", async () => {
+  it("confirming a charge tells Kiorly with tenant, clinic, decision amount and dispute window", async () => {
     const pending = await prisma.kiorexCommissionCharge.update({ where: { id: a.chargeId }, data: { status: CommissionChargeStatus.PENDING, confirmedAt: null } });
     await prisma.$transaction((tx) => charges.onComplete(tx, a.tenantId, pending.appointmentId));
     const ev = await prisma.outboxEvent.findFirstOrThrow({ where: { tenantId: a.tenantId, type: "COMMISSION_CHARGE_STATUS_CHANGED" } });

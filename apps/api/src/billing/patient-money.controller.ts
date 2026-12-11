@@ -112,7 +112,7 @@ export class PatientMoneyController {
   }
 
   @Get("billing/kiorex-payouts")
-  @ApiOperation({ summary: "Deposits collected by Kiorex vs payouts received by the clinic (KX-07)" })
+  @ApiOperation({ summary: "Deposits collected by Kiorly vs payouts received by the clinic (KX-07)" })
   kiorexPayouts(
     @CurrentUser() user: JwtUser,
     @Query("from") from?: string,

@@ -68,7 +68,7 @@ export class MarketplaceOidcService {
   private async port(): Promise<MarketplaceOidcPort> {
     if (this.portOverride) return this.portOverride;
     const cfg = readMarketplaceOidcConfig();
-    if (!cfg) throw new NotFoundException("Sign in with Kiorex Passport is not configured");
+    if (!cfg) throw new NotFoundException("Sign in with Kiorly Passport is not configured");
     this.portPromise ??= createOpenIdClientPort(cfg).catch((e) => {
       this.portPromise = null;
       throw e;
@@ -83,7 +83,7 @@ export class MarketplaceOidcService {
   }
 
   private async begin(mode: "LOGIN" | "LINK", userId?: string, edition?: "CLINIC" | "NURSE"): Promise<{ authorizationUrl: string }> {
-    if (!(await this.isEnabled())) throw new NotFoundException("Sign in with Kiorex Passport is not available");
+    if (!(await this.isEnabled())) throw new NotFoundException("Sign in with Kiorly Passport is not available");
     const port = await this.port();
     const state = b64url(randomBytes(24));
     const nonce = b64url(randomBytes(24));
@@ -110,7 +110,7 @@ export class MarketplaceOidcService {
       throw new UnauthorizedException("Password confirmation failed");
     }
     const existing = await this.prisma.kiorexIdentityLink.findUnique({ where: { userId } });
-    if (existing) throw new ConflictException("This account is already linked to a Kiorex Passport");
+    if (existing) throw new ConflictException("This account is already linked to a Kiorly Passport");
     return this.begin("LINK", userId);
   }
 
@@ -148,8 +148,8 @@ export class MarketplaceOidcService {
     try {
       claims = await port.exchange({ code, state, iss: input.iss }, { state, nonce: txn.nonce, codeVerifier: txn.codeVerifier }, { redirectUri: this.redirectUriFor(txn.edition) });
     } catch (e) {
-      this.log.warn(`Kiorex Passport code exchange failed: ${e instanceof Error ? e.message : String(e)}`);
-      throw new UnauthorizedException("Kiorex Passport sign-in failed");
+      this.log.warn(`Kiorly Passport code exchange failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw new UnauthorizedException("Kiorly Passport sign-in failed");
     }
 
     if (txn.mode === "LINK") return this.completeLink(txn.userId, port.issuer, claims);
@@ -202,7 +202,7 @@ export class MarketplaceOidcService {
     const taken = await this.prisma.kiorexIdentityLink.findUnique({
       where: { issuer_subject: { issuer, subject: claims.sub } },
     });
-    if (taken) throw new ConflictException("This Kiorex Passport is already linked to another Kiorly user");
+    if (taken) throw new ConflictException("This Kiorly Passport is already linked to another Kiorly user");
     const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { tenantId: true } });
     if (!user) throw new UnauthorizedException("User not found");
     await this.prisma.kiorexIdentityLink.create({
@@ -276,7 +276,7 @@ export class MarketplaceOidcService {
    */
   async backchannelLogout(logoutToken: unknown): Promise<{ revoked: number }> {
     if (typeof logoutToken !== "string" || !logoutToken) throw new BadRequestException("missing logout_token");
-    if (!this.isConfigured()) throw new NotFoundException("Sign in with Kiorex Passport is not configured");
+    if (!this.isConfigured()) throw new NotFoundException("Sign in with Kiorly Passport is not configured");
     const port = await this.port();
     let payload;
     try {

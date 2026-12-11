@@ -31,7 +31,7 @@ export function patientAcquisitionLabel(channel: PatientAcquisitionChannel, t: (
     WEBSITE_GOOGLE: "Website — Google",
     DOCTOR_REFERRAL: "Doctor Referral",
     ANOTHER_PATIENT: "Another Patient",
-    KIOREX: "Kiorex",
+    KIOREX: "Kiorly",
     OTHER: "Other",
     IMPORT: "Imported",
   };

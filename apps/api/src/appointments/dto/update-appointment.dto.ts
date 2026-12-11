@@ -52,7 +52,7 @@ export class UpdateAppointmentDto {
   @MaxLength(2000)
   notes?: string | null;
 
-  @ApiPropertyOptional({ description: "Required when cancelling a Kiorex booking (shown to the patient)" })
+  @ApiPropertyOptional({ description: "Required when cancelling a Kiorly marketplace booking (shown to the patient)" })
   @IsOptional()
   @IsString()
   @MaxLength(500)

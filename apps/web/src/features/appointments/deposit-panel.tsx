@@ -204,7 +204,7 @@ function DepositLinkDialog({
                     ? t("depositPanel.providerAuto", "Let Kiorly choose")
                     : p === "CLINIC"
                       ? t("depositPanel.providerClinic", "Pay the clinic (InstaPay / transfer)")
-                      : t("payment.kiorexPay", "Kiorex Pay")}
+                      : t("payment.kiorexPay", "Kiorly Pay")}
                 </Button>
               ))}
             </div>
@@ -212,7 +212,7 @@ function DepositLinkDialog({
           {provider === "AUTO" && requirement.suggestedProvider ? (
             <p className="text-xs text-muted-foreground" data-testid="deposit-route-hint">
               {t("depositPanel.routeHint", "Routing through Kiorly Pay: this deposit would go to")}{" "}
-              <span className="font-medium">{requirement.suggestedProvider === "KIOREX_PAY" ? t("payment.kiorexPay", "Kiorex Pay") : t("depositPanel.providerClinic", "Pay the clinic (InstaPay / transfer)")}</span>
+              <span className="font-medium">{requirement.suggestedProvider === "KIOREX_PAY" ? t("payment.kiorexPay", "Kiorly Pay") : t("depositPanel.providerClinic", "Pay the clinic (InstaPay / transfer)")}</span>
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground">

@@ -20,7 +20,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 const prisma = createPrismaClient();
 const prismaSvc = prisma as unknown as PrismaService;
 
-describe("KX-DEV local Kiorex integration seed", () => {
+describe("KX-DEV local Kiorly integration seed", () => {
   before(async () => {
     await prisma.$connect();
     await ensureKiorexDevIntegration(prisma);

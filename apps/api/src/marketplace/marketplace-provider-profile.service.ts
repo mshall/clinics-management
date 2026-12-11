@@ -388,7 +388,7 @@ export class MarketplaceProviderProfileService {
         longitude: clinic.longitude != null ? Number(clinic.longitude) : null,
         phone: clinic.phone,
         logoUrl: clinic.logoUrl,
-        bookingSlug: clinic.bookingSlug, // GRW-P1-G: lets Kiorex resolve the widget embed slug to this clinic
+        bookingSlug: clinic.bookingSlug, // GRW-P1-G: lets Kiorly resolve the widget embed slug to this clinic
         clinicalSpecialty: clinic.clinicalSpecialty,
         parking: Boolean(profile.parking),
         wheelchairAccess: Boolean(profile.wheelchairAccess),

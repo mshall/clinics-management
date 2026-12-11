@@ -13,7 +13,7 @@ describe("GRW-P4-C provider B2B referral, Clinic side (real Postgres)", () => {
   before(async () => { w = await createWorld("b" + Math.random().toString(36).slice(2, 5)); svc = new B2bReferralService(prismaSvc, w.svc.audit, w.svc.outbox); });
   after(async () => { await prisma.outboxEvent.deleteMany({ where: { tenantId: { in: [w.A.tenantId, w.B.tenantId] }, type: "CorporateLeadReferred" } }); await prisma.providerB2BReferral.deleteMany({ where: { tenantId: { in: [w.A.tenantId, w.B.tenantId] } } }); await w.cleanup(); });
 
-  it("a referral is stored and queued once for Kiorex as CorporateLeadReferred with company data only", async () => {
+  it("a referral is stored and queued once for Kiorly as CorporateLeadReferred with company data only", async () => {
     const r = await svc.create(w.A.admin, { clinicId: w.A.clinicId, companyName: "Nile Logistics", sizeBucket: "200_999", contactRef: "ref-hr-1" });
     assert.equal(r.status, "SUBMITTED"); assert.equal(r.sizeBucket, "200_999");
     const ev = await prisma.outboxEvent.findMany({ where: { tenantId: w.A.tenantId, type: "CorporateLeadReferred" } });

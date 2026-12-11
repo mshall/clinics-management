@@ -245,8 +245,8 @@ describe("SB-05 Lite commission invoicing (integration)", () => {
         lines: {
           create: {
             type: KiorlyLineType.KIOREX_COMMISSION,
-            descEn: "Kiorex",
-            descAr: "كيوركس",
+            descEn: "Kiorly",
+            descAr: "كيورلي",
             quantity: 1,
             unitAmount: 150,
             amount: 150,
@@ -256,7 +256,7 @@ describe("SB-05 Lite commission invoicing (integration)", () => {
     });
   }
 
-  it("SB-05 decision (26 Nov 2026): unpaid Lite commission never pauses or hides the Kiorex listing at any age; Kiorly stays ACTIVE", async () => {
+  it("SB-05 decision (26 Nov 2026): unpaid Lite commission never pauses or hides the Kiorly marketplace listing at any age; Kiorly stays ACTIVE", async () => {
     const listing = await prisma.marketplaceListing.create({
       data: { tenantId, clinicId, clinicianId: ownerId, status: ListingStatus.LIVE, profileJson: {} },
     });

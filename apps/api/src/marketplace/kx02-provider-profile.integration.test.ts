@@ -208,7 +208,7 @@ describe("KX-02 provider profile", () => {
     assert.equal(row.status, ListingStatus.LIVE);
   });
 
-  it("Kiorex can fully resync via paged providers endpoint", async () => {
+  it("Kiorly can fully resync via paged providers endpoint", async () => {
     // Page through everything (the DB may hold more providers than one page, e.g. after the demo seeds).
     const pageSize = 10;
     const first = await profiles.listProvidersForKiorex({ page: 1, pageSize });

@@ -217,7 +217,7 @@ describe("CR-11 monthly statements (persisted invoices)", () => {
     });
   });
 
-  it("settled period lists Kiorex patients (date, doctor, initials, fee) and matches the invoice", async () => {
+  it("settled period lists Kiorly marketplace patients (date, doctor, initials, fee) and matches the invoice", async () => {
     const out = await settlement.settlePeriod(tenantId, flowPeriod, { dryRun: false });
     assert.ok(out.invoiceId);
     const invoice = await prisma.kiorlyInvoice.findUniqueOrThrow({ where: { id: out.invoiceId } });

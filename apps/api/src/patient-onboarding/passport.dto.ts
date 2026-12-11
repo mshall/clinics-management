@@ -26,7 +26,7 @@ export class PassportCreateOverridesDto {
 }
 
 export class PassportConfirmDto {
-  @ApiProperty({ description: "The approvalRef of a released scan (this Clinic's id, not the Kiorex one)." })
+  @ApiProperty({ description: "The approvalRef of a released scan (this Clinic's id, not the Kiorly one)." })
   @IsString() @MaxLength(64) approvalRef!: string;
   @ApiProperty({ enum: ["create", "link"] })
   @IsIn(["create", "link"]) action!: "create" | "link";

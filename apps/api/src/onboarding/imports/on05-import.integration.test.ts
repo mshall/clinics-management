@@ -114,7 +114,7 @@ describe("ON-05 data import", () => {
     assert.ok(done.canUndo);
   });
 
-  it("imported patients get acquisition IMPORT and never count as new Kiorex patients", async () => {
+  it("imported patients get acquisition IMPORT and never count as new Kiorly marketplace patients", async () => {
     const count = await prisma.patient.count({ where: { tenantId, acquisitionChannel: PatientAcquisitionChannel.IMPORT } });
     assert.equal(count, 10_000);
     const p = await prisma.patient.findFirstOrThrow({ where: { tenantId }, orderBy: { mrn: "asc" } });

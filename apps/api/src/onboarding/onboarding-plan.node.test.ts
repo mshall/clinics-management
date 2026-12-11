@@ -75,7 +75,7 @@ describe("quick setup plan", () => {
     assert.ok(pro.totalUnits > lite.totalUnits);
   });
 
-  it("Connect to Kiorex is optional, org-level and detected from the connection status", () => {
+  it("Connect to Kiorly is optional, org-level and detected from the connection status", () => {
     const pending = step(buildSetupPlan(snap(), {}, owner), "connect_kiorex");
     assert.equal(pending.required, false);
     assert.equal(pending.href, "/kiorex/connect?setup=connect_kiorex");
@@ -89,7 +89,7 @@ describe("quick setup plan", () => {
     assert.match(href, /^\/admin\?section=organization&setup=whatsapp_reminders#whatsapp-reminders$/);
   });
 
-  it("excluding a branch from Kiorex marketplace counts the clinic profile step done", () => {
+  it("excluding a branch from Kiorly marketplace counts the clinic profile step done", () => {
     const p = buildSetupPlan(
       snap({ clinics: [clinic("a", { kiorexExcludedFromMarketplace: true })] }),
       {},
@@ -98,7 +98,7 @@ describe("quick setup plan", () => {
     assert.equal(step(p, "kiorex_profile").status, "done");
   });
 
-  it("Connect to Kiorex is hidden for roles that are not owner/admin", () => {
+  it("Connect to Kiorly is hidden for roles that are not owner/admin", () => {
     const bm = buildSetupPlan(snap(), {}, { isOwner: false, roles: ["branch_manager"] });
     assert.equal(bm.steps.some((s) => s.key === "connect_kiorex"), false);
     assert.equal(buildSetupPlan(snap(), {}, { isOwner: false, roles: ["clinic_admin"] }).steps.some((s) => s.key === "connect_kiorex"), true);
@@ -129,7 +129,7 @@ describe("quick setup plan", () => {
     assert.equal(p.nextKey, null);
   });
 
-  it("GRW-P1-D1 growth_links: optional, standalone (no Kiorex connection needed), done once a live link exists, opens the Growth workspace", () => {
+  it("GRW-P1-D1 growth_links: optional, standalone (no Kiorly connection needed), done once a live link exists, opens the Growth workspace", () => {
     const owner = { isOwner: true, roles: [] as never[] };
     const pending = step(buildSetupPlan(snap(), {}, owner), "growth_links");
     assert.equal(pending.status, "pending");

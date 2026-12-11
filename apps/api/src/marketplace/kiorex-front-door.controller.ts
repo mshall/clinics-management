@@ -14,12 +14,12 @@ import { MarketplaceFrontDoorInterestBodyDto, MarketplaceFrontDoorStartBodyDto }
 @Controller("kiorex/front-door")
 export class KiorexFrontDoorController {
   constructor(private readonly svc: MarketplaceFrontDoorService) {}
-  @Get() @ApiOperation({ summary: "Front-door state (NOT_CONNECTED, IN_PROGRESS, WAITING, LIVE, ATTENTION) with recent Kiorex bookings for the live dashboard" })
+  @Get() @ApiOperation({ summary: "Front-door state (NOT_CONNECTED, IN_PROGRESS, WAITING, LIVE, ATTENTION) with recent Kiorly marketplace bookings for the live dashboard" })
   get(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId: string) { return this.svc.get(user, clinicId); }
-  @Post("interest") @HttpCode(200) @ApiOperation({ summary: "Privacy-safe funnel marker: the standalone organisation viewed the Kiorex tab (once)" })
+  @Post("interest") @HttpCode(200) @ApiOperation({ summary: "Privacy-safe funnel marker: the standalone organisation viewed the Kiorly tab (once)" })
   interest(@CurrentUser() user: JwtUser, @Body() body: MarketplaceFrontDoorInterestBodyDto) { return this.svc.interest(user, body?.clinicId); }
   @Post("start") @HttpCode(200) @ApiOperation({ summary: "Start connecting: remember it and mark the funnel" })
   start(@CurrentUser() user: JwtUser, @Body() body: MarketplaceFrontDoorStartBodyDto) { return this.svc.start(user, body?.clinicId); }
-  @Post("talk") @HttpCode(200) @ApiOperation({ summary: "Talk to us: send a signed lead (name, role, phone/e-mail, preferred time, note, consent) to Kiorex" })
+  @Post("talk") @HttpCode(200) @ApiOperation({ summary: "Talk to us: send a signed lead (name, role, phone/e-mail, preferred time, note, consent) to Kiorly" })
   talk(@CurrentUser() user: JwtUser, @Body() body: TalkToUsInput & { clinicId: string }) { return this.svc.talk(user, body?.clinicId, body); }
 }

@@ -5,8 +5,8 @@ import { telemedicineOrderBody } from "./kiorex-lab-order-sync";
 const base = { priority: "ROUTINE" as const, collectionType: "EITHER" as const, clinicalInfo: null as string | null, prescriber: { userId: "u1", displayName: "Dr Synthetic", licenceNo: "L-1", licenceVerified: true, profession: "PHYSICIAN", specialty: "Internal medicine" } };
 const t = (o: Record<string, unknown>) => ({ nameEn: "Glucose", unmapped: false, ...o }) as never;
 
-describe("telemedicine lab order body for Kiorex", () => {
-  it("uses the Clinic order id and the lab test code, keeps the verification the Clinic performed, uses the clinician id Kiorex knows", () => {
+describe("telemedicine lab order body for Kiorly", () => {
+  it("uses the Clinic order id and the lab test code, keeps the verification the Clinic performed, uses the clinician id Kiorly knows", () => {
     const b = telemedicineOrderBody("ord_1", { ...base, tests: [t({ code: "GLU", labTestCode: "GLU-F", loincNum: "2345-7", fasting: true })] } as never, "cln_9") as any;
     assert.equal(b.labOrderId, "ord_1");
     assert.deepEqual(b.tests, [{ code: "GLU-F", nameEn: "Glucose", loincNum: "2345-7", fasting: true }]);

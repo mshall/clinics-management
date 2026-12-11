@@ -77,9 +77,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     titleEn: "How do I book an appointment?",
     titleAr: "كيف أحجز موعدًا؟",
     bodyEn:
-      "Appointments → pick doctor and free slot → search or add the patient by phone → confirm type and fee. Marketplace bookings appear with a Kiorex badge; clinic-link bookings are commission-free.",
+      "Appointments → pick doctor and free slot → search or add the patient by phone → confirm type and fee. Marketplace bookings appear with a Kiorly badge; clinic-link bookings are commission-free.",
     bodyAr:
-      "المواعيد ← اختر الطبيب والوقت المتاح ← ابحث أو أضف المريض بالهاتف ← أكّد النوع والرسوم. حجوزات السوق تظهر بشارة كيوريكس؛ روابط العيادة بدون عمولة.",
+      "المواعيد ← اختر الطبيب والوقت المتاح ← ابحث أو أضف المريض بالهاتف ← أكّد النوع والرسوم. حجوزات السوق تظهر بشارة كيورلي؛ روابط العيادة بدون عمولة.",
     videoId: "bookAppointment",
     tagsEn: ["book", "appointment", "schedule"],
     tagsAr: ["حجز", "موعد", "جدول"],
@@ -136,9 +136,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     titleEn: "When do we ask for a deposit on high no-show risk?",
     titleAr: "متى نطلب عربونًا لخطر عدم الحضور؟",
     bodyEn:
-      "Pro+ shows a rule-based no-show risk chip. When policy requires a deposit, send a payment link from the appointment; mark paid at the desk or via Kiorex Pay. Unpaid links expire per market pack rules.",
+      "Pro+ shows a rule-based no-show risk chip. When policy requires a deposit, send a payment link from the appointment; mark paid at the desk or via Kiorly Pay. Unpaid links expire per market pack rules.",
     bodyAr:
-      "برو+ تُظهر شارة خطر عدم الحضور بالقواعد. عند طلب العربون أرسل رابط الدفع من الموعد؛ أكّد الدفع في الاستقبال أو عبر كيوريكس باي. الروابط غير المدفوعة تنتهي حسب إعدادات السوق.",
+      "برو+ تُظهر شارة خطر عدم الحضور بالقواعد. عند طلب العربون أرسل رابط الدفع من الموعد؛ أكّد الدفع في الاستقبال أو عبر كيورلي باي. الروابط غير المدفوعة تنتهي حسب إعدادات السوق.",
     tagsEn: ["deposit", "no-show", "risk"],
     tagsAr: ["عربون", "غياب", "خطر"],
   },
@@ -203,14 +203,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     questionId: "q13-kiorex-listing",
     tiers: ["LITE", "PRO", "CLINIC", "GROUP"],
     category: "kiorex",
-    titleEn: "How do I list on Kiorex and what is the commission?",
-    titleAr: "كيف أنشر على كيوريكس وما العمولة؟",
+    titleEn: "How do I list on Kiorly and what is the commission?",
+    titleAr: "كيف أنشر على كيورلي وما العمولة؟",
     bodyEn:
-      "Kiorex tab → complete provider profile and marketplace listing. Commission is market-pack based and appears on the monthly statement; clinic booking links stay commission-free. Use the marketing calculator to see patients needed to offset SaaS.",
+      "Kiorly tab → complete provider profile and marketplace listing. Commission is market-pack based and appears on the monthly statement; clinic booking links stay commission-free. Use the marketing calculator to see patients needed to offset SaaS.",
     bodyAr:
-      "تبويب كيوريكس ← أكمل ملف المزود والقائمة. العمولة من حزمة السوق وتظهر في الكشف الشهري؛ روابط حجز العيادة بدون عمولة. استخدم حاسبة التسويق لمعرفة عدد المرضى لتعويض الاشتراك.",
+      "تبويب كيورلي ← أكمل ملف المزود والقائمة. العمولة من حزمة السوق وتظهر في الكشف الشهري؛ روابط حجز العيادة بدون عمولة. استخدم حاسبة التسويق لمعرفة عدد المرضى لتعويض الاشتراك.",
     tagsEn: ["kiorex", "commission", "listing"],
-    tagsAr: ["كيوريكس", "عمولة", "قائمة"],
+    tagsAr: ["كيورلي", "عمولة", "قائمة"],
   },
   {
     id: "upgrade-plan",
@@ -273,14 +273,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     questionId: "q18-reports-export",
     tiers: ["PRO", "CLINIC", "GROUP"],
     category: "billing",
-    titleEn: "How do I download operations or Kiorex reports?",
-    titleAr: "كيف أحمّل تقارير التشغيل أو كيوريكس؟",
+    titleEn: "How do I download operations or Kiorly reports?",
+    titleAr: "كيف أحمّل تقارير التشغيل أو كيورلي؟",
     bodyEn:
-      "Reports → pick Operations or Kiorex period → Export xlsx/PDF. Money columns respect role visibility. Optional weekly schedule digests go to email/WhatsApp for owners who opted in. Hand the export to your accountant: Kiorly never reports to a tax authority, you and your accountant file your own taxes (Docs: NO_TAX_AUTHORITY_REPORTING.md).",
+      "Reports → pick Operations or Kiorly marketplace period → Export xlsx/PDF. Money columns respect role visibility. Optional weekly schedule digests go to email/WhatsApp for owners who opted in. Hand the export to your accountant: Kiorly never reports to a tax authority, you and your accountant file your own taxes (Docs: NO_TAX_AUTHORITY_REPORTING.md).",
     bodyAr:
-      "التقارير ← اختر التشغيل أو فترة كيوريكس ← صدّر xlsx/PDF. أعمدة المال تحترم صلاحية الدور. ملخص الجدول الأسبوعي اختياري للبريد/واتساب للملاك المشتركين. سلّم الملف لمحاسبك: لا تُبلّغ Kiorly أي جهة ضريبية، وأنت ومحاسبك تقدّمان إقراراتكما بأنفسكما (الوثيقة: NO_TAX_AUTHORITY_REPORTING.md).",
+      "التقارير ← اختر التشغيل أو فترة كيورلي ← صدّر xlsx/PDF. أعمدة المال تحترم صلاحية الدور. ملخص الجدول الأسبوعي اختياري للبريد/واتساب للملاك المشتركين. سلّم الملف لمحاسبك: لا تُبلّغ Kiorly أي جهة ضريبية، وأنت ومحاسبك تقدّمان إقراراتكما بأنفسكما (الوثيقة: NO_TAX_AUTHORITY_REPORTING.md).",
     tagsEn: ["reports", "export", "kiorex", "tax", "accountant"],
-    tagsAr: ["تقارير", "تصدير", "كيوريكس", "ضريبة", "محاسب"],
+    tagsAr: ["تقارير", "تصدير", "كيورلي", "ضريبة", "محاسب"],
   },
   {
     id: "ai-scribe",

@@ -28,7 +28,7 @@ export class DepositLinksController {
 
   @RequiresFeature("clinic.kiorly_pay_deposits")
   @Post("appointments/:id/deposit-link")
-  @ApiOperation({ summary: "Create a deposit payment link (clinic page or Kiorex Pay) and send it on WhatsApp" })
+  @ApiOperation({ summary: "Create a deposit payment link (clinic page or Kiorly Pay) and send it on WhatsApp" })
   createLink(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: CreateDepositLinkBody) {
     return this.links.createLink(requireTenantId(user), user, id, body ?? {});
   }

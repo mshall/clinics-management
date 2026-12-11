@@ -189,7 +189,7 @@ test.describe("Quick setup - Clinic multi-entity, roles, plans, locale", () => {
     await axeClean(page, "[data-testid=setup-checklist]");
   });
 
-  test("role-restricted: a branch manager sees who can do owner-only steps (disabled primary, 'Ask the owner'), Connect to Kiorex is hidden, the server refuses too", async ({ page, request }) => {
+  test("role-restricted: a branch manager sees who can do owner-only steps (disabled primary, 'Ask the owner'), Connect to Kiorly is hidden, the server refuses too", async ({ page, request }) => {
     const f = await apiSignup(request, { planKey: "PRO" });
     const bm = await addStaff(f.tenantId, "BRANCH_MANAGER", "bm");
     await signIn(page, bm);

@@ -124,7 +124,7 @@ export class CreateAppointmentDto {
   @MaxLength(60)
   bookedByPatientId?: string;
 
-  @ApiPropertyOptional({ description: "Kiorex / campaign attribution (search id, campaign, landing page)" })
+  @ApiPropertyOptional({ description: "Kiorly / campaign attribution (search id, campaign, landing page)" })
   @IsOptional()
   attributionJson?: Record<string, unknown>;
 }

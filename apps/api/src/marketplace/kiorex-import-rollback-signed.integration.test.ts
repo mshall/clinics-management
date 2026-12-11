@@ -26,7 +26,7 @@ const batchId = `b${sfx}`;
 const orgId = `org_${sfx}`;
 const key = (s: string) => `imp:${batchId}:patients:${s}`;
 
-describe("Kiorex import rollback keeps signed clinical records", () => {
+describe("Kiorly import rollback keeps signed clinical records", () => {
   let tenantId = "";
   before(() => prisma.$connect());
   after(async () => {

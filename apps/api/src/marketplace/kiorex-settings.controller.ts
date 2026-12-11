@@ -24,32 +24,32 @@ export class KiorexSettingsController {
   @Get("overview")
   @ApiOperation({
     summary:
-      "Kiorex performance for a clinic or the whole organization and month: views, bookings, attendance, commission, free progress, rating (KX-10). Omit clinicId or pass clinicId=all for organization scope.",
+      "Kiorly performance for a clinic or the whole organization and month: views, bookings, attendance, commission, free progress, rating (KX-10). Omit clinicId or pass clinicId=all for organization scope.",
   })
   overview(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId?: string, @Query("period") period?: string) {
     return this.overviewSvc.overview(user, clinicId, period);
   }
 
   @Get("settings")
-  @ApiOperation({ summary: "Kiorex tab settings for a clinic (KX-06 / KX-10)" })
+  @ApiOperation({ summary: "Kiorly tab settings for a clinic (KX-06 / KX-10)" })
   get(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId: string) {
     return this.settings.get(user, clinicId);
   }
 
   @Put("settings")
-  @ApiOperation({ summary: "Update Kiorex tab settings for a clinic (KX-06 / KX-10)" })
+  @ApiOperation({ summary: "Update Kiorly tab settings for a clinic (KX-06 / KX-10)" })
   put(@CurrentUser() user: JwtUser, @Body() body: PutMarketplaceSettingsBody) {
     return this.settings.put(user, body);
   }
 
   @Get("ratings")
-  @ApiOperation({ summary: "Kiorex ratings per doctor and recent verified reviews (KX-08)" })
+  @ApiOperation({ summary: "Kiorly ratings per doctor and recent verified reviews (KX-08)" })
   ratings(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId: string) {
     return this.reviews.listForClinic(user, clinicId);
   }
 
   @Post("reviews/:id/reply")
-  @ApiOperation({ summary: "Reply to a Kiorex review; Kiorex publishes and moderates it (KX-08)" })
+  @ApiOperation({ summary: "Reply to a Kiorly review; Kiorly publishes and moderates it (KX-08)" })
   reply(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: MarketplaceSettingsReplyBodyDto) {
     return this.reviews.reply(user, id, body?.text);
   }

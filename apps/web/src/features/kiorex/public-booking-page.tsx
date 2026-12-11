@@ -135,7 +135,7 @@ export function PublicBookingPage() {
         </section>
       ) : null}
 
-      <p className="text-center text-xs text-muted-foreground">{t("bookingPage.poweredBy", "Free to book · Powered by Kiorex")}</p>
+      <p className="text-center text-xs text-muted-foreground">{t("bookingPage.poweredBy", "Free to book · Powered by Kiorly")}</p>
     </div>
   );
 }

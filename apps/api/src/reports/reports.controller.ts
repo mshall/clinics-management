@@ -178,7 +178,7 @@ export class ReportsController {
 
   @Get("kiorex")
   @RequiresEntitlement("mod_revenue")
-  @ApiOperation({ summary: "RP-03 Kiorex impact report for a billing period (all tiers with revenue)" })
+  @ApiOperation({ summary: "RP-03 Kiorly impact report for a billing period (all tiers with revenue)" })
   @ApiOkResponse()
   async kiorex(@CurrentUser() user: JwtUser, @Query("period") period?: string) {
     // Available on Lite+ (mod_revenue); still requires reports nav for Pro+ UI, owners always see Kiorex tab.
@@ -216,7 +216,7 @@ export class ReportsController {
   }
 
   @Get("payouts")
-  @ApiOperation({ summary: "RP-04 Kiorex + doctor payout tracking" })
+  @ApiOperation({ summary: "RP-04 Kiorly + doctor payout tracking" })
   @ApiOkResponse()
   async payouts(
     @CurrentUser() user: JwtUser,

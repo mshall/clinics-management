@@ -228,7 +228,7 @@ export class WcSharedRowsService {
 
   private async signSurvey(tenantId: string, product: Product, survey: { id: string; expiresAt: Date }, clinicId: string, locale?: "ar" | "en") {
     const secret = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "";
-    if (secret.length < 16) throw new ConflictException({ code: "SURVEY_SECRET_MISSING", message: "The Kiorex webhook secret is not configured" });
+    if (secret.length < 16) throw new ConflictException({ code: "SURVEY_SECRET_MISSING", message: "The Kiorly webhook secret is not configured" });
     const clinic = await this.prisma.clinic.findFirst({ where: { id: clinicId, tenantId }, select: { nameEn: true, nameAr: true } });
     const orgName = ((locale === "ar" ? clinic?.nameAr : clinic?.nameEn) || clinic?.nameEn || "").slice(0, 60);
     const clientKey = process.env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim() || process.env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || "kx_dev_client";
@@ -252,9 +252,9 @@ export class WcSharedRowsService {
   async feedbackInvite(tenantId: string, user: JwtUser, appointmentId: string, opts: { locale?: "ar" | "en" } = {}) {
     const product = await this.gate(tenantId, F.feedback);
     if (!isAgencyManager(user) && !hasAnyRole(user, [UserRole.RECEPTIONIST])) throw new ForbiddenException({ code: "FRONT_DESK_REQUIRED", message: "The front desk or a manager invites patients" });
-    if (!this.hub || (await this.hub.modeFor(tenantId)) !== "PRIMARY") throw new ConflictException({ code: "HUB_NOT_PRIMARY", message: "Patient messages for this organisation do not go through the Kiorex hub yet" });
+    if (!this.hub || (await this.hub.modeFor(tenantId)) !== "PRIMARY") throw new ConflictException({ code: "HUB_NOT_PRIMARY", message: "Patient messages for this organisation do not go through the Kiorly hub yet" });
     const { survey, appt } = await this.openSurvey(tenantId, appointmentId, user.userId);
-    if (appt.bookingSource === "KIOREX_MARKETPLACE") throw new ConflictException({ code: "INVITED_BY_KIOREX", message: "Kiorex invites patients who booked through Kiorex" });
+    if (appt.bookingSource === "KIOREX_MARKETPLACE") throw new ConflictException({ code: "INVITED_BY_KIOREX", message: "Kiorly invites patients who booked through Kiorly" });
     if (survey.state !== "OPEN") throw new ConflictException({ code: "ALREADY_ANSWERED", message: "This visit already has feedback" });
     const patient = await this.prisma.patient.findFirst({ where: { id: appt.patientId, tenantId }, select: { phone: true } });
     const phone = e164(patient?.phone);

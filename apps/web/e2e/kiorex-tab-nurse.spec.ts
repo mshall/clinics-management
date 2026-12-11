@@ -40,7 +40,7 @@ const lang = (page: Page, l: "en" | "ar") => page.evaluate((x) => { document.coo
 const axe = async (page: Page) => { await page.waitForTimeout(700); const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze(); expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} ${(n.any[0]?.message ?? "").slice(0, 200)} ${n.html.slice(0, 160)}`).slice(0, 3).join(" | ")}`)).toEqual([]); };
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
-test("Nurse edition: home card, Kiorex tab, server-side dismissal, AR/RTL, dark, 390 and 1440", async ({ page, request, browser }) => {
+test("Nurse edition: home card, Kiorly tab, server-side dismissal, AR/RTL, dark, 390 and 1440", async ({ page, request, browser }) => {
   const f = await signupNurse(request);
   await signIn(page, f.email);
 

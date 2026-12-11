@@ -67,7 +67,7 @@ export class GrowthInsightsService {
         decisions: Object.fromEntries(decisions.map((d) => [d.decision, d._count._all])),
         incrementalRevenueNet: Math.round((perf.incrementalMarketplaceRevenue - commissionTotal) * 100) / 100,
       },
-      promise: "Bookings through your links never carry a Kiorex fee. A fee can only apply to a new patient who found you on Kiorex.",
+      promise: "Bookings through your links never carry a Kiorly marketplace fee. A fee can only apply to a new patient who found you on Kiorly.",
     };
   }
 
@@ -123,7 +123,7 @@ export class GrowthInsightsService {
     });
     // Founder rule (28 Nov 2026): a next-step item leaves the list only when the work is done (the rule stops firing). No dismiss, no snooze, no "done" button:
     // stored states of older versions are ignored, so nothing stays hidden while the facts still say it is pending.
-    return { items: all, catalogue: RECOMMENDATION_IDS.length, guardrail: "Recommendations never suggest extra procedures, patient-facing price pressure or testimonial tactics. Only verified Kiorex reviews are shown. Each card shows the data window it looked at and never promises a result." };
+    return { items: all, catalogue: RECOMMENDATION_IDS.length, guardrail: "Recommendations never suggest extra procedures, patient-facing price pressure or testimonial tactics. Only verified Kiorly reviews are shown. Each card shows the data window it looked at and never promises a result." };
   }
 
   /** Facts for the GRW-P2-C rules. Counts only. */

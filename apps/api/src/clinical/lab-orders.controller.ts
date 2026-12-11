@@ -45,7 +45,7 @@ export class LabOrdersController {
   }
 
   @Get("eligible-labs")
-  @ApiOperation({ summary: "Laboratories the doctor may choose (verified by Kiorex). Empty = leave the choice to the patient" })
+  @ApiOperation({ summary: "Laboratories the doctor may choose (verified by Kiorly). Empty = leave the choice to the patient" })
   eligibleLabs() {
     return this.orders.eligibleLabs();
   }

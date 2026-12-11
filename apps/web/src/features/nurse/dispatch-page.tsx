@@ -74,7 +74,7 @@ function VisitsTab() {
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-muted-foreground tabular-nums">{fmtDateTime(v.plannedStartsAt)}</p>
                     <p className="truncate text-base font-semibold">{v.patient.name ?? v.district}</p>
-                    <p className="text-muted-foreground">{v.district}{v.source === "KIOREX" ? ` · Kiorex` : ""}</p>
+                    <p className="text-muted-foreground">{v.district}{v.source === "KIOREX" ? ` · Kiorly` : ""}</p>
                   </div>
                   <StatusPill tone={v.clinicianId ? "ok" : "warn"}>{v.clinicianId ? t("nurse.dispatch.assignedTo", { name: names.get(v.clinicianId) ?? "-" }) : t("nurse.dispatch.unassigned")}</StatusPill>
                 </div>

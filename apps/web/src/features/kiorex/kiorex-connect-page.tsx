@@ -100,7 +100,7 @@ export function MarketplaceConnectPage() {
           </select>
         ) : null}
       </div>
-      {q.isError ? <p className="text-sm text-destructive">{t("kiorexTab.loadError", "Kiorex settings are available to clinic owners and managers.")}</p> : null}
+      {q.isError ? <p className="text-sm text-destructive">{t("kiorexTab.loadError", "Kiorly settings are available to clinic owners and managers.")}</p> : null}
       {d?.legacy ? <p className="rounded-xl border p-4 text-sm" data-testid="connect-legacy">{t("kiorexConnect.legacy")}</p> : null}
       {d && !d.legacy ? (
         <>

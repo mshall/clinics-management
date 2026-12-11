@@ -135,7 +135,7 @@ describe("edition, host and branding (KNED, ADR-031)", () => {
     assert.deepEqual(navigationFor("NURSE", "AGENCY")!.map((t) => t.id), ["today", "visits", "patients", "care_plans", "payments", "reports", "team", "dispatch", "settings"]);
     assert.equal(navigationFor("CLINIC", null), null);
   });
-  it("only the Kiorex super admin may change the edition (KNED04)", () => {
+  it("only the Kiorly super admin may change the edition (KNED04)", () => {
     assert.equal(canChangeEdition({ isPlatformSuperAdmin: true }), true);
     assert.equal(canChangeEdition({ isPlatformSuperAdmin: false }), false);
   });

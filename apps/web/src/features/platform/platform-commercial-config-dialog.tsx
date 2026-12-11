@@ -180,7 +180,7 @@ export function PlatformCommercialConfigDialog({ marketId, marketLabel, open, on
             </section>
 
             <section className="space-y-3 rounded-lg border border-border p-3">
-              <h3 className="text-sm font-semibold">{t("platform.commercial.kiorex", "Kiorex")}</h3>
+              <h3 className="text-sm font-semibold">{t("platform.commercial.kiorex", "Kiorly")}</h3>
               <p className="text-xs text-muted-foreground">{t("platform.commercial.kiorexHint")}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <NumberField

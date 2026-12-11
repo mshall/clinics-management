@@ -105,7 +105,7 @@ export function SetupWizardDialog({ open, onOpenChange, data, initialKey }: Prop
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["onboarding"] });
       await qc.invalidateQueries({ queryKey: ["clinics"] });
-      toast.success(t("onboarding.wizard.excludeSaved", "This branch will not be listed on Kiorex."));
+      toast.success(t("onboarding.wizard.excludeSaved", "This branch will not be listed on Kiorly."));
       setExcludeTarget(null);
     },
     onError: (e: unknown) => {
@@ -243,7 +243,7 @@ export function SetupWizardDialog({ open, onOpenChange, data, initialKey }: Prop
                               onClick={() => setExcludeTarget(e)}
                               data-testid="setup-wizard-exclude"
                             >
-                              {t("onboarding.wizard.excludeKiorex", "Exclude from Kiorex")}
+                              {t("onboarding.wizard.excludeKiorex", "Exclude from Kiorly")}
                             </Button>
                           ) : null}
                           {!step.required ? (
@@ -320,11 +320,11 @@ export function SetupWizardDialog({ open, onOpenChange, data, initialKey }: Prop
       <Dialog open={Boolean(excludeTarget)} onOpenChange={(o) => !o && setExcludeTarget(null)}>
         <CreateWizardDialogContent className="max-w-md sm:max-w-md">
           <DialogHeader className="space-y-2 border-b px-4 py-4 sm:px-6">
-            <DialogTitle>{t("onboarding.wizard.excludeTitle", "Exclude this branch from Kiorex?")}</DialogTitle>
+            <DialogTitle>{t("onboarding.wizard.excludeTitle", "Exclude this branch from Kiorly?")}</DialogTitle>
             <DialogDescription>
               {t(
                 "onboarding.wizard.excludeBody",
-                "“{{name}}” will not be listed on Kiorex for online booking. You can turn marketplace listing back on later in clinic settings — the clinics directory will show a reminder until you do.",
+                "“{{name}}” will not be listed on Kiorly for online booking. You can turn marketplace listing back on later in clinic settings — the clinics directory will show a reminder until you do.",
                 { name: excludeTarget ? name(excludeTarget) : "" },
               )}
             </DialogDescription>
@@ -339,7 +339,7 @@ export function SetupWizardDialog({ open, onOpenChange, data, initialKey }: Prop
               onClick={() => excludeTarget && excludeMut.mutate(excludeTarget.id)}
               data-testid="setup-exclude-confirm-btn"
             >
-              {t("onboarding.wizard.excludeConfirm", "Exclude from Kiorex")}
+              {t("onboarding.wizard.excludeConfirm", "Exclude from Kiorly")}
             </Button>
           </DialogFooter>
         </CreateWizardDialogContent>

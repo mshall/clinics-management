@@ -246,7 +246,7 @@ export class MarketplaceSettingsService {
         if (!template) {
           throw new BadRequestException({
             code: "NO_AVAILABILITY_TEMPLATE",
-            message: "Set this doctor's weekly availability before capping Kiorex bookings",
+            message: "Set this doctor's weekly availability before capping Kiorly marketplace bookings",
           });
         }
         if (template.marketplaceDailyCap !== cap) {

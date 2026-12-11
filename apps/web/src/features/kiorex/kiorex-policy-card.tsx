@@ -57,7 +57,7 @@ export function MarketplacePolicyCard({ clinicId, settings }: { clinicId: string
         <CardDescription>
           {t(
             "kiorexTab.policy.hint",
-            "Applies to Kiorex and booking-link patients. Cancellations by the clinic always refund the deposit and need a reason the patient will see.",
+            "Applies to Kiorly and booking-link patients. Cancellations by the clinic always refund the deposit and need a reason the patient will see.",
           )}
         </CardDescription>
       </CardHeader>

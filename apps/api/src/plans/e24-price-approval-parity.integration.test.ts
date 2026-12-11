@@ -56,7 +56,7 @@ describe("E24 price approval parity", () => {
     assert.equal(meta.proposedBy, "ops_maker");
   });
 
-  it("G1 closed: the Clinic platform path refuses direct publish without a Kiorex Ops proposal", async () => {
+  it("G1 closed: the Clinic platform path refuses direct publish without a Kiorly Ops proposal", async () => {
     const platformUser = { userId: (await prisma.user.findFirstOrThrow({ where: { role: UserRole.PLATFORM_SUPER_ADMIN } })).id, role: UserRole.PLATFORM_SUPER_ADMIN, email: "ops@kiorly.test", tenantId: null } as unknown as JwtUser;
     await assert.rejects(() => plans.createPlanPrice(platformUser, planId, body("222.00")), (e: any) => e?.getResponse?.()?.code === "PROPOSAL_REQUIRED" || e?.response?.code === "PROPOSAL_REQUIRED");
   });

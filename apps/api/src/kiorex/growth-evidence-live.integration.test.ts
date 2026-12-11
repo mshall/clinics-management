@@ -19,7 +19,7 @@ async function withEnv<T>(env: Record<string, string | undefined>, fn: () => Pro
   try { return await fn(); } finally { for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 }
 
-describe("GrowthEvidence real mode against a live Kiorex", { skip: LIVE ? false : "set GROWTH_EVIDENCE_LIVE=1 with the local stack running" }, () => {
+describe("GrowthEvidence real mode against a live Kiorly", { skip: LIVE ? false : "set GROWTH_EVIDENCE_LIVE=1 with the local stack running" }, () => {
   it("signs like the contracts scheme (shape of the headers)", () => {
     const h = signEvidenceRequest({ secret: "s", clientKey: "k", method: "get", path: "/api/v1/growth/v1/evidence/x", orgRef: "org_1", now: 1_700_000_000_000, nonce: "n1" });
     assert.deepEqual(Object.keys(h).sort(), ["x-kiorly-client-key", "x-kiorly-nonce", "x-kiorly-org-ref", "x-kiorly-signature", "x-kiorly-timestamp"]);
@@ -37,7 +37,7 @@ describe("GrowthEvidence real mode against a live Kiorex", { skip: LIVE ? false 
       led = rows.find((r) => r.origin === "PROVIDER_LED");
       mkt = rows.find((r) => r.origin === "MARKETPLACE");
     } finally { await db.end(); }
-    assert.ok(led && mkt, "the live Kiorex database needs one PROVIDER_LED and one MARKETPLACE decision (run e2e 25 first)");
+    assert.ok(led && mkt, "the live Kiorly database needs one PROVIDER_LED and one MARKETPLACE decision (run e2e 25 first)");
     const svc = new AttributionEvidenceService();
     const real = { GROWTH_EVIDENCE_MODE: "real", KIOREX_API_BASE_URL: BASE, KIOREX_OUTBOX_WEBHOOK_SECRET: SECRET };
 

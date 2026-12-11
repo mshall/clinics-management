@@ -59,7 +59,7 @@ export function MarketplacePage() {
     {
       value: MARKETPLACE_ORG_SCOPE,
       label: t("kiorexTab.scopeOrganization", "All organization"),
-      description: t("kiorexTab.scopeOrganizationHint", "Combined Kiorex performance across every branch"),
+      description: t("kiorexTab.scopeOrganizationHint", "Combined Kiorly performance across every branch"),
     },
     ...(clinics.data ?? []).map((c) => ({
       value: c.id,
@@ -73,9 +73,9 @@ export function MarketplacePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("kiorexTab.title", "Kiorex")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("kiorexTab.title", "Kiorly")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("kiorexTab.subtitle", "Control how patients find and book you on Kiorex, and see what it brings in.")}
+            {t("kiorexTab.subtitle", "Control how patients find and book you on Kiorly, and see what it brings in.")}
           </p>
           <Button asChild variant="outline" size="sm" className="mt-2">
             <Link to="/kiorex/growth" data-testid="kiorex-growth-link">
@@ -151,7 +151,7 @@ export function MarketplacePage() {
           ) : null}
           {settings.isError ? (
             <p className="text-sm text-destructive">
-              {t("kiorexTab.loadError", "Kiorex settings are available to clinic owners and managers.")}
+              {t("kiorexTab.loadError", "Kiorly settings are available to clinic owners and managers.")}
             </p>
           ) : null}
           {connected && settings.data ? (

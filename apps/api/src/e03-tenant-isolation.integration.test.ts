@@ -43,7 +43,7 @@ const PUBLIC_OK: Array<{ prefix: string; why: string }> = [
   { prefix: "/health", why: "liveness / readiness probes" },
   { prefix: "/auth/", why: "sign-in, sign-up, refresh and password flows (rate limited, no tenant data)" },
   { prefix: "/public/", why: "published clinic pages, booking pages, signup funnels (published data only)" },
-  { prefix: "/marketplace/v1/", why: "Kiorex platform client API: HMAC headers required, 401 without them; reads of published provider directory" },
+  { prefix: "/marketplace/v1/", why: "Kiorly platform client API: HMAC headers required, 401 without them; reads of published provider directory" },
   { prefix: "/webhooks/", why: "provider webhooks, verified by signature" },
   { prefix: "/.well-known/", why: "eRx public key discovery" },
   { prefix: "/legal/", why: "published legal texts" },

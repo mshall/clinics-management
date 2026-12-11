@@ -194,11 +194,11 @@ export function ClinicsPage() {
                                 className="border-amber-500/50 text-amber-800 dark:text-amber-200"
                                 title={t(
                                   "clinics.kiorexExcludedHint",
-                                  "Not listed on Kiorex for online booking. Open clinic settings to enable marketplace listing.",
+                                  "Not listed on Kiorly for online booking. Open clinic settings to enable marketplace listing.",
                                 )}
                                 data-testid="clinic-kiorex-excluded"
                               >
-                                {t("clinics.kiorexExcludedBadge", "Enable Kiorex booking")}
+                                {t("clinics.kiorexExcludedBadge", "Enable Kiorly marketplace booking")}
                               </Badge>
                             ) : null}
                           </div>

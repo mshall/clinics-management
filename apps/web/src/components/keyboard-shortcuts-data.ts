@@ -7,5 +7,5 @@ export const GO_TO: Array<{ key: string; path: string; labelKey: string; fallbac
   { key: "b", path: "/front-desk/board", labelKey: "nav.frontDeskBoard", fallback: "Front desk board" },
   { key: "e", path: "/encounters", labelKey: "nav.encounters", fallback: "Encounters" },
   { key: "r", path: "/revenue", labelKey: "nav.revenue", fallback: "Revenue" },
-  { key: "k", path: "/kiorex", labelKey: "nav.kiorex", fallback: "Kiorex" },
+  { key: "k", path: "/kiorex", labelKey: "nav.kiorex", fallback: "Kiorly" },
 ];

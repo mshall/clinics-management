@@ -223,7 +223,7 @@ describe("MN-06 split payments & installments", () => {
     );
   });
 
-  it("other service: description required; Kiorex Pay is never a desk method", async () => {
+  it("other service: description required; Kiorly Pay is never a desk method", async () => {
     await assert.rejects(
       split.record(tenantId, desk, { clinicId, patientId, target: { kind: "SERVICE", description: "" }, allocations: [{ method: "CASH", amount: 50 }] }),
       code("DESCRIPTION_REQUIRED"),

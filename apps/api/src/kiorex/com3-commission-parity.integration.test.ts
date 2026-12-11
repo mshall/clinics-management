@@ -83,8 +83,8 @@ describe("COM-3 provider side: parity, disclosure, statement, tender, parameters
     assert.equal((await svc.ingest(run(a, { version: 102 }) as never)).applied, true);
   });
 
-  it("PARITY: one charge reads the same in the Clinic ledger as in the Kiorex ops claim row (status, collected, dispute, deadline, tender, rate source and snapshot)", async () => {
-    const pushed = run(a).claims[0]!; // what Kiorex ops shows for this claim is exactly this row
+  it("PARITY: one charge reads the same in the Clinic ledger as in the Kiorly ops claim row (status, collected, dispute, deadline, tender, rate source and snapshot)", async () => {
+    const pushed = run(a).claims[0]!; // what Kiorly ops shows for this claim is exactly this row
     const row = (await svc.ledger(a.finance, a.tenantId, {})).items[0]!;
     assert.equal(row.status, pushed.chargeStatus);
     assert.equal(row.collection?.claimStatus, pushed.collectionStatus);
@@ -119,14 +119,14 @@ describe("COM-3 provider side: parity, disclosure, statement, tender, parameters
     assert.deepEqual([r.disclosure, r.counsel, r.state], [null, null, "SET"]);
   });
 
-  it("the rate parameters Kiorex pushed replace the Clinic constants; an organisation without them keeps the defaults", async () => {
+  it("the rate parameters Kiorly pushed replace the Clinic constants; an organisation without them keeps the defaults", async () => {
     const p = await loadRateParams(svcPrisma as never, a.tenantId);
     assert.deepEqual([p.graceDays, p.retryDays, p.invoiceDueDays, p.reminderDays, p.disputeWindowDays, p.savedMethodChargeAllowed], [6, [2, 6], 11, [-4, 0], 9, false]);
     const none = await loadRateParams(svcPrisma as never, b.tenantId);
     assert.deepEqual([none.graceDays, none.retryDays, none.invoiceDueDays, none.savedMethodChargeAllowed], [null, null, null, null]);
   });
 
-  it("tender goes to Kiorex on the claim: CASH for a cash visit, ONLINE for a Kiorex Pay deposit; persisted on the charge", async () => {
+  it("tender goes to Kiorly on the claim: CASH for a cash visit, ONLINE for a Kiorly Pay deposit; persisted on the charge", async () => {
     const pending = await prisma.kiorexCommissionCharge.update({ where: { id: a.chargeId }, data: { status: CommissionChargeStatus.PENDING, confirmedAt: null } });
     await prisma.$transaction((tx) => charges.onComplete(tx, a.tenantId, pending.appointmentId));
     const ev = await prisma.outboxEvent.findFirstOrThrow({ where: { tenantId: a.tenantId, type: "COMMISSION_CHARGE_STATUS_CHANGED" }, orderBy: { createdAt: "desc" } });
@@ -156,7 +156,7 @@ describe("COM-3 provider side: parity, disclosure, statement, tender, parameters
     assert.ok(await prisma.auditLog.findFirst({ where: { tenantId: a.tenantId, action: "KIOREX_COMMISSION_EXPORT", resourceId: "settlement-statement" } }));
   });
 
-  it("statement (real): fetched from the Kiorex statement API with the partner HMAC, normalised tolerantly; an unreachable Kiorex is a clear 503, never invented figures", async () => {
+  it("statement (real): fetched from the Kiorly statement API with the partner HMAC, normalised tolerantly; an unreachable Kiorly is a clear 503, never invented figures", async () => {
     const env = { ...process.env };
     process.env.KIOREX_STATEMENT_MODE = "real"; process.env.KIOREX_API_BASE_URL = fakeBase; process.env.KIOREX_OUTBOX_WEBHOOK_SECRET = "test-secret-xyz"; process.env.KIOREX_EVIDENCE_CLIENT_KEY = "kx_test_client";
     try {

@@ -131,7 +131,7 @@ export class PatchClinicDto {
 
   @ApiPropertyOptional({
     description:
-      "When true, this branch is excluded from the Kiorex marketplace listing (online booking). Stored in clinic providerSettings; can be reversed later in clinic settings.",
+      "When true, this branch is excluded from the Kiorly marketplace listing (online booking). Stored in clinic providerSettings; can be reversed later in clinic settings.",
   })
   @IsOptional()
   @IsBoolean()

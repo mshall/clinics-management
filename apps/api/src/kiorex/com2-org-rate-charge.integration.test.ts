@@ -13,7 +13,7 @@ const svcPrisma = prisma as unknown as PrismaService;
 const sfx = `com2c-${Date.now()}`;
 
 /** COM-2 on the Clinic engine: the rate Kiorex reports for the organisation prices the charge (default per type, or the organisation's own rate, effective-dated); with none, nothing is charged. Every rate is a TEST placeholder. */
-describe("COM-2 Kiorex organisation rate prices the Clinic commission charge", () => {
+describe("COM-2 Kiorly organisation rate prices the Clinic commission charge", () => {
   let marketId = ""; let charges: CommissionChargeService;
   const tenants: string[] = [];
   const spec = (o: object = {}) => ({ feeType: "PERCENT", percentBps: 1000, flatMinor: null, minMinor: null, maxMinor: null, mode: null, ...o });
@@ -42,7 +42,7 @@ describe("COM-2 Kiorex organisation rate prices the Clinic commission charge", (
     await prisma.$disconnect();
   });
 
-  it("no Kiorex rate and no market row: NO charge, decision NO_RATE_CONFIGURED (nothing is invented)", async () => {
+  it("no Kiorly rate and no market row: NO charge, decision NO_RATE_CONFIGURED (nothing is invented)", async () => {
     const t = await org("none", null);
     await checkIn(t, new Date("2026-06-01T10:00:00Z"));
     assert.equal(await prisma.kiorexCommissionCharge.count({ where: { appointmentId: t.appointmentId } }), 0);
@@ -98,7 +98,7 @@ describe("COM-2 Kiorex organisation rate prices the Clinic commission charge", (
     assert.deepEqual([older.c.amount.toFixed(2), older.c.tenderMethod, older.c.rateTreatment], ["30.00", "CASH_TRANSFER", "BASE"]); // a view without tenders: same price as cash
   });
 
-  it("a charge keeps its price when Kiorex later changes the rate (frozen at check-in); the event still carries the amount", async () => {
+  it("a charge keeps its price when Kiorly later changes the rate (frozen at check-in); the event still carries the amount", async () => {
     const t = await org("freeze", [row(1, "DEFAULT", "2026-01-01T00:00:00.000Z", spec({ percentBps: 1000 }))]);
     await checkIn(t, new Date("2026-06-01T10:00:00Z"));
     await prisma.kiorexCommissionRateView.update({ where: { tenantId: t.tenantId }, data: { version: BigInt(Date.now() + 5), view: { history: [row(1, "DEFAULT", "2026-01-01T00:00:00.000Z", spec({ percentBps: 2000 }))], mode: null } as never } });

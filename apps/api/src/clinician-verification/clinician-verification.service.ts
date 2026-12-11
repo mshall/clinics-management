@@ -235,7 +235,7 @@ export class ClinicianVerificationService {
     if (!tenantHasVerifiedPhysician(rows)) {
       throw new ForbiddenException({
         code: MARKETPLACE_VERIFICATION_REQUIRED,
-        message: "At least one verified physician is required before Kiorex marketplace listing",
+        message: "At least one verified physician is required before Kiorly marketplace listing",
       });
     }
   }

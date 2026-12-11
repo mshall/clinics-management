@@ -20,7 +20,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 const prisma = createPrismaClient();
 const prismaSvc = prisma as unknown as PrismaService;
 
-describe("CR-03 Kiorex commission charges", () => {
+describe("CR-03 Kiorly marketplace commission charges", () => {
   const suffix = `cr03-${Date.now()}`;
   let tenantId: string;
   let clinicId: string;
@@ -89,7 +89,7 @@ describe("CR-03 Kiorex commission charges", () => {
         tenantId,
         email: `doc3-${suffix}@test.com`,
         passwordHash: "x",
-        displayName: "Doc Kiorex",
+        displayName: "Doc Kiorly",
         role: "PHYSICIAN",
       },
     });

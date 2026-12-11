@@ -62,7 +62,7 @@ describe("KX-06 booking policy", () => {
     });
   });
 
-  it("clinic cancel of a Kiorex booking needs a reason and always refunds the deposit", () => {
+  it("clinic cancel of a Kiorly marketplace booking needs a reason and always refunds the deposit", () => {
     const kiorex = { status: AppointmentStatus.CONFIRMED, bookingSource: BookingSource.KIOREX_MARKETPLACE };
     assert.throws(() => clinicCancellationPatch(kiorex, AppointmentStatus.CANCELLED, " "), BadRequestException);
     assert.throws(

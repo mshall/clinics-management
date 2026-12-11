@@ -192,7 +192,7 @@ export class FeatureFlagsService {
       throw new ConflictException({
         statusCode: 409,
         code: "FLAG_MANAGED_BY_KIOREX",
-        message: "Feature flags are managed in the Kiorex super admin.",
+        message: "Feature flags are managed in the Kiorly super admin.",
       });
     }
   }

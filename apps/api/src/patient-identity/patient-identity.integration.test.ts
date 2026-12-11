@@ -438,7 +438,7 @@ describe("drafts never write a patient", () => {
   });
 });
 
-describe("Kiorex intake on a real database: a phone is not an identity", () => {
+describe("Kiorly intake on a real database: a phone is not an identity", () => {
   it("mother then child on one phone = two patients; the same person again = one", async () => {
     const intake = new MarketplacePatientIntakeService(p, audit);
     const phone = "+201626262626";

@@ -24,7 +24,7 @@ export class GrowthMobileController {
   @Get("links") @ApiOperation({ summary: "My provider links with last-30-day counts" })
   async links(@CurrentUser() u: JwtUser, @Query("clinicId") clinicId?: string) { const o = await this.svc.overview(u, { clinicId }); return { items: o.links, can: o.can, plan: o.plan }; }
 
-  @Get("qr") @ApiOperation({ summary: "QR (SVG) for a link, or for the public Kiorex profile when linkId is omitted" })
+  @Get("qr") @ApiOperation({ summary: "QR (SVG) for a link, or for the public Kiorly profile when linkId is omitted" })
   qr(@CurrentUser() u: JwtUser, @Query("linkId") linkId?: string, @Query("clinicId") clinicId?: string) { return this.svc.qr(u, { linkId, clinicId }); }
 
   @RequiresFeature("growth.provider_links")

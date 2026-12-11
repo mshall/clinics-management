@@ -109,8 +109,8 @@ export const OPERATIONAL_ALERTS: OperationalAlertDefinition[] = [
     auditAction: "FLAG_SNAPSHOT_STALE",
     dashboardId: "flag_snapshot",
     runbookDoc: "FLAG_SNAPSHOT_STALE.md",
-    titleEn: "Kiorex feature-flag snapshot is stale (> 10 min)",
-    titleAr: "لقطة أعلام الميزات من كيوريكس قديمة (أكثر من 10 دقائق)",
+    titleEn: "Kiorly feature-flag snapshot is stale (> 10 min)",
+    titleAr: "لقطة أعلام الميزات من كيورلي قديمة (أكثر من 10 دقائق)",
     severity: "warning",
   },
   {

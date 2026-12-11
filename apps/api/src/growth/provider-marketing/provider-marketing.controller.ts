@@ -70,7 +70,7 @@ export class ProviderMarketingController {
 
   @RequiresFeature("growth.provider_marketing_v2")
   @Post("growth/verification-requests")
-  @ApiOperation({ summary: "Ask Kiorex ops to update a verified profile field (licence number, specialty, address, display name, photo, document); the value is encrypted at rest" })
+  @ApiOperation({ summary: "Ask Kiorly ops to update a verified profile field (licence number, specialty, address, display name, photo, document); the value is encrypted at rest" })
   verificationCreate(@CurrentUser() u: JwtUser, @Body() body: VerificationCreateBodyDto) {
     return this.verification.create(u, body ?? {});
   }
@@ -105,7 +105,7 @@ export class ProviderMarketingController {
   }
 
   @Get("billing/kiorex/statements/months")
-  @ApiOperation({ summary: "Months that have Kiorex charges" })
+  @ApiOperation({ summary: "Months that have Kiorly charges" })
   months(@CurrentUser() u: JwtUser) {
     return this.statements.months(u);
   }

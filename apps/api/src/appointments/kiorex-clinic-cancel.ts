@@ -38,7 +38,7 @@ export function clinicCancellationPatch(
   if (kiorex && trimmed.length < 3) {
     throw new BadRequestException({
       code: CANCELLATION_REASON_REQUIRED,
-      message: "A cancellation reason is required for Kiorex bookings (it is shown to the patient).",
+      message: "A cancellation reason is required for Kiorly marketplace bookings (it is shown to the patient).",
     });
   }
   return {

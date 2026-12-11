@@ -39,7 +39,7 @@ export class CreditGrantsService {
 
   /** One connect bonus per organisation: a replay, a second clinic or a reconnect after a pause never pays twice (unique key). */
   grantConnectBonus(tenantId: string) {
-    return this.grantFixed(tenantId, "CONNECT_BONUS", `connect:${tenantId}`, (c) => c.connectBonusAmount, "Credit for connecting to Kiorex");
+    return this.grantFixed(tenantId, "CONNECT_BONUS", `connect:${tenantId}`, (c) => c.connectBonusAmount, "Credit for connecting to Kiorly");
   }
 
   /** A billed fee returns as credit once, whatever replays or retries happen (key = charge id). Unbilled charges are voided elsewhere (no credit). */
@@ -51,7 +51,7 @@ export class CreditGrantsService {
       reason: v2 ? CreditReason.DISPUTE_WIN : CreditReason.KIOREX_LATE_REVERSAL,
       idempotencyKey: v2 ? `dispute:${chargeId}` : undefined,
       sourceRef: chargeId,
-      note: `Kiorex commission returned after a dispute win · appointment ${appointmentId}`,
+      note: `Kiorly marketplace commission returned after a dispute win · appointment ${appointmentId}`,
       metadata: { chargeId, appointmentId },
     });
   }
@@ -65,7 +65,7 @@ export class CreditGrantsService {
       reason: v2 ? CreditReason.GOODWILL : CreditReason.KIOREX_LATE_REVERSAL,
       idempotencyKey: v2 ? `waiver:${chargeId}` : undefined,
       sourceRef: chargeId,
-      note: `Kiorex commission waived (${reasonText}) · appointment ${appointmentId}`,
+      note: `Kiorly marketplace commission waived (${reasonText}) · appointment ${appointmentId}`,
       metadata: { chargeId, appointmentId },
     });
   }

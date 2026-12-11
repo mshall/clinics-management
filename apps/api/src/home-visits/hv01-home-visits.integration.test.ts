@@ -168,7 +168,7 @@ describe("HV* home visits (integration)", () => {
     const events = await prisma.outboxEvent.findMany({ where: { tenantId: w.tenantId, aggregateId: appt.id } });
     const types = events.map((e) => e.type);
     assert.ok(types.includes("HOME_VISIT_ABORTED_UNSAFE"));
-    assert.ok(!types.includes("NO_SHOW") && !types.includes("CANCELLED_BY_CLINIC"), "no automatic cancel/no-show event reaches Kiorex");
+    assert.ok(!types.includes("NO_SHOW") && !types.includes("CANCELLED_BY_CLINIC"), "no automatic cancel/no-show event reaches Kiorly");
     const ab = events.find((e) => e.type === "HOME_VISIT_ABORTED_UNSAFE")!.payload as Record<string, unknown>;
     assert.equal(ab.noShow, false);
     assert.equal(ab.depositAction, "HOLD_FOR_REVIEW");
@@ -281,7 +281,7 @@ describe("HV* home visits (integration)", () => {
     assert.equal(r2.remaining, 0);
   });
 
-  it("KNAG04 dispatch guard: an unverified nurse (or an aide) can never be assigned; a verified clinician can, and Kiorex gets HOME_VISIT_ASSIGNED with no phone or address", async () => {
+  it("KNAG04 dispatch guard: an unverified nurse (or an aide) can never be assigned; a verified clinician can, and Kiorly gets HOME_VISIT_ASSIGNED with no phone or address", async () => {
     const unverified = await prisma.user.create({ data: { tenantId: w.tenantId, email: `unv.${suffix}@example.com`, passwordHash: "x", displayName: "Unverified Nurse", role: "PHYSICIAN", profession: "NURSE" } });
     await prisma.clinicianHomeSettings.create({ data: { tenantId: w.tenantId, clinicianId: unverified.id, acceptsHomeVisits: true, coverageDistrictIds: ["nasr-city"] } });
     const aide = await prisma.user.create({ data: { tenantId: w.tenantId, email: `aide.${suffix}@example.com`, passwordHash: "x", displayName: "Aide", role: "PHYSICIAN", profession: "ASSISTANT", supervisorUserId: w.clinician.row.id } });

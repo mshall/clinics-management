@@ -140,7 +140,7 @@ describe("SB-05 Lite commission invoicing & minimum invoice", () => {
     );
   });
 
-  it("SB-05 decision (26 Nov 2026): an unpaid Kiorex commission never pauses the listing, even if an old flag value is passed", () => {
+  it("SB-05 decision (26 Nov 2026): an unpaid Kiorly marketplace commission never pauses the listing, even if an old flag value is passed", () => {
     const out = evaluateMarketplaceListingEligibility({
       verificationStatus: VerificationStatus.VERIFIED,
       subscriptionStatus: SubscriptionStatus.ACTIVE,

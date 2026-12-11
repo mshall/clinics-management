@@ -247,7 +247,7 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
       const prefs = await this.prefsFor(r.userId);
       if (!mayDeliverDigest(prefs, "owner_weekly", hour)) continue;
       if (!(await this.claimSend(tenantId, r.userId, "owner_weekly", week))) continue;
-      const body = `This week: ${visits} visits, ${rev} ${market.currency} collected, ${noShows} no-shows, ${marketplacePatients} Kiorex patients, Kiorly free ${progressPct}%.`;
+      const body = `This week: ${visits} visits, ${rev} ${market.currency} collected, ${noShows} no-shows, ${marketplacePatients} Kiorly marketplace patients, Kiorly free ${progressPct}%.`;
       await this.createNotice(tenantId, r.userId, "owner_weekly", {
         titleEn: "Weekly clinic insights",
         titleAr: "ملخص العيادة الأسبوعي",
@@ -300,7 +300,7 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
       if (!mayDeliverDigest(prefs, "monthly_recap", hour)) continue;
       if (!(await this.claimSend(tenantId, r.userId, "monthly_recap", prev))) continue;
       const amount = `${saved.toFixed(2)} ${currency}`;
-      const body = `Last month (${prev}): Kiorex offset ${amount} toward your Kiorly subscription.`;
+      const body = `Last month (${prev}): Kiorly marketplace offset ${amount} toward your Kiorly subscription.`;
       await this.createNotice(tenantId, r.userId, "monthly_recap", {
         titleEn: "Kiorly monthly recap",
         titleAr: "ملخص كيورلي الشهري",
@@ -346,8 +346,8 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
         const titleAr = n.threshold >= 100 ? "كيورلي مجاني هذا الشهر" : `تقدم كيورلي المجاني ${n.threshold}%`;
         const bodyEn =
           n.threshold >= 100
-            ? `Congratulations — Kiorex commission has covered your Kiorly subscription for ${n.periodKey}.`
-            : `You have reached ${n.threshold}% of the commission needed for free Kiorly in ${n.periodKey}. Keep accepting Kiorex bookings.`;
+            ? `Congratulations — Kiorly marketplace commission has covered your Kiorly subscription for ${n.periodKey}.`
+            : `You have reached ${n.threshold}% of the commission needed for free Kiorly in ${n.periodKey}. Keep accepting Kiorly marketplace bookings.`;
         await this.createNotice(tenantId, r.userId, "kiorex_progress", {
           titleEn,
           titleAr,

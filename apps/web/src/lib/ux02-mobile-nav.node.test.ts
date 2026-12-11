@@ -12,7 +12,7 @@ describe("UX-02 mobile-first doctor views", () => {
     assert.match(shell, /pb-20/);
   });
 
-  it("bottom nav targets Today, patients, encounters, Kiorex on phone", () => {
+  it("bottom nav targets Today, patients, encounters, Kiorly on phone", () => {
     const nav = readFileSync(join(WEB, "components/mobile-bottom-nav.tsx"), "utf8");
     assert.match(nav, /md:hidden/);
     assert.match(nav, /to: "\/"/);

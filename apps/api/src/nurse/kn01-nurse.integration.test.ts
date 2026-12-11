@@ -73,7 +73,7 @@ describe("KN* Kiorly Nurse edition (integration)", () => {
     await assert.rejects(provision.provision({ phone: "+201000000001", marketId: market.id, profile: { displayName: "X", email: `x.${suffix}@example.com`, password: "password-123" }, specialty: "GENERAL_MEDICINE", clinic: { nameEn: "X", city: "Cairo" }, planKey: "PRO", edition: "NURSE", nurseKind: "SOLO", legalAcceptances: [] } as never), /NURSE_LITE/);
   });
 
-  it("KNED02-04: context is edition-aware; only the Kiorex super admin changes the edition", async () => {
+  it("KNED02-04: context is edition-aware; only the Kiorly super admin changes the edition", async () => {
     const kit = await buildKit(prisma);
     const svc = new NurseEditionService(p, kit.flags, kit.audit);
     const ctx = await svc.context(w.tenantId, "app.kiorly.com");

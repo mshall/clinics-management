@@ -70,6 +70,6 @@ export function buildCreditSection(rows: StatementLedgerRow[], periodStart: Date
 }
 
 export const CREDIT_LABELS = {
-  en: { title: "Credit", opening: "Opening balance", grants: "Credit granted", returns: "Of which returned (dispute wins, reversals)", consumed: "Credit used", expiries: "Credit expired", closing: "Closing balance", uses: { KIOREX_FEES: "Kiorex fees", SUBSCRIPTION: "Subscription", USAGE: "Usage", PROMOTIONS: "Patient promotions you sponsored", MARKETING: "Marketing", OTHER: "Other" } },
-  ar: { title: "الرصيد", opening: "الرصيد الافتتاحي", grants: "الرصيد الممنوح", returns: "منه مُعاد (كسب النزاعات والعكوس)", consumed: "الرصيد المستخدم", expiries: "الرصيد المنتهي", closing: "الرصيد الختامي", uses: { KIOREX_FEES: "رسوم كيوركس", SUBSCRIPTION: "الاشتراك", USAGE: "الاستخدام", PROMOTIONS: "خصومات المرضى التي ترعاها", MARKETING: "التسويق", OTHER: "أخرى" } },
+  en: { title: "Credit", opening: "Opening balance", grants: "Credit granted", returns: "Of which returned (dispute wins, reversals)", consumed: "Credit used", expiries: "Credit expired", closing: "Closing balance", uses: { KIOREX_FEES: "Kiorly marketplace fees", SUBSCRIPTION: "Subscription", USAGE: "Usage", PROMOTIONS: "Patient promotions you sponsored", MARKETING: "Marketing", OTHER: "Other" } },
+  ar: { title: "الرصيد", opening: "الرصيد الافتتاحي", grants: "الرصيد الممنوح", returns: "منه مُعاد (كسب النزاعات والعكوس)", consumed: "الرصيد المستخدم", expiries: "الرصيد المنتهي", closing: "الرصيد الختامي", uses: { KIOREX_FEES: "رسوم كيورلي", SUBSCRIPTION: "الاشتراك", USAGE: "الاستخدام", PROMOTIONS: "خصومات المرضى التي ترعاها", MARKETING: "التسويق", OTHER: "أخرى" } },
 } as const;

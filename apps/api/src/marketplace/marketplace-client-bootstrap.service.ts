@@ -48,7 +48,7 @@ export class MarketplaceClientBootstrapService implements OnApplicationBootstrap
     const row = await this.prisma.platformIntegrationClient.findFirst({ where: { clientKey: cfg.clientKey } });
     if (!row) {
       await this.prisma.platformIntegrationClient.create({
-        data: { name: "Kiorex platform (configured)", clientKey: cfg.clientKey, secretHash: await hashIntegrationSecret(cfg.secret), scopes: platformClientScopes() },
+        data: { name: "Kiorly platform (configured)", clientKey: cfg.clientKey, secretHash: await hashIntegrationSecret(cfg.secret), scopes: platformClientScopes() },
       });
       return "created";
     }

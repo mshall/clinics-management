@@ -34,7 +34,7 @@ export function ClinicMarketplaceListingsPanel({ clinicId }: Props) {
   return (
     <Card data-setup-target="kiorex_profile" tabIndex={-1}>
       <CardHeader>
-        <CardTitle className="text-base">{t("kiorex.listings.title", "Kiorex doctor listings")}</CardTitle>
+        <CardTitle className="text-base">{t("kiorex.listings.title", "Kiorly doctor listings")}</CardTitle>
         <CardDescription>
           {t("kiorex.listings.hint", "Each doctor must be verified, billable, and have marketplace types plus availability before going LIVE.")}
         </CardDescription>

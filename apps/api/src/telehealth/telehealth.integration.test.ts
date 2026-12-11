@@ -36,7 +36,7 @@ describe("ADR-039 telehealth (integration)", () => {
     assert.match(dto.telehealth!.joinUrl!, /\/v\/[\w-]+\.[\w-]+$/);
     const ev = await prisma.outboxEvent.findMany({ where: { tenantId: w.tenantId, type: "telehealth.session.created", aggregateId: dto.telehealth!.sessionId } });
     assert.equal(ev.length, 1);
-    assert.equal(ev[0]!.target, "INTERNAL"); // clinic-made: not sent to Kiorex
+    assert.equal(ev[0]!.target, "INTERNAL"); // clinic-made: not sent to Kiorly
 
     const noPhone = await prisma.patient.create({ data: { tenantId: w.tenantId, mrn: `NP-${suffix}`, firstNameEn: "No", lastNameEn: "Phone", gender: "F", phone: "" } });
     await assert.rejects(

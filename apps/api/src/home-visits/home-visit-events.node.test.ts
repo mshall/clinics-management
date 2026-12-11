@@ -69,7 +69,7 @@ describe("Rev 2.3 event payloads validate against the kiorex-contracts 1.5.0 JSO
     assert.equal(d.reasonCategory, "OTHER", "free text never leaves Kiorly");
   });
 
-  it("SAFETY_ALERT_RAISED goes to Kiorex ops only for Kiorex bookings", () => {
+  it("SAFETY_ALERT_RAISED goes to Kiorly ops only for Kiorly marketplace bookings", () => {
     assert.deepEqual(safetyAlertRaisedData({ alertId: "a", clinicId: "c", appointmentId: "p", externalReference: null, kind: "SOS", raisedAt: now, kiorexBooking: false }).deliverTo, ["ORG_SAFETY_CONTACT"]);
     assert.deepEqual(safetyAlertRaisedData({ alertId: "a", clinicId: "c", appointmentId: "p", externalReference: null, kind: "SOS", raisedAt: now, kiorexBooking: true }).deliverTo, ["ORG_SAFETY_CONTACT", "KIOREX_OPS"]);
   });

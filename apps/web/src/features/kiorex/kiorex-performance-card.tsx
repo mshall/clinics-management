@@ -77,9 +77,9 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
             {orgScope
               ? t(
                   "kiorexTab.performance.hintOrg",
-                  "What Kiorex brought across all branches in the selected month.",
+                  "What Kiorly brought across all branches in the selected month.",
                 )
-              : t("kiorexTab.performance.hint", "What Kiorex brought this branch in the selected month.")}
+              : t("kiorexTab.performance.hint", "What Kiorly brought this branch in the selected month.")}
           </CardDescription>
         </div>
         <div className="w-full max-w-[14rem] space-y-1.5 sm:w-auto">
@@ -98,7 +98,7 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
       <CardContent className="space-y-5">
         {q.isPending ? <p className="text-sm text-muted-foreground">{t("common.loading")}</p> : null}
         {q.isError ? (
-          <p className="text-sm text-destructive">{t("kiorexTab.performance.loadError", "Could not load Kiorex performance.")}</p>
+          <p className="text-sm text-destructive">{t("kiorexTab.performance.loadError", "Could not load Kiorly performance.")}</p>
         ) : null}
         {o ? (
           <>
@@ -108,7 +108,7 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
                 label={t("kiorexTab.performance.bookings", "Bookings")}
                 value={n(o.bookings)}
                 hint={t("kiorexTab.performance.byChannel", {
-                  defaultValue: "Kiorex {{marketplace}} · WhatsApp {{whatsapp}} · Your link {{clinicLink}}",
+                  defaultValue: "Kiorly {{marketplace}} · WhatsApp {{whatsapp}} · Your link {{clinicLink}}",
                   marketplace: n(o.bookingsByChannel.marketplace),
                   whatsapp: n(o.bookingsByChannel.whatsapp),
                   clinicLink: n(o.bookingsByChannel.clinicLink),
@@ -119,7 +119,7 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
               <Tile label={t("kiorexTab.performance.noShows", "No-shows")} value={n(o.noShows)} />
               <Tile label={t("kiorexTab.performance.newPatients", "New patients")} value={n(o.newPatients)} />
               <Tile
-                label={t("kiorexTab.performance.commission", "Kiorex commission")}
+                label={t("kiorexTab.performance.commission", "Kiorly marketplace commission")}
                 value={money(o.commission.amount)}
                 hint={t("kiorexTab.performance.commissionSplit", {
                   defaultValue: "{{confirmed}} confirmed · {{pending}} pending",
@@ -134,7 +134,7 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
                 hint={t("kiorexTab.performance.allBranches", "All branches")}
               />
               <Tile
-                label={t("kiorexTab.performance.rating", "Kiorex rating")}
+                label={t("kiorexTab.performance.rating", "Kiorly rating")}
                 value={o.rating.averageRating == null ? "—" : o.rating.averageRating.toFixed(1)}
                 hint={t("kiorexTab.ratings.count", { defaultValue: "{{count}} reviews", count: o.rating.reviewCount })}
               />
@@ -147,7 +147,7 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
                     {o.freeProgress.isFreeThisMonth
                       ? t("kiorexTab.performance.freeReached", "Kiorly is free this month")
                       : t("kiorexTab.performance.freeProgress", {
-                          defaultValue: "{{count}} more Kiorex patients and Kiorly is free this month",
+                          defaultValue: "{{count}} more Kiorly marketplace patients and Kiorly is free this month",
                           count: o.freeProgress.patientsStillNeeded,
                         })}
                   </span>
@@ -162,7 +162,7 @@ export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { cli
             ) : null}
 
             {chartData.every((d) => !d.bookings && !d.attended && !d.views) ? (
-              <EmptyState compact title={t("kiorexTab.performance.noActivity", "No Kiorex activity yet this month")} description={t("kiorexTab.performance.noActivityHint", "Profile views and bookings from Kiorex will chart here as they arrive.")} />
+              <EmptyState compact title={t("kiorexTab.performance.noActivity", "No Kiorly activity yet this month")} description={t("kiorexTab.performance.noActivityHint", "Profile views and bookings from Kiorly will chart here as they arrive.")} />
             ) : (
             <div className="h-64" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">

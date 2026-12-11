@@ -23,7 +23,7 @@ const orgId = `org_${sfx}`;
 const key = (entity: string, s: string) => `imp:${batchId}:${entity}:${s}`;
 const pdf = Buffer.from("%PDF-1.4 test").toString("base64");
 
-describe("Kiorex org import receiver", () => {
+describe("Kiorly org import receiver", () => {
   let tenantId = "";
   const ids: Record<string, string> = {};
   before(() => prisma.$connect());

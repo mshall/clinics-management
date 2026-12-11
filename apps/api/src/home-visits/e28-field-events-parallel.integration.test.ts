@@ -20,7 +20,7 @@ describe("E28 home-visit field events under parallel retries", () => {
   });
   after(async () => { await cleanup(prisma, w.tenantId); await cleanup(prisma, other.tenantId); await prisma.$disconnect(); });
 
-  it("5 parallel 'on my way' taps: one state change, one geostamp, one Kiorex event", async () => {
+  it("5 parallel 'on my way' taps: one state change, one geostamp, one Kiorly event", async () => {
     const { visit, appt } = await seedVisit(prisma, w, { start: new Date(Date.now() + 1800_000), kiorex: true });
     const r = await Promise.allSettled(Array.from({ length: 5 }, () => kit.exec.depart(w.tenantId, w.clinician.jwt, visit.id, { lat: 30.05, lng: 31.33, etaMinutes: 15 })));
     const stamps = await prisma.homeVisitGeostamp.count({ where: { visitId: visit.id, kind: "ON_MY_WAY" } });

@@ -58,7 +58,7 @@ export function AdminMarketplaceFreeProgressCard({ period = defaultPeriod() }: {
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex flex-wrap items-center gap-2">
-          {t("admin.billing.kiorex.freeProgress.title", "Kiorex — Kiorly is free")}
+          {t("admin.billing.kiorex.freeProgress.title", "Kiorly marketplace — Kiorly is free")}
           {data?.isFreeThisMonth ? (
             <Badge variant="default">{t("admin.billing.kiorex.freeProgress.freeBadge", "Free this month")}</Badge>
           ) : null}
@@ -66,7 +66,7 @@ export function AdminMarketplaceFreeProgressCard({ period = defaultPeriod() }: {
         <CardDescription>
           {t(
             "admin.billing.kiorex.freeProgress.hint",
-            "Kiorex commission from attended new patients offsets your Kiorly subscription this month.",
+            "Kiorly marketplace commission from attended new patients offsets your Kiorly subscription this month.",
           )}
         </CardDescription>
       </CardHeader>
@@ -84,18 +84,18 @@ export function AdminMarketplaceFreeProgressCard({ period = defaultPeriod() }: {
             <div className="space-y-1 text-sm">
               <p className="font-medium">
                 {data.isFreeThisMonth
-                  ? t("admin.billing.kiorex.freeProgress.freeCopy", "Kiorly is free this month — Kiorex covered your plan.")
+                  ? t("admin.billing.kiorex.freeProgress.freeCopy", "Kiorly is free this month — Kiorly marketplace covered your plan.")
                   : data.patientsTarget > 0
                     ? t("admin.billing.kiorex.freeProgress.ringCopy", {
                         defaultValue:
-                          "{{attended}} of {{target}} Kiorex patients · {{still}} more and Kiorly is free this month",
+                          "{{attended}} of {{target}} Kiorly marketplace patients · {{still}} more and Kiorly is free this month",
                         attended: data.patientsAttended,
                         target: data.patientsTarget,
                         still: data.patientsStillNeeded,
                       })
                     : t(
                         "admin.billing.kiorex.freeProgress.noTarget",
-                        "{{attended}} Kiorex patients attended · subscription covered by commission when fees add up.",
+                        "{{attended}} Kiorly marketplace patients attended · subscription covered by commission when fees add up.",
                         { attended: data.patientsAttended },
                       )}
               </p>

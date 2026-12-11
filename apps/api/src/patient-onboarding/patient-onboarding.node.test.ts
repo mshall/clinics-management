@@ -11,7 +11,7 @@ import { assertPatientProfileComplete } from "../patients/patient-profile.guard"
 
 const FIELDS = ["name", "dob", "sex", "phone", "nationalIdLast4"] as const;
 
-describe("mock Kiorex passport client", () => {
+describe("mock Kiorly passport client", () => {
   const c = new MockMarketplacePassportClient();
   it("valid token: pending approval, then approved data once, then already delivered", async () => {
     const r = await c.redeem({ tenantId: "t1", token: "kxhp1.mock.valid.a.n1", requestedFields: [...FIELDS] });
@@ -57,7 +57,7 @@ describe("mock Kiorex passport client", () => {
   });
 });
 
-describe("real Kiorex passport client (signed partner request)", () => {
+describe("real Kiorly passport client (signed partner request)", () => {
   const env = { KIOREX_API_BASE_URL: "http://kiorex.test/api/v1", KIOREX_OUTBOX_WEBHOOK_SECRET: "a-shared-secret-of-16+", KIOREX_PASSPORT_CLIENT_KEY: "kx_clinic_key" };
   const make = (status: number, body: unknown, seen: { url?: URL; init?: RequestInit } = {}) => new RealMarketplacePassportClient(env, (async (url: URL, init: RequestInit) => { seen.url = url; seen.init = init; return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }); }) as never);
   it("signs method, FULL path and body hash; org ref is the tenant; the token travels only in the body", async () => {

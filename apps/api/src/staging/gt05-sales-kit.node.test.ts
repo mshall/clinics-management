@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { computeSalesRoi } from "./sales-roi";
 
 describe("GT-05 sales kit ROI", () => {
-  it("computes no-show, admin and Kiorex savings vs plan", () => {
+  it("computes no-show, admin and Kiorly savings vs plan", () => {
     const out = computeSalesRoi({
       noShowsPreventedPerMonth: 10,
       feePerVisit: 300,

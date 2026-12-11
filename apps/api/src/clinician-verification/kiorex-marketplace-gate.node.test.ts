@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { VerificationStatus, UserRole } from "@prisma/client";
 import { tenantHasVerifiedPhysician } from "./kiorex-marketplace-gate";
 
-describe("KX-01 Kiorex marketplace gate", () => {
+describe("KX-01 Kiorly marketplace gate", () => {
   it("requires at least one verified physician", () => {
     assert.equal(
       tenantHasVerifiedPhysician([

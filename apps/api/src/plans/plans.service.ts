@@ -280,7 +280,7 @@ export class PlansService {
     if (!body.preview && process.env.ALLOW_DIRECT_PLAN_PRICE_PUBLISH !== "1") {
       throw new ForbiddenException({
         code: "PROPOSAL_REQUIRED",
-        message: "Publish plan prices via Kiorex Ops /kiorly-plans (propose → second approver). Set ALLOW_DIRECT_PLAN_PRICE_PUBLISH=1 only for emergency.",
+        message: "Publish plan prices via Kiorly Ops /kiorly-plans (propose → second approver). Set ALLOW_DIRECT_PLAN_PRICE_PUBLISH=1 only for emergency.",
       });
     }
     return this.createPlanPriceAs({ userId: user.userId, source: "CLINIC_PLATFORM", ref: user.userId }, planId, body);

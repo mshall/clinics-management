@@ -26,7 +26,7 @@ export interface AgencyRequestsClient {
 }
 export const AGENCY_REQUESTS_CLIENT = Symbol("AGENCY_REQUESTS_CLIENT");
 
-const PATH = "/vertical/medical-travel/coordinations"; // appended to the Kiorex API base, which ends in /api/v1
+const PATH = "/vertical/medical-travel/coordinations"; // appended to the Kiorly API base, which ends in /api/v1
 const gone = () => new NotFoundException({ code: "AGENCY_REQUEST_NOT_FOUND", message: "The request is no longer open" });
 const moved = () => new ConflictException({ code: "AGENCY_REQUEST_STATE", message: "The request has already moved on" });
 
@@ -68,7 +68,7 @@ export class RealAgencyRequestsClient implements AgencyRequestsClient {
   private async call(tenantId: string, method: "GET" | "POST", path: string, body?: unknown): Promise<unknown> {
     const base = marketplaceApiBase(this.env);
     const secret = statementSigningSecret(this.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "", this.env);
-    if (!base || !secret) throw new ServiceUnavailableException({ code: "AGENCY_REQUESTS_NOT_CONFIGURED", message: "Kiorex is not connected yet" });
+    if (!base || !secret) throw new ServiceUnavailableException({ code: "AGENCY_REQUESTS_NOT_CONFIGURED", message: "Kiorly is not connected yet" });
     const url = new URL(`${base}${path}`);
     const raw = body === undefined ? undefined : JSON.stringify(body);
     const headers = signEvidenceRequest({ secret, clientKey: this.env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || this.env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim() || "kx_dev_client", method, path: url.pathname, orgRef: tenantId, body: raw });
@@ -76,7 +76,7 @@ export class RealAgencyRequestsClient implements AgencyRequestsClient {
     // never echo the cause: it could carry the URL or the body
     if (res?.status === 404 && method === "POST") throw gone();
     if (res?.status === 409) throw moved();
-    if (!res?.ok) throw new ServiceUnavailableException({ code: "AGENCY_REQUESTS_UNAVAILABLE", message: "Kiorex could not be reached" });
+    if (!res?.ok) throw new ServiceUnavailableException({ code: "AGENCY_REQUESTS_UNAVAILABLE", message: "Kiorly could not be reached" });
     return res.json().catch(() => null);
   }
 

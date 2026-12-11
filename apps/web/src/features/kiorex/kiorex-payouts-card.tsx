@@ -48,11 +48,11 @@ export function MarketplacePayoutsCard({ clinicId }: { clinicId: string }) {
   return (
     <Card data-testid="kiorex-payouts-card">
       <CardHeader>
-        <CardTitle>{t("kiorexPayouts.title", "Kiorex Pay deposits & payouts")}</CardTitle>
+        <CardTitle>{t("kiorexPayouts.title", "Kiorly Pay deposits & payouts")}</CardTitle>
         <CardDescription>
           {t(
             "kiorexPayouts.subtitle",
-            "Deposits patients paid through Kiorex for your bookings, and what Kiorex has paid out to you (last 30 days).",
+            "Deposits patients paid through Kiorly for your bookings, and what Kiorly has paid out to you (last 30 days).",
           )}
         </CardDescription>
       </CardHeader>
@@ -68,7 +68,7 @@ export function MarketplacePayoutsCard({ clinicId }: { clinicId: string }) {
               ))}
             </div>
             {r.deposits.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("kiorexPayouts.empty", "No Kiorex Pay deposits in this period.")}</p>
+              <p className="text-sm text-muted-foreground">{t("kiorexPayouts.empty", "No Kiorly Pay deposits in this period.")}</p>
             ) : (
               <table className="w-full text-sm">
                 <thead className="text-start text-xs text-muted-foreground">

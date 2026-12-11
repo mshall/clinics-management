@@ -15,7 +15,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 const prisma = createPrismaClient();
 const prismaSvc = prisma as unknown as PrismaService;
 
-describe("RP-03 Kiorex impact integration", () => {
+describe("RP-03 Kiorly impact integration", () => {
   let tenantId: string;
   let owner: JwtUser;
   let impact: MarketplaceImpactService;

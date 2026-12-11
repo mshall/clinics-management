@@ -26,7 +26,7 @@ function row(
   };
 }
 
-describe("CR-04 Kiorex commission resolver", () => {
+describe("CR-04 Kiorly marketplace commission resolver", () => {
   const at = new Date("2026-06-01T12:00:00.000Z");
 
   it("specialty override beats market default; expired rows ignored", () => {

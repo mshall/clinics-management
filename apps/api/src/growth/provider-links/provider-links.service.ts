@@ -258,7 +258,7 @@ export class ProviderLinksService {
       }
     }
     if (!created) throw new ConflictException({ code: GROWTH_ERROR.LINK_INVALID, message: "Could not allocate a link code, try again" });
-    await this.core.emitCreated(created); // link registry: Kiorex learns the code and its organisation before the first signed token
+    await this.core.emitCreated(created); // link registry: Kiorly learns the code and its organisation before the first signed token
     await this.audit.recordEvent({
       tenantId,
       actorId: user.userId,
@@ -389,7 +389,7 @@ export class ProviderLinksService {
     const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${esc(n.doctorEn ?? n.clinicEn)}`, `N:${esc(n.doctorEn ?? n.clinicEn)};;;;`, `ORG:${esc(n.clinicEn)}`];
     if (n.titleEn) lines.push(`TITLE:${esc(n.titleEn)}`);
     if (n.phone) lines.push(`TEL;TYPE=WORK,VOICE:${esc(n.phone)}`);
-    lines.push(`URL:${url}`, "NOTE:Book online with Kiorly Clinic by Kiorex", "END:VCARD");
+    lines.push(`URL:${url}`, "NOTE:Book online with Kiorly Clinic", "END:VCARD");
     return lines.join("\r\n") + "\r\n";
   }
 
@@ -423,7 +423,7 @@ export class ProviderLinksService {
       totals,
       byLink: links.map((l) => ({ linkId: l.id, code: l.code, label: l.label, status: l.status, ...(byLink.get(l.id) ?? { visits: 0, bookings: 0, attended: 0 }) })),
       trend: [...byDay.entries()].map(([date, v]) => ({ date, ...v })),
-      note: "Counts only. No visitor, patient or device identifiers are stored. Bookings through your links never carry a Kiorex fee.",
+      note: "Counts only. No visitor, patient or device identifiers are stored. Bookings through your links never carry a Kiorly marketplace fee.",
     };
   }
 
@@ -448,7 +448,7 @@ export class ProviderLinksService {
       requiredPlan: limits.widget ? null : PlanKey.PRO,
       maxOrigins: 10,
       snippets: clinic.bookingSlug ? widgetSnippets({ slug: clinic.bookingSlug, locale }) : null,
-      note: "Widget bookings carry your link token and never carry a Kiorex fee. The widget host is a proposed address until Kiorex confirms it.",
+      note: "Widget bookings carry your link token and never carry a Kiorly marketplace fee. The widget host is a proposed address until Kiorly confirms it.",
     };
   }
 

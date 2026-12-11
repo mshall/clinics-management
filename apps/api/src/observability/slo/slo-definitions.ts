@@ -13,7 +13,7 @@ const EXCLUDED = /^[A-Z]+ \/(health|platform\/observability)(\/|$)/;
 
 /** Order matters: the first matching class owns the route. */
 export const ROUTE_CLASSES: RouteClass[] = [
-  { id: "machine_api", title: "Machine API (Kiorex marketplace, integration clients, webhooks)", match: (k) => MACHINE.test(k), availabilityTarget: 0.999 },
+  { id: "machine_api", title: "Machine API (Kiorly marketplace, integration clients, webhooks)", match: (k) => MACHINE.test(k), availabilityTarget: 0.999 },
   { id: "public_links", title: "Public links and sign-up funnels", match: (k) => PUBLIC.test(k), availabilityTarget: 0.995 },
   { id: "money", title: "Billing, revenue, credits, claims and reports", match: (k) => MONEY.test(k), availabilityTarget: 0.995 },
   { id: "clinical", title: "Patients, encounters, appointments and clinical work", match: (k) => CLINICAL.test(k), availabilityTarget: 0.999 },

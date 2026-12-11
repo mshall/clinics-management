@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { login } from "./helpers";
 
-test.describe("KX-06 Kiorex cancellation policy", () => {
+test.describe("KX-06 Kiorly cancellation policy", () => {
   test("owner sets a clinic policy override and resets it to the market default", async ({ page }) => {
     await login(page, "admin@kiorly.com");
     await page.goto("/kiorex");

@@ -164,7 +164,7 @@ describe("G-P0-01 LabReportCorrected reaches the ordering Clinic", () => {
     assert.equal((await corrected(o.labRef, "rv2d", 2)).applied, false);
   });
 
-  it("Kiorex relay shape: events carry labOrderId = the Clinic's own order id; release, correction and revocation are placed even when no status event taught the Clinic the lab's order id", async () => {
+  it("Kiorly relay shape: events carry labOrderId = the Clinic's own order id; release, correction and revocation are placed even when no status event taught the Clinic the lab's order id", async () => {
     const k = ++n;
     const o = await orders.createDraft(tenantId, doc, { clinicId, patientId, tests: [{ nameEn: `Glucose relay ${k}` }] } as never);
     await orders.issue(tenantId, doc, o.id);

@@ -139,8 +139,8 @@ export class PushService {
           tenantId: params.tenantId,
           toAddress: params.clinicianUserId,
           templateKey: "kiorex_booking",
-          subject: "New Kiorex booking",
-          bodyText: `New Kiorex booking (${params.externalRef}) starts ${params.startsAt.toISOString()}`,
+          subject: "New Kiorly marketplace booking",
+          bodyText: `New Kiorly marketplace booking (${params.externalRef}) starts ${params.startsAt.toISOString()}`,
           relatedId: params.appointmentId,
         });
       }
@@ -171,8 +171,8 @@ export class PushService {
     );
 
     const payload = JSON.stringify({
-      title: "New Kiorex booking",
-      titleAr: "حجز جديد من كيوركس",
+      title: "New Kiorly marketplace booking",
+      titleAr: "حجز جديد من كيورلي",
       body: `Starts ${params.startsAt.toISOString()}`,
       appointmentId: params.appointmentId,
       externalRef: params.externalRef,

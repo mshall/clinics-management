@@ -42,7 +42,7 @@ describe("GRW-GC-2 waitlist offer events (real Postgres)", () => {
   it("emits CREATED with the offer, and EXPIRED (reason EXPIRED) when the hold lapses; a second pass is a no-op", async () => {
     const audit = new AuditService(prismaSvc);
     const outbox = new OutboxEventService(prismaSvc);
-    const autofill = new WaitlistAutofillService(prismaSvc, { queueMessage: async () => assert.fail("no WhatsApp for Kiorex entries") } as never, { isEnabled: async () => true } as never, audit, new AppointmentOutboxService(outbox), { invalidateAndNotify: async () => undefined } as never, outbox);
+    const autofill = new WaitlistAutofillService(prismaSvc, { queueMessage: async () => assert.fail("no WhatsApp for Kiorly entries") } as never, { isEnabled: async () => true } as never, audit, new AppointmentOutboxService(outbox), { invalidateAndNotify: async () => undefined } as never, outbox);
     const svc = new MarketplaceWaitlistService(prismaSvc, new MarketplaceAccessService(prismaSvc), new MarketplacePatientIntakeService(prismaSvc), new ConsentPolicyService(prismaSvc, audit), audit, autofill);
     const ref = `gc2_wl_${stamp}`;
     await svc.join(client, { externalRef: ref, clinicId, clinicianId, patient: { phone: "+201055500777", firstNameEn: "Hana", lastNameEn: "Gamal" } } as never);
@@ -55,7 +55,7 @@ describe("GRW-GC-2 waitlist offer events (real Postgres)", () => {
     const slot = await prisma.waitlistOpenSlot.create({ data: { tenantId, clinicId, clinicianId, startsAt, endsAt: new Date(startsAt.getTime() + 30 * 60_000), appointmentTypeId: type.id, openKey: `gc2-${stamp}` } });
 
     const offered = await autofill.offerNext(slot.id);
-    assert.ok(offered?.offerId, "offerNext should create a Kiorex waitlist offer");
+    assert.ok(offered?.offerId, "offerNext should create a Kiorly waitlist offer");
     const offer = await prisma.waitlistSlotOffer.findFirstOrThrow({ where: { slotId: slot.id, waitlistEntryId: entry.id } });
     const created = await prisma.outboxEvent.findFirstOrThrow({ where: { type: "WAITLIST_OFFER_CREATED", aggregateId: offer.id } });
     const legacy = await prisma.outboxEvent.findFirstOrThrow({ where: { type: "WAITLIST_OFFER", aggregateId: offer.id } });

@@ -193,8 +193,8 @@ export function settlePeriod(input: SettlementCalculatorInput): SettlementCalcul
         const amount = roundMoney(item.amount);
         lines.push({
           type: KiorlyLineType.KIOREX_COMMISSION,
-          descEn: `Kiorex new patient (${item.patientInitials ?? "—"})`,
-          descAr: `مريض جديد كيوركس (${item.patientInitials ?? "—"})`,
+          descEn: `Kiorly new patient (${item.patientInitials ?? "—"})`,
+          descAr: `مريض جديد كيورلي (${item.patientInitials ?? "—"})`,
           quantity: 1,
           unitAmount: amount,
           amount,
@@ -204,8 +204,8 @@ export function settlePeriod(input: SettlementCalculatorInput): SettlementCalcul
     } else {
       lines.push({
         type: KiorlyLineType.KIOREX_COMMISSION,
-        descEn: `Kiorex new patients (${kiorexPatientCount})`,
-        descAr: `مرضى جدد من كيوركس (${kiorexPatientCount})`,
+        descEn: `Kiorly new patients (${kiorexPatientCount})`,
+        descAr: `مرضى جدد من كيورلي (${kiorexPatientCount})`,
         quantity: kiorexPatientCount || 1,
         unitAmount: commissionGross,
         amount: commissionGross,
@@ -231,7 +231,7 @@ export function settlePeriod(input: SettlementCalculatorInput): SettlementCalcul
         descEn:
           commissionForHigherOf === 0 && commissionGross > 0
             ? "Commission offset (trial policy)"
-            : "Subscription offset (higher-of Kiorex commission)",
+            : "Subscription offset (higher-of Kiorly marketplace commission)",
         descAr:
           commissionForHigherOf === 0 && commissionGross > 0
             ? "خصم العمولة (سياسة التجربة)"
@@ -369,26 +369,26 @@ function buildExplanation(opts: {
   }
   if (opts.isLite) {
     return {
-      en: `Lite plan: Kiorex commission only — ${opts.commissionGross.toFixed(2)} ${opts.currency} this period.`,
-      ar: `خطة لايت: عمولة كيوركس فقط — ${opts.commissionGross.toFixed(2)} ${opts.currency} لهذه الفترة.`,
+      en: `Lite plan: Kiorly marketplace commission only — ${opts.commissionGross.toFixed(2)} ${opts.currency} this period.`,
+      ar: `خطة لايت: عمولة كيورلي فقط — ${opts.commissionGross.toFixed(2)} ${opts.currency} لهذه الفترة.`,
     };
   }
   if (opts.commissionWins && opts.subscriptionList > 0) {
     return {
-      en: `Kiorex sent you ${opts.kiorexPatientCount} new patient(s) (${opts.commissionGross.toFixed(2)} ${opts.currency}). That covers your subscription (${opts.subscriptionList.toFixed(2)} ${opts.currency}), so you pay the higher amount only — not both.`,
-      ar: `كيوركس أحال ${opts.kiorexPatientCount} مريضاً جديداً (${opts.commissionGross.toFixed(2)} ${opts.currency}). ذلك يغطي اشتراكك (${opts.subscriptionList.toFixed(2)} ${opts.currency}) — تدفع الأعلى فقط وليس المجموع.`,
+      en: `Kiorly sent you ${opts.kiorexPatientCount} new patient(s) (${opts.commissionGross.toFixed(2)} ${opts.currency}). That covers your subscription (${opts.subscriptionList.toFixed(2)} ${opts.currency}), so you pay the higher amount only — not both.`,
+      ar: `كيورلي أحال ${opts.kiorexPatientCount} مريضاً جديداً (${opts.commissionGross.toFixed(2)} ${opts.currency}). ذلك يغطي اشتراكك (${opts.subscriptionList.toFixed(2)} ${opts.currency}) — تدفع الأعلى فقط وليس المجموع.`,
     };
   }
   if (opts.subscriptionWins && opts.commissionGross > 0) {
     return {
-      en: `Subscription (${opts.subscriptionList.toFixed(2)} ${opts.currency}) is higher than Kiorex commission (${opts.commissionGross.toFixed(2)} ${opts.currency}) this month.`,
-      ar: `الاشتراك (${opts.subscriptionList.toFixed(2)} ${opts.currency}) أعلى من عمولة كيوركس (${opts.commissionGross.toFixed(2)} ${opts.currency}) هذا الشهر.`,
+      en: `Subscription (${opts.subscriptionList.toFixed(2)} ${opts.currency}) is higher than Kiorly marketplace commission (${opts.commissionGross.toFixed(2)} ${opts.currency}) this month.`,
+      ar: `الاشتراك (${opts.subscriptionList.toFixed(2)} ${opts.currency}) أعلى من عمولة كيورلي (${opts.commissionGross.toFixed(2)} ${opts.currency}) هذا الشهر.`,
     };
   }
   if (opts.commissionGross > 0) {
     return {
-      en: `Kiorex commission: ${opts.commissionGross.toFixed(2)} ${opts.currency} (${opts.kiorexPatientCount} patient(s)).`,
-      ar: `عمولة كيوركس: ${opts.commissionGross.toFixed(2)} ${opts.currency} (${opts.kiorexPatientCount} مريضاً).`,
+      en: `Kiorly marketplace commission: ${opts.commissionGross.toFixed(2)} ${opts.currency} (${opts.kiorexPatientCount} patient(s)).`,
+      ar: `عمولة كيورلي: ${opts.commissionGross.toFixed(2)} ${opts.currency} (${opts.kiorexPatientCount} مريضاً).`,
     };
   }
   return {

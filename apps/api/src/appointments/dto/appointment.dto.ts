@@ -140,9 +140,9 @@ export class AppointmentDto {
   @ApiPropertyOptional({ nullable: true })
   newPatientCheckedAt?: string | null;
 
-  @ApiPropertyOptional({ description: "Whether this booking may incur Kiorex commission (CR-02)" })
+  @ApiPropertyOptional({ description: "Whether this booking may incur Kiorly marketplace commission (CR-02)" })
   commissionChargeableAtBooking?: boolean;
-  @ApiPropertyOptional({ nullable: true, enum: ["PROVIDER_LED", "MARKETPLACE", "UNATTRIBUTED"], description: "GRW-P1-D2: Kiorex attribution origin frozen at booking" })
+  @ApiPropertyOptional({ nullable: true, enum: ["PROVIDER_LED", "MARKETPLACE", "UNATTRIBUTED"], description: "GRW-P1-D2: Kiorly attribution origin frozen at booking" })
   /** GRW-P1-D2: Kiorex attribution origin frozen at booking (PROVIDER_LED never carries a fee). Null = legacy / not from Kiorex. */
   acquisitionOrigin?: "PROVIDER_LED" | "MARKETPLACE" | "UNATTRIBUTED" | null;
 

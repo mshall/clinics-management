@@ -88,7 +88,7 @@ export class CommissionDecisionsService {
       chargesByStatus: byStatus,
       providerLedBookings: rec.byOrigin.PROVIDER_LED ?? 0,
       ...rec,
-      statement: "Charges for new patients who found you on Kiorex. Bookings through your own links never carry a Kiorex fee.",
+      statement: "Charges for new patients who found you on Kiorly. Bookings through your own links never carry a Kiorly marketplace fee.",
     };
   }
 
@@ -117,20 +117,20 @@ export class CommissionDecisionsService {
 }
 
 const EXPLAIN_EN: Record<string, string> = {
-  PROVIDER_LED: "The patient booked through your own link or widget, so no Kiorex fee applies.",
-  CLINIC_LINK_CHANNEL: "The booking came from your clinic booking page, so no Kiorex fee applies.",
+  PROVIDER_LED: "The patient booked through your own link or widget, so no Kiorly marketplace fee applies.",
+  CLINIC_LINK_CHANNEL: "The booking came from your clinic booking page, so no Kiorly marketplace fee applies.",
   FOLLOW_UP_VISIT: "A follow-up visit of a care plan is never charged.",
   RETURNING_PATIENT: "The patient had already visited you in the last 24 months.",
-  SOURCE_NOT_COMMISSIONABLE: "The booking did not come through Kiorex.",
-  NO_RATE_CONFIGURED: "No Kiorex fee rate was in force for this visit.",
+  SOURCE_NOT_COMMISSIONABLE: "The booking did not come through Kiorly.",
+  NO_RATE_CONFIGURED: "No Kiorly marketplace fee rate was in force for this visit.",
   NO_MARKET: "The organisation has no market configured.",
-  KIOREX_NEW_PATIENT: "A new patient who found you on Kiorex attended their first visit.",
-  MARKETPLACE_ORIGIN: "Kiorex attributed the booking to the marketplace.",
-  UNATTRIBUTED_TREATED_AS_MARKETPLACE: "A Kiorex booking without provider evidence is treated as found on Kiorex.",
+  KIOREX_NEW_PATIENT: "A new patient who found you on Kiorly attended their first visit.",
+  MARKETPLACE_ORIGIN: "Kiorly attributed the booking to the marketplace.",
+  UNATTRIBUTED_TREATED_AS_MARKETPLACE: "A Kiorly marketplace booking without provider evidence is treated as found on Kiorly.",
   PROVIDER_LED_EVIDENCE: "Evidence showed the patient came through your own channel; the fee was removed.",
-  GOODWILL_WAIVER: "Kiorex waived the fee as goodwill.",
-  POLICY_CORRECTION: "Kiorex corrected the fee under policy.",
-  MANUAL_OVERRIDE: "Applied manually by an authorised Kiorex administrator.",
+  GOODWILL_WAIVER: "Kiorly waived the fee as goodwill.",
+  POLICY_CORRECTION: "Kiorly corrected the fee under policy.",
+  MANUAL_OVERRIDE: "Applied manually by an authorised Kiorly administrator.",
 };
 export function explainDecision(decision: string, reasonCodes: string[]): string {
   const head = decision === "CHARGE" ? "Fee applied." : decision === "WAIVED" ? "Fee waived." : "No fee.";

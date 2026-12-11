@@ -16,7 +16,7 @@ const sessions = new AuthSessionService(prismaSvc);
 const ISSUER = "http://localhost:4400";
 const CLIENT = "kiorly-clinic";
 
-describe("KCV-201 Sign in with Kiorex Passport", () => {
+describe("KCV-201 Sign in with Kiorly Passport", () => {
   let userId: string;
   let otherUserId: string;
   let privateKey: CryptoKey;
@@ -163,7 +163,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
     assert.equal((bare as { endSessionUrl?: string }).endSessionUrl, undefined);
   });
 
-  it("a Kiorex subject can't be linked to two users, nor a user to two subjects", async () => {
+  it("a Kiorly subject can't be linked to two users, nor a user to two subjects", async () => {
     const a = await svc.startLink(userId, "demo");
     nextClaims = { sub: "kx-sub-2" };
     await svc.handleCallback({ code: "c", state: new URL(a.authorizationUrl).searchParams.get("state")! }, {});
@@ -175,7 +175,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
     );
   });
 
-  it("MFA user: Kiorex login alone does not unlock — TOTP step-up ticket required", async () => {
+  it("MFA user: Kiorly login alone does not unlock — TOTP step-up ticket required", async () => {
     await prisma.kiorexIdentityLink.create({ data: { userId, issuer: ISSUER, subject: "kx-sub-mfa", linkedVia: "PASSWORD_REAUTH" } });
     mfaFor.add(userId);
     nextClaims = { sub: "kx-sub-mfa", sid: "sid-M" };

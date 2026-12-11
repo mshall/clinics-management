@@ -9,7 +9,7 @@ export class PublicKiorexFeesController {
 
   @Get()
   @Header("Cache-Control", "public, max-age=300, stale-while-revalidate=600")
-  @ApiOperation({ summary: "Public Kiorex fee card per market (no auth)" })
+  @ApiOperation({ summary: "Public Kiorly marketplace fee card per market (no auth)" })
   @ApiOkResponse()
   async list(@Query("market") market?: string) {
     try {

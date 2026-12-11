@@ -39,7 +39,7 @@ describe("COM-2 commission rate view (Clinic)", () => {
     await prisma.$disconnect();
   });
 
-  it("before Kiorex reports anything the page says 'rate not set' (no invented rate)", async () => {
+  it("before Kiorly reports anything the page says 'rate not set' (no invented rate)", async () => {
     const r = await svc.rate(a.finance as never, a.tenantId);
     assert.deepEqual([r.known, r.state, r.effective.spec, r.inheriting], [false, "NOT_SET", null, true]);
   });

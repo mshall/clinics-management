@@ -49,7 +49,7 @@ for (const lang of ["en", "ar"] as const) for (const w of [320, 640, 768, 1440, 
   });
 }
 
-test("a receptionist never sees the Kiorex commissions panel, and the API refuses the figures", async ({ page }) => {
+test("a receptionist never sees the Kiorly commissions panel, and the API refuses the figures", async ({ page }) => {
   await pinLocaleAndTheme(page, "en", "light");
   await login(page, fx.org.reception);
   await page.goto("/kiorex-commissions");
@@ -60,21 +60,21 @@ test("a receptionist never sees the Kiorex commissions panel, and the API refuse
 });
 
 for (const lang of ["en", "ar"] as const) {
-  test(`side nav (${lang}): finance has a Kiorex commissions entry that opens the stand-alone route; a receptionist has none`, async ({ page }) => {
+  test(`side nav (${lang}): finance has a Kiorly commissions entry that opens the stand-alone route; a receptionist has none`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await pinLocaleAndTheme(page, lang, "light");
     await login(page, fx.org.finance);
     await page.goto("/");
     const link = page.getByTestId("nav-kiorex-commissions");
     await expect(link).toBeVisible({ timeout: 45_000 });
-    await expect(link).toContainText(lang === "ar" ? "عمولات كيوريكس" : "Kiorex commissions");
+    await expect(link).toContainText(lang === "ar" ? "عمولات كيورلي" : "Kiorly commissions");
     await link.click();
     await expect(page).toHaveURL(/\/kiorex-commissions$/);
     await expect(page.getByTestId("kiorex-commissions-panel")).toBeVisible({ timeout: 45_000 });
   });
 }
 
-test("side nav: a receptionist is not offered the Kiorex commissions entry", async ({ page }) => {
+test("side nav: a receptionist is not offered the Kiorly commissions entry", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await pinLocaleAndTheme(page, "en", "light");
   await login(page, fx.org.reception);

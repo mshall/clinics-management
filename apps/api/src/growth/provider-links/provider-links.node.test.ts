@@ -187,7 +187,7 @@ describe("GRW-P1-D1 printable sheets (Arabic and English)", () => {
     const en = renderPosterHtml({ ...base, kind: "POSTER", lang: "en" });
     assert.match(en, /<html lang="en" dir="ltr">/);
     assert.ok(en.includes("Dr. &lt;b&gt;Ahmed&lt;/b&gt; &amp; Co") && !en.includes("<b>Ahmed</b>"));
-    assert.ok(en.includes("Kiorly Clinic by Kiorex") && en.includes("@page { size: A4;"));
+    assert.ok(en.includes("Kiorly Clinic") && en.includes("@page { size: A4;"));
     assert.match(renderPosterHtml({ ...base, kind: "POSTER", lang: "en", size: "A5" }), /@page \{ size: A5;/);
   });
   it("doctor card sheet holds ten cards on A4; desk card says book your next visit; noindex and no script unless print was requested", () => {
@@ -231,7 +231,7 @@ describe("GRW-P1-D1 roles and plan entitlements", () => {
 const facts = (o: Partial<AppointmentFacts>): AppointmentFacts => ({ status: "SCHEDULED", bookingSource: "KIOREX_MARKETPLACE", acquisitionOrigin: null, isNewPatientAtBooking: true, feeAmount: 300, createdAt: new Date("2026-11-03T10:00:00Z"), checkedInAt: null, ...o });
 
 describe("GRW-P1-D1 acquisition performance", () => {
-  it("classifies by who brought the patient: provider-led wins, then Kiorex sources, front desk is neither", () => {
+  it("classifies by who brought the patient: provider-led wins, then Kiorly sources, front desk is neither", () => {
     assert.equal(classifyOrigin({ bookingSource: "CLINIC_LINK", acquisitionOrigin: null }), "PROVIDER");
     assert.equal(classifyOrigin({ bookingSource: "KIOREX_MARKETPLACE", acquisitionOrigin: "PROVIDER_LED" }), "PROVIDER");
     assert.equal(classifyOrigin({ bookingSource: "KIOREX_MARKETPLACE", acquisitionOrigin: "MARKETPLACE" }), "MARKETPLACE");

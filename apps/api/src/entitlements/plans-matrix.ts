@@ -64,7 +64,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "mobile/growth-marketing-mobile.controller.ts": { kind: "open" }, // GRW-P2-C: same /mobile/* plan gate; Growth module scoping and doctor-own-profile rule in the service
   "growth/provider-marketing/provider-marketing.controller.ts": { kind: "open" }, // GRW-P2-C: growth.provider_marketing_v2 on the new actions; Growth role matrix in the services
   "credits/credits.controller.ts": { kind: "open" }, // GRW-P2-W: clinic.provider_credit_v2 / clinic.usage_bundles via @RequiresFeature; owner/finance roles in the controller
-  "marketplace/marketplace-provider-verification.controller.ts": { kind: "webhook" }, // GRW-P2-C: HMAC marketplace client (Kiorex ops reads a request and delivers the decision)
+  "marketplace/marketplace-provider-verification.controller.ts": { kind: "webhook" }, // GRW-P2-C: HMAC marketplace client (Kiorly ops reads a request and delivers the decision)
   "mobile/growth-mobile.controller.ts": { kind: "open" }, // /mobile/* is plan-gated by MobilePlanGuard (mobile_staff_app); the module key clinic.growth scopes roles
   "admin/admin.controller.ts": { kind: "open" },
   "admin/data-explorer/admin-data-explorer.controller.ts": { kind: "gated", entitlement: "mod_data_explorer" },
@@ -89,7 +89,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "feature-flags/feature-flags.controller.ts": { kind: "open" },
   "scope-of-practice/scope-of-practice.controller.ts": { kind: "open" },
   "feature-flags/kiorex-flag-webhook.controller.ts": { kind: "webhook" },
-  "comms-hub/comms-hub.controller.ts": { kind: "webhook" }, // ADR-101: signed Kiorex hub status callbacks (fails closed without a configured secret)
+  "comms-hub/comms-hub.controller.ts": { kind: "webhook" }, // ADR-101: signed Kiorly hub status callbacks (fails closed without a configured secret)
   "growth/growth-referral.controller.ts": { kind: "open" },
   /** GRW-P1-D1: links work standalone (no Kiorex entitlement); plan limits are applied in the service (growth-plan-limits.ts). */
   "growth/provider-links/provider-links.controller.ts": { kind: "open" },
@@ -107,7 +107,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "health-twin/health-twin.controller.ts": { kind: "gated", entitlement: "mod_clinical" }, // E51: also off by default (clinic.health_twin_marks); role, clinic scope and consent checked in the service, audited
   "clinical/rx-share.controller.ts": { kind: "open" },
   "clinical/rx-jwks.controller.ts": { kind: "open" }, // ADR-066: public key set, public keys only, 404 while ERX_JWKS_ENABLED is off
-  "clinical/erx-notices.controller.ts": { kind: "open" }, // own eRx notices (JWT) and the signed Kiorex pharmacy-chosen event; both off unless ERX_DOCTOR_NOTICES
+  "clinical/erx-notices.controller.ts": { kind: "open" }, // own eRx notices (JWT) and the signed Kiorly pharmacy-chosen event; both off unless ERX_DOCTOR_NOTICES
   "clinical/care-pathway/care-pathway.controller.ts": { kind: "gated", entitlement: "mod_clinical" }, // E21: also off by default (CARE_PATHWAY_ENABLED, 404); tenant from the token, role-checked in the service
   "fhir/fhir.controller.ts": { kind: "gated", entitlement: "mod_clinical" }, // E12: also off by default (FHIR_EXPORT_ENABLED, 404); role- and scope-checked in the service, audited
   "clinical/lab-orders.controller.ts": { kind: "mixed", entitlement: "mod_clinical", minDecorators: 1 }, // L-P1-1: staff routes gated by mod_clinical; the public verify route in the same file is open (token + throttle)
@@ -182,10 +182,10 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "kiorex/kiorex-billing-charges.controller.ts": { kind: "open" },
   "kiorex/commission-decisions.controller.ts": { kind: "open" },
   "marketplace/marketplace.controller.ts": { kind: "webhook" },
-  "marketplace/marketplace-lab-events.controller.ts": { kind: "webhook" }, // L-P1-1: signed Kiorex lab events (HMAC marketplace client)
+  "marketplace/marketplace-lab-events.controller.ts": { kind: "webhook" }, // L-P1-1: signed Kiorly lab events (HMAC marketplace client)
   "promotions/promotions.controller.ts": { kind: "open" }, // GRW-P2-S: gated by the flag clinic.provider_credit_v2 and the owner and admin roles in the controller
-  "promotions/promotions-marketplace.controller.ts": { kind: "webhook" }, // GRW-P2-S: signed Kiorex commands (HMAC marketplace client)
-  "marketplace/marketplace-referral-links.controller.ts": { kind: "webhook" }, // HMAC marketplace client (link registry lookup for Kiorex), same guard as marketplace.controller.ts
+  "promotions/promotions-marketplace.controller.ts": { kind: "webhook" }, // GRW-P2-S: signed Kiorly commands (HMAC marketplace client)
+  "marketplace/marketplace-referral-links.controller.ts": { kind: "webhook" }, // HMAC marketplace client (link registry lookup for Kiorly), same guard as marketplace.controller.ts
   "marketplace/marketplace-staff-phone-match.controller.ts": { kind: "webhook" }, // HMAC marketplace client (RF_PROVIDER_COLLUSION: keyed phone hashes in, one boolean out)
   "marketplace/kiorex-import.controller.ts": { kind: "webhook" },
   "marketplace/kiorex-connection.controller.ts": { kind: "webhook" },
