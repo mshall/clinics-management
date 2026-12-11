@@ -13,7 +13,7 @@ import { evaluateFlag, FLAG_CATALOGUE } from "@kiorex/contracts";
 import { CLINIC_FLAG_DEFINITIONS } from "./feature-flag-keys";
 import { FeatureFlagsService } from "./feature-flags.service";
 import type { FlagSnapshot } from "./kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
 
 delete process.env.KIOREX_CONTROL_PLANE_URL;
 delete process.env.KIOREX_FLAGS_URL;
@@ -33,7 +33,7 @@ function service(org: Org, snapshot?: FlagSnapshot) {
     featureFlag: { findMany: async () => [] },
     tenantEntitlementOverride: { findMany: async () => org.overrides },
   };
-  const snaps = new KiorexFlagSnapshotService(prisma as never, {} as never);
+  const snaps = new MarketplaceFlagSnapshotService(prisma as never, {} as never);
   if (snapshot) snaps.setSnapshotForTests(snapshot);
   return new FeatureFlagsService(prisma as never, { resolve: async () => ({ entitlements: org.entitlements }) } as never, snaps);
 }

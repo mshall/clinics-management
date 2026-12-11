@@ -27,7 +27,7 @@ import {
 import {
   CommissionChargeService,
   type BilledReversalCreditIntent,
-  type KiorexCommissionChargeView,
+  type MarketplaceCommissionChargeView,
 } from "./commission-charge.service";
 import type { ResolveCommissionDisputeDto } from "./dto/resolve-commission-dispute.dto";
 
@@ -43,7 +43,7 @@ export type CommissionDisputeSummary = {
   resolvedAt: string | null;
 };
 
-export type OpenDisputeResult = KiorexCommissionChargeView & { dispute: CommissionDisputeSummary };
+export type OpenDisputeResult = MarketplaceCommissionChargeView & { dispute: CommissionDisputeSummary };
 
 export type PlatformCommissionDisputeRow = {
   id: string;

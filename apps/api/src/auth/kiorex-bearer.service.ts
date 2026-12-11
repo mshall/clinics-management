@@ -44,8 +44,8 @@ type Claims = JWTPayload & { phone_number?: string; phone_number_verified?: bool
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
 @Injectable()
-export class KiorexBearerService {
-  private readonly log = new Logger(KiorexBearerService.name);
+export class MarketplaceBearerService {
+  private readonly log = new Logger(MarketplaceBearerService.name);
 
   constructor(
     private readonly prisma: PrismaService,

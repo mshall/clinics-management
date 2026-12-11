@@ -24,7 +24,7 @@ import { UPLOAD_BLOB_STORAGE, type UploadBlobStorage } from "../storage/upload-b
 import type { JwtUser } from "../auth/jwt-user";
 import type { CreateTenantUserDto } from "./dto/create-tenant-user.dto";
 import type { PlatformPatchTenantUserDto } from "./dto/platform-patch-tenant-user.dto";
-import { tenantLinkedToKiorex } from "../auth/sign-in-config";
+import { tenantLinkedToMarketplace } from "../auth/sign-in-config";
 import { assertValiditySetting, resolveRxValidity } from "../clinical/erx-policy";
 import { effectiveOrgDefault, parseSignInMethod } from "../auth/sign-in-default";
 import type { PatchTenantSettingsDto } from "./dto/patch-tenant-settings.dto";
@@ -893,8 +893,8 @@ export class AdminService {
   async getSignInDefault(tenantId: string) {
     const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, defaultSignInMethod: true } });
     if (!t) throw new NotFoundException("Tenant not found");
-    const linkedToKiorex = await tenantLinkedToKiorex(this.prisma, t.id);
-    return { defaultSignInMethod: t.defaultSignInMethod, effectiveSignInMethod: effectiveOrgDefault({ stored: t.defaultSignInMethod, linkedToKiorex }), linkedToKiorex };
+    const linkedToMarketplace = await tenantLinkedToMarketplace(this.prisma, t.id);
+    return { defaultSignInMethod: t.defaultSignInMethod, effectiveSignInMethod: effectiveOrgDefault({ stored: t.defaultSignInMethod, linkedToKiorex: linkedToMarketplace }), linkedToKiorex: linkedToMarketplace };
   }
 
   async setSignInDefault(tenantId: string, user: import("../auth/jwt-user").JwtUser, raw: unknown) {

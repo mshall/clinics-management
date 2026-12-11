@@ -78,12 +78,12 @@ export const OUTBOX_STATUS = {
   CANCELLED: "CANCELLED",
 } as const;
 
-export const OUTBOX_TARGET_KIOREX = "KIOREX";
+export const OUTBOX_TARGET_MARKETPLACE = "KIOREX";
 /** In-app / legacy topics not dispatched to HTTP (front desk, billing). */
 export const OUTBOX_TARGET_INTERNAL = "INTERNAL";
 
 export function isDispatchableOutboxTarget(target: string): boolean {
-  return target === OUTBOX_TARGET_KIOREX || target.startsWith("TENANT_WEBHOOK:");
+  return target === OUTBOX_TARGET_MARKETPLACE || target.startsWith("TENANT_WEBHOOK:");
 }
 
 export function outboxTargetTenantWebhook(webhookId: string): string {
@@ -95,11 +95,11 @@ export function outboxTargetTenantWebhook(webhookId: string): string {
  * Kiorex target is not configured (no KIOREX_OUTBOX_WEBHOOK_URL or secret) they WAIT in the outbox as PENDING: never marked SENT without a send,
  * never claimed, never counted as lag, never logged per row. They leave on the first dispatch after the target is configured.
  */
-export const HELD_UNTIL_KIOREX_CONFIGURED_PREFIX = "Patient";
-export function heldUntilKiorexConfigured(row: { target: string; type: string }): boolean {
-  return row.target === OUTBOX_TARGET_KIOREX && /^Patient[A-Z]/.test(row.type);
+export const HELD_UNTIL_MARKETPLACE_CONFIGURED_PREFIX = "Patient";
+export function heldUntilMarketplaceConfigured(row: { target: string; type: string }): boolean {
+  return row.target === OUTBOX_TARGET_MARKETPLACE && /^Patient[A-Z]/.test(row.type);
 }
-export function kiorexOutboxConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+export function marketplaceOutboxConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.KIOREX_OUTBOX_WEBHOOK_URL?.trim() && env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim());
 }
 

@@ -11,10 +11,10 @@ import { MarketplaceClient } from "./marketplace-client.decorator";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { SlotHoldService } from "./slot-hold.service";
 import { MarketplaceBookingService, type MarketplaceBookingBody } from "./marketplace-booking.service";
-import { KiorexReviewsService, type ReviewAggregateBody } from "./kiorex-reviews.service";
-import { KiorexOverviewService, type ProfileViewsBody } from "./kiorex-overview.service";
+import { MarketplaceReviewsService, type ReviewAggregateBody } from "./kiorex-reviews.service";
+import { MarketplaceOverviewService, type ProfileViewsBody } from "./kiorex-overview.service";
 import { CommissionCollectionsService, type CollectionBody, type CommissionRateViewBody } from "../kiorex/commission-collections.service";
-import { KiorexDepositsService, type DepositPaidBody, type PayoutBody } from "../billing/kiorex-deposits.service";
+import { MarketplaceDepositsService, type DepositPaidBody, type PayoutBody } from "../billing/kiorex-deposits.service";
 import { RecordShareService } from "./record-share.service";
 import { SlotCapacityService } from "./slot-capacity.service";
 import { CarePlanRequestService, type CarePlanRequestBody } from "../nurse/care-plan-request.service";
@@ -38,9 +38,9 @@ export class MarketplaceController {
     private readonly profiles: MarketplaceProviderProfileService,
     private readonly holds: SlotHoldService,
     private readonly bookings: MarketplaceBookingService,
-    private readonly reviews: KiorexReviewsService,
-    private readonly overview: KiorexOverviewService,
-    private readonly kiorexDeposits: KiorexDepositsService,
+    private readonly reviews: MarketplaceReviewsService,
+    private readonly overview: MarketplaceOverviewService,
+    private readonly kiorexDeposits: MarketplaceDepositsService,
     private readonly commissionCollections: CommissionCollectionsService,
     private readonly recordShare: RecordShareService,
     private readonly slotCapacity: SlotCapacityService,

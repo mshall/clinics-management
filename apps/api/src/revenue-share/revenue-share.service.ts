@@ -104,7 +104,7 @@ export class RevenueShareService {
         operation: { select: { clinicianId: true } },
       },
     });
-    const kiorexPaid = new Set(
+    const marketplacePaid = new Set(
       (
         await this.prisma.billingPaymentAllocation.findMany({
           where: { revenueEntryId: { in: rows.map((r) => r.id) }, method: PaymentMethod.KIOREX_PAY },
@@ -127,7 +127,7 @@ export class RevenueShareService {
         clinicId: r.clinicId,
         appointmentTypeId: r.appointment?.appointmentTypeId ?? null,
         category: r.category,
-        payerKey: kiorexPaid.has(r.id) ? "KIOREX_PAY" : "PATIENT",
+        payerKey: marketplacePaid.has(r.id) ? "KIOREX_PAY" : "PATIENT",
         visitKey: r.encounterId ?? r.appointmentId ?? r.operationId ?? r.id,
         gross: Number(r.grossAmount),
         net,

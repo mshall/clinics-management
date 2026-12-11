@@ -3,7 +3,7 @@ import * as bcrypt from "bcryptjs";
 import type { JwtUser } from "../auth/jwt-user";
 import { AuditService } from "../audit/audit.service";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
-import { KiorexFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
 import type { FlagSnapshot } from "../feature-flags/kiorex-flag-snapshot";
 import { CLINIC_FLAG_DEFINITIONS } from "../feature-flags/feature-flag-keys";
 import { FieldVisitService } from "../field-visit/field-visit.service";
@@ -37,7 +37,7 @@ export function snapshotFor(opts: { gates?: Record<string, boolean>; off?: strin
 export async function buildKit(prisma: PrismaClient, snapshot: FlagSnapshot | null = snapshotFor()) {
   const p = prisma as unknown as PrismaService;
   DevInboxRecorder.bind(prisma);
-  const snaps = new KiorexFlagSnapshotService(p, {} as never);
+  const snaps = new MarketplaceFlagSnapshotService(p, {} as never);
   snaps.setSnapshotForTests(snapshot);
   const flags = new FeatureFlagsService(p, { resolve: async () => ({ entitlements: new Proxy({}, { get: () => true }) }) } as never, snaps);
   const audit = new AuditService(p);

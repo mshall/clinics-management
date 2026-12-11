@@ -25,7 +25,7 @@ import {
 } from "./whatsapp-reply-payloads";
 
 const SCAN_MS = 15_000;
-export const KIOREX_WAITLIST_SOURCE = "KIOREX";
+export const MARKETPLACE_WAITLIST_SOURCE = "KIOREX";
 export const DEFAULT_WAITLIST_OFFER_HOLD_MINUTES = 15;
 
 /** Market pack `providerConfig.messaging.waitlist.offerHoldMinutes` (5–120), default 15. */
@@ -152,7 +152,7 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
 
     for (const entry of candidates) {
       const phone = entry.patient.phone?.trim();
-      const viaKiorex = entry.source === KIOREX_WAITLIST_SOURCE;
+      const viaKiorex = entry.source === MARKETPLACE_WAITLIST_SOURCE;
       // Kiorex-sourced entries are reached through the Kiorex patient app (WAITLIST_OFFER event), not WhatsApp,
       // so a clinic-side phone is not required for them.
       if (entry.patient.isSample || (!viaKiorex && !phone)) {
@@ -304,7 +304,7 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
       include: { slot: true, waitlistEntry: { select: { source: true, externalRef: true } } },
     });
     if (!offer) return { handled: false };
-    const viaKiorex = offer.waitlistEntry.source === KIOREX_WAITLIST_SOURCE;
+    const viaKiorex = offer.waitlistEntry.source === MARKETPLACE_WAITLIST_SOURCE;
 
     if (action === "waitlist_decline") {
       const closed = await this.closeOffer(offer.id, WaitlistOfferStatus.DECLINED, now);
@@ -403,7 +403,7 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
       });
       // GRW-GC-2 G-8 (contracts 1.12.0): tell Kiorex an offer ended without a booking. A decline is the patient's own call and is already known to Kiorex.
       const reason = waitlistExpiredReason(status, skipReason);
-      if (reason && offer.waitlistEntry.source === KIOREX_WAITLIST_SOURCE && offer.waitlistEntry.externalRef && this.outbox) {
+      if (reason && offer.waitlistEntry.source === MARKETPLACE_WAITLIST_SOURCE && offer.waitlistEntry.externalRef && this.outbox) {
         await this.outbox.enqueueEvent({
           tenantId: offer.tenantId,
           type: OUTBOX_EVENT.WAITLIST_OFFER_EXPIRED,

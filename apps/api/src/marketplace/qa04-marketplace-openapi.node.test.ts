@@ -211,7 +211,7 @@ describe("QA-04 marketplace OpenAPI contract", () => {
     const channel = spec.paths["/bookings"]?.post && (spec.paths["/bookings"]!.post as never as { requestBody: { content: { "application/json": { schema: { properties: { channel: { enum: string[] } } } } } } }).requestBody.content["application/json"].schema.properties.channel.enum;
     assert.ok(channel.includes("KIOREX_WHATSAPP"));
     const booking = readFileSync(join(__dirname, "marketplace-booking.service.ts"), "utf8");
-    assert.match(booking, /KIOREX_WHATSAPP_CHANNEL/);
+    assert.match(booking, /MARKETPLACE_WHATSAPP_CHANNEL/);
     assert.match(booking, /BookingSource\.KIOREX_WHATSAPP/);
     // G-8 waitlist join / read / leave / accept / decline are documented and routed (they were already in 1.1.0)
     const routes = parseControllerRoutes(readFileSync(CONTROLLER_PATH, "utf8"));

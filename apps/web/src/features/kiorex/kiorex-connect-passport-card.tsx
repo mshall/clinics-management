@@ -10,7 +10,7 @@ import "./kiorex-connect-i18n";
 interface SignInSettings { defaultSignInMethod: "PASSWORD" | "PASSPORT" | null; effectiveSignInMethod: "PASSWORD" | "PASSPORT"; linkedToKiorex: boolean }
 
 /** Once live, offer to make Kiorex Passport the default sign-in (the org-level setting) and to invite staff to link their phone. Hidden when the setting is not available. */
-export function KiorexConnectPassportCard() {
+export function MarketplaceConnectPassportCard() {
   const { t } = useTranslation(); const qc = useQueryClient();
   const q = useQuery({ queryKey: ["admin", "sign-in-method"], queryFn: () => apiGet<SignInSettings>("/api/v1/admin/sign-in-method"), retry: false });
   const set = useMutation({ mutationFn: () => apiPut<SignInSettings>("/api/v1/admin/sign-in-method", { defaultSignInMethod: "PASSPORT" }), onSuccess: () => { toast.success(t("kiorexConnect.passport.done")); void qc.invalidateQueries({ queryKey: ["admin", "sign-in-method"] }); } });

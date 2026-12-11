@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiGet } from "@/lib/http";
 
-export type LiteKiorexFeesDto = {
+export type LiteMarketplaceFeesDto = {
   periodKey: string;
   currency: string;
   isLite: boolean;
@@ -22,11 +22,11 @@ function defaultPeriod(): string {
 }
 
 /** SB-05: Lite plan shows Kiorex fees (commission only) instead of a subscription. */
-export function AdminLiteKiorexFeesCard({ period = defaultPeriod() }: { period?: string }) {
+export function AdminLiteMarketplaceFeesCard({ period = defaultPeriod() }: { period?: string }) {
   const { t } = useTranslation();
   const feesQuery = useQuery({
     queryKey: ["billing", "lite-fees", period],
-    queryFn: () => apiGet<LiteKiorexFeesDto>(`/api/v1/billing/lite-fees?period=${encodeURIComponent(period)}`),
+    queryFn: () => apiGet<LiteMarketplaceFeesDto>(`/api/v1/billing/lite-fees?period=${encodeURIComponent(period)}`),
   });
   const data = feesQuery.data;
 

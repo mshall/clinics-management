@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import { OUTBOX_STATUS, OUTBOX_TARGET_INTERNAL, OUTBOX_TARGET_KIOREX } from "./outbox-event-types";
+import { OUTBOX_STATUS, OUTBOX_TARGET_INTERNAL, OUTBOX_TARGET_MARKETPLACE } from "./outbox-event-types";
 
 export { OUTBOX_TARGET_INTERNAL };
 
@@ -33,7 +33,7 @@ export class OutboxEventService {
           aggregateType: input.aggregateType,
           aggregateId: input.aggregateId,
         } as Prisma.InputJsonValue,
-        target: input.target ?? OUTBOX_TARGET_KIOREX,
+        target: input.target ?? OUTBOX_TARGET_MARKETPLACE,
         status: OUTBOX_STATUS.PENDING,
         attempts: 0,
         nextAttemptAt: new Date(),

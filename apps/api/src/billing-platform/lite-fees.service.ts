@@ -3,7 +3,7 @@ import { PlanKey } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { PrismaService } from "../prisma/prisma.service";
-import { liteKiorexFeesFromSettlement, type LiteKiorexFeesSummary } from "./lite-fees";
+import { liteMarketplaceFeesFromSettlement, type LiteMarketplaceFeesSummary } from "./lite-fees";
 import { parseBillingPeriod } from "./settlement-period";
 import { SettlementService } from "./settlement.service";
 
@@ -18,7 +18,7 @@ export class LiteFeesService {
     private readonly settlement: SettlementService,
   ) {}
 
-  async getLiteFees(user: JwtUser, periodKey?: string): Promise<LiteKiorexFeesSummary> {
+  async getLiteFees(user: JwtUser, periodKey?: string): Promise<LiteMarketplaceFeesSummary> {
     const tenantId = requireTenantId(user);
     const key = (periodKey?.trim() || currentPeriodKey()).trim();
     parseBillingPeriod(key);
@@ -32,7 +32,7 @@ export class LiteFeesService {
     });
     const currency = tenant?.subscription?.planPrice?.currency ?? tenant?.baseCurrency ?? "";
     const preview = await this.settlement.previewForTenant(user, tenantId, key);
-    return liteKiorexFeesFromSettlement({
+    return liteMarketplaceFeesFromSettlement({
       periodKey: key,
       currency,
       isLite: tenant?.subscription?.plan.key === PlanKey.LITE,

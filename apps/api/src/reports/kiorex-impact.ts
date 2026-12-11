@@ -1,6 +1,6 @@
 /** RP-03 — Kiorex impact figures (pure helpers). */
 
-export type KiorexImpactInput = {
+export type MarketplaceImpactInput = {
   bookings: number;
   attended: number;
   newPatients: number;
@@ -9,13 +9,13 @@ export type KiorexImpactInput = {
   offset: number;
 };
 
-export type KiorexImpactDerived = {
+export type MarketplaceImpactDerived = {
   netCommissionCost: number;
   netCostPerNewPatient: number | null;
   revenuePerNewPatient: number | null;
 };
 
-export function deriveKiorexImpact(input: KiorexImpactInput): KiorexImpactDerived {
+export function deriveMarketplaceImpact(input: MarketplaceImpactInput): MarketplaceImpactDerived {
   const netCommissionCost = round2(Math.max(0, input.commission - input.offset));
   const netCostPerNewPatient =
     input.newPatients > 0 ? round2(netCommissionCost / input.newPatients) : null;

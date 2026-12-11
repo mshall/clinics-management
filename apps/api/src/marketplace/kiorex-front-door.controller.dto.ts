@@ -4,7 +4,7 @@ import { Lenient } from "../common/lenient-dto";
 
 /** Body of `interest` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class KiorexFrontDoorInterestBodyDto {
+export class MarketplaceFrontDoorInterestBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   clinicId!: string;
@@ -12,7 +12,7 @@ export class KiorexFrontDoorInterestBodyDto {
 
 /** Body of `start` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class KiorexFrontDoorStartBodyDto {
+export class MarketplaceFrontDoorStartBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   clinicId!: string;

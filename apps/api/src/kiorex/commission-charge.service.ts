@@ -34,7 +34,7 @@ import {
   writeCommissionDecision,
 } from "./commission-decision";
 import { isActiveCommissionChargeStatus } from "./commission-charge-status";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 import { resolveDisputeDeadlineDays } from "./kiorex-commission-config";
 import { disputeWindowDaysWith } from "./commission-rate-params";
 import { rateParamsOf } from "./commission-rate-view";
@@ -53,7 +53,7 @@ export type BilledReversalCreditIntent = {
   reason: string;
 };
 
-export type KiorexCommissionChargeView = {
+export type MarketplaceCommissionChargeView = {
   id: string;
   appointmentId: string;
   attendedAt: string;
@@ -83,7 +83,7 @@ export class CommissionChargeService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly kiorexRates: KiorexCommissionService,
+    private readonly kiorexRates: MarketplaceCommissionService,
     private readonly outbox: OutboxEventService,
     private readonly creditWallet: CreditWalletService,
     @Optional() private readonly flags?: FeatureFlagsService,
@@ -522,7 +522,7 @@ export class CommissionChargeService {
       } | null;
     },
     now: Date,
-  ): KiorexCommissionChargeView {
+  ): MarketplaceCommissionChargeView {
     return this.mapRow(row, now);
   }
 
@@ -634,7 +634,7 @@ export class CommissionChargeService {
       } | null;
     },
     now: Date,
-  ): KiorexCommissionChargeView {
+  ): MarketplaceCommissionChargeView {
     const first = row.patient.firstNameEn?.trim()?.[0] ?? "";
     const last = row.patient.lastNameEn?.trim()?.[0] ?? "";
     const canDispute =

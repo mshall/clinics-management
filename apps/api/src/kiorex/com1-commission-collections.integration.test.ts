@@ -5,7 +5,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 import { CommissionChargeService } from "./commission-charge.service";
 import { CommissionCollectionsService } from "./commission-collections.service";
 
@@ -34,7 +34,7 @@ describe("COM-1 provider-side commission transparency (Clinic)", () => {
 
   before(async () => {
     await prisma.$connect();
-    charges = new CommissionChargeService(svcPrisma, new KiorexCommissionService(svcPrisma), new OutboxEventService(svcPrisma), new CreditWalletService(svcPrisma));
+    charges = new CommissionChargeService(svcPrisma, new MarketplaceCommissionService(svcPrisma), new OutboxEventService(svcPrisma), new CreditWalletService(svcPrisma));
     svc = new CommissionCollectionsService(svcPrisma);
     const m = await prisma.market.create({ data: { code: `C${Date.now().toString(36)}`.toUpperCase(), nameEn: `COM1 ${sfx}`, hostCell: "frankfurt", defaultCurrency: "EGP", defaultLocale: "en", defaultTimezone: "Africa/Cairo", weekendDays: [5, 6], enabledLanguages: ["en", "ar"], defaultPhoneRegion: "EG" } });
     marketId = m.id;

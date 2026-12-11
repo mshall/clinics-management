@@ -12,9 +12,9 @@ import { NURSE_SERVICE_CATALOGUE } from "./nurse-services";
 import { BASELINE_VITALS_THRESHOLDS, evaluateVitals, resolveVitalsThresholds, validateVitalsInput } from "./vitals";
 import { signFamilyToken, verifyFamilyToken } from "./family-update.service";
 import { PLAN_MATRIX } from "../entitlements/plans-matrix";
-import { resolveKiorexCommissionRate, type RateRow } from "../kiorex/kiorex-commission-resolver";
+import { resolveMarketplaceCommissionRate, type RateRow } from "../kiorex/kiorex-commission-resolver";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
-import { KiorexFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
 import { REQUIRES_SCOPE_KEY } from "../scope-of-practice/requires-scope.decorator";
 import { NurseMarController } from "./nurse-mar.controller";
 import { NurseClinicalController } from "./nurse-clinical.controller";
@@ -177,7 +177,7 @@ describe("nurse.* flags are edition-gated (ADR-031)", () => {
     featureFlag: { findMany: async () => [] },
   });
   const flags = (edition: string) => {
-    const snaps = new KiorexFlagSnapshotService(prisma(edition) as never, {} as never);
+    const snaps = new MarketplaceFlagSnapshotService(prisma(edition) as never, {} as never);
     snaps.setSnapshotForTests({ product: "kiorly-clinic", version: 1, generatedAt: new Date().toISOString(), flags: CLINIC_FLAG_DEFINITIONS.map((d) => ({ key: d.key, class: d.class, scopes: [...d.scopes], dependsOn: [...d.dependsOn], launchLocked: d.launchLocked, gateSatisfied: true, values: {} })), signature: "x" } as never);
     return new FeatureFlagsService(prisma(edition) as never, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
   };
@@ -189,7 +189,7 @@ describe("nurse.* flags are edition-gated (ADR-031)", () => {
     assert.equal((await flags("CLINIC").evaluate("t1", "clinic.home_visits")).effective, true, "shared home-visit flag is not edition-gated");
   });
   it("launch-locked nurse keys stay OFF until gate evidence arrives (GKN1 is a human gate, never recorded by code)", async () => {
-    const snaps = new KiorexFlagSnapshotService(prisma("NURSE") as never, {} as never);
+    const snaps = new MarketplaceFlagSnapshotService(prisma("NURSE") as never, {} as never);
     snaps.setSnapshotForTests({ product: "kiorly-clinic", version: 1, generatedAt: new Date().toISOString(), flags: [{ key: "nurse.mar", class: "Launch-locked", scopes: ["global", "market", "org"], dependsOn: [], launchLocked: true, gateSatisfied: false, values: {} }], signature: "x" } as never);
     const f = new FeatureFlagsService(prisma("NURSE") as never, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
     assert.deepEqual([(await f.evaluate("t1", "nurse.mar")).effective, (await f.evaluate("t1", "nurse.mar")).source], [false, "gate"]);
@@ -214,15 +214,15 @@ describe("BR55/BR56 commission seam: narrowed rates", () => {
   const base = { marketId: "m", benchmarkFlat: null, benchmarkPercent: null, benchmarkSource: null, benchmarkCheckedAt: null, percent: null, minAmount: null, maxAmount: null, validFrom: new Date("2026-01-01"), validTo: null, feeType: "FLAT", amount: { toString: () => "100" } } as unknown as RateRow;
   const row = (id: string, over: Partial<RateRow>): RateRow => ({ ...base, id, specialty: null, ...over }) as RateRow;
   it("legacy rows (no profession/location) resolve exactly as before", () => {
-    assert.equal(resolveKiorexCommissionRate([row("default", {})], null, NOW)?.id, "default");
+    assert.equal(resolveMarketplaceCommissionRate([row("default", {})], null, NOW)?.id, "default");
   });
   it("a home-visit / profession rate applies only to matching bookings, most specific first", () => {
     const rows = [row("default", {}), row("home", { serviceLocation: "HOME" }), row("nurse-home", { profession: "NURSE", serviceLocation: "HOME" }), row("physio", { profession: "PHYSIOTHERAPIST" })];
-    assert.equal(resolveKiorexCommissionRate(rows, null, NOW, { profession: "NURSE", serviceLocation: "HOME" })?.id, "nurse-home");
-    assert.equal(resolveKiorexCommissionRate(rows, null, NOW, { profession: "PHYSICIAN", serviceLocation: "HOME" })?.id, "home");
-    assert.equal(resolveKiorexCommissionRate(rows, null, NOW, { profession: "PHYSIOTHERAPIST", serviceLocation: "IN_CLINIC" })?.id, "physio");
-    assert.equal(resolveKiorexCommissionRate(rows, null, NOW, { profession: "PHYSICIAN", serviceLocation: "IN_CLINIC" })?.id, "default");
-    assert.equal(resolveKiorexCommissionRate([row("home", { serviceLocation: "HOME" })], null, NOW, { serviceLocation: "IN_CLINIC" }), null);
+    assert.equal(resolveMarketplaceCommissionRate(rows, null, NOW, { profession: "NURSE", serviceLocation: "HOME" })?.id, "nurse-home");
+    assert.equal(resolveMarketplaceCommissionRate(rows, null, NOW, { profession: "PHYSICIAN", serviceLocation: "HOME" })?.id, "home");
+    assert.equal(resolveMarketplaceCommissionRate(rows, null, NOW, { profession: "PHYSIOTHERAPIST", serviceLocation: "IN_CLINIC" })?.id, "physio");
+    assert.equal(resolveMarketplaceCommissionRate(rows, null, NOW, { profession: "PHYSICIAN", serviceLocation: "IN_CLINIC" })?.id, "default");
+    assert.equal(resolveMarketplaceCommissionRate([row("home", { serviceLocation: "HOME" })], null, NOW, { serviceLocation: "IN_CLINIC" }), null);
   });
 });
 

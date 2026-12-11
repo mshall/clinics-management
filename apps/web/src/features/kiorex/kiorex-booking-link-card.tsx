@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiGet, apiPut } from "@/lib/http";
 import i18n, { ensureLocale } from "@/lib/i18n";
-import type { KiorexBookingLinkDto } from "./kiorex-types";
+import type { MarketplaceBookingLinkDto } from "./kiorex-types";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
 type PosterSize = "A4" | "A5";
@@ -20,7 +20,7 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-async function printPoster(link: KiorexBookingLinkDto, size: PosterSize, lang: PosterLang) {
+async function printPoster(link: MarketplaceBookingLinkDto, size: PosterSize, lang: PosterLang) {
   await ensureLocale(lang); // the Arabic catalogue is loaded on demand
   const tl = i18n.getFixedT(lang);
   const qr = await QRCode.toDataURL(link.url, { width: size === "A4" ? 640 : 440, margin: 1 });
@@ -73,7 +73,7 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
-export function KiorexBookingLinkCard({ clinicId }: { clinicId: string }) {
+export function MarketplaceBookingLinkCard({ clinicId }: { clinicId: string }) {
   const { t, i18n: inst } = useTranslation();
   const qc = useQueryClient();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -84,7 +84,7 @@ export function KiorexBookingLinkCard({ clinicId }: { clinicId: string }) {
 
   const q = useQuery({
     queryKey: ["kiorex", "booking-link", clinicId],
-    queryFn: () => apiGet<KiorexBookingLinkDto>(`/api/v1/kiorex/booking-link?clinicId=${encodeURIComponent(clinicId)}`),
+    queryFn: () => apiGet<MarketplaceBookingLinkDto>(`/api/v1/kiorex/booking-link?clinicId=${encodeURIComponent(clinicId)}`),
     enabled: Boolean(clinicId),
   });
   const data = q.data;
@@ -99,7 +99,7 @@ export function KiorexBookingLinkCard({ clinicId }: { clinicId: string }) {
   }, [data?.url]);
 
   const save = useMutation({
-    mutationFn: () => apiPut<KiorexBookingLinkDto>("/api/v1/kiorex/booking-link", { clinicId, slug: slugDraft.trim() }),
+    mutationFn: () => apiPut<MarketplaceBookingLinkDto>("/api/v1/kiorex/booking-link", { clinicId, slug: slugDraft.trim() }),
     onSuccess: (next) => {
       qc.setQueryData(["kiorex", "booking-link", clinicId], next);
       toast.success(t("kiorexTab.bookingLink.saved", "Booking link updated"));

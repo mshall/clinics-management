@@ -2,7 +2,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from "jose";
-import { KiorexBearerService, normalizePhone, readBearerConfig } from "./kiorex-bearer.service";
+import { MarketplaceBearerService, normalizePhone, readBearerConfig } from "./kiorex-bearer.service";
 
 const env = { ...process.env };
 afterEach(() => { process.env = { ...env }; });
@@ -33,7 +33,7 @@ function svc(opts: { links?: Row[]; employees?: Row[]; user?: Row | null } = {})
     employee: { findMany: async ({ where }: { where: { phone: { in: string[] } } }) => (opts.employees ?? []).filter((e) => where.phone.in.includes(e.phone as string)) },
     user: { findFirst: async () => (opts.user === undefined ? { id: "u1", tenantId: "t1", email: "a@b.c", role: "RECEPTIONIST", additionalRoles: [], isTenantOwner: false, mfaEnabled: false } : opts.user) },
   };
-  return { s: new KiorexBearerService(prisma as never, { recordEvent: async (e: unknown) => { audits.push(e); } } as never), audits, created };
+  return { s: new MarketplaceBearerService(prisma as never, { recordEvent: async (e: unknown) => { audits.push(e); } } as never), audits, created };
 }
 const emp = (over: Row = {}) => ({ userId: "u1", phone: "+201000002001", user: { tenantId: "t1" }, ...over });
 
@@ -76,7 +76,7 @@ describe("Passport bearer authentication", () => {
   });
   it("refuses unverified phones, ambiguous matches, unknown phones, other clients, audiences and issuers", async () => {
     on();
-    const rej = async (s: KiorexBearerService, t: string, code?: string) => assert.rejects(s.authenticate(t), (e: { getResponse?: () => { errorCode?: string } }) => code === undefined || e.getResponse?.().errorCode === code);
+    const rej = async (s: MarketplaceBearerService, t: string, code?: string) => assert.rejects(s.authenticate(t), (e: { getResponse?: () => { errorCode?: string } }) => code === undefined || e.getResponse?.().errorCode === code);
     await rej(svc({ employees: [emp()] }).s, await sign({ phone_number_verified: false }), "PASSPORT_NOT_LINKED");
     await rej(svc({ employees: [emp(), emp({ userId: "u2" })] }).s, await sign({}), "PASSPORT_NOT_LINKED");
     await rej(svc({ employees: [emp({ phone: "+201999999999" })] }).s, await sign({}), "PASSPORT_NOT_LINKED");

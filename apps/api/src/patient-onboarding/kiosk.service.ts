@@ -12,7 +12,7 @@ import { phoneVariants } from "../patient-identity/identity-match.service";
 import { sanitizeFields } from "../patient-identity/registration-submissions.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { CreateKioskSessionDto, KioskCheckInDto, KioskIdentifyDto, KioskNewPatientDto, KioskPassportRedeemDto } from "./kiosk.dto";
-import { KIOREX_PASSPORT_CLIENT, type KiorexPassportClient, type PassportField, type PassportReleasedFields } from "./kiorex-passport.client";
+import { MARKETPLACE_PASSPORT_CLIENT, type MarketplacePassportClient, type PassportField, type PassportReleasedFields } from "./kiorex-passport.client";
 import { FLAG_KIOSK, PASSPORT_REQUESTED_FIELDS, PASSPORT_SCAN_TTL_MS, dayKey, kioskSessionTtlMs, newKioskToken, sha256Hex } from "./onboarding-config";
 import { passportRefusal } from "./passport.service";
 import { clinicDay, clinicDayZone } from "../scheduling/clinic-day.contract";
@@ -57,7 +57,7 @@ export class KioskService {
     private readonly prisma: PrismaService,
     private readonly flags: FeatureFlagsService,
     private readonly audit: AuditService,
-    @Inject(KIOREX_PASSPORT_CLIENT) private readonly passport: KiorexPassportClient,
+    @Inject(MARKETPLACE_PASSPORT_CLIENT) private readonly passport: MarketplacePassportClient,
   ) {}
 
   // ----------------------------------------------------------------------------------------------------------------- staff: sessions

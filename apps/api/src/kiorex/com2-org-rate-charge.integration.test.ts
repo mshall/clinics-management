@@ -5,7 +5,7 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 import { CommissionChargeService } from "./commission-charge.service";
 
 const prisma = createPrismaClient();
@@ -33,7 +33,7 @@ describe("COM-2 Kiorex organisation rate prices the Clinic commission charge", (
 
   before(async () => {
     await prisma.$connect();
-    charges = new CommissionChargeService(svcPrisma, new KiorexCommissionService(svcPrisma), new OutboxEventService(svcPrisma), new CreditWalletService(svcPrisma));
+    charges = new CommissionChargeService(svcPrisma, new MarketplaceCommissionService(svcPrisma), new OutboxEventService(svcPrisma), new CreditWalletService(svcPrisma));
     marketId = (await prisma.market.create({ data: { code: `K${Date.now().toString(36)}`.toUpperCase().slice(0, 8), nameEn: `COM2C ${sfx}`, hostCell: "frankfurt", defaultCurrency: "EGP", defaultLocale: "en", defaultTimezone: "Africa/Cairo", weekendDays: [5, 6], enabledLanguages: ["en", "ar"], defaultPhoneRegion: "EG" } })).id;
   });
   after(async () => {

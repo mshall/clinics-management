@@ -8,33 +8,33 @@ import { FilterSelect } from "@/components/filter-select";
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { apiGet } from "@/lib/http";
 import { formatClinicName } from "@/lib/locale-display";
-import { useKiorexConnect } from "./kiorex-connect-hooks";
+import { useMarketplaceConnect } from "./kiorex-connect-hooks";
 import { useFrontDoor } from "./kiorex-door-hooks";
 import { useHomeCardDismissed } from "./dismissed-cards";
-import { KiorexLanding } from "./kiorex-landing";
-import { KiorexLiveDashboard } from "./kiorex-live-dashboard";
-import { KiorexProgressPanel } from "./kiorex-progress-panel";
+import { MarketplaceLanding } from "./kiorex-landing";
+import { MarketplaceLiveDashboard } from "./kiorex-live-dashboard";
+import { MarketplaceProgressPanel } from "./kiorex-progress-panel";
 import { useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { KiorexBookingLinkCard } from "./kiorex-booking-link-card";
-import { KiorexBookingSettingsCard } from "./kiorex-booking-settings-card";
-import { KiorexPayoutsCard } from "./kiorex-payouts-card";
-import { KiorexPerformanceCard } from "./kiorex-performance-card";
-import { KiorexPolicyCard } from "./kiorex-policy-card";
-import { KiorexRatingsCard } from "./kiorex-ratings-card";
-import type { KiorexSettingsDto } from "./kiorex-types";
+import { MarketplaceBookingLinkCard } from "./kiorex-booking-link-card";
+import { MarketplaceBookingSettingsCard } from "./kiorex-booking-settings-card";
+import { MarketplacePayoutsCard } from "./kiorex-payouts-card";
+import { MarketplacePerformanceCard } from "./kiorex-performance-card";
+import { MarketplacePolicyCard } from "./kiorex-policy-card";
+import { MarketplaceRatingsCard } from "./kiorex-ratings-card";
+import type { MarketplaceSettingsDto } from "./kiorex-types";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
 /** Sentinel for all branches in the organization (KX-10 org scope). */
-const KIOREX_ORG_SCOPE = "__all__";
+const MARKETPLACE_ORG_SCOPE = "__all__";
 
-export function KiorexPage() {
+export function MarketplacePage() {
   const { t, i18n } = useTranslation();
   const clinics = useClinicsQuery();
   const [clinicId, setClinicId] = useState<string | null>(null);
   const scopeReady = clinicId !== null;
-  const isOrgScope = scopeReady && clinicId === KIOREX_ORG_SCOPE;
+  const isOrgScope = scopeReady && clinicId === MARKETPLACE_ORG_SCOPE;
   const activeClinicId = isOrgScope ? "" : (clinicId ?? "");
 
   useSyncOnChange([clinicId, clinics.data?.[0]?.id], () => {
@@ -42,7 +42,7 @@ export function KiorexPage() {
   });
 
   const door = useFrontDoor(activeClinicId);
-  const connect = useKiorexConnect(activeClinicId);
+  const connect = useMarketplaceConnect(activeClinicId);
   const userId = useAuthStore((s) => s.user?.id ?? "");
   const { dismissed: cardDismissed, setDismissed: setCardDismissed } = useHomeCardDismissed(userId || undefined);
   const state = door.data?.state;
@@ -51,13 +51,13 @@ export function KiorexPage() {
 
   const settings = useQuery({
     queryKey: ["kiorex", "settings", activeClinicId],
-    queryFn: () => apiGet<KiorexSettingsDto>(`/api/v1/kiorex/settings?clinicId=${encodeURIComponent(activeClinicId)}`),
+    queryFn: () => apiGet<MarketplaceSettingsDto>(`/api/v1/kiorex/settings?clinicId=${encodeURIComponent(activeClinicId)}`),
     enabled: Boolean(activeClinicId) && connected,
   });
 
   const branchOptions = [
     {
-      value: KIOREX_ORG_SCOPE,
+      value: MARKETPLACE_ORG_SCOPE,
       label: t("kiorexTab.scopeOrganization", "All organization"),
       description: t("kiorexTab.scopeOrganizationHint", "Combined Kiorex performance across every branch"),
     },
@@ -90,7 +90,7 @@ export function KiorexPage() {
             <FilterSelect
               id="kiorex-clinic"
               label={t("kiorexTab.clinic", "Branch")}
-              value={clinicId ?? KIOREX_ORG_SCOPE}
+              value={clinicId ?? MARKETPLACE_ORG_SCOPE}
               onChange={setClinicId}
               options={branchOptions}
               data-testid="kiorex-clinic"
@@ -101,7 +101,7 @@ export function KiorexPage() {
       </div>
 
       {isOrgScope ? (
-        <KiorexPerformanceCard clinicId={KIOREX_ORG_SCOPE} orgScope />
+        <MarketplacePerformanceCard clinicId={MARKETPLACE_ORG_SCOPE} orgScope />
       ) : (
         <>
           {door.isError ? (
@@ -125,7 +125,7 @@ export function KiorexPage() {
           ) : null}
           {state === "NOT_CONNECTED" && door.data ? (
             <>
-              <KiorexLanding clinicId={activeClinicId} door={door.data} connect={connect.data} />
+              <MarketplaceLanding clinicId={activeClinicId} door={door.data} connect={connect.data} />
               {userId && cardDismissed ? (
                 <Button
                   variant="ghost"
@@ -144,10 +144,10 @@ export function KiorexPage() {
           {(state === "IN_PROGRESS" || state === "WAITING" || state === "ATTENTION") &&
           connect.data &&
           !connect.data.legacy ? (
-            <KiorexProgressPanel state={state} connect={connect.data} clinicId={activeClinicId} />
+            <MarketplaceProgressPanel state={state} connect={connect.data} clinicId={activeClinicId} />
           ) : null}
           {state === "LIVE" && door.data ? (
-            <KiorexLiveDashboard clinicId={activeClinicId} door={door.data} connect={connect.data} />
+            <MarketplaceLiveDashboard clinicId={activeClinicId} door={door.data} connect={connect.data} />
           ) : null}
           {settings.isError ? (
             <p className="text-sm text-destructive">
@@ -156,12 +156,12 @@ export function KiorexPage() {
           ) : null}
           {connected && settings.data ? (
             <>
-              <KiorexPerformanceCard clinicId={activeClinicId} />
-              <KiorexPayoutsCard clinicId={activeClinicId} />
-              <KiorexBookingSettingsCard clinicId={activeClinicId} settings={settings.data} />
-              <KiorexBookingLinkCard clinicId={activeClinicId} />
-              <KiorexRatingsCard clinicId={activeClinicId} />
-              <KiorexPolicyCard clinicId={activeClinicId} settings={settings.data} />
+              <MarketplacePerformanceCard clinicId={activeClinicId} />
+              <MarketplacePayoutsCard clinicId={activeClinicId} />
+              <MarketplaceBookingSettingsCard clinicId={activeClinicId} settings={settings.data} />
+              <MarketplaceBookingLinkCard clinicId={activeClinicId} />
+              <MarketplaceRatingsCard clinicId={activeClinicId} />
+              <MarketplacePolicyCard clinicId={activeClinicId} settings={settings.data} />
             </>
           ) : null}
         </>

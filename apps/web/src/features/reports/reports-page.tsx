@@ -46,7 +46,7 @@ import { cn } from "@/lib/utils";
 import {
   useClinicsQuery,
   useReportsClinicBreakdownQuery,
-  useReportsKiorexImpactQuery,
+  useReportsMarketplaceImpactQuery,
   useReportsMonthlySeriesQuery,
   useReportsOperationsQuery,
   useReportsEncounterAcquisitionQuery,
@@ -239,8 +239,8 @@ export function ReportsPage() {
   const series = useReportsMonthlySeriesQuery(from, to, clinicScopeId);
   const performance = useReportsPerformanceQuery(from, to, clinicScopeId);
   const operations = useReportsOperationsQuery(from, to, clinicScopeId);
-  const kiorexPeriod = from.slice(0, 7);
-  const kiorexImpact = useReportsKiorexImpactQuery(kiorexPeriod);
+  const marketplacePeriod = from.slice(0, 7);
+  const marketplaceImpact = useReportsMarketplaceImpactQuery(marketplacePeriod);
   const clinicBreakdown = useReportsClinicBreakdownQuery(from, to, !isPhysician && !clinicScopeId);
   const acquisition = useReportsPatientAcquisitionQuery(from, to);
   const operationAcquisition = useReportsOperationAcquisitionQuery({
@@ -500,15 +500,15 @@ export function ReportsPage() {
               "reports.kiorexImpactHint",
               "Bookings, new patients, visit revenue, commission, offset, and net cost per new patient (reconciled with the monthly statement).",
             )}{" "}
-            <span className="ltr-nums">({kiorexPeriod})</span>
+            <span className="ltr-nums">({marketplacePeriod})</span>
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {kiorexImpact.isPending ? (
+          {marketplaceImpact.isPending ? (
             <p className="text-sm text-muted-foreground">{t("common.loading", "Loading…")}</p>
-          ) : kiorexImpact.isError ? (
+          ) : marketplaceImpact.isError ? (
             <p className="text-sm text-destructive">
-              {kiorexImpact.error instanceof Error ? kiorexImpact.error.message : t("common.error")}
+              {marketplaceImpact.error instanceof Error ? marketplaceImpact.error.message : t("common.error")}
             </p>
           ) : (
             <TooltipProvider delayDuration={0}>
@@ -522,7 +522,7 @@ export function ReportsPage() {
                   labelClassName="text-violet-700 dark:text-violet-400"
                   valueClassName="text-violet-700 dark:text-violet-400"
                 >
-                  {kiorexImpact.data?.bookings ?? 0}
+                  {marketplaceImpact.data?.bookings ?? 0}
                 </OpsKpiTile>
                 <OpsKpiTile
                   label={t("reports.kiorexNewPatients", "New patients")}
@@ -533,7 +533,7 @@ export function ReportsPage() {
                   labelClassName="text-emerald-700 dark:text-emerald-400"
                   valueClassName="text-emerald-700 dark:text-emerald-400"
                 >
-                  {kiorexImpact.data?.newPatients ?? 0}
+                  {marketplaceImpact.data?.newPatients ?? 0}
                 </OpsKpiTile>
                 <OpsKpiTile
                   label={t("reports.kiorexCommission", "Commission")}
@@ -544,7 +544,7 @@ export function ReportsPage() {
                   labelClassName="text-amber-800 dark:text-amber-400"
                   valueClassName="text-amber-800 dark:text-amber-400"
                 >
-                  {kiorexImpact.data?.commission ?? 0}
+                  {marketplaceImpact.data?.commission ?? 0}
                 </OpsKpiTile>
                 <OpsKpiTile
                   label={t("reports.kiorexOffset", "Offset")}
@@ -555,7 +555,7 @@ export function ReportsPage() {
                   labelClassName="text-sky-700 dark:text-sky-400"
                   valueClassName="text-sky-700 dark:text-sky-400"
                 >
-                  {kiorexImpact.data?.offset ?? 0}
+                  {marketplaceImpact.data?.offset ?? 0}
                 </OpsKpiTile>
                 <OpsKpiTile
                   label={t("reports.kiorexNetCostPerPatient", "Net cost / new patient")}
@@ -567,7 +567,7 @@ export function ReportsPage() {
                   valueClassName="text-rose-700 dark:text-rose-400"
                   meta={
                     <p className="text-xs text-muted-foreground">
-                      {kiorexImpact.data?.matchesStatement
+                      {marketplaceImpact.data?.matchesStatement
                         ? t("reports.kiorexMatchesStatement", "Matches monthly statement (CR-11)")
                         : t(
                             "reports.kiorexStatementPending",
@@ -576,7 +576,7 @@ export function ReportsPage() {
                     </p>
                   }
                 >
-                  {kiorexImpact.data?.netCostPerNewPatient ?? "—"}
+                  {marketplaceImpact.data?.netCostPerNewPatient ?? "—"}
                 </OpsKpiTile>
               </div>
             </TooltipProvider>

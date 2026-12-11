@@ -17,7 +17,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
 import { REPORTS_VIEW_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
-import { KiorexImpactService } from "./kiorex-impact.service";
+import { MarketplaceImpactService } from "./kiorex-impact.service";
 import { ReportsExportService } from "./reports-export.service";
 import { ReportsService } from "./reports.service";
 import { ReportsPutScheduleBodyDto } from "./reports.controller.dto";
@@ -31,7 +31,7 @@ export class ReportsController {
   constructor(
     private readonly reports: ReportsService,
     private readonly exports: ReportsExportService,
-    private readonly kiorexImpact: KiorexImpactService,
+    private readonly kiorexImpact: MarketplaceImpactService,
     private readonly navTabAccess: NavTabAccessService,
   ) {}
 

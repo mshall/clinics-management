@@ -8,7 +8,7 @@ import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import { CreditPromotionHoldService } from "../credits/credit-promotion-hold.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { MarketplaceAccessService } from "../marketplace/marketplace-access.service";
 import { MarketplaceBookingService } from "../marketplace/marketplace-booking.service";
 import { MarketplacePatientIntakeService } from "../marketplace/marketplace-patient-intake.service";
@@ -85,7 +85,7 @@ describe("GRW-P2-S booking intake and commission basis", () => {
     assert.equal(replay.appointmentId, booking.appointmentId); assert.equal(replay.sponsoredDiscount?.applied, true);
     assert.equal((await prisma.promotionReservation.findUniqueOrThrow({ where: { reservationRef: r.reservationRef } })).state, "BOOKED");
     // attendance: check-in drives the commission decision, completion drives the debit
-    const checkedIn = new Date(Date.now() - 3_600_000); const charges = new CommissionChargeService(svc, new KiorexCommissionService(svc), outbox, wallet);
+    const checkedIn = new Date(Date.now() - 3_600_000); const charges = new CommissionChargeService(svc, new MarketplaceCommissionService(svc), outbox, wallet);
     await prisma.$transaction(async (tx) => { await tx.appointment.update({ where: { id: booking.appointmentId }, data: { status: AppointmentStatus.CHECKED_IN, checkedInAt: checkedIn } }); await charges.onCheckIn(tx, tenantId, booking.appointmentId, checkedIn); });
     const dec = await prisma.kiorexCommissionDecision.findFirstOrThrow({ where: { appointmentId: booking.appointmentId } });
     assert.deepEqual([dec.decision, dec.feeBasisMinor, dec.sponsoredDiscountMinor, dec.basisPolicyVersion], ["CHARGE", 50_000, 10_000, "SPP-PROPOSED-DEFAULT"]);
@@ -103,7 +103,7 @@ describe("GRW-P2-S booking intake and commission basis", () => {
   it("a booking without any promotion has a decision and an event exactly as before (no new field)", async () => {
     const booking = await stack().createBooking(client, `KIOREX-${suffix}-3`, bodyOf(3)) as unknown as { appointmentId: string; sponsoredDiscount?: unknown };
     assert.equal(booking.sponsoredDiscount, undefined);
-    const t = new Date(Date.now() - 3_600_000); const charges = new CommissionChargeService(svc, new KiorexCommissionService(svc), outbox, wallet);
+    const t = new Date(Date.now() - 3_600_000); const charges = new CommissionChargeService(svc, new MarketplaceCommissionService(svc), outbox, wallet);
     await prisma.$transaction(async (tx) => { await tx.appointment.update({ where: { id: booking.appointmentId }, data: { status: AppointmentStatus.CHECKED_IN, checkedInAt: t } }); await charges.onCheckIn(tx, tenantId, booking.appointmentId, t); });
     const dec = await prisma.kiorexCommissionDecision.findFirstOrThrow({ where: { appointmentId: booking.appointmentId } });
     assert.deepEqual([dec.feeBasisMinor, dec.sponsoredDiscountMinor, dec.basisPolicyVersion], [null, null, null]);

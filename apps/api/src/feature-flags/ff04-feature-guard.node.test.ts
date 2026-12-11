@@ -7,7 +7,7 @@ import { FeatureFlagsService } from "./feature-flags.service";
 import { FeatureGuard } from "./feature.guard";
 import { RequiresFeature, REQUIRES_FEATURE_KEY } from "./requires-feature.decorator";
 import type { FlagSnapshot, SnapshotFlag } from "./kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
 
 function flagsWith(flags: SnapshotFlag[]) {
   const prisma = {
@@ -21,7 +21,7 @@ function flagsWith(flags: SnapshotFlag[]) {
     },
     featureFlag: { findMany: async () => [] },
   };
-  const snaps = new KiorexFlagSnapshotService(prisma as never, {} as never);
+  const snaps = new MarketplaceFlagSnapshotService(prisma as never, {} as never);
   snaps.setSnapshotForTests({ product: "kiorly-clinic", version: 1, generatedAt: new Date().toISOString(), flags, signature: "x" } as FlagSnapshot);
   return new FeatureFlagsService(prisma as never, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
 }

@@ -18,8 +18,8 @@ import { PublicAuthRateLimitGuard } from "../common/rate-limit.guard";
 import { CurrentUser } from "./current-user.decorator";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import type { JwtUser } from "./jwt-user";
-import { KiorexBackchannelDto, KiorexCallbackDto, KiorexCompleteDto, KiorexPasswordDto } from "./dto/kiorex-oidc.dto";
-import { KiorexOidcService } from "./kiorex-oidc.service";
+import { MarketplaceBackchannelDto, MarketplaceCallbackDto, MarketplaceCompleteDto, MarketplacePasswordDto } from "./dto/kiorex-oidc.dto";
+import { MarketplaceOidcService } from "./kiorex-oidc.service";
 import { loginMetaFromRequest } from "./request-client-meta";
 import { resolveEdition } from "../nurse/nurse-edition";
 import { PrismaService } from "../prisma/prisma.service";
@@ -31,9 +31,9 @@ const configLimiter = makeWindowLimiter(300, 60_000);
 /** KCV-201 — "Sign in with Kiorex Passport" alongside existing login (opt-in via KIOREX_OIDC_ISSUER). */
 @ApiTags("auth")
 @Controller("auth/kiorex")
-export class KiorexOidcController {
+export class MarketplaceOidcController {
   constructor(
-    private readonly oidc: KiorexOidcService,
+    private readonly oidc: MarketplaceOidcService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -62,7 +62,7 @@ export class KiorexOidcController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(PublicAuthRateLimitGuard)
   @ApiOperation({ summary: "Exchange the authorization code; signs in a linked user or completes an account link" })
-  callback(@Body() body: KiorexCallbackDto, @Req() req: Request) {
+  callback(@Body() body: MarketplaceCallbackDto, @Req() req: Request) {
     return this.oidc.handleCallback(body ?? {}, loginMetaFromRequest(req));
   }
 
@@ -70,7 +70,7 @@ export class KiorexOidcController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(PublicAuthRateLimitGuard)
   @ApiOperation({ summary: "Finish a Kiorex Passport sign-in that needs the MFA step-up code" })
-  complete(@Body() body: KiorexCompleteDto, @Req() req: Request) {
+  complete(@Body() body: MarketplaceCompleteDto, @Req() req: Request) {
     return this.oidc.completeWithMfa(body?.ticket ?? "", body?.mfaCode ?? "", loginMetaFromRequest(req));
   }
 
@@ -86,7 +86,7 @@ export class KiorexOidcController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth("bearer")
   @ApiOperation({ summary: "Start linking this Kiorly user to a Kiorex Passport (requires password re-authentication)" })
-  linkStart(@CurrentUser() user: JwtUser, @Body() body: KiorexPasswordDto) {
+  linkStart(@CurrentUser() user: JwtUser, @Body() body: MarketplacePasswordDto) {
     return this.oidc.startLink(user.userId, body?.password ?? "");
   }
 
@@ -94,7 +94,7 @@ export class KiorexOidcController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth("bearer")
-  unlink(@CurrentUser() user: JwtUser, @Body() body: KiorexPasswordDto) {
+  unlink(@CurrentUser() user: JwtUser, @Body() body: MarketplacePasswordDto) {
     return this.oidc.unlink(user.userId, body?.password ?? "");
   }
 
@@ -102,7 +102,7 @@ export class KiorexOidcController {
   @HttpCode(HttpStatus.OK)
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "OIDC Back-Channel Logout receiver (logout_token, form-encoded)" })
-  async backchannelLogout(@Body() body: KiorexBackchannelDto) {
+  async backchannelLogout(@Body() body: MarketplaceBackchannelDto) {
     await this.oidc.backchannelLogout(body?.logout_token);
     return;
   }

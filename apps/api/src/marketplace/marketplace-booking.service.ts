@@ -39,14 +39,14 @@ import type { PlatformIntegrationPrincipal } from "./platform-integration-client
 import { NewPatientService } from "../patients/new-patient.service";
 import { assertBookingSlugMatchesClinic, CLINIC_LINK_CHANNEL } from "./clinic-booking-page.service";
 
-export const KIOREX_WHATSAPP_CHANNEL = "KIOREX_WHATSAPP" as const;
+export const MARKETPLACE_WHATSAPP_CHANNEL = "KIOREX_WHATSAPP" as const;
 import { CANCELLATION_REASON_MAX } from "../appointments/kiorex-clinic-cancel";
 import {
   CANCELLED_BY,
   evaluatePatientCancel,
   evaluatePatientReschedule,
   hoursUntil,
-  resolveKiorexCancellationPolicy,
+  resolveMarketplaceCancellationPolicy,
 } from "./kiorex-booking-policy";
 import { PushService } from "../push/push.service";
 import { encryptVisitAddress } from "../home-visits/address-crypto";
@@ -77,7 +77,7 @@ export type MarketplaceBookingBody = {
   remindersConsentGranted?: boolean;
   attribution?: Record<string, unknown>;
   /** KX-09: bookings made from the clinic's own booking page are CLINIC_LINK (never commissioned). */
-  channel?: typeof CLINIC_LINK_CHANNEL | "MARKETPLACE" | typeof KIOREX_WHATSAPP_CHANNEL;
+  channel?: typeof CLINIC_LINK_CHANNEL | "MARKETPLACE" | typeof MARKETPLACE_WHATSAPP_CHANNEL;
   bookingPageSlug?: string;
   /** KX-09 §03 — HOME visit types: the address normally travels on the hold; sending it here too is accepted. */
   visitAddress?: unknown;
@@ -151,14 +151,14 @@ export class MarketplaceBookingService {
     await this.access.assertListingBookable(body.clinicId, body.clinicianId);
     await this.access.assertSameMarket(tenantId, (body as { market?: unknown }).market);
     // GRW-GC-2 (G-9, contracts 1.12.0): KIOREX_WHATSAPP is accepted; it is commissioned like MARKETPLACE (isCommissionChargeableBooking) unless PROVIDER_LED evidence applies.
-    if (body.channel !== undefined && body.channel !== CLINIC_LINK_CHANNEL && body.channel !== "MARKETPLACE" && body.channel !== KIOREX_WHATSAPP_CHANNEL) {
+    if (body.channel !== undefined && body.channel !== CLINIC_LINK_CHANNEL && body.channel !== "MARKETPLACE" && body.channel !== MARKETPLACE_WHATSAPP_CHANNEL) {
       throw new BadRequestException("Invalid channel");
     }
     const viaClinicLink = body.channel === CLINIC_LINK_CHANNEL;
     if (viaClinicLink) {
       await assertBookingSlugMatchesClinic(this.prisma, body.bookingPageSlug, body.clinicId, body.clinicianId);
     }
-    const bookingSource = viaClinicLink ? BookingSource.CLINIC_LINK : body.channel === KIOREX_WHATSAPP_CHANNEL ? BookingSource.KIOREX_WHATSAPP : BookingSource.KIOREX_MARKETPLACE;
+    const bookingSource = viaClinicLink ? BookingSource.CLINIC_LINK : body.channel === MARKETPLACE_WHATSAPP_CHANNEL ? BookingSource.KIOREX_WHATSAPP : BookingSource.KIOREX_MARKETPLACE;
     // GRW-P1-D2: the optional signed `acquisition` block. A malformed block is rejected with the contract's error code; an absent one is UNATTRIBUTED (today's rules).
     let block: AcquisitionBlock | null = null;
     if (body.acquisition !== undefined && body.acquisition !== null) {
@@ -470,11 +470,11 @@ export class MarketplaceBookingService {
   ) {
     try {
       const patient = await this.prisma.patient.findUnique({ where: { id: ctx.patientId }, select: { phone: true } });
-      const kiorexBefore = await this.prisma.appointment.count({ where: { tenantId, patientId: ctx.patientId, id: { not: appt.id }, bookingSource: { in: [BookingSource.KIOREX_MARKETPLACE, BookingSource.KIOREX_WHATSAPP] }, status: { not: AppointmentStatus.CANCELLED } } });
+      const marketplaceBefore = await this.prisma.appointment.count({ where: { tenantId, patientId: ctx.patientId, id: { not: appt.id }, bookingSource: { in: [BookingSource.KIOREX_MARKETPLACE, BookingSource.KIOREX_WHATSAPP] }, status: { not: AppointmentStatus.CANCELLED } } });
       const full = await this.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id }, select: { clinicianId: true, appointmentTypeId: true } });
       const r = await this.prisma.$transaction((tx) => this.promotions!.confirmForBooking(tx, tenantId, {
         promotionId: block.promotionId, promotionVersion: block.promotionVersion, reservationRef: block.reservationRef, amountMinor: block.amountMinor, currency: block.currency, bookingRef, appointmentId: appt.id,
-        facts: { doctorId: full.clinicianId, appointmentTypeId: full.appointmentTypeId ?? "", careType: ctx.careType, startsAt: ctx.start, isNewToClinic: Boolean(ctx.newPatientStamp.isNewPatientAtBooking), kiorexBookingsBefore: kiorexBefore, channelIsKiorex: ctx.bookingSource === BookingSource.KIOREX_MARKETPLACE || ctx.bookingSource === BookingSource.KIOREX_WHATSAPP, visitFeeMinor: Math.round(Number(appt.feeAmount) * 100) },
+        facts: { doctorId: full.clinicianId, appointmentTypeId: full.appointmentTypeId ?? "", careType: ctx.careType, startsAt: ctx.start, isNewToClinic: Boolean(ctx.newPatientStamp.isNewPatientAtBooking), kiorexBookingsBefore: marketplaceBefore, channelIsKiorex: ctx.bookingSource === BookingSource.KIOREX_MARKETPLACE || ctx.bookingSource === BookingSource.KIOREX_WHATSAPP, visitFeeMinor: Math.round(Number(appt.feeAmount) * 100) },
         patientPhone: patient?.phone ?? null,
       }));
       return { sponsoredDiscount: { applied: r.applied, promotionId: block.promotionId, reservationRef: block.reservationRef, ...(r.applied ? { amountMinor: r.amountMinor, currency: block.currency } : { reason: r.reason }) } };
@@ -498,7 +498,7 @@ export class MarketplaceBookingService {
       select: { kiorexCancellationPolicy: true, tenant: { select: { market: { select: { commercialConfig: true } } } } },
     });
     if (!clinic) throw new NotFoundException("Clinic not found");
-    return resolveKiorexCancellationPolicy(clinic.tenant.market?.commercialConfig, clinic.kiorexCancellationPolicy);
+    return resolveMarketplaceCancellationPolicy(clinic.tenant.market?.commercialConfig, clinic.kiorexCancellationPolicy);
   }
 
   private async findOwnBooking(client: PlatformIntegrationPrincipal, externalRef: string) {

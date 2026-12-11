@@ -21,7 +21,7 @@ import {
   newDepositLinkToken,
   resolveDepositPolicy,
 } from "../billing/deposit-policy";
-import { KIOREX_PAY_SOURCE } from "../billing/kiorex-deposits.service";
+import { MARKETPLACE_PAY_SOURCE } from "../billing/kiorex-deposits.service";
 import { canApproveRefunds, canHandlePatientMoney, DEPOSIT_STATUS, roundMoney } from "../billing/patient-money";
 import { PatientMoneyService } from "../billing/patient-money.service";
 import { resolveClinicCurrency } from "../common/clinic-currency";
@@ -188,7 +188,7 @@ export class DepositLinkService implements OnModuleInit, OnModuleDestroy {
         amount,
         currency: req.currency,
         method: provider === "KIOREX_PAY" ? PaymentMethod.KIOREX_PAY : PaymentMethod.TRANSFER,
-        source: provider === "KIOREX_PAY" ? KIOREX_PAY_SOURCE : "PAYMENT_LINK",
+        source: provider === "KIOREX_PAY" ? MARKETPLACE_PAY_SOURCE : "PAYMENT_LINK",
         actorId: user.userId,
         linkTokenHash: hash,
         linkExpiresAt: expiresAt,

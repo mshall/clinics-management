@@ -1,9 +1,9 @@
 import { AppointmentStatus } from "@prisma/client";
 import {
-  KIOREX_CANCELLATION_POLICY_DEFAULTS,
-  kiorexCancellationPolicySchema,
+  MARKETPLACE_CANCELLATION_POLICY_DEFAULTS,
+  marketplaceCancellationPolicySchema,
   safeParseCommercialConfig,
-  type KiorexCancellationPolicy,
+  type MarketplaceCancellationPolicy,
 } from "../markets/commercial-config.schema";
 
 export const CANCELLED_BY = {
@@ -24,13 +24,13 @@ const CHANGEABLE_STATUSES = new Set<AppointmentStatus>([AppointmentStatus.SCHEDU
 const HOUR_MS = 3_600_000;
 
 /** Market pack default, overlaid with the clinic's partial override (KX-06). */
-export function resolveKiorexCancellationPolicy(
+export function resolveMarketplaceCancellationPolicy(
   marketCommercialConfig: unknown,
   clinicOverride: unknown,
-): KiorexCancellationPolicy {
+): MarketplaceCancellationPolicy {
   const parsed = safeParseCommercialConfig(marketCommercialConfig);
-  const base = (parsed.success && parsed.data.kiorex.cancellationPolicy) || KIOREX_CANCELLATION_POLICY_DEFAULTS;
-  const override = kiorexCancellationPolicySchema.partial().safeParse(clinicOverride ?? {});
+  const base = (parsed.success && parsed.data.kiorex.cancellationPolicy) || MARKETPLACE_CANCELLATION_POLICY_DEFAULTS;
+  const override = marketplaceCancellationPolicySchema.partial().safeParse(clinicOverride ?? {});
   return { ...base, ...(override.success ? override.data : {}) };
 }
 
@@ -43,7 +43,7 @@ export type PolicyDecision =
   | { allowed: false; code: (typeof POLICY_ERROR)[keyof typeof POLICY_ERROR] };
 
 export function evaluatePatientCancel(
-  policy: KiorexCancellationPolicy,
+  policy: MarketplaceCancellationPolicy,
   appt: { status: AppointmentStatus; startsAt: Date },
   now: Date,
 ): PolicyDecision {
@@ -54,7 +54,7 @@ export function evaluatePatientCancel(
 }
 
 export function evaluatePatientReschedule(
-  policy: KiorexCancellationPolicy,
+  policy: MarketplaceCancellationPolicy,
   appt: { status: AppointmentStatus; startsAt: Date; rescheduleCount: number },
   now: Date,
 ): PolicyDecision {

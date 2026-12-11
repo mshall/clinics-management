@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { FeeType } from "@prisma/client";
-import { applyPercentCommission, isRateActive, resolveKiorexCommissionRate, type RateRow } from "./kiorex-commission-resolver";
+import { applyPercentCommission, isRateActive, resolveMarketplaceCommissionRate, type RateRow } from "./kiorex-commission-resolver";
 import { lookbackStartAt, resolveNewPatientLookbackMonths } from "../patients/new-patient-config";
 
 /** EDGE-42: commission maths, rate effective-date edges and the 24-month new-patient lookback boundary (injected dates, no wall clock, any server zone). */
@@ -33,20 +33,20 @@ describe("EDGE-42 commission rate effective-date boundaries", () => {
   it("two adjacent rates never both apply and never leave a gap at the changeover instant", () => {
     const a = rate({ id: "a", amount: 40 as never, validTo: t("2026-07-01T00:00:00Z") });
     const b = rate({ id: "b", amount: 55 as never, validFrom: t("2026-07-01T00:00:00Z") });
-    assert.equal(resolveKiorexCommissionRate([a, b], null, t("2026-06-30T23:59:59.999Z"))?.id, "a");
-    assert.equal(resolveKiorexCommissionRate([a, b], null, t("2026-07-01T00:00:00Z"))?.id, "b");
+    assert.equal(resolveMarketplaceCommissionRate([a, b], null, t("2026-06-30T23:59:59.999Z"))?.id, "a");
+    assert.equal(resolveMarketplaceCommissionRate([a, b], null, t("2026-07-01T00:00:00Z"))?.id, "b");
   });
   it("a booking priced before a rate change keeps the old rate when evaluated at its own attendance instant (re-evaluation uses `at`, not now)", () => {
     const a = rate({ id: "a", validTo: t("2026-07-01T00:00:00Z") }); const b = rate({ id: "b", validFrom: t("2026-07-01T00:00:00Z") });
-    assert.equal(resolveKiorexCommissionRate([a, b], null, t("2026-06-15T09:00:00Z"))?.id, "a");
+    assert.equal(resolveMarketplaceCommissionRate([a, b], null, t("2026-06-15T09:00:00Z"))?.id, "a");
   });
   it("no rate in force is null (never a silent zero or the newest future rate)", () => {
     const future = rate({ validFrom: t("2027-01-01T00:00:00Z") });
-    assert.equal(resolveKiorexCommissionRate([future], null, t("2026-12-31T23:59:59Z")), null);
+    assert.equal(resolveMarketplaceCommissionRate([future], null, t("2026-12-31T23:59:59Z")), null);
   });
   it("an overlapping newer rate wins over an older still-open one (newest validFrom first)", () => {
     const old = rate({ id: "old", validFrom: t("2026-01-01T00:00:00Z") }); const newer = rate({ id: "new", validFrom: t("2026-03-01T00:00:00Z") });
-    assert.equal(resolveKiorexCommissionRate([old, newer], null, t("2026-03-01T00:00:00Z"))?.id, "new");
+    assert.equal(resolveMarketplaceCommissionRate([old, newer], null, t("2026-03-01T00:00:00Z"))?.id, "new");
   });
 });
 

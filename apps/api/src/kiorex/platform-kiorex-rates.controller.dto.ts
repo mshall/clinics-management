@@ -7,7 +7,7 @@ import type { FeeType } from "@prisma/client";
 
 /** Body of `create` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class PlatformKiorexRatesCreateBodyDto {
+export class PlatformMarketplaceRatesCreateBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   marketId!: string;
@@ -80,7 +80,7 @@ export class PlatformKiorexRatesCreateBodyDto {
 
 /** Body of `patchMarketSettings` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class PlatformKiorexRatesPatchMarketSettingsBodyDto {
+export class PlatformMarketplaceRatesPatchMarketSettingsBodyDto {
   @ApiPropertyOptional({ type: Number })
   @IsOptional()
   @Type(() => Number)

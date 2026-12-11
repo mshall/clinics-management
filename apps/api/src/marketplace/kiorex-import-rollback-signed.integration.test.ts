@@ -13,14 +13,14 @@ import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { LocalUploadBlobStorage } from "../storage/local-upload-blob.storage";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
-import { KiorexImportService } from "./kiorex-import.service";
+import { MarketplaceImportService } from "./kiorex-import.service";
 
 const prisma = createPrismaClient();
 const root = mkdtempSync(path.join(tmpdir(), "kx-imp-signed-"));
 const sfx = `${Date.now().toString(36)}s`;
 // OB-25: the receiver is behind clinic.org_import_receiver (OFF answers 403); these tests exercise it switched ON
 const onFlags = { evaluate: async () => ({ effective: true, scope: "global" }), isEnabled: async () => true } as never;
-const svc = new KiorexImportService(prisma as unknown as PrismaService, new AuditService(prisma as unknown as PrismaService), new LocalUploadBlobStorage(root), onFlags);
+const svc = new MarketplaceImportService(prisma as unknown as PrismaService, new AuditService(prisma as unknown as PrismaService), new LocalUploadBlobStorage(root), onFlags);
 const client = { id: `cli_${sfx}`, scopes: ["MARKETPLACE", "ONBOARDING_IMPORT"] } as unknown as PlatformIntegrationPrincipal;
 const batchId = `b${sfx}`;
 const orgId = `org_${sfx}`;

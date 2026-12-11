@@ -9,7 +9,7 @@ import { KiorlyPaymentService } from "../billing-platform/kiorly-payment.service
 import { PaymentGatewayRegistry } from "../billing-platform/payment-gateways/payment-gateway.registry";
 import { SettlementService } from "../billing-platform/settlement.service";
 import type { PrismaService } from "../prisma/prisma.service";
-import { KiorexImpactService } from "./kiorex-impact.service";
+import { MarketplaceImpactService } from "./kiorex-impact.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 
 const prisma = createPrismaClient();
@@ -18,7 +18,7 @@ const prismaSvc = prisma as unknown as PrismaService;
 describe("RP-03 Kiorex impact integration", () => {
   let tenantId: string;
   let owner: JwtUser;
-  let impact: KiorexImpactService;
+  let impact: MarketplaceImpactService;
 
   before(async () => {
     await prisma.$connect();
@@ -50,7 +50,7 @@ describe("RP-03 Kiorex impact integration", () => {
       prismaSvc,
       new KiorlyInvoicesService(prismaSvc, creditWallet, kiorlyPayments),
     );
-    impact = new KiorexImpactService(prismaSvc, settlement);
+    impact = new MarketplaceImpactService(prismaSvc, settlement);
   });
 
   after(async () => {

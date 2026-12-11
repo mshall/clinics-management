@@ -32,7 +32,7 @@ export function isRateActive(row: RateRow, at: Date): boolean {
 }
 
 /** Specialty override wins over market default (specialty null). Expired rows ignored. */
-export function resolveKiorexCommissionRate(
+export function resolveMarketplaceCommissionRate(
   rows: RateRow[],
   specialty: ClinicalSpecialty | null | undefined,
   at: Date = new Date(),

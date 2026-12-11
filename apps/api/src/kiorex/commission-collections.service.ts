@@ -4,12 +4,12 @@ import type { JwtUser } from "../auth/jwt-user";
 import { buildBilingualPdf, type PdfRow } from "../billing-platform/bilingual-pdf";
 import { loadUserMoneyVisibilityOverrides } from "../common/user-money-visibility";
 import { PrismaService } from "../prisma/prisma.service";
-import { adminViewEnabled, canViewKiorexCommissions } from "./kiorex-commission-access";
+import { adminViewEnabled, canViewMarketplaceCommissions } from "./kiorex-commission-access";
 import { effectiveRateAt, parseCounselStatus, parseDisclosure, rateParamsOf, rateViewProblems, type RateHistoryRow } from "./commission-rate-view";
 import { normalizeClaims, type ClaimView } from "./commission-claim-view";
 import { localStatement, normalizeStatement, periodRange, statementCsv, type StatementView } from "./commission-statement";
 import { asTender, asTenderDetail, asTenderMethod } from "./commission-tender";
-import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
+import { marketplaceApiBase } from "../marketplace/kiorex-connect.service";
 import { signEvidenceRequest } from "./attribution-evidence.service";
 import { QUERY_SIGNATURE_HEADER, signStatementQuery, statementSigningSecret } from "./commission-statement-signing";
 
@@ -92,7 +92,7 @@ export class CommissionCollectionsService {
       this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { providerSettings: true, market: { select: { providerConfig: true } } } }),
       loadUserMoneyVisibilityOverrides(this.prisma, tenantId, user.userId),
     ]);
-    return canViewKiorexCommissions(user, { override: overrides.operations as FinancialVisibilityOverride, adminView: adminViewEnabled(tenant?.providerSettings, tenant?.market?.providerConfig) });
+    return canViewMarketplaceCommissions(user, { override: overrides.operations as FinancialVisibilityOverride, adminView: adminViewEnabled(tenant?.providerSettings, tenant?.market?.providerConfig) });
   }
   private async need(user: JwtUser, tenantId: string): Promise<void> {
     if (!(await this.access(user, tenantId))) throw new ForbiddenException("Kiorex commission figures are visible to finance (and to administrators when the organization enables it)");
@@ -252,7 +252,7 @@ export class CommissionCollectionsService {
   private statementMode(): "real" | "mock" { return (process.env.KIOREX_STATEMENT_MODE ?? "mock").toLowerCase() === "real" ? "real" : "mock"; }
 
   private async fetchKiorex(tenantId: string, tail: string, range: { from: Date; to: Date }, accept: string): Promise<Response> {
-    const base = kiorexApiBase(); const shared = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
+    const base = marketplaceApiBase(); const shared = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
     // per-organisation secret (KIOREX_STATEMENT_ORG_SECRET) when set, otherwise the shared secret (platform COMMISSION_STATEMENT_CLINIC_AUTH=either accepts both)
     const secret = statementSigningSecret(shared ?? "");
     if (!base || !secret) throw new ServiceUnavailableException({ code: "STATEMENT_NOT_CONFIGURED", message: "The Kiorex statement is not connected yet" });

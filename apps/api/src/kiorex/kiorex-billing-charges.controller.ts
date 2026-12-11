@@ -13,7 +13,7 @@ import { OpenCommissionDisputeDto } from "./dto/open-commission-dispute.dto";
 @ApiBearerAuth("bearer")
 @UseGuards(JwtAuthGuard)
 @Controller("billing/kiorex")
-export class KiorexBillingChargesController {
+export class MarketplaceBillingChargesController {
   constructor(
     private readonly charges: CommissionChargeService,
     private readonly disputes: CommissionDisputeService,

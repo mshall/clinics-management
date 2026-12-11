@@ -7,7 +7,7 @@ import { AttributionEvidenceService } from "../kiorex/attribution-evidence.servi
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
 import { CommissionDecisionsService } from "../kiorex/commission-decisions.service";
 import { CommissionDisputeService } from "../kiorex/commission-dispute.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { ClinicBookingPageService } from "../marketplace/clinic-booking-page.service";
 import { MarketplaceAccessService } from "../marketplace/marketplace-access.service";
 import { MarketplaceBookingService } from "../marketplace/marketplace-booking.service";
@@ -61,7 +61,7 @@ export async function createWorld(tag: string, opts: { plan?: PlanKey | null } =
   const pages = new ClinicBookingPageService(prismaSvc, { assertClinicManage() {} } as unknown as MarketplaceListingService, audit, core);
   const links = new ProviderLinksService(prismaSvc, audit, core, entitlements, profiles, pages);
   const insights = new GrowthInsightsService(prismaSvc, links, entitlements, profiles);
-  const charges = new CommissionChargeService(prismaSvc, new KiorexCommissionService(prismaSvc), outbox, new CreditWalletService(prismaSvc));
+  const charges = new CommissionChargeService(prismaSvc, new MarketplaceCommissionService(prismaSvc), outbox, new CreditWalletService(prismaSvc));
   const disputes = new CommissionDisputeService(prismaSvc, charges, new NewPatientService(prismaSvc), evidence);
   const decisions = new CommissionDecisionsService(prismaSvc, charges);
 

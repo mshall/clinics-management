@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
+import { marketplaceApiBase } from "../marketplace/kiorex-connect.service";
 import { normalizeLinkCode } from "../growth/provider-links/link-code";
 
 type Tx = Prisma.TransactionClient;
@@ -15,7 +15,7 @@ export interface EvidenceVerdict {
 }
 
 /** Subset of `Evidence` from kiorex-growth.v1.openapi.json (facts only: decision + ordered touch references). */
-export interface KiorexEvidence {
+export interface MarketplaceEvidence {
   bookingId: string;
   decision: { id: string; origin: "PROVIDER_LED" | "MARKETPLACE" | "UNATTRIBUTED"; reason: string; policyVersion: string; supersedesId?: string | null };
   touches?: Array<{ id: string; kind: string; winning?: boolean }>;
@@ -37,7 +37,7 @@ export function signEvidenceRequest(i: { secret: string; clientKey: string; meth
 }
 
 /** Pure: does Kiorex evidence say the booking was provider-led? A later decision (supersedesId) or a winning provider touch both count; nothing else does. */
-export function evidenceConfirmsProviderLed(ev: KiorexEvidence | null | undefined): boolean {
+export function evidenceConfirmsProviderLed(ev: MarketplaceEvidence | null | undefined): boolean {
   if (!ev?.decision) return false;
   if (ev.decision.origin === "PROVIDER_LED") return true;
   return Boolean(ev.touches?.some((t) => t.winning && PROVIDER_TOUCH_KINDS.has(t.kind)));
@@ -70,7 +70,7 @@ export class AttributionEvidenceService {
   }
 
   private async fromKiorex(bookingRef: string | null, orgRef: string): Promise<EvidenceVerdict> {
-    const base = kiorexApiBase();
+    const base = marketplaceApiBase();
     const secret = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
     if (!base || !secret || !bookingRef) return { providerLed: false, source: "UNAVAILABLE", reason: "EVIDENCE_NOT_CONFIGURED" };
     try {
@@ -79,7 +79,7 @@ export class AttributionEvidenceService {
       const headers = signEvidenceRequest({ secret, clientKey: process.env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || process.env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim() || "kx_dev_client", method: "GET", path: url.pathname, orgRef });
       const res = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
       if (!res.ok) return { providerLed: false, source: "UNAVAILABLE", reason: `KIOREX_${res.status}` };
-      const ev = (await res.json()) as KiorexEvidence;
+      const ev = (await res.json()) as MarketplaceEvidence;
       return { providerLed: evidenceConfirmsProviderLed(ev), source: "KIOREX", decisionRef: ev.decision?.id, reason: ev.decision?.reason };
     } catch (e) {
       this.log.warn(`evidence fetch failed: ${e instanceof Error ? e.message : String(e)}`);

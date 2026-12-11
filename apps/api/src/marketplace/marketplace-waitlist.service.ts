@@ -5,7 +5,7 @@ import { AppointmentWaitlistStatus, WaitlistOfferStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { CONSENT_PURPOSE_MARKETPLACE } from "../compliance/consent-policy.constants";
 import { ConsentPolicyService } from "../compliance/consent-policy.service";
-import { KIOREX_WAITLIST_SOURCE, WaitlistAutofillService } from "../messaging/waitlist-autofill.service";
+import { MARKETPLACE_WAITLIST_SOURCE, WaitlistAutofillService } from "../messaging/waitlist-autofill.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { MarketplaceAccessService } from "./marketplace-access.service";
 import { MarketplacePatientIntakeService, type MarketplacePatientInput } from "./marketplace-patient-intake.service";
@@ -103,7 +103,7 @@ export class MarketplaceWaitlistService {
         preferredFrom: from,
         preferredTo: to,
         notes: body.notes?.trim() || null,
-        source: KIOREX_WAITLIST_SOURCE,
+        source: MARKETPLACE_WAITLIST_SOURCE,
         externalRef: ref,
         platformIntegrationClientId: client.id,
       },
@@ -171,7 +171,7 @@ export class MarketplaceWaitlistService {
       select: { waitlistEntry: { select: { source: true, platformIntegrationClientId: true } } },
     });
     const e = offer?.waitlistEntry;
-    if (!e || e.source !== KIOREX_WAITLIST_SOURCE || (e.platformIntegrationClientId && e.platformIntegrationClientId !== client.id)) {
+    if (!e || e.source !== MARKETPLACE_WAITLIST_SOURCE || (e.platformIntegrationClientId && e.platformIntegrationClientId !== client.id)) {
       throw new NotFoundException("Waitlist offer not found");
     }
   }

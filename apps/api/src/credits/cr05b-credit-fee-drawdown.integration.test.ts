@@ -7,7 +7,7 @@ import { KiorlyPaymentMethodsService } from "../billing-platform/kiorly-payment-
 import { KiorlyPaymentService } from "../billing-platform/kiorly-payment.service";
 import { PaymentGatewayRegistry } from "../billing-platform/payment-gateways/payment-gateway.registry";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { CreditFeeDrawdownService } from "./credit-fee-drawdown.service";
@@ -97,7 +97,7 @@ describe("GRW-P2-W provider credit v2", () => {
   it("a dispute win on a billed charge returns credit exactly once under replay and concurrency; the waiver path is goodwill", async () => {
     const t = await tenant("Dispute");
     const grants = new CreditGrantsService(svc, wallet);
-    const charges = new CommissionChargeService(svc, new KiorexCommissionService(svc), { enqueue: async () => undefined } as never, wallet);
+    const charges = new CommissionChargeService(svc, new MarketplaceCommissionService(svc), { enqueue: async () => undefined } as never, wallet);
     const intent = { tenantId: t.id, amount: D(40), chargeId: `ch_${suffix}`, appointmentId: "apt1", reason: "dispute_approved" };
     await Promise.all([charges.grantLateReversalCredit(intent), charges.grantLateReversalCredit(intent), charges.grantLateReversalCredit(intent)]);
     await charges.grantLateReversalCredit(intent);

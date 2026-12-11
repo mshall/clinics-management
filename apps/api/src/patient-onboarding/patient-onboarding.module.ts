@@ -7,7 +7,7 @@ import { PatientsModule } from "../patients/patients.module";
 import { UserNavTabsModule } from "../user-nav-tabs/user-nav-tabs.module";
 import { EmergencyController } from "./emergency.controller";
 import { EmergencyService } from "./emergency.service";
-import { KIOREX_PASSPORT_CLIENT, passportClientFromEnv } from "./kiorex-passport.client";
+import { MARKETPLACE_PASSPORT_CLIENT, passportClientFromEnv } from "./kiorex-passport.client";
 import { KioskController } from "./kiosk.controller";
 import { KioskPublicController } from "./kiosk-public.controller";
 import { KioskService } from "./kiosk.service";
@@ -26,7 +26,7 @@ import { PassportService } from "./passport.service";
     KioskService,
     OfflineDraftsService,
     EmergencyService,
-    { provide: KIOREX_PASSPORT_CLIENT, useFactory: () => passportClientFromEnv() },
+    { provide: MARKETPLACE_PASSPORT_CLIENT, useFactory: () => passportClientFromEnv() },
   ],
 })
 export class PatientOnboardingModule {}

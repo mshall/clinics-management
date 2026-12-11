@@ -10,7 +10,7 @@ import {
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { Request } from "express";
 import { SNAPSHOT_PRODUCT, verifyFlagWebhook } from "./kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
 
 const WEBHOOK_MAX_SKEW_SECONDS = 5 * 60;
 const SEEN_MAX = 500;
@@ -21,10 +21,10 @@ const SEEN_MAX = 500;
  */
 @ApiExcludeController()
 @Controller("feature-flags/kiorex")
-export class KiorexFlagWebhookController {
+export class MarketplaceFlagWebhookController {
   private readonly seen = new Set<string>();
 
-  constructor(private readonly snapshots: KiorexFlagSnapshotService) {}
+  constructor(private readonly snapshots: MarketplaceFlagSnapshotService) {}
 
   private secrets(): string[] {
     const out = [process.env.KIOREX_FLAGS_WEBHOOK_SECRET?.trim(), process.env.KIOREX_FLAGS_SECRET?.trim()].filter(

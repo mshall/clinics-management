@@ -7,7 +7,7 @@ import "./kiorex-connect-i18n";
 import type { ConnectDto } from "./kiorex-connect-types";
 
 /** One-line status at the top of the Kiorex tab linking to the Connect to Kiorex checklist. Renders nothing for already-connected (legacy) organisations. */
-export function KiorexConnectBanner({ clinicId }: { clinicId: string }) {
+export function MarketplaceConnectBanner({ clinicId }: { clinicId: string }) {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["kiorex", "connect", clinicId], queryFn: () => apiGet<ConnectDto>(`/api/v1/kiorex/connect?clinicId=${encodeURIComponent(clinicId)}`), enabled: Boolean(clinicId), retry: false });
   const d = q.data;

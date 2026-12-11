@@ -25,14 +25,14 @@ import { registrationProvenance } from "../patient-identity/registration-provena
  * - Reversible: every created row is in the ledger; rollback deletes them (and their blobs). De-duplicated rows (created=false) are never deleted.
  * - PHI-safe: logs and audit metadata carry ids and counts only, never names, phones, national ids or file names.
  */
-export const KIOREX_IMPORT_SCOPE = "ONBOARDING_IMPORT";
+export const MARKETPLACE_IMPORT_SCOPE = "ONBOARDING_IMPORT";
 export const ORG_IMPORT_RECEIVER_FLAG = "clinic.org_import_receiver";
-export const KIOREX_IMPORT_ENTITIES = ["patients", "appointments", "visits", "billing", "documents"] as const;
-export type KiorexImportEntity = (typeof KIOREX_IMPORT_ENTITIES)[number];
+export const MARKETPLACE_IMPORT_ENTITIES = ["patients", "appointments", "visits", "billing", "documents"] as const;
+export type MarketplaceImportEntity = (typeof MARKETPLACE_IMPORT_ENTITIES)[number];
 const MAX_ITEMS = 500;
 const MAX_DOC_BYTES = 15 * 1024 * 1024;
 const DOC_MIME: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
-const ENTITY_ORDER: KiorexImportEntity[] = ["billing", "visits", "appointments", "documents", "patients"]; // rollback order (children first)
+const ENTITY_ORDER: MarketplaceImportEntity[] = ["billing", "visits", "appointments", "documents", "patients"]; // rollback order (children first)
 
 export interface ImportItemIn { idempotencyKey?: string; sourceKey?: string; data?: Record<string, unknown>; file?: { name?: string; contentBase64?: string } }
 export interface ImportRecordsBody { orgId?: string; orgName?: string; orgNameAr?: string; entity?: string; items?: ImportItemIn[] }
@@ -51,7 +51,7 @@ function date(v: unknown): Date | undefined {
 const ARABIC = /[؀-ۿ]/;
 
 @Injectable()
-export class KiorexImportService {
+export class MarketplaceImportService {
   private readonly log = new Logger("kiorex-import");
   constructor(
     private readonly prisma: PrismaService,
@@ -72,8 +72,8 @@ export class KiorexImportService {
   }
 
   private assertScope(client: PlatformIntegrationPrincipal) {
-    if (!client.scopes.includes(KIOREX_IMPORT_SCOPE)) {
-      throw new ForbiddenException({ code: "IMPORT_SCOPE_REQUIRED", message: `${KIOREX_IMPORT_SCOPE} scope required` });
+    if (!client.scopes.includes(MARKETPLACE_IMPORT_SCOPE)) {
+      throw new ForbiddenException({ code: "IMPORT_SCOPE_REQUIRED", message: `${MARKETPLACE_IMPORT_SCOPE} scope required` });
     }
   }
 
@@ -136,16 +136,16 @@ export class KiorexImportService {
     return created;
   }
 
-  private async ensureBatch(client: PlatformIntegrationPrincipal, kiorexBatchId: string, orgRowId: string, tenantId: string) {
-    const found = await this.prisma.kiorexImportBatch.findUnique({ where: { clientId_kiorexBatchId: { clientId: client.id, kiorexBatchId } } });
+  private async ensureBatch(client: PlatformIntegrationPrincipal, marketplaceBatchId: string, orgRowId: string, tenantId: string) {
+    const found = await this.prisma.kiorexImportBatch.findUnique({ where: { clientId_kiorexBatchId: { clientId: client.id, kiorexBatchId: marketplaceBatchId } } });
     if (found) {
       if (found.orgRowId !== orgRowId) throw new ConflictException({ code: "BATCH_ORG_MISMATCH", message: "Batch belongs to another organization" });
       return found;
     }
     try {
-      return await this.prisma.kiorexImportBatch.create({ data: { orgRowId, clientId: client.id, kiorexBatchId, tenantId } });
+      return await this.prisma.kiorexImportBatch.create({ data: { orgRowId, clientId: client.id, kiorexBatchId: marketplaceBatchId, tenantId } });
     } catch {
-      return this.prisma.kiorexImportBatch.findUniqueOrThrow({ where: { clientId_kiorexBatchId: { clientId: client.id, kiorexBatchId } } });
+      return this.prisma.kiorexImportBatch.findUniqueOrThrow({ where: { clientId_kiorexBatchId: { clientId: client.id, kiorexBatchId: marketplaceBatchId } } });
     }
   }
 
@@ -154,8 +154,8 @@ export class KiorexImportService {
     const orgId = str(body?.orgId, 120);
     if (!orgId) throw new BadRequestException({ code: "ORG_REQUIRED", message: "orgId is required" });
     await this.assertReceiverOn(client, orgId);
-    const entity = body.entity as KiorexImportEntity;
-    if (!KIOREX_IMPORT_ENTITIES.includes(entity)) throw new BadRequestException({ code: "ENTITY_INVALID", message: "entity is invalid" });
+    const entity = body.entity as MarketplaceImportEntity;
+    if (!MARKETPLACE_IMPORT_ENTITIES.includes(entity)) throw new BadRequestException({ code: "ENTITY_INVALID", message: "entity is invalid" });
     const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length || items.length > MAX_ITEMS) throw new BadRequestException({ code: "ITEMS_INVALID", message: `1..${MAX_ITEMS} items required` });
     const prefix = `imp:${kiorexBatchId}:${entity}:`;
@@ -212,7 +212,7 @@ export class KiorexImportService {
 
   private async createOne(
     ctx: { tx: Prisma.TransactionClient; org: { tenantId: string; clinicId: string; importerUserId: string }; batchId: string; mrn: { next: number }; seq: number },
-    entity: KiorexImportEntity,
+    entity: MarketplaceImportEntity,
     it: ImportItemIn,
     blobs: string[],
   ): Promise<{ targetId: string; created: boolean; storageKey?: string }> {

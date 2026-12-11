@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, RecordShareScope } from "@prisma/client";
 import { assertNoPii } from "@kiorex/patient-identity";
-import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event.types";
+import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_MARKETPLACE } from "../messaging/outbox-event.types";
 
 /**
  * G-P0-02: every consent change in the Clinic is published to Kiorex as `PatientConsentGranted` / `PatientConsentRevoked`
@@ -63,7 +63,7 @@ export async function publishConsentChange(tx: OutboxTx, c: ConsentChange): Prom
       aggregateType: "PatientConsent",
       aggregateId: c.consentId,
       payload: { ...ev.data, aggregateType: "PatientConsent", aggregateId: c.consentId } as Prisma.InputJsonValue,
-      target: OUTBOX_TARGET_KIOREX,
+      target: OUTBOX_TARGET_MARKETPLACE,
       status: OUTBOX_STATUS.PENDING,
       attempts: 0,
       nextAttemptAt: new Date(),

@@ -7,17 +7,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiPut } from "@/lib/http";
-import type { KiorexCancellationPolicy, KiorexSettingsDto } from "./kiorex-types";
+import type { MarketplaceCancellationPolicy, MarketplaceSettingsDto } from "./kiorex-types";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
-const FIELDS: (keyof KiorexCancellationPolicy)[] = [
+const FIELDS: (keyof MarketplaceCancellationPolicy)[] = [
   "patientCancelMinHours",
   "patientRescheduleMinHours",
   "depositRefundMinHours",
   "maxPatientReschedules",
 ];
 
-export function KiorexPolicyCard({ clinicId, settings }: { clinicId: string; settings: KiorexSettingsDto }) {
+export function MarketplacePolicyCard({ clinicId, settings }: { clinicId: string; settings: MarketplaceSettingsDto }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const effective = settings.cancellationPolicy.effective;
@@ -28,8 +28,8 @@ export function KiorexPolicyCard({ clinicId, settings }: { clinicId: string; set
   });
 
   const save = useMutation({
-    mutationFn: (cancellationPolicy: Partial<KiorexCancellationPolicy> | null) =>
-      apiPut<KiorexSettingsDto>("/api/v1/kiorex/settings", { clinicId, cancellationPolicy }),
+    mutationFn: (cancellationPolicy: Partial<MarketplaceCancellationPolicy> | null) =>
+      apiPut<MarketplaceSettingsDto>("/api/v1/kiorex/settings", { clinicId, cancellationPolicy }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["kiorex", "settings", clinicId] });
       toast.success(t("kiorexTab.policy.saved", "Cancellation policy saved"));
@@ -38,7 +38,7 @@ export function KiorexPolicyCard({ clinicId, settings }: { clinicId: string; set
   });
 
   const onSave = () => {
-    const next: Partial<KiorexCancellationPolicy> = {};
+    const next: Partial<MarketplaceCancellationPolicy> = {};
     for (const k of FIELDS) {
       const n = Number.parseInt(draft[k] ?? "", 10);
       if (!Number.isFinite(n) || n < 0) {

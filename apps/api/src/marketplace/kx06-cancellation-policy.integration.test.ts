@@ -27,7 +27,7 @@ import { NewPatientService } from "../patients/new-patient.service";
 import { MarketplacePatientIntakeService } from "./marketplace-patient-intake.service";
 import { MarketplaceAccessService } from "./marketplace-access.service";
 import { MarketplaceListingService } from "./marketplace-listing.service";
-import { KiorexSettingsService } from "./kiorex-settings.service";
+import { MarketplaceSettingsService } from "./kiorex-settings.service";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 
@@ -64,7 +64,7 @@ const appointments = new AppointmentsService(
   { isEntitled: async () => false } as never,
   { settleAppointmentDepositsTx: async () => ({ outcome: "WAIT", settled: 0 }) } as never,
 );
-const settings = new KiorexSettingsService(prismaSvc, new MarketplaceListingService(prismaSvc, outbox), audit, slots);
+const settings = new MarketplaceSettingsService(prismaSvc, new MarketplaceListingService(prismaSvc, outbox), audit, slots);
 
 const now = new Date("2027-03-01T08:00:00.000Z");
 const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000);

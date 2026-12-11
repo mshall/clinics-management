@@ -1,11 +1,11 @@
 import { Controller, Get, Header, NotFoundException, Query } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 
 @ApiTags("public")
 @Controller("public/kiorex-fees")
-export class PublicKiorexFeesController {
-  constructor(private readonly kiorex: KiorexCommissionService) {}
+export class PublicMarketplaceFeesController {
+  constructor(private readonly kiorex: MarketplaceCommissionService) {}
 
   @Get()
   @Header("Cache-Control", "public, max-age=300, stale-while-revalidate=600")

@@ -5,7 +5,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import type { PrismaService } from "../prisma/prisma.service";
 import { BillingService } from "./billing.service";
 import { DepositSettlementService } from "./deposit-settlement.service";
-import { KiorexDepositsService } from "./kiorex-deposits.service";
+import { MarketplaceDepositsService } from "./kiorex-deposits.service";
 import { PatientMoneyService } from "./patient-money.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 
@@ -13,7 +13,7 @@ const prisma = createPrismaClient();
 const svc = prisma as unknown as PrismaService;
 const money = new PatientMoneyService(svc);
 const settlement = new DepositSettlementService(svc, money);
-const kiorex = new KiorexDepositsService(svc, money, settlement);
+const kiorex = new MarketplaceDepositsService(svc, money, settlement);
 const billing = new BillingService(svc);
 
 describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
@@ -26,7 +26,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
   let finance: JwtUser;
   let n = 0;
 
-  async function kiorexBooking(fee = 400) {
+  async function marketplaceBooking(fee = 400) {
     n += 1;
     const startsAt = new Date(Date.now() + (48 + n) * 3_600_000);
     const ref = `kx07-${stamp}-${n}`;
@@ -108,7 +108,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
   });
 
   it("a Kiorex Pay deposit is held (no revenue) and the deposit-paid call is idempotent", async () => {
-    const { apt, ref } = await kiorexBooking();
+    const { apt, ref } = await marketplaceBooking();
     const d1 = await kiorex.depositPaid(clientId, ref, { amount: 100, paymentRef: `kpay-${stamp}-1` });
     const d2 = await kiorex.depositPaid(clientId, ref, { amount: 100, paymentRef: `kpay-${stamp}-1` });
     assert.equal(d1.id, d2.id);
@@ -124,7 +124,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
   });
 
   it("at check-in the deposit becomes a BillingPayment whose revenue posts once through postRevenue", async () => {
-    const { apt, ref } = await kiorexBooking();
+    const { apt, ref } = await marketplaceBooking();
     const dep = await kiorex.depositPaid(clientId, ref, { amount: 150, paymentRef: `kpay-${stamp}-2` });
     await prisma.appointment.update({ where: { id: apt.id }, data: { status: AppointmentStatus.CHECKED_IN, checkedInAt: new Date() } });
     await settle(apt.id);
@@ -143,7 +143,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
   });
 
   it("a refunded deposit reverses revenue and cash correctly", async () => {
-    const { apt, ref } = await kiorexBooking();
+    const { apt, ref } = await marketplaceBooking();
     const dep = await kiorex.depositPaid(clientId, ref, { amount: 120, paymentRef: `kpay-${stamp}-3` });
     await prisma.appointment.update({ where: { id: apt.id }, data: { status: AppointmentStatus.CHECKED_IN } });
     await settle(apt.id);
@@ -164,8 +164,8 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
   });
 
   it("cancellation follows the policy: refundable → returned without revenue, late → kept as revenue", async () => {
-    const early = await kiorexBooking();
-    const late = await kiorexBooking();
+    const early = await marketplaceBooking();
+    const late = await marketplaceBooking();
     const dEarly = await kiorex.depositPaid(clientId, early.ref, { amount: 80, paymentRef: `kpay-${stamp}-4` });
     const dLate = await kiorex.depositPaid(clientId, late.ref, { amount: 90, paymentRef: `kpay-${stamp}-5` });
     await prisma.appointment.update({ where: { id: early.apt.id }, data: { status: AppointmentStatus.CANCELLED, depositRefundable: true } });
@@ -206,7 +206,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
   });
 
   it("tender (contracts 1.12.0) is honoured: a mismatch is refused, a valid one is recorded on the audit trail and never changes the held amount", async () => {
-    const { ref } = await kiorexBooking();
+    const { ref } = await marketplaceBooking();
     await assert.rejects(
       kiorex.depositPaid(clientId, ref, { amount: 100, paymentRef: `kpay-${stamp}-t0`, tender: { cardMinor: 9000 } }),
       (e: { response?: { code?: string } }) => e.response?.code === "TENDER_MISMATCH",

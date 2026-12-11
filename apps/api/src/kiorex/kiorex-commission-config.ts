@@ -1,14 +1,14 @@
 export const DEFAULT_BENCHMARK_TARGET_RATIO = 0.5;
 
-export const DEFAULT_KIOREX_DISPUTE_DEADLINE_DAYS = 30;
+export const DEFAULT_MARKETPLACE_DISPUTE_DEADLINE_DAYS = 30;
 
-export type KiorexMarketPack = {
+export type MarketplaceMarketPack = {
   benchmarkTargetRatio?: number;
   liteMonthlyCap?: number | null;
   disputeDeadlineDays?: number;
 };
 
-export function kiorexPackFromFeatureDefaults(featureDefaults: unknown): KiorexMarketPack {
+export function marketplacePackFromFeatureDefaults(featureDefaults: unknown): MarketplaceMarketPack {
   if (!featureDefaults || typeof featureDefaults !== "object" || Array.isArray(featureDefaults)) {
     return {};
   }
@@ -34,9 +34,9 @@ export function kiorexPackFromFeatureDefaults(featureDefaults: unknown): KiorexM
 }
 
 export function resolveDisputeDeadlineDays(featureDefaults: unknown): number {
-  return kiorexPackFromFeatureDefaults(featureDefaults).disputeDeadlineDays ?? DEFAULT_KIOREX_DISPUTE_DEADLINE_DAYS;
+  return marketplacePackFromFeatureDefaults(featureDefaults).disputeDeadlineDays ?? DEFAULT_MARKETPLACE_DISPUTE_DEADLINE_DAYS;
 }
 
 export function resolveBenchmarkTargetRatio(featureDefaults: unknown): number {
-  return kiorexPackFromFeatureDefaults(featureDefaults).benchmarkTargetRatio ?? DEFAULT_BENCHMARK_TARGET_RATIO;
+  return marketplacePackFromFeatureDefaults(featureDefaults).benchmarkTargetRatio ?? DEFAULT_BENCHMARK_TARGET_RATIO;
 }

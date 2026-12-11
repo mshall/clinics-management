@@ -2,7 +2,7 @@ import { FeatureFlagsService, flagOn } from "../feature-flags/feature-flags-publ
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { AppointmentStatus, MessageChannel, Prisma } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
-import { hoursUntil, resolveKiorexCancellationPolicy } from "../marketplace/kiorex-booking-policy";
+import { hoursUntil, resolveMarketplaceCancellationPolicy } from "../marketplace/kiorex-booking-policy";
 import { PrismaService } from "../prisma/prisma.service";
 import { SchedulingService } from "../scheduling/scheduling.service";
 import { AppointmentRescheduleTokenService } from "./appointment-reschedule-token.service";
@@ -163,7 +163,7 @@ export class WhatsAppInboundRepliesService {
       where: { id: clinicId, tenantId },
       select: { kiorexCancellationPolicy: true, tenant: { select: { market: { select: { commercialConfig: true } } } } },
     });
-    const policy = resolveKiorexCancellationPolicy(clinic?.tenant.market?.commercialConfig, clinic?.kiorexCancellationPolicy);
+    const policy = resolveMarketplaceCancellationPolicy(clinic?.tenant.market?.commercialConfig, clinic?.kiorexCancellationPolicy);
     return hoursUntil(startsAt, now) >= policy.depositRefundMinHours;
   }
 

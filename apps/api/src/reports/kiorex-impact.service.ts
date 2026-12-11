@@ -9,14 +9,14 @@ import { SettlementService } from "../billing-platform/settlement.service";
 import { parseBillingPeriod } from "../billing-platform/settlement-period";
 import {
   currentPeriodKey,
-  KIOREX_OVERVIEW_SOURCES,
-  summarizeKiorexOverview,
+  MARKETPLACE_OVERVIEW_SOURCES,
+  summarizeMarketplaceOverview,
 } from "../marketplace/kiorex-overview";
 import { PrismaService } from "../prisma/prisma.service";
-import { deriveKiorexImpact, matchesStatement } from "./kiorex-impact";
+import { deriveMarketplaceImpact, matchesStatement } from "./kiorex-impact";
 
 @Injectable()
-export class KiorexImpactService {
+export class MarketplaceImpactService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settlement: SettlementService,
@@ -35,7 +35,7 @@ export class KiorexImpactService {
       this.prisma.appointment.findMany({
         where: {
           tenantId,
-          bookingSource: { in: [...KIOREX_OVERVIEW_SOURCES] },
+          bookingSource: { in: [...MARKETPLACE_OVERVIEW_SOURCES] },
           startsAt: range,
           patient: { isSample: false },
         },
@@ -54,7 +54,7 @@ export class KiorexImpactService {
       this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { baseCurrency: true } }),
     ]);
 
-    const figures = summarizeKiorexOverview(period.periodStart, period.periodEnd, appointments, charges, []);
+    const figures = summarizeMarketplaceOverview(period.periodStart, period.periodEnd, appointments, charges, []);
 
     const newPatientApptIds = appointments
       .filter(
@@ -88,7 +88,7 @@ export class KiorexImpactService {
     const statementOffset = Number(statement.offset);
     const commission = figures.commission.confirmed;
 
-    const derived = deriveKiorexImpact({
+    const derived = deriveMarketplaceImpact({
       bookings: figures.bookings,
       attended: figures.attended,
       newPatients: figures.newPatients,

@@ -14,7 +14,7 @@ import { hasAnyRole, isTenantOwnerPrincipal, type RolePrincipal } from "../commo
 export const COMMISSION_ALWAYS_ROLES: readonly UserRole[] = [UserRole.FINANCE_OFFICER, UserRole.GROUP_ADMIN];
 export const COMMISSION_CONFIG_ROLES: readonly UserRole[] = [UserRole.CLINIC_ADMIN, UserRole.BRANCH_MANAGER];
 
-export function canViewKiorexCommissions(principal: RolePrincipal, o: { override?: FinancialVisibilityOverride; adminView: boolean }): boolean {
+export function canViewMarketplaceCommissions(principal: RolePrincipal, o: { override?: FinancialVisibilityOverride; adminView: boolean }): boolean {
   const owner = isTenantOwnerPrincipal(principal);
   const roleDefault = owner || hasAnyRole(principal, COMMISSION_ALWAYS_ROLES) || (o.adminView && hasAnyRole(principal, COMMISSION_CONFIG_ROLES));
   if (owner) return true;

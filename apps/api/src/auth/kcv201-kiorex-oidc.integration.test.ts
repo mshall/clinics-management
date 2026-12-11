@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import type { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { AuthSessionService } from "./auth-session.service";
-import { KiorexOidcService } from "./kiorex-oidc.service";
-import type { KiorexIdentityClaims, KiorexOidcPort } from "./kiorex-oidc.port";
+import { MarketplaceOidcService } from "./kiorex-oidc.service";
+import type { MarketplaceIdentityClaims, MarketplaceOidcPort } from "./kiorex-oidc.port";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 
 const prisma = createPrismaClient();
@@ -21,9 +21,9 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
   let otherUserId: string;
   let privateKey: CryptoKey;
   let jwks: JWK[];
-  let nextClaims: KiorexIdentityClaims;
+  let nextClaims: MarketplaceIdentityClaims;
   let mfaFor = new Set<string>();
-  let svc: KiorexOidcService;
+  let svc: MarketplaceOidcService;
   let lastChecks: { state: string; nonce: string; codeVerifier: string } | null = null;
   let lastChallenge = "";
   const savedIssuer = process.env.KIOREX_OIDC_ISSUER;
@@ -39,7 +39,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
     },
   };
 
-  const port = (): KiorexOidcPort => ({
+  const port = (): MarketplaceOidcPort => ({
     issuer: ISSUER,
     clientId: CLIENT,
     authorizationUrl: ({ state, nonce, codeChallenge }) => {
@@ -83,7 +83,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
     const kp = await generateKeyPair("RS256");
     privateKey = kp.privateKey as CryptoKey;
     jwks = [{ ...(await exportJWK(kp.publicKey)), kid: "k1", alg: "RS256", use: "sig" }];
-    svc = new KiorexOidcService(prismaSvc, auth as never, new AuditService(prismaSvc), { isEnabledForUser: async () => true } as never);
+    svc = new MarketplaceOidcService(prismaSvc, auth as never, new AuditService(prismaSvc), { isEnabledForUser: async () => true } as never);
     svc.setPortForTests(port());
   });
   beforeEach(async () => {
@@ -102,7 +102,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
   });
 
   it("unset KIOREX_OIDC_ISSUER ⇒ disabled, no behaviour change", async () => {
-    const off = new KiorexOidcService(prismaSvc, auth as never, new AuditService(prismaSvc), { isEnabledForUser: async () => true } as never);
+    const off = new MarketplaceOidcService(prismaSvc, auth as never, new AuditService(prismaSvc), { isEnabledForUser: async () => true } as never);
     const keep = process.env.KIOREX_OIDC_ISSUER;
     delete process.env.KIOREX_OIDC_ISSUER;
     assert.equal(await off.isEnabled(), false);
@@ -111,7 +111,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
   });
 
   it("account.provider_sso OFF hides the button", async () => {
-    const flagOff = new KiorexOidcService(prismaSvc, auth as never, new AuditService(prismaSvc), { isEnabledForUser: async () => false } as never);
+    const flagOff = new MarketplaceOidcService(prismaSvc, auth as never, new AuditService(prismaSvc), { isEnabledForUser: async () => false } as never);
     assert.equal(await flagOff.isEnabled(), false);
   });
 
@@ -199,7 +199,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
     assert.ok((await prisma.userSession.findUniqueOrThrow({ where: { id: s.sessionId } })).revokedAt);
     await assert.rejects(() => svc.backchannelLogout(tok), /replayed/);
     // a SECOND API instance (own service object, same database) refuses the same token: the replay cache is shared, not per process
-    const otherInstance = new KiorexOidcService(prismaSvc, {} as never, new AuditService(prismaSvc), { isEnabledForUser: async () => true } as never);
+    const otherInstance = new MarketplaceOidcService(prismaSvc, {} as never, new AuditService(prismaSvc), { isEnabledForUser: async () => true } as never);
     otherInstance.setPortForTests(port());
     await assert.rejects(() => otherInstance.backchannelLogout(tok), /replayed/);
     assert.equal(await prisma.kiorexLogoutTokenSeen.count(), 1);
@@ -245,7 +245,7 @@ describe("KCV-201 Sign in with Kiorex Passport", () => {
       await prisma.employee.update({ where: { id: e.id }, data: { phone } });
     });
     after(async () => { if (emp) await prisma.employee.update({ where: { id: emp.id }, data: { phone: emp.phone } }); if (phoneUser) await prisma.kiorexIdentityLink.deleteMany({ where: { userId: phoneUser } }); });
-    const run = async (claims: KiorexIdentityClaims) => { nextClaims = claims; const state = await startAndState(); return svc.handleCallback({ code: "c", state }, {}); };
+    const run = async (claims: MarketplaceIdentityClaims) => { nextClaims = claims; const state = await startAndState(); return svc.handleCallback({ code: "c", state }, {}); };
     it("is OFF by default: the same verified phone still needs the explicit link", async (t) => {
       if (!phone) return t.skip("seed staff member has no phone");
       delete process.env.KIOREX_PASSPORT_PHONE_LINK;

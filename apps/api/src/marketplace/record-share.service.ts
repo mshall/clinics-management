@@ -6,7 +6,7 @@ import { mintRxVerificationToken, rxPdfUrl } from "../clinical/rx-verification-t
 import { sharedPrescriberAndValidity, sharedRxItems } from "../clinical/rx-snapshot";
 import { parseDurationDays } from "../clinical/rx-duration";
 import { PrismaService } from "../prisma/prisma.service";
-import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event-types";
+import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_MARKETPLACE } from "../messaging/outbox-event-types";
 import {
   isActiveShareGrant,
   isRecordShareScope,
@@ -298,7 +298,7 @@ export class RecordShareService {
           aggregateType,
           aggregateId,
         } as Prisma.InputJsonValue,
-        target: OUTBOX_TARGET_KIOREX,
+        target: OUTBOX_TARGET_MARKETPLACE,
         status: OUTBOX_STATUS.PENDING,
         attempts: 0,
         nextAttemptAt: new Date(),

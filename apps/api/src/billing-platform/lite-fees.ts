@@ -2,7 +2,7 @@ import { roundMoney } from "./settlement-rounding";
 import type { SettlementCalculatorResult } from "./settlement-calculator";
 
 /** SB-05: "Kiorex fees this month" card for Lite (commission-only) tenants. */
-export type LiteKiorexFeesSummary = {
+export type LiteMarketplaceFeesSummary = {
   periodKey: string;
   currency: string;
   isLite: boolean;
@@ -17,12 +17,12 @@ export type LiteKiorexFeesSummary = {
   carryToNextMonth: string;
 };
 
-export function liteKiorexFeesFromSettlement(opts: {
+export function liteMarketplaceFeesFromSettlement(opts: {
   periodKey: string;
   currency: string;
   isLite: boolean;
   calculation: SettlementCalculatorResult;
-}): LiteKiorexFeesSummary {
+}): LiteMarketplaceFeesSummary {
   const s = opts.calculation.summary;
   const fees = roundMoney(Number(s.commissionGross));
   const carry = roundMoney(Number(s.carryForwardIn));

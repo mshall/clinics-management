@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PlanKey } from "@prisma/client";
-import { kiorexFreeProgressFromSettlement } from "./kiorex-progress";
+import { marketplaceFreeProgressFromSettlement } from "./kiorex-progress";
 import { settlePeriod, type SettlementCalculatorInput } from "./settlement-calculator";
 
 function baseInput(overrides: Partial<SettlementCalculatorInput>): SettlementCalculatorInput {
@@ -45,7 +45,7 @@ describe("CR-07 kiorex free progress meter", () => {
       }),
     );
 
-    const meter = kiorexFreeProgressFromSettlement("2027-04", "EGP", calc);
+    const meter = marketplaceFreeProgressFromSettlement("2027-04", "EGP", calc);
 
     assert.equal(meter.commissionGross, Number(calc.summary.commissionGross));
     assert.equal(meter.subscriptionAmount, Number(calc.summary.subscriptionForHigherOf));
@@ -68,7 +68,7 @@ describe("CR-07 kiorex free progress meter", () => {
         commissionItems: [{ chargeId: "a", amount: 1200, patientInitials: "AB" }],
       }),
     );
-    const meter = kiorexFreeProgressFromSettlement("2027-04", "EGP", calc);
+    const meter = marketplaceFreeProgressFromSettlement("2027-04", "EGP", calc);
     assert.equal(meter.isFreeThisMonth, true);
     assert.equal(meter.progressPercent, 100);
     assert.equal(meter.patientsStillNeeded, 0);

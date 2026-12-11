@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { PlanKey, PrismaClient } from "@prisma/client";
-import { KiorexProgressService } from "./kiorex-progress.service";
+import { MarketplaceProgressService } from "./kiorex-progress.service";
 import { SettlementService } from "./settlement.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { KiorlyInvoicesService } from "./kiorly-invoices.service";
@@ -16,7 +16,7 @@ const prisma = createPrismaClient();
 describe("CR-07 kiorex progress nudges", () => {
   const suffix = `cr07-${Date.now()}`;
   let tenantId: string;
-  let progress: KiorexProgressService;
+  let progress: MarketplaceProgressService;
   const periodKey = "2027-08";
 
   before(async () => {
@@ -34,7 +34,7 @@ describe("CR-07 kiorex progress nudges", () => {
       prismaSvc,
       new KiorlyInvoicesService(prismaSvc, creditWallet, kiorlyPayments),
     );
-    progress = new KiorexProgressService(prismaSvc, settlement);
+    progress = new MarketplaceProgressService(prismaSvc, settlement);
 
     const market = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
     const tenant = await prisma.tenant.create({

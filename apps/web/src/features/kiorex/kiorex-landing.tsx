@@ -56,7 +56,7 @@ export function TalkToUsForm({ clinicId, already, onDone }: { clinicId: string; 
 const BENEFIT_ICON = { search: Megaphone, deposits: Wallet, reviews: Star, calendar: CalendarCheck, whatsapp: MessageCircle } as const;
 
 /** State 1: standalone and not connected. A calm landing page; every claim is something the product does today. */
-export function KiorexLanding({ clinicId, door, connect }: { clinicId: string; door: FrontDoorDto; connect: ConnectDto | undefined }) {
+export function MarketplaceLanding({ clinicId, door, connect }: { clinicId: string; door: FrontDoorDto; connect: ConnectDto | undefined }) {
   const { t, i18n } = useTranslation(); const qc = useQueryClient(); const nav = useNavigate();
   const edition = connect?.edition ?? "CLINIC"; const [talking, setTalking] = useState(false);
   const interestSent = useRef(false);

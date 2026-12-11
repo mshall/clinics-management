@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { apiGet } from "@/lib/http";
 import { cn } from "@/lib/utils";
 
-type KiorexProgressDto = {
+type MarketplaceProgressDto = {
   periodKey: string;
   currency: string;
   patientsAttended: number;
@@ -44,12 +44,12 @@ function ProgressRing({ percent, className }: { percent: number; className?: str
   );
 }
 
-export function AdminKiorexFreeProgressCard({ period = defaultPeriod() }: { period?: string }) {
+export function AdminMarketplaceFreeProgressCard({ period = defaultPeriod() }: { period?: string }) {
   const { t } = useTranslation();
 
   const progressQuery = useQuery({
     queryKey: ["billing", "kiorex-progress", period],
-    queryFn: () => apiGet<KiorexProgressDto>(`/api/v1/billing/kiorex-progress?period=${encodeURIComponent(period)}`),
+    queryFn: () => apiGet<MarketplaceProgressDto>(`/api/v1/billing/kiorex-progress?period=${encodeURIComponent(period)}`),
   });
 
   const data = progressQuery.data;

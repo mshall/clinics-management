@@ -4,21 +4,21 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { ClinicBookingPageService, type PutBookingSlugBody } from "./clinic-booking-page.service";
-import { KiorexOverviewService } from "./kiorex-overview.service";
-import { KiorexReviewsService } from "./kiorex-reviews.service";
-import { KiorexSettingsService, type PutKiorexSettingsBody } from "./kiorex-settings.service";
-import { KiorexSettingsReplyBodyDto } from "./kiorex-settings.controller.dto";
+import { MarketplaceOverviewService } from "./kiorex-overview.service";
+import { MarketplaceReviewsService } from "./kiorex-reviews.service";
+import { MarketplaceSettingsService, type PutMarketplaceSettingsBody } from "./kiorex-settings.service";
+import { MarketplaceSettingsReplyBodyDto } from "./kiorex-settings.controller.dto";
 
 @ApiTags("kiorex")
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller("kiorex")
-export class KiorexSettingsController {
+export class MarketplaceSettingsController {
   constructor(
-    private readonly settings: KiorexSettingsService,
-    private readonly reviews: KiorexReviewsService,
+    private readonly settings: MarketplaceSettingsService,
+    private readonly reviews: MarketplaceReviewsService,
     private readonly bookingPages: ClinicBookingPageService,
-    private readonly overviewSvc: KiorexOverviewService,
+    private readonly overviewSvc: MarketplaceOverviewService,
   ) {}
 
   @Get("overview")
@@ -38,7 +38,7 @@ export class KiorexSettingsController {
 
   @Put("settings")
   @ApiOperation({ summary: "Update Kiorex tab settings for a clinic (KX-06 / KX-10)" })
-  put(@CurrentUser() user: JwtUser, @Body() body: PutKiorexSettingsBody) {
+  put(@CurrentUser() user: JwtUser, @Body() body: PutMarketplaceSettingsBody) {
     return this.settings.put(user, body);
   }
 
@@ -50,7 +50,7 @@ export class KiorexSettingsController {
 
   @Post("reviews/:id/reply")
   @ApiOperation({ summary: "Reply to a Kiorex review; Kiorex publishes and moderates it (KX-08)" })
-  reply(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: KiorexSettingsReplyBodyDto) {
+  reply(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: MarketplaceSettingsReplyBodyDto) {
     return this.reviews.reply(user, id, body?.text);
   }
 

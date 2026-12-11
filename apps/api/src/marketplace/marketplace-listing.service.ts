@@ -10,7 +10,7 @@ import type { JwtUser } from "../auth/jwt-user";
 import { activeSchedulingPhysicianWhere } from "../common/active-scheduling-physician";
 import { hasAnyRoleInSet } from "../common/effective-roles";
 import { FeatureFlagsService, flagOn } from "../feature-flags/feature-flags-public";
-import { KiorexFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { normalizeWeekJson } from "../scheduling/availability-week-schema";
 import {
@@ -53,7 +53,7 @@ export class MarketplaceListingService implements OnModuleInit, OnApplicationBoo
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxEventService,
     @Optional() private readonly flags?: FeatureFlagsService,
-    @Optional() private readonly snapshots?: KiorexFlagSnapshotService,
+    @Optional() private readonly snapshots?: MarketplaceFlagSnapshotService,
   ) {}
 
   /** clinic.kiorex_listing (or its parent) changed in a snapshot / org switch: re-derive LIVE/PAUSED right away. */

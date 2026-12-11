@@ -5,7 +5,7 @@ import { requireTenantId } from "../auth/require-tenant";
 import { effectiveRoles } from "../common/effective-roles";
 import { growthLevel } from "../growth/provider-links/growth-access";
 import { GrowthInsightsService } from "../growth/provider-links/growth-insights.service";
-import { kiorexCanonicalUrl, shortUrl, trackedPageUrl } from "../growth/provider-links/link-urls";
+import { marketplaceCanonicalUrl, shortUrl, trackedPageUrl } from "../growth/provider-links/link-urls";
 import { qrSvg } from "../growth/provider-links/qr-svg";
 import { ProviderLinksService, type CreateLinkBody, type UpdateLinkBody } from "../growth/provider-links/provider-links.service";
 import { CommissionDecisionsService } from "../kiorex/commission-decisions.service";
@@ -74,9 +74,9 @@ export class GrowthMobileService {
         ? this.prisma.marketplaceListing.findFirst({ where: { tenantId, clinicianId: u.userId, status: ListingStatus.LIVE }, select: { bookingSlug: true, clinicId: true } })
         : null,
     ]);
-    const kiorexUrl = isDoctor
-      ? listing?.bookingSlug ? kiorexCanonicalUrl({ kind: "doctor", slug: listing.bookingSlug, country: clinic?.country }) : null
-      : clinic?.bookingSlug ? kiorexCanonicalUrl({ kind: "clinic", slug: clinic.bookingSlug, country: clinic.country }) : null;
+    const marketplaceUrl = isDoctor
+      ? listing?.bookingSlug ? marketplaceCanonicalUrl({ kind: "doctor", slug: listing.bookingSlug, country: clinic?.country }) : null
+      : clinic?.bookingSlug ? marketplaceCanonicalUrl({ kind: "clinic", slug: clinic.bookingSlug, country: clinic.country }) : null;
     const visible = links.filter((l) => l.status !== ReferralLinkStatus.REVOKED);
     const ids = new Set(visible.map((l) => l.id));
     const totals = { visits: 0, bookings: 0, attended: 0 };
@@ -113,9 +113,9 @@ export class GrowthMobileService {
       clinic: clinic ? { id: clinic.id, nameEn: clinic.nameEn, nameAr: clinic.nameAr } : null,
       profile: {
         kind: isDoctor ? "doctor" : "clinic",
-        kiorexUrl,
+        kiorexUrl: marketplaceUrl,
         pageUrl: !isDoctor && clinic?.bookingSlug ? trackedPageUrl(clinic.bookingSlug, "").replace(/\?s=$/, "") : null,
-        ready: Boolean(kiorexUrl),
+        ready: Boolean(marketplaceUrl),
       },
       links: visible.map((l) => ({ id: l.id, code: l.code, label: l.label, ownerScope: l.ownerScope, channelKind: l.channelKind, status: l.status, shortUrl: l.shortUrl, targetNameEn: l.targetNameEn, targetNameAr: l.targetNameAr, last30: l.last30 })),
       summary: { days: 30, totals, links: ids.size },

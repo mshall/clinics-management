@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { signKiorlyRequest } from "@kiorex/contracts";
 import { providerOnboarding as po, type providerOnboardingWorkflow as wf } from "@kiorex/engines";
-import { kiorexApiBase } from "../../marketplace/kiorex-connect.service";
+import { marketplaceApiBase } from "../../marketplace/kiorex-connect.service";
 
 /**
  * Wave 3: the Clinic mirrors its onboarding record to Kiorex's saved provider application (OB-09) and reads back the server-side activation decision
@@ -119,7 +119,7 @@ export class LiveProviderApplicationPort extends ProviderApplicationPort {
 /** LIVE only when explicitly configured (KIOREX_PROVIDER_APPLICATIONS_MODE=live) with the Kiorex API base and the partner signing key; else MOCK. */
 export function providerApplicationPortFromEnv(env: Record<string, string | undefined> = process.env): ProviderApplicationPort {
   if ((env.KIOREX_PROVIDER_APPLICATIONS_MODE ?? "").trim().toLowerCase() !== "live") return new MockProviderApplicationPort();
-  const base = kiorexApiBase(env);
+  const base = marketplaceApiBase(env);
   const clientKey = env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim();
   const clientSecret = env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
   if (!base || !clientKey || !clientSecret) return new MockProviderApplicationPort();

@@ -17,8 +17,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AuthService, type LoginSessionMeta } from "./auth.service";
 import {
   createOpenIdClientPort,
-  readKiorexOidcConfig,
-  type KiorexOidcPort,
+  readMarketplaceOidcConfig,
+  type MarketplaceOidcPort,
 } from "./kiorex-oidc.port";
 
 const TXN_TTL_MS = 10 * 60 * 1000;
@@ -26,7 +26,7 @@ const BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 const KX_SUBJECT_DELETED = KX_SUBJECT_DELETED_EVENT;
 const SSO_FLAG = "account.provider_sso";
 
-export type KiorexCallbackResult =
+export type MarketplaceCallbackResult =
   | { status: "SESSION"; session: Awaited<ReturnType<AuthService["issueSsoSession"]>>; /** Passport RP-initiated logout URL (id_token_hint): the web app navigates here on sign-out so Passport does not stay signed in. */ endSessionUrl?: string }
   | { status: "MFA_REQUIRED"; ticket: string; mfaWhatsApp: boolean }
   | { status: "LINK_REQUIRED" }
@@ -37,10 +37,10 @@ function b64url(buf: Buffer): string {
 }
 
 @Injectable()
-export class KiorexOidcService {
-  private readonly log = new Logger(KiorexOidcService.name);
-  private portPromise: Promise<KiorexOidcPort> | null = null;
-  private portOverride: KiorexOidcPort | null = null;
+export class MarketplaceOidcService {
+  private readonly log = new Logger(MarketplaceOidcService.name);
+  private portPromise: Promise<MarketplaceOidcPort> | null = null;
+  private portOverride: MarketplaceOidcPort | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -50,13 +50,13 @@ export class KiorexOidcService {
   ) {}
 
   /** Test seam. */
-  setPortForTests(port: KiorexOidcPort | null): void {
+  setPortForTests(port: MarketplaceOidcPort | null): void {
     this.portOverride = port;
   }
 
   /** `KIOREX_OIDC_ISSUER` unset ⇒ disabled, button hidden, no behaviour change. */
   isConfigured(): boolean {
-    return this.portOverride != null || readKiorexOidcConfig() != null;
+    return this.portOverride != null || readMarketplaceOidcConfig() != null;
   }
 
   async isEnabled(): Promise<boolean> {
@@ -65,9 +65,9 @@ export class KiorexOidcService {
     return this.flags.isEnabledForUser(null, SSO_FLAG);
   }
 
-  private async port(): Promise<KiorexOidcPort> {
+  private async port(): Promise<MarketplaceOidcPort> {
     if (this.portOverride) return this.portOverride;
-    const cfg = readKiorexOidcConfig();
+    const cfg = readMarketplaceOidcConfig();
     if (!cfg) throw new NotFoundException("Sign in with Kiorex Passport is not configured");
     this.portPromise ??= createOpenIdClientPort(cfg).catch((e) => {
       this.portPromise = null;
@@ -79,7 +79,7 @@ export class KiorexOidcService {
   /** Redirect URI for an edition (NURSE => nurse.kiorly.com). Null = the port default (Clinic). Never changes the client or audience. */
   private redirectUriFor(edition: string | null | undefined): string | undefined {
     if (edition !== "NURSE") return undefined;
-    return readKiorexOidcConfig()?.nurseRedirectUri;
+    return readMarketplaceOidcConfig()?.nurseRedirectUri;
   }
 
   private async begin(mode: "LOGIN" | "LINK", userId?: string, edition?: "CLINIC" | "NURSE"): Promise<{ authorizationUrl: string }> {
@@ -134,7 +134,7 @@ export class KiorexOidcService {
   async handleCallback(
     input: { code?: string; state?: string; iss?: string },
     meta: LoginSessionMeta,
-  ): Promise<KiorexCallbackResult> {
+  ): Promise<MarketplaceCallbackResult> {
     const { code, state } = input;
     if (!code || !state) throw new BadRequestException("code and state are required");
     // Single use: consume the transaction before anything else.
@@ -186,10 +186,10 @@ export class KiorexOidcService {
   }
 
   /** Where the web app sends the browser on sign-out. Only the registered post-logout URI (the web root) is ever requested. */
-  private endSessionUrlFor(port: KiorexOidcPort, idToken: string | undefined, edition: string | null | undefined): string | undefined {
+  private endSessionUrlFor(port: MarketplaceOidcPort, idToken: string | undefined, edition: string | null | undefined): string | undefined {
     if (!idToken || !port.endSessionUrl) return undefined;
     // Clinic edition: the web root is the registered post-logout URI. Nurse edition has no registered local one, so Passport shows its own signed-out page.
-    const post = edition === "NURSE" ? undefined : readKiorexOidcConfig()?.postLogoutRedirectUri;
+    const post = edition === "NURSE" ? undefined : readMarketplaceOidcConfig()?.postLogoutRedirectUri;
     return port.endSessionUrl({ idTokenHint: idToken, postLogoutRedirectUri: post });
   }
 
@@ -197,7 +197,7 @@ export class KiorexOidcService {
     userId: string | null,
     issuer: string,
     claims: { sub: string; phone_number_verified?: boolean },
-  ): Promise<KiorexCallbackResult> {
+  ): Promise<MarketplaceCallbackResult> {
     if (!userId) throw new UnauthorizedException("Link transaction has no user");
     const taken = await this.prisma.kiorexIdentityLink.findUnique({
       where: { issuer_subject: { issuer, subject: claims.sub } },
@@ -229,7 +229,7 @@ export class KiorexOidcService {
     meta: LoginSessionMeta,
     ticketState?: string,
     endSessionUrl?: string,
-  ): Promise<KiorexCallbackResult> {
+  ): Promise<MarketplaceCallbackResult> {
     try {
       const session = await this.auth.issueSsoSession(userId, mfaCode, meta);
       if (sid) {
@@ -260,7 +260,7 @@ export class KiorexOidcService {
     }
   }
 
-  async completeWithMfa(ticket: string, mfaCode: string, meta: LoginSessionMeta): Promise<KiorexCallbackResult> {
+  async completeWithMfa(ticket: string, mfaCode: string, meta: LoginSessionMeta): Promise<MarketplaceCallbackResult> {
     const txn = await this.prisma.kiorexOidcTransaction.findUnique({ where: { state: ticket } });
     if (!txn || txn.mode !== "MFA_TICKET" || !txn.userId || txn.expiresAt.getTime() < Date.now()) {
       throw new UnauthorizedException("Unknown or expired sign-in ticket");

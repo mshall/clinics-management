@@ -2,7 +2,7 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { signEvidenceRequest } from "../kiorex/attribution-evidence.service";
 import { statementSigningSecret } from "../kiorex/commission-statement-signing.contract";
-import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
+import { marketplaceApiBase } from "../marketplace/kiorex-connect.service";
 
 /**
  * Provider side of the Kiorex Digital Health Passport (kiorex-platform Docs/HEALTH_PASSPORT.md): redeem a scanned `kxhp1` token and poll the patient's approval.
@@ -37,12 +37,12 @@ export interface PassportRefused { kind: "REFUSED"; code: PassportRefusalCode }
 export type PassportRedeemResult = PassportGranted | PassportPending | PassportRefused;
 export type PassportPollResult = PassportGranted | PassportPending | { kind: "DENIED" | "EXPIRED" | "REVOKED" | "ALREADY_DELIVERED" | "NOT_FOUND" } | PassportRefused;
 
-export interface KiorexPassportClient {
+export interface MarketplacePassportClient {
   readonly mode: "mock" | "real";
   redeem(i: { tenantId: string; token: string; requestedFields: PassportField[]; purpose?: string; providerName?: string }): Promise<PassportRedeemResult>;
   poll(i: { tenantId: string; approvalId: string }): Promise<PassportPollResult>;
 }
-export const KIOREX_PASSPORT_CLIENT = Symbol("KIOREX_PASSPORT_CLIENT");
+export const MARKETPLACE_PASSPORT_CLIENT = Symbol("KIOREX_PASSPORT_CLIENT");
 
 // ---------------------------------------------------------------------------------------------------------------------------------- mock
 
@@ -54,7 +54,7 @@ export const MOCK_PASSPORT_IDENTITIES: Record<string, PassportReleasedFields> = 
 };
 
 /** Mock scenarios: valid (pending, then approved), granted (grant exists: released at once), partial (only name and date of birth granted), denied, expired, replayed, revoked, wrongscope, wrongpurpose, invalid, subject, grantrequired, ratelimited. */
-export class MockKiorexPassportClient implements KiorexPassportClient {
+export class MockMarketplacePassportClient implements MarketplacePassportClient {
   readonly mode = "mock" as const;
   private readonly consumed = new Set<string>();
   private readonly approvals = new Map<string, { tenantId: string; scenario: string; seed: string; polls: number }>();
@@ -140,12 +140,12 @@ export function normalizeGranted(body: unknown): PassportGranted | null {
   return { kind: "GRANTED", kiorexPatientRef: b.kiorexPatientRef, subjectKind: b.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", purpose: typeof b.purpose === "string" ? b.purpose : undefined, grantedFields: strs(b.grantedFields), notGrantedFields: strs(b.notGrantedFields), fields };
 }
 
-export class RealKiorexPassportClient implements KiorexPassportClient {
+export class RealMarketplacePassportClient implements MarketplacePassportClient {
   readonly mode = "real" as const;
   constructor(private readonly env: Record<string, string | undefined> = process.env, private readonly fetchImpl: typeof fetch = fetch) {}
 
   private async call(tenantId: string, method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
-    const base = kiorexApiBase(this.env);
+    const base = marketplaceApiBase(this.env);
     const secret = statementSigningSecret(this.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "", this.env);
     if (!base || !secret) throw new ServiceUnavailableException({ code: "PASSPORT_NOT_CONFIGURED", message: "The Kiorex Health Passport is not connected yet" });
     const url = new URL(`${base}${path}`);
@@ -191,6 +191,6 @@ export class RealKiorexPassportClient implements KiorexPassportClient {
 }
 
 /** `KIOREX_PASSPORT_MODE=mock|real`, default mock. */
-export function passportClientFromEnv(env: Record<string, string | undefined> = process.env): KiorexPassportClient {
-  return (env.KIOREX_PASSPORT_MODE ?? "mock").trim().toLowerCase() === "real" ? new RealKiorexPassportClient(env) : new MockKiorexPassportClient();
+export function passportClientFromEnv(env: Record<string, string | undefined> = process.env): MarketplacePassportClient {
+  return (env.KIOREX_PASSPORT_MODE ?? "mock").trim().toLowerCase() === "real" ? new RealMarketplacePassportClient(env) : new MockMarketplacePassportClient();
 }
