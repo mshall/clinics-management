@@ -5,12 +5,13 @@
 import { dryRunMapping } from "@kiorex/contracts";
 import { clinicIdentityRecords } from "../src/identity-adoption/adapter";
 import { createPrismaClient } from "../src/prisma/create-prisma-client";
+import { registryResolver } from "../src/identity-adoption/resolver";
 
 async function main() {
   const i = process.argv.indexOf("--tenant");
   const prisma = createPrismaClient();
   try {
-    console.log(JSON.stringify(await dryRunMapping(await clinicIdentityRecords(prisma, i > 0 ? process.argv[i + 1] : undefined))));
+    console.log(JSON.stringify(await dryRunMapping(await clinicIdentityRecords(prisma, i > 0 ? process.argv[i + 1] : undefined), registryResolver())));
   } finally {
     await prisma.$disconnect();
   }
