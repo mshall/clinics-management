@@ -13,10 +13,10 @@ import { AppointmentsService } from "./appointments.service";
 import { DepositLinkService } from "./deposit-link.service";
 import { DepositLinksController } from "./deposit-links.controller";
 import { PublicDepositLinkController } from "./public-deposit-link.controller";
-import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
+import { ProfessionalCalendarModule } from "../professional-calendar/professional-calendar.module";
 
 @Module({
-  imports: [
+  imports: [ProfessionalCalendarModule, 
     UserNavTabsModule,
     SchedulingModule,
     FrontDeskFlowModule,
@@ -28,7 +28,7 @@ import { CalendarSyncService } from "../professional-calendar/calendar-sync.serv
     BillingModule,
   ],
   controllers: [AppointmentsController, DepositLinksController, PublicDepositLinkController],
-  providers: [AppointmentsService, DepositLinkService, CalendarSyncService],
+  providers: [AppointmentsService, DepositLinkService],
   exports: [AppointmentsService, DepositLinkService],
 })
 export class AppointmentsModule {}

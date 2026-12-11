@@ -1,3 +1,4 @@
+import { ProfessionalCalendarModule } from "../professional-calendar/professional-calendar.module";
 import { forwardRef, Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
 import { PatientsModule } from "../patients/patients.module";
@@ -36,7 +37,7 @@ import { DeliveryReceiptService } from "./providers/delivery-receipt.service";
 import { ProviderWebhooksController } from "./providers/provider-webhooks.controller";
 
 @Module({
-  imports: [AuditModule, forwardRef(() => SchedulingModule), PatientsModule, SupportModule],
+  imports: [ProfessionalCalendarModule, AuditModule, forwardRef(() => SchedulingModule), PatientsModule, SupportModule],
   controllers: [
     MessagingController,
     WhatsAppWebhookController,

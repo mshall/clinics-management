@@ -23,7 +23,7 @@ export function calendarSyncConfig(env: NodeJS.ProcessEnv = process.env) {
 
 export type CalendarHttp = (url: string, init: { headers: Record<string, string>; body: string }) => Promise<{ status: number; code?: string }>;
 
-const fetchHttp: CalendarHttp = async (url, init) => {
+export const fetchHttp: CalendarHttp = async (url, init) => {
   const res = await fetch(url, { method: "POST", headers: init.headers, body: init.body, signal: AbortSignal.timeout(8000) });
   const body = (await res.json().catch(() => null)) as { code?: unknown } | null;
   return { status: res.status, ...(typeof body?.code === "string" ? { code: body.code } : {}) };
@@ -33,9 +33,9 @@ type Row = { id: string; tenantId: string; clinicianId: string; startsAt: Date; 
 
 /**
  * Tells the practitioner's Kiorex calendar when the Clinic has booked, moved or cancelled them, so that other organisations see them as busy.
- * Booking and rescheduling from the appointments service ask first (reserve): a clinician who is busy elsewhere is refused, unless the user
- * overrides the overlap. If Kiorex is unreachable the booking goes ahead and is reported later. Other booking paths are only reported after
- * the fact, where Kiorex flags a collision. Only ids and times leave the Clinic.
+ * Booking and rescheduling (appointments, recurring series, waitlist autofill, the public reschedule page, home-visit assignment) ask first (reserve): a clinician who is busy elsewhere is refused, unless the user
+ * overrides the overlap. If Kiorex is unreachable the booking goes ahead and is reported later. Marketplace bookings are held by Kiorex before
+ * they reach the Clinic; imports are only reported after the fact, where Kiorex flags a collision. Only ids and times leave the Clinic.
  * The watermark is in memory: a restart sends every current and future appointment again, which is safe (same reference, same row).
  * A hard delete from the appointments screen is passed in through removed(); one pending at a restart, or made by an import rollback, is not
  * sent and its time stays busy until operations cancels it.
@@ -168,20 +168,23 @@ export class CalendarSyncService implements OnModuleInit, OnModuleDestroy {
     return (await this.send(path, body)).status;
   }
 
-  private async send(path: string, body: Record<string, string>): Promise<{ status: number; code?: string }> {
-    const { url, productKey, secret } = this.config!;
-    const raw = JSON.stringify(body);
-    const timestamp = String(Date.now());
-    const nonce = randomUUID();
-    const signature = signControlPlaneRequest({ secret, timestamp, nonce, method: "POST", path: `${BASE}${path}`, body: Buffer.from(raw) });
-    try {
-      const res = await this.http(`${url}${BASE}${path}`, {
-        headers: { "Content-Type": "application/json", "X-Kiorex-Product-Key": productKey, "X-Kiorly-Timestamp": timestamp, "X-Kiorly-Nonce": nonce, "X-Kiorly-Signature": signature },
-        body: raw,
-      });
-      return res;
-    } catch {
-      return { status: 0 };
-    }
+  private send(path: string, body: Record<string, string>): Promise<{ status: number; code?: string }> {
+    return sendSigned(this.config!, this.http, path, body);
+  }
+}
+
+/** One signed call to the platform's product routes. Status 0 = unreachable. */
+export async function sendSigned(config: { url: string; productKey: string; secret: string }, http: CalendarHttp, path: string, body: object): Promise<{ status: number; code?: string }> {
+  const raw = JSON.stringify(body);
+  const timestamp = String(Date.now());
+  const nonce = randomUUID();
+  const signature = signControlPlaneRequest({ secret: config.secret, timestamp, nonce, method: "POST", path: `${BASE}${path}`, body: Buffer.from(raw) });
+  try {
+    return await http(`${config.url}${BASE}${path}`, {
+      headers: { "Content-Type": "application/json", "X-Kiorex-Product-Key": config.productKey, "X-Kiorly-Timestamp": timestamp, "X-Kiorly-Nonce": nonce, "X-Kiorly-Signature": signature },
+      body: raw,
+    });
+  } catch {
+    return { status: 0 };
   }
 }

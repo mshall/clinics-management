@@ -1,3 +1,4 @@
+import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { AppointmentStatus, Gender, HomeVisitState, Prisma, ServiceLocation, VerificationStatus, type AppointmentType, type HomeVisit } from "@prisma/client";
 import { DateTime } from "luxon";
@@ -68,6 +69,7 @@ export class HomeVisitService {
     private readonly outbox: OutboxEventService,
     private readonly audit: AuditService,
     @Optional() private readonly entitlements?: EntitlementsService,
+    @Optional() private readonly calendarSync?: CalendarSyncService,
   ) {}
 
   /** Plan entitlement (KX-05 plans table): route view + travel planning = Pro+, dispatch = Clinic+. No entitlement service (unit tests) = entitled. */
@@ -345,6 +347,8 @@ export class HomeVisitService {
     if (!guard.ok) throw new HomeVisitRuleException(guard.reason === "CLINICIAN_NOT_VERIFIED" ? "CLINICIAN_NOT_VERIFIED" : guard.reason!, "This clinician cannot be assigned home visits");
     await this.scope.assertCan(clinicianId, "home_visits.perform");
     await this.assertCovered(tenantId, clinicianId, v.districtId);
+    // Professional calendar (off unless configured): a clinician who is busy elsewhere is not assigned.
+    await this.calendarSync?.reserve({ tenantId, id: v.appointmentId, clinicianId, startsAt: v.plannedStartsAt, endsAt: v.plannedEndsAt });
 
     await this.prisma.$transaction(async (tx) => {
       // Same lock key as appointment booking and shift booking: two dispatchers cannot give one clinician two things at once.
