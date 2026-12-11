@@ -6,11 +6,11 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { JwtUser } from "../auth/jwt-user";
 import { requireTenantId } from "../auth/require-tenant";
-import { EntitlementGuard } from "../entitlements/entitlement.guard";
-import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator";
+import { EntitlementGuard } from "../entitlements/entitlement.guard.contract";
+import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator.contract";
 import { FeatureGuard, RequiresFeature } from "../feature-flags/feature-flags-public";
 import { NavTabAccessService } from "../user-nav-tabs/nav-tab-access.service";
-import { APPOINTMENTS_MUTATE_ROLES, APPOINTMENTS_VIEW_ROLES } from "../user-nav-tabs/nav-tab-module-roles";
+import { APPOINTMENTS_MUTATE_ROLES, APPOINTMENTS_VIEW_ROLES } from "../user-nav-tabs/nav-tab-module-roles.contract";
 import { AGENCY_REQUESTS_CLIENT, type AgencyRequestsClient } from "./agency-requests.client";
 
 export class AgencyAnswerDto {
