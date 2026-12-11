@@ -1,3 +1,4 @@
+import { AgencyRequestsModule } from "./agency-requests/agency-requests.module";
 import { Module } from "@nestjs/common";
 import { MobileModule } from "./mobile/mobile.module";
 import { MobilePushModule } from "./mobile/mobile-push.module";
@@ -90,6 +91,7 @@ import { OperatingSettingsModule } from "./org-settings/operating-settings.modul
     PatientsModule,
     PatientIdentityModule,
     PatientOnboardingModule,
+    AgencyRequestsModule,
     ClinicsModule,
     DashboardModule,
     CommandCenterModule,
