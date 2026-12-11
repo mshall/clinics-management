@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import type { PrismaService } from "../prisma/prisma.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import { AuditService } from "../audit/audit.service";
-import { MarketplaceOidcController } from "./kiorex-oidc.controller";
+import { KiorexOidcController } from "./kiorex-oidc.controller";
 import { MarketplaceOidcService } from "./kiorex-oidc.service";
 import { loginEmailLookupVariants } from "./auth-email.util";
 
@@ -14,7 +14,7 @@ const ISSUER = "https://passport.example.test";
 
 function controller(flagOn = true) {
   const svc = new MarketplaceOidcService(db, {} as never, new AuditService(db), { isEnabledForUser: async () => flagOn } as never);
-  return new MarketplaceOidcController(svc, db);
+  return new KiorexOidcController(svc, db);
 }
 
 /** Integration: the live organisation keeps its sign-in method until an admin switches it; Passport config is env-driven. */

@@ -13,7 +13,7 @@ import { MarketplaceSettingsReplyBodyDto } from "./kiorex-settings.controller.dt
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller("kiorex")
-export class MarketplaceSettingsController {
+export class KiorexSettingsController {
   constructor(
     private readonly settings: MarketplaceSettingsService,
     private readonly reviews: MarketplaceReviewsService,

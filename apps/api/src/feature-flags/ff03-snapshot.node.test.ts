@@ -10,7 +10,7 @@ import {
   type FlagSnapshot,
 } from "./kiorex-flag-snapshot";
 import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
-import { MarketplaceFlagWebhookController } from "./kiorex-flag-webhook.controller";
+import { KiorexFlagWebhookController } from "./kiorex-flag-webhook.controller";
 
 const SECRET = "ff_dev_secret_change_me";
 
@@ -164,7 +164,7 @@ describe("FF03 flag.changed webhook", () => {
 
   function call(over: { sig?: string; ts?: string; body?: unknown } = {}) {
     let refreshed = 0;
-    const ctl = new MarketplaceFlagWebhookController({ refresh: async () => (refreshed++, true) } as never);
+    const ctl = new KiorexFlagWebhookController({ refresh: async () => (refreshed++, true) } as never);
     const body = over.body ?? { eventId: "e1", type: "flag.changed", data: { product: "kiorly-clinic" } };
     const raw = Buffer.from(JSON.stringify(body));
     const ts = over.ts ?? String(Math.floor(Date.now() / 1000));

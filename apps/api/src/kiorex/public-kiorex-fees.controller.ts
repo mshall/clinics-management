@@ -4,7 +4,7 @@ import { MarketplaceCommissionService } from "./kiorex-commission.service";
 
 @ApiTags("public")
 @Controller("public/kiorex-fees")
-export class PublicMarketplaceFeesController {
+export class PublicKiorexFeesController {
   constructor(private readonly kiorex: MarketplaceCommissionService) {}
 
   @Get()

@@ -11,7 +11,7 @@ import { MarketplaceConnectConsentBodyDto, MarketplaceConnectRequestBodyDto, Mar
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller("kiorex/connect")
-export class MarketplaceConnectController {
+export class KiorexConnectController {
   constructor(private readonly connect: MarketplaceConnectService) {}
 
   @Get()

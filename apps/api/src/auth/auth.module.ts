@@ -16,7 +16,7 @@ import { AuthOtpChallengeService } from "./auth-otp-challenge.service";
 import { AuthSessionService } from "./auth-session.service";
 import { AuthPasswordResetService } from "./auth-password-reset.service";
 import { AuthOtpLoginService } from "./auth-otp-login.service";
-import { MarketplaceOidcController } from "./kiorex-oidc.controller";
+import { KiorexOidcController } from "./kiorex-oidc.controller";
 import { MarketplaceOidcService } from "./kiorex-oidc.service";
 import { PrismaHandoffStore } from "./handoff.store";
 import { MarketplaceBearerService } from "./kiorex-bearer.service";
@@ -37,7 +37,7 @@ import { MarketplaceBearerService } from "./kiorex-bearer.service";
       }),
     }),
   ],
-  controllers: [AuthController, MarketplaceOidcController],
+  controllers: [AuthController, KiorexOidcController],
   providers: [
     AuthService,
     MfaService,

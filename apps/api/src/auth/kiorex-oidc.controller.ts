@@ -31,7 +31,7 @@ const configLimiter = makeWindowLimiter(300, 60_000);
 /** KCV-201 — "Sign in with Kiorex Passport" alongside existing login (opt-in via KIOREX_OIDC_ISSUER). */
 @ApiTags("auth")
 @Controller("auth/kiorex")
-export class MarketplaceOidcController {
+export class KiorexOidcController {
   constructor(
     private readonly oidc: MarketplaceOidcService,
     private readonly prisma: PrismaService,

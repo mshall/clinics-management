@@ -11,7 +11,7 @@ import { PlatformMarketplaceRatesCreateBodyDto, PlatformMarketplaceRatesPatchMar
 @ApiBearerAuth("bearer")
 @Controller("admin/platform/kiorex-rates")
 @UseGuards(JwtAuthGuard)
-export class PlatformMarketplaceRatesController {
+export class PlatformKiorexRatesController {
   constructor(private readonly kiorex: MarketplaceCommissionService) {}
 
   @Get()

@@ -10,7 +10,7 @@ import { LiteFeesService } from "./lite-fees.service";
 @ApiBearerAuth("bearer")
 @UseGuards(JwtAuthGuard)
 @Controller("billing")
-export class MarketplaceProgressController {
+export class KiorexProgressController {
   constructor(
     private readonly progress: MarketplaceProgressService,
     private readonly liteFees: LiteFeesService,

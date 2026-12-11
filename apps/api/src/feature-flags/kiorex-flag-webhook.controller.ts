@@ -21,7 +21,7 @@ const SEEN_MAX = 500;
  */
 @ApiExcludeController()
 @Controller("feature-flags/kiorex")
-export class MarketplaceFlagWebhookController {
+export class KiorexFlagWebhookController {
   private readonly seen = new Set<string>();
 
   constructor(private readonly snapshots: MarketplaceFlagSnapshotService) {}

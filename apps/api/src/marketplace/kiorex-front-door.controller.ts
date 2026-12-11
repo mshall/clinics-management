@@ -12,7 +12,7 @@ import { MarketplaceFrontDoorInterestBodyDto, MarketplaceFrontDoorStartBodyDto }
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller("kiorex/front-door")
-export class MarketplaceFrontDoorController {
+export class KiorexFrontDoorController {
   constructor(private readonly svc: MarketplaceFrontDoorService) {}
   @Get() @ApiOperation({ summary: "Front-door state (NOT_CONNECTED, IN_PROGRESS, WAITING, LIVE, ATTENTION) with recent Kiorex bookings for the live dashboard" })
   get(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId: string) { return this.svc.get(user, clinicId); }

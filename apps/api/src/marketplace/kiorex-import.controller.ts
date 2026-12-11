@@ -17,7 +17,7 @@ type Principal = Awaited<ReturnType<PlatformIntegrationClientService["authentica
 @ApiHeader({ name: "X-Kiorly-Timestamp", required: true })
 @ApiHeader({ name: "X-Kiorly-Nonce", required: true })
 @ApiHeader({ name: "X-Kiorly-Signature", required: true })
-export class MarketplaceImportController {
+export class KiorexImportController {
   constructor(private readonly imports: MarketplaceImportService) {}
 
   @Post(":batchId/records")
