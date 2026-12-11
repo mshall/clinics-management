@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { Optional, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
 import { resolveBookedBy } from "../patient-identity/booked-by.contract";
 import { AppointmentStatus, BookingSource, EncounterStatus, Prisma, ServiceLocation, UserRole, VisitCollectionMode } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
@@ -104,6 +106,7 @@ export class AppointmentsService {
     private readonly appointmentOutbox: AppointmentOutboxService,
     private readonly entitlements: EntitlementsService,
     private readonly depositSettlement: DepositSettlementService,
+    @Optional() private readonly calendarSync?: CalendarSyncService,
   ) {}
 
   /** FS-05: the risk chip is a Pro+ front-desk feature; deposits are suggested only when the plan has them. */
@@ -819,6 +822,10 @@ export class AppointmentsService {
       if (!patient.phone?.trim()) throw new BadRequestException({ code: "TELEHEALTH_PATIENT_PHONE_REQUIRED", message: "A patient phone number is required for a telehealth visit" });
     }
 
+    // Professional calendar (off unless configured for this organisation): refuse a clinician who is busy elsewhere, unless the overlap is overridden.
+    const reservedId = this.calendarSync?.enabled(tenantId) && !dto.allowDoubleBook && !dto.confirmOverlap ? randomUUID() : undefined;
+    if (reservedId) await this.calendarSync!.reserve({ tenantId, id: reservedId, clinicianId: dto.clinicianId.trim(), startsAt: start, endsAt: end });
+
     const row = await this.prisma.$transaction(async (tx) => {
       // E13-G1: the conflict check above runs outside this transaction, so parallel requests for one clinician all passed it and double-booked.
       // Serialise bookings per clinician and look again under the lock. Kill switch: APPOINTMENT_BOOKING_LOCK=off restores the previous behaviour.
@@ -832,6 +839,7 @@ export class AppointmentsService {
       await assertNoShiftOverlap(tx, tenantId, dto.clinicianId.trim(), start, end);
       const created = await tx.appointment.create({
       data: {
+        ...(reservedId ? { id: reservedId } : {}),
         ...(wantsVideo ? { serviceLocation: ServiceLocation.VIDEO } : {}),
         tenantId,
         clinicId: dto.clinicId,
@@ -1130,6 +1138,15 @@ export class AppointmentsService {
       if (!p?.phone?.trim()) throw new BadRequestException({ code: "TELEHEALTH_PATIENT_PHONE_REQUIRED", message: "A patient phone number is required for a telehealth visit" });
     }
 
+    // A move to another time by the same clinician is checked the same way; a change of clinician is reported after the fact.
+    if (this.calendarSync?.enabled(tenantId) && (dto.startsAt !== undefined || dto.endsAt !== undefined) && clinicianId === existing.clinicianId && !existing.allowDoubleBook && !cancelPatch) {
+      const startsAt = dto.startsAt !== undefined ? new Date(dto.startsAt) : existing.startsAt;
+      const endsAt = dto.endsAt === undefined ? existing.endsAt : dto.endsAt && String(dto.endsAt).trim() ? new Date(dto.endsAt) : null;
+      if (startsAt.getTime() !== existing.startsAt.getTime() || endsAt?.getTime() !== existing.endsAt?.getTime()) {
+        await this.calendarSync.reserve({ tenantId, id, clinicianId, startsAt, endsAt });
+      }
+    }
+
     const creditIntents: BilledReversalCreditIntent[] = [];
     const row = await this.prisma.$transaction(async (tx) => {
       const reverting =
@@ -1246,6 +1263,7 @@ export class AppointmentsService {
     if (!existing) throw new NotFoundException("Appointment not found");
     await this.commissionCharges.beforeAppointmentDelete(tenantId, id);
     await this.prisma.appointment.delete({ where: { id } });
+    this.calendarSync?.removed(tenantId, id);
     await this.invalidateSlotsForAppointment(
       tenantId,
       existing.clinicId,
