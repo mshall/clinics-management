@@ -21,7 +21,7 @@ const EN_WORD = { clinic: "Clinic", lab: "Lab", pharmacy: "Pharmacy" }[P];
 test("KiorlyLogo renders the Clinic lockup with an accessible name and the registry accent", () => {
   const en = renderToStaticMarkup(createElement(KiorlyLogo, { product: "clinic", theme: "light", size: 40 }));
   assert.match(en, /aria-label="Kiorly Clinic"/); assert.ok(en.includes('fill="#0D9488"') && en.includes('fill="#3730A3"'));
-  assert.ok(!/362FA2/i.test(en), "retired indigo must not appear");
+  assert.ok(!/362FA2/i.test(en), "retired indigo must not appear"); // brand-allow: legacy-record (negative guard: asserts the retired colour is absent)
   const nurse = renderToStaticMarkup(createElement(KiorlyLogo, { product: "nurse", theme: "dark", size: 40 }));
   assert.ok(nurse.includes("#F472B6"));
   const ar = renderToStaticMarkup(createElement(KiorlyLogo, { product: "clinic", theme: "light", size: 40, lang: "ar" }));
