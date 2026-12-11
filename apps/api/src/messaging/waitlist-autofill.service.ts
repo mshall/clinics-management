@@ -1,4 +1,6 @@
-import { forwardRef, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
+import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
+import { randomUUID } from "node:crypto";
+import { ConflictException, forwardRef, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import {
   AppointmentStatus,
   AppointmentWaitlistStatus,
@@ -64,6 +66,7 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
     private readonly appointmentOutbox: AppointmentOutboxService,
     @Inject(forwardRef(() => SlotService)) private readonly slots: SlotService,
     @Optional() private readonly outbox?: OutboxEventService,
+    @Optional() private readonly calendarSync?: CalendarSyncService,
   ) {}
 
   onModuleInit() {
@@ -313,7 +316,18 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
     }
 
     const live = offer.status === WaitlistOfferStatus.PENDING && offer.expiresAt.getTime() > now.getTime();
-    if (!live || (await this.slotTaken(offer.slot))) {
+    // Professional calendar (off unless configured): a clinician who is now busy elsewhere counts as a taken slot.
+    const appointmentId = randomUUID();
+    let busyElsewhere = false;
+    if (live && this.calendarSync?.enabled(offer.slot.tenantId)) {
+      try {
+        await this.calendarSync.reserve({ tenantId: offer.slot.tenantId, id: appointmentId, clinicianId: offer.slot.clinicianId, startsAt: offer.slot.startsAt, endsAt: offer.slot.endsAt });
+      } catch (e) {
+        if (!(e instanceof ConflictException)) throw e;
+        busyElsewhere = true;
+      }
+    }
+    if (!live || busyElsewhere || (await this.slotTaken(offer.slot))) {
       if (live) {
         await this.closeOffer(offer.id, WaitlistOfferStatus.WITHDRAWN, now, "SLOT_TAKEN");
         await this.closeSlot(offer.slotId, WaitlistOpenSlotStatus.FILLED_ELSEWHERE, now);
@@ -331,6 +345,7 @@ export class WaitlistAutofillService implements OnModuleInit, OnModuleDestroy {
       if (claim.count === 0) return null;
       const apt = await tx.appointment.create({
         data: {
+          id: appointmentId,
           tenantId: slot.tenantId,
           clinicId: slot.clinicId,
           clinicianId: slot.clinicianId,

@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
+import { Optional, Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { AppointmentStatus } from "@prisma/client";
@@ -13,6 +14,7 @@ export class PublicAppointmentRescheduleController {
   constructor(
     private readonly tokens: AppointmentRescheduleTokenService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly calendarSync?: CalendarSyncService,
   ) {}
 
   @Get(":token")
@@ -38,6 +40,14 @@ export class PublicAppointmentRescheduleController {
 
     const durationMs = apt.endsAt ? apt.endsAt.getTime() - apt.startsAt.getTime() : 30 * 60_000;
     const endsAt = new Date(start.getTime() + Math.max(durationMs, 15 * 60_000));
+
+    // Professional calendar (off unless configured). The patient learns only that the time is gone, never why.
+    try {
+      await this.calendarSync?.reserve({ tenantId, id: appointmentId, clinicianId: apt.clinicianId, startsAt: start, endsAt });
+    } catch (e) {
+      if (e instanceof ConflictException) throw new ConflictException({ code: "SLOT_TAKEN", message: "That time is no longer available" });
+      throw e;
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await assertNoShiftOverlap(tx, tenantId, apt.clinicianId, start, endsAt);

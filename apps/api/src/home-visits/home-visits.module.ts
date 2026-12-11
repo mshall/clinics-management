@@ -1,3 +1,4 @@
+import { ProfessionalCalendarModule } from "../professional-calendar/professional-calendar.module";
 import { Module } from "@nestjs/common";
 import { AppointmentsModule } from "../appointments/appointments.module";
 import { AuditModule } from "../audit/audit.module";
@@ -23,7 +24,7 @@ import { mapsConfig } from "../common/provider-env";
 import { ROUTE_MAPS_PORT } from "./maps/route-maps.port";
 
 @Module({
-  imports: [AppointmentsModule, AuditModule, FeatureFlagsModule, KiorexModule, MessagingModule, ScopeOfPracticeModule],
+  imports: [ProfessionalCalendarModule, AppointmentsModule, AuditModule, FeatureFlagsModule, KiorexModule, MessagingModule, ScopeOfPracticeModule],
   controllers: [HomeVisitsController, HomeVisitInternalController],
   providers: [
     // MODE=mock|real (MAPS_MODE / KIORLY_PROVIDER_MODE_MAPS, default mock): Amazon Location Routes is the real adapter (config only).
