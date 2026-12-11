@@ -24,7 +24,7 @@ export function AppointmentSourceBadges({
     <span className={`inline-flex flex-wrap items-center gap-1 ${className ?? ""}`}>
       {isMarketplace ? (
         <Badge variant="secondary" className="gap-1 font-normal">
-          <img src="/logo.svg" alt="" className="size-3.5 object-contain" width={14} height={14} />
+          <img src="/brand/kiorly-clinic-icon.svg" alt="" className="size-3.5 object-contain" width={14} height={14} />
           {t(`appointments.bookingSource.${bookingSource}`, bookingSource ?? "")}
         </Badge>
       ) : bookingSource ? (
