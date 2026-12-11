@@ -54,3 +54,11 @@ test("an unlinked clinician frees any earlier time; a refused row does not block
   assert.deepEqual(await svc.tick(), { sent: 2, complete: true });
   assert.deepEqual(calls.map((c) => `${c.path} ${c.body.reference}`), ["/records a1", "/holds/cancel a1", "/records a2"]);
 });
+
+test("a deleted appointment frees its time, only for listed organisations", async () => {
+  const { svc, calls } = setup([], () => 200);
+  svc.removed("t1", "gone");
+  svc.removed("other", "x");
+  assert.deepEqual(await svc.tick(), { sent: 1, complete: true });
+  assert.deepEqual(calls, [{ path: "/holds/cancel", body: { orgRef: "t1", reference: "gone", source: "CLINIC" } }]);
+});

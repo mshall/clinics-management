@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { Optional, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
 import { resolveBookedBy } from "../patient-identity/booked-by.contract";
 import { AppointmentStatus, BookingSource, EncounterStatus, Prisma, ServiceLocation, UserRole, VisitCollectionMode } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
@@ -104,6 +105,7 @@ export class AppointmentsService {
     private readonly appointmentOutbox: AppointmentOutboxService,
     private readonly entitlements: EntitlementsService,
     private readonly depositSettlement: DepositSettlementService,
+    @Optional() private readonly calendarSync?: CalendarSyncService,
   ) {}
 
   /** FS-05: the risk chip is a Pro+ front-desk feature; deposits are suggested only when the plan has them. */
@@ -1246,6 +1248,7 @@ export class AppointmentsService {
     if (!existing) throw new NotFoundException("Appointment not found");
     await this.commissionCharges.beforeAppointmentDelete(tenantId, id);
     await this.prisma.appointment.delete({ where: { id } });
+    this.calendarSync?.removed(tenantId, id);
     await this.invalidateSlotsForAppointment(
       tenantId,
       existing.clinicId,

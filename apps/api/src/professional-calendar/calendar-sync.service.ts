@@ -36,7 +36,8 @@ type Row = { id: string; tenantId: string; clinicianId: string; startsAt: Date; 
  * It reads appointments after the fact and never takes part in booking: if Kiorex is unreachable, booking works as before and the rows are
  * sent on a later pass. Only ids and times leave the Clinic. A collision is flagged by Kiorex, not blocked here.
  * The watermark is in memory: a restart sends every current and future appointment again, which is safe (same reference, same row).
- * Not covered: hard-deleted appointments.
+ * A hard delete from the appointments screen is passed in through removed(); one pending at a restart, or made by an import rollback, is not
+ * sent and its time stays busy until operations cancels it.
  */
 @Injectable()
 export class CalendarSyncService implements OnModuleInit, OnModuleDestroy {
@@ -47,6 +48,7 @@ export class CalendarSyncService implements OnModuleInit, OnModuleDestroy {
   private sent = new Map<string, number>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
+  private deleted = new Map<string, string>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -56,12 +58,23 @@ export class CalendarSyncService implements OnModuleInit, OnModuleDestroy {
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
+  /** A hard-deleted appointment leaves no row to read, so the Clinic says so here; sent on the next pass. */
+  removed(tenantId: string, id: string) {
+    if (this.config?.orgs.includes(tenantId)) this.deleted.set(id, tenantId);
+  }
+
   /** One pass. Stops at the first failure that a retry can fix and keeps the watermark, so nothing is skipped. */
   async tick(now: Date = new Date()): Promise<{ sent: number; complete: boolean }> {
     if (!this.config || this.running) return { sent: 0, complete: false };
     this.running = true;
     let sent = 0;
     try {
+      for (const [id, tenantId] of this.deleted) {
+        if (!this.settled(await this.post("/holds/cancel", { orgRef: tenantId, reference: id, source: "CLINIC" }), id)) return { sent, complete: false };
+        this.deleted.delete(id);
+        this.sent.delete(id);
+        sent += 1;
+      }
       let after: { updatedAt: Date; id: string } = { updatedAt: new Date(this.watermark ? this.watermark.getTime() - OVERLAP_MS : 0), id: "" };
       for (;;) {
         const rows: Row[] = await this.prisma.appointment.findMany({
