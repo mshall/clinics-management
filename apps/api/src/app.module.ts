@@ -1,7 +1,8 @@
 import { Module } from "@nestjs/common";
 import { MobileModule } from "./mobile/mobile.module";
 import { MobilePushModule } from "./mobile/mobile-push.module";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { WorkspaceGateInterceptor } from "./identity-adoption/workspace-gate.interceptor";
 import { ConfigModule } from "@nestjs/config";
 import { AuditModule } from "./audit/audit.module";
 import { AdminModule } from "./admin/admin.module";
@@ -157,6 +158,6 @@ import { OperatingSettingsModule } from "./org-settings/operating-settings.modul
     MobilePushModule,
     MobileModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: PrivilegedMfaGuard }],
+  providers: [{ provide: APP_GUARD, useClass: PrivilegedMfaGuard }, { provide: APP_INTERCEPTOR, useClass: WorkspaceGateInterceptor }],
 })
 export class AppModule {}
