@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { KiorexLogo } from "../brand/components";
+import { KiorlyLogo } from "../brand/kiorly-logo";
 import { DOC_LINKS } from "../lib/navigation";
 
 type ThemePref = "light" | "dark" | "system";
@@ -38,8 +38,8 @@ export function Layout() {
     <div className="layout">
       <aside className="sidebar">
         <div className="brand">
-          <KiorexLogo variant="lockup" product="kiorly" height={40} className="logo-light" />
-          <KiorexLogo variant="lockup" product="kiorly" tone="inverse" height={40} className="logo-dark" />
+          <KiorlyLogo product="clinic" theme="light" size={40} className="logo-light" />
+          <KiorlyLogo product="clinic" theme="dark" size={40} className="logo-dark" />
         </div>
         <h1 className="sr-only" style={{ position: "absolute", left: "-9999px" }}>Kiorly Clinics</h1>
         <p className="subtitle">Documentation portal</p>

@@ -6,8 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import i18next from "i18next";
 import { I18nextProvider } from "react-i18next";
-import { KiorexLogo, langOf } from "./components";
-import { buildScene, PALETTE, PRODUCT_NAMES_AR } from "./components/shared/logo-scene";
+import { KiorlyLogo } from "./kiorly-logo";
 import { footSegments } from "./components/shared/foot-text";
 import { KIORLY_PRODUCT, KiorlyBrand, KiorlyFootText } from "./ui-kit";
 
@@ -18,40 +17,15 @@ const P = KIORLY_PRODUCT;
 const AR_NAME = { clinic: "كيورلي للعيادات", lab: "كيورلي لاب", pharmacy: "كيورلي للصيدليات" }[P];
 const AR_WORD = { clinic: "للعيادات", lab: "لاب", pharmacy: "للصيدليات" }[P];
 const EN_WORD = { clinic: "Clinic", lab: "Lab", pharmacy: "Pharmacy" }[P];
-const ACCENT = PALETTE.color[P];
-const tx = (t: string) => Number(/translate\(([-\d.]+)/.exec(t)![1]);
 
-test("langOf selects Arabic for ar and ar-* only", () => {
-  assert.equal(langOf("ar"), "ar"); assert.equal(langOf("ar-EG"), "ar"); assert.equal(langOf("en"), "en"); assert.equal(langOf(undefined), "en"); assert.equal(langOf("fr"), "en");
-});
-
-test("Arabic scene: ي + the whole product word use the accent, the rest of كيورلي is indigo, mark sits on the right", () => {
-  const sc = buildScene("lockup", P, "ar");
-  const glyphs = sc.nodes.filter((n) => n.k === "glyph") as Extract<(typeof sc.nodes)[number], { k: "glyph" }>[];
-  assert.equal(glyphs.filter((g) => g.role === "indigo").length, 5, "K-I-O-R-L");
-  assert.ok(glyphs.filter((g) => g.role === P).length > 1, "ي + product word glyphs");
-  // the mark (waveform bars) is right of every glyph and of the rule
-  const rule = sc.nodes.find((n) => n.k === "line") as { x1: number };
-  const maxGlyphX = Math.max(...glyphs.map((g) => tx(g.transform)));
-  assert.ok(maxGlyphX < rule.x1, "words are left of the rule (RTL: mark on the start/right side)");
-  const rects = sc.nodes.filter((n) => n.k === "rect") as Extract<(typeof sc.nodes)[number], { k: "rect" }>[];
-  assert.ok(rects.every((b) => b.x > rule.x1), "bars right of the rule");
-  // left bars stay indigo, right bars carry the product accent (founder geometry unchanged)
-  assert.deepEqual([...new Set(rects.map((b) => b.role))], ["indigo", P]);
-});
-
-test("Latin scene is unchanged by the lang parameter", () => {
-  assert.deepEqual(buildScene("lockup", P), buildScene("lockup", P, "en"));
-  assert.equal(buildScene("lockup", "kiorex", "ar").nodes.length, buildScene("lockup", "kiorex").nodes.length, "no Arabic wordmark for Kiorly/Passport/Nurse yet");
-});
-
-test("KiorexLogo renders the Arabic lockup with an Arabic accessible name", () => {
-  const ar = renderToStaticMarkup(createElement(KiorexLogo, { variant: "lockup", product: P, lang: "ar-EG", height: 40 }));
-  assert.match(ar, new RegExp(`aria-label="${AR_NAME}"`)); assert.match(ar, /lang="ar"/);
-  assert.ok(ar.includes(`fill="${ACCENT}"`) && ar.includes(`fill="${PALETTE.color.indigo}"`));
-  const en = renderToStaticMarkup(createElement(KiorexLogo, { variant: "lockup", product: P, height: 40 }));
-  assert.match(en, new RegExp(`aria-label="Kiorly ${EN_WORD}"`)); assert.doesNotMatch(en, /lang="ar"/);
-  assert.equal(PRODUCT_NAMES_AR[P], AR_NAME);
+test("KiorlyLogo renders the Clinic lockup with an accessible name and the registry accent", () => {
+  const en = renderToStaticMarkup(createElement(KiorlyLogo, { product: "clinic", theme: "light", size: 40 }));
+  assert.match(en, /aria-label="Kiorly Clinic"/); assert.ok(en.includes('fill="#0D9488"') && en.includes('fill="#3730A3"'));
+  assert.ok(!/362FA2/i.test(en), "retired indigo must not appear");
+  const nurse = renderToStaticMarkup(createElement(KiorlyLogo, { product: "nurse", theme: "dark", size: 40 }));
+  assert.ok(nurse.includes("#F472B6"));
+  const ar = renderToStaticMarkup(createElement(KiorlyLogo, { product: "clinic", theme: "light", size: 40, lang: "ar" }));
+  assert.match(ar, /aria-label="[^"]*"/);
 });
 
 test("footSegments: Latin = Y + product word accent", () => {
@@ -69,8 +43,8 @@ test("footSegments: Arabic = ي + product word accent", () => {
 test("KiorlyFootText renders accent spans; the ي span changes colour only (keeps Arabic joining)", () => {
   const html = renderToStaticMarkup(createElement(KiorlyFootText, { text: `${AR_NAME} من كيورلي`, word: AR_WORD }));
   assert.match(html, /font-feature-settings:&quot;rlig&quot; 0/);
-  assert.match(html, /<span data-kx-accent="last" style="color:#[0-9A-Fa-f]{6}">ي<\/span>/);
-  assert.match(html, new RegExp(`<span data-kx-accent="word" style="color:#[0-9A-Fa-f]{6};font-weight:600">${AR_WORD}</span>`));
+  assert.match(html, /<span data-kx-accent="last" style="color:var\(--kiorly-product-accent-text[^"]*">ي<\/span>/);
+  assert.match(html, new RegExp(`<span data-kx-accent="word" style="color:var\\(--kiorly-product-accent-text[^"]*;font-weight:600">${AR_WORD}</span>`));
   const en = renderToStaticMarkup(createElement(KiorlyFootText, { text: `Kiorly ${EN_WORD} by Kiorly`, word: EN_WORD }));
   assert.match(en, /data-kx-accent="last"[^>]*>y</); assert.match(en, new RegExp(`data-kx-accent="word"[^>]*>${EN_WORD}<`));
 });

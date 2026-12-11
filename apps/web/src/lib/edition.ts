@@ -76,8 +76,8 @@ export function applyEdition(edition: Edition, kind: NurseTenantKind | null | un
     for (const [k, v] of Object.entries(editionOverrides(edition, kind, lang))) i18n.addResource(lang, "translation", k, v);
   }
   if (doc) {
-    if (edition === "NURSE") doc.documentElement.dataset.edition = "nurse";
-    else delete doc.documentElement.dataset.edition;
+    if (edition === "NURSE") { doc.documentElement.dataset.edition = "nurse"; doc.documentElement.dataset.kiorlyProduct = "nurse"; }
+    else { delete doc.documentElement.dataset.edition; doc.documentElement.dataset.kiorlyProduct = "clinic"; }
     if (edition === "NURSE") doc.title = "Kiorly Nurse";
   }
 }

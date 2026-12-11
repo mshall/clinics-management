@@ -193,7 +193,7 @@ table tbody td, table tbody th { border-color: hsl(var(--border) / 0.7); }
 
 /* ---- Charts in brand ramps (indigo / ocean / coral first), hairline grid, tabular numerals ---- */
 :root {
-  --kx-chart-1: #362FA2; --kx-chart-2: #0369A1; --kx-chart-3: #E8735E; --kx-chart-4: #0F766E;
+  --kx-chart-1: #3730A3; --kx-chart-2: #0369A1; --kx-chart-3: #E8735E; --kx-chart-4: #0F766E;
   --kx-chart-5: #B45309; --kx-chart-6: #64748B; --kx-chart-7: #7C3AED;
 }
 html.dark {
