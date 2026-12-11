@@ -66,7 +66,7 @@ describe("ON-03 clinician verification", () => {
     await prisma.$disconnect();
   });
 
-  it("KX-01: unverified tenant cannot enable Kiorex marketplace listing", async () => {
+  it("KX-01: unverified tenant cannot enable Kiorly marketplace listing", async () => {
     await assert.rejects(
       () => service.assertTenantCanEnableKiorexMarketplace(tenantId),
       (e: unknown) => e instanceof ForbiddenException,

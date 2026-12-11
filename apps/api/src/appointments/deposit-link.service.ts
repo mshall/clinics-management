@@ -171,7 +171,7 @@ export class DepositLinkService implements OnModuleInit, OnModuleDestroy {
     const { token, hash } = newDepositLinkToken();
     const url = depositLinkUrl(provider, token);
     if (!url) {
-      throw new BadRequestException({ message: "Kiorex Pay links are not configured", code: "KIOREX_PAY_NOT_CONFIGURED" });
+      throw new BadRequestException({ message: "Kiorly Pay links are not configured", code: "KIOREX_PAY_NOT_CONFIGURED" });
     }
     const reasons: DepositReason[] = req.reasons.length ? req.reasons : ["MANUAL"];
     const expiresAt = depositLinkExpiry(now, apt.startsAt, req.policy);

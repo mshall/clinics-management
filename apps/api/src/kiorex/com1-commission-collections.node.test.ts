@@ -5,7 +5,7 @@ import { adminViewEnabled, canViewMarketplaceCommissions } from "./kiorex-commis
 
 const p = (role: UserRole, extra: Partial<{ additionalRoles: UserRole[]; isTenantOwner: boolean }> = {}) => ({ userId: "u", tenantId: "t", email: "e", role, ...extra });
 
-describe("COM-1 who sees Kiorex commission money views (Clinic)", () => {
+describe("COM-1 who sees Kiorly marketplace commission money views (Clinic)", () => {
   it("finance and the owner always; administrators only when enabled; everyone else never", () => {
     assert.equal(canViewMarketplaceCommissions(p(UserRole.FINANCE_OFFICER), { adminView: false }), true);
     assert.equal(canViewMarketplaceCommissions(p(UserRole.GROUP_ADMIN), { adminView: false }), true);

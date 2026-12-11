@@ -4,9 +4,9 @@
  */
 export const obEn = {
   passport: {
-    button: "Scan Kiorex Health Passport",
-    title: "Scan Kiorex Health Passport",
-    hint: "Ask the patient to open Kiorex and show their Health Passport code. The patient approves what is shared on their own phone. Nothing is saved until you confirm.",
+    button: "Scan Kiorly Health Passport",
+    title: "Scan Kiorly Health Passport",
+    hint: "Ask the patient to open Kiorly and show their Health Passport code. The patient approves what is shared on their own phone. Nothing is saved until you confirm.",
     scan: "Start camera",
     stopScan: "Stop camera",
     noCamera: "This device cannot read QR codes with the camera. Paste the code text below instead.",
@@ -144,9 +144,9 @@ export const obEn = {
 
 export const obAr: typeof obEn = {
   passport: {
-    button: "مسح جواز كيوركس الصحي",
-    title: "مسح جواز كيوركس الصحي",
-    hint: "اطلب من المريض فتح كيوركس وإظهار رمز جوازه الصحي. يوافق المريض على ما يُشارك من هاتفه. لا يُحفظ شيء حتى تؤكد أنت.",
+    button: "مسح جواز كيورلي الصحي",
+    title: "مسح جواز كيورلي الصحي",
+    hint: "اطلب من المريض فتح كيورلي وإظهار رمز جوازه الصحي. يوافق المريض على ما يُشارك من هاتفه. لا يُحفظ شيء حتى تؤكد أنت.",
     scan: "تشغيل الكاميرا",
     stopScan: "إيقاف الكاميرا",
     noCamera: "هذا الجهاز لا يقرأ رموز QR بالكاميرا. الصق نص الرمز أدناه.",

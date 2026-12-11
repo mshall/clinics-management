@@ -90,7 +90,7 @@ describe("GRW-P2-S booking intake and commission basis", () => {
     const dec = await prisma.kiorexCommissionDecision.findFirstOrThrow({ where: { appointmentId: booking.appointmentId } });
     assert.deepEqual([dec.decision, dec.feeBasisMinor, dec.sponsoredDiscountMinor, dec.basisPolicyVersion], ["CHARGE", 50_000, 10_000, "SPP-PROPOSED-DEFAULT"]);
     const charge = await prisma.kiorexCommissionCharge.findUniqueOrThrow({ where: { appointmentId: booking.appointmentId } });
-    assert.equal(charge.amount.toFixed(2), "40.00"); // the flat Kiorex fee is unchanged by the promotion
+    assert.equal(charge.amount.toFixed(2), "40.00"); // the flat Kiorly marketplace fee is unchanged by the promotion
     const ev = await prisma.outboxEvent.findFirstOrThrow({ where: { type: "COMMISSION_CHARGE_CREATED", aggregateId: booking.appointmentId } });
     assert.deepEqual([(ev.payload as Record<string, unknown>).feeBasisMinor, (ev.payload as Record<string, unknown>).sponsoredDiscountMinor], [50_000, 10_000]);
     await prisma.appointment.update({ where: { id: booking.appointmentId }, data: { status: AppointmentStatus.COMPLETED } });

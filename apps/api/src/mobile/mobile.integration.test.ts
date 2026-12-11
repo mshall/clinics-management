@@ -76,7 +76,7 @@ describe("Kiorly backend (real DB)", () => {
     }
   });
 
-  it("Kiorex org-scope OFF switches a PRO org off (FLAG_OFF); other orgs unaffected", async () => {
+  it("Kiorly org-scope OFF switches a PRO org off (FLAG_OFF); other orgs unaffected", async () => {
     snaps.setSnapshotForTests({ product: "kiorly-clinic", version: 1, generatedAt: new Date().toISOString(), signature: "x", flags: [{ key: "mobile_staff_app", class: "Module", scopes: ["global", "market", "org"], dependsOn: [], launchLocked: false, gateSatisfied: true, values: { orgs: { demo_t_na: "OFF" } } }] } as unknown as FlagSnapshot);
     const off = await ent.evaluate("demo_t_na");
     assert.deepEqual([off.enabled, off.reason], [false, "FLAG_OFF"]);

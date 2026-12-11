@@ -268,7 +268,7 @@ export class CommissionChargeService {
       amount: intent.amount,
       reason: v2 ? CreditReason[reasonForFeeReturn(intent.reason)] : CreditReason.KIOREX_LATE_REVERSAL,
       idempotencyKey: v2 ? `fee-return:${intent.chargeId}` : undefined,
-      note: `Kiorex commission reversal · appointment ${intent.appointmentId}`,
+      note: `Kiorly marketplace commission reversal · appointment ${intent.appointmentId}`,
       sourceRef: intent.chargeId,
       metadata: {
         chargeId: intent.chargeId,

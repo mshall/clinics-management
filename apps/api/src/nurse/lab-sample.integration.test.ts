@@ -148,7 +148,7 @@ describe("KNLAB01 nurse sample collection -> LabOrderPlaced (integration)", () =
     assert.equal(await errCode(() => svc.recordCollection(w.tenantId, w.clinician.jwt, o2.id, good())), "TUBE_LABEL_DUPLICATE");
   });
 
-  it("status push from Kiorex: monotonic, custody mirrored without PHI, RELEASED marks results ready and keeps only the secure link", async () => {
+  it("status push from Kiorly: monotonic, custody mirrored without PHI, RELEASED marks results ready and keeps only the secure link", async () => {
     const o = (await prisma.labSampleCollection.findFirstOrThrow({ where: { tenantId: w.tenantId } })).orderId;
     const custody = [{ label: `NRS-${suffix}-A`, type: "COLLECTED", occurredAt: new Date(Date.now() - 20 * 60_000).toISOString(), by: "NURSE" as const, temperatureC: 5 }, { label: `NRS-${suffix}-A`, type: "RECEIVED", occurredAt: new Date().toISOString(), by: "LAB" as const }];
     assert.equal((await svc.applyLabStatus(o, { status: "COLLECTED", labOrderNumber: "LAB-1", custody })).applied, true);

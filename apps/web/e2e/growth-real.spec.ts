@@ -139,7 +139,7 @@ test.describe("Growth on real data (private stack)", () => {
     await expect(page.getByTestId("kxc-counsel")).toHaveAttribute("data-status", "APPROVED_WITH_CONDITIONS");
     await expect(page.getByTestId("kxc-rate-effective")).toContainText("volume agreement");
     await expect(page.getByTestId("kxc-rate-params")).toBeVisible();
-    await expect(page.getByTestId("growth-commission")).toContainText("TEST rate disclosure written by Kiorex");
+    await expect(page.getByTestId("growth-commission")).toContainText("TEST rate disclosure written by Kiorly");
     await page.getByTestId("growth-commission-tab-statement").click();
     await expect(page.getByTestId("kxc-stmt-cards")).toBeVisible({ timeout: 20_000 });
     const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("kxc-stmt-csv").click()]);

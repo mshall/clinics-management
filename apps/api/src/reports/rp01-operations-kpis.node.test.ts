@@ -50,7 +50,7 @@ describe("RP-01 operational KPIs", () => {
     assert.equal(revenuePerDoctorHour(450, booked), 300);
   });
 
-  it("new vs returning and booking source mix include Kiorex", () => {
+  it("new vs returning and booking source mix include Kiorly", () => {
     const start = new Date("2026-11-10T09:00:00.000Z");
     const rows = [
       row({ id: "1", status: "COMPLETED", startsAt: start, isNewPatientAtBooking: true, bookingSource: "KIOREX" }),

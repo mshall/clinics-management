@@ -68,7 +68,7 @@ export function PlatformOrgAuditPanel({ tenantId }: { tenantId: string }) {
       <p className="text-xs text-muted-foreground">
         {t(
           "platform.audit.subtitle",
-          "Subscription, credits, invoices, Kiorex commissions, entitlements, and settlement events for this organization.",
+          "Subscription, credits, invoices, Kiorly commissions, entitlements, and settlement events for this organization.",
         )}
       </p>
       <div className={filterToolbarCompactClassName}>

@@ -37,7 +37,7 @@ export class PromotionService {
   private async resolveScope(tx: Tx | PrismaService, tenantId: string, scope: { doctorIds: string[]; appointmentTypeIds: string[] }) {
     if (scope.doctorIds.length) { const n = await tx.user.count({ where: { id: { in: scope.doctorIds }, tenantId } }); if (n !== scope.doctorIds.length) throw new BadRequestException({ code: "SCOPE_DOCTOR_NOT_FOUND", message: "A doctor in the scope is not part of this organisation" }); }
     const types = await tx.appointmentType.findMany({ where: { tenantId, isActive: true, marketplaceBookable: true, ...(scope.appointmentTypeIds.length ? { id: { in: scope.appointmentTypeIds } } : {}) }, select: { id: true, feeAmount: true, clinicId: true } });
-    if (scope.appointmentTypeIds.length && types.length !== scope.appointmentTypeIds.length) throw new BadRequestException({ code: "SCOPE_TYPE_NOT_FOUND", message: "An appointment type in the scope is not bookable on Kiorex for this organisation" });
+    if (scope.appointmentTypeIds.length && types.length !== scope.appointmentTypeIds.length) throw new BadRequestException({ code: "SCOPE_TYPE_NOT_FOUND", message: "An appointment type in the scope is not bookable on Kiorly for this organisation" });
     if (!types.length) throw new BadRequestException({ code: "SCOPE_EMPTY", message: "The clinic has no Kiorex-bookable visit type to sponsor" });
     return { referencePriceMinor: Math.max(...types.map((t) => Math.round(Number(t.feeAmount) * 100))), clinicId: types[0]!.clinicId };
   }

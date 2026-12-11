@@ -168,7 +168,7 @@ export class MarketplaceDepositsService {
   private async ensureChannel(tx: Prisma.TransactionClient, tenantId: string) {
     await tx.tenantPaymentChannel.upsert({
       where: { tenantId_channelKey: { tenantId, channelKey: MARKETPLACE_PAY_CHANNEL_KEY } },
-      create: { tenantId, channelKey: MARKETPLACE_PAY_CHANNEL_KEY, name: "Kiorex Pay" },
+      create: { tenantId, channelKey: MARKETPLACE_PAY_CHANNEL_KEY, name: "Kiorly Pay" },
       update: {},
     });
   }
@@ -213,7 +213,7 @@ export class MarketplaceDepositsService {
   }
 
   async payoutReport(tenantId: string, user: JwtUser, q: { from?: string; to?: string; clinicId?: string }) {
-    if (!canApproveRefunds(user)) throw new ForbiddenException("Only owners, admins and finance can see Kiorex payouts");
+    if (!canApproveRefunds(user)) throw new ForbiddenException("Only owners, admins and finance can see Kiorly payouts");
     const to = q.to ? new Date(q.to) : new Date();
     const from = q.from ? new Date(q.from) : new Date(to.getTime() - 30 * 86_400_000);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new BadRequestException("Invalid range");

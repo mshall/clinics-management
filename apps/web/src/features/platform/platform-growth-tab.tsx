@@ -82,7 +82,7 @@ export function PlatformGrowthTab() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">{t("platform.growth.kiorexAttach", "Kiorex attach")}</CardTitle>
+            <CardTitle className="text-base">{t("platform.growth.kiorexAttach", "Kiorly attach")}</CardTitle>
           </CardHeader>
           <CardContent className="text-lg font-semibold ltr-nums">
             {d.kiorex.attachRatePct}% · {d.kiorex.tenantsWithLiveListing}/{d.funnel.signup}

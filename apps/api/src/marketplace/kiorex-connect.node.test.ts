@@ -9,7 +9,7 @@ const doctor = (o: Partial<ConnectFacts["doctors"][number]> = {}): ConnectFacts[
 const facts = (o: Partial<ConnectFacts> = {}): ConnectFacts => ({ connectStatus: "CONSENTED", subscription: "ACTIVE", entitlementOn: true, bookableTypes: 1, bookableTypesWithFee: 1, doctors: [doctor()], profileMin: 80, consentGiven: true, edition: "CLINIC", optionConfigured: false, ...o });
 const st = (f: ConnectFacts, k: string) => computeConnectSteps(f).find((s) => s.key === k)!.status;
 
-describe("Connect to Kiorex step checklist (ADR-040)", () => {
+describe("Connect to Kiorly step checklist (ADR-040)", () => {
   it("a fully prepared standalone clinic can request to go live; the optional telehealth step never blocks", () => {
     const steps = computeConnectSteps(facts());
     assert.equal(steps.find((s) => s.key === "options")?.optional, true);
@@ -28,7 +28,7 @@ describe("Connect to Kiorex step checklist (ADR-040)", () => {
     assert.equal(p.status, "action_needed"); assert.deepEqual((p.detail as { missing: string[] }).missing, ["bioAr", "photo"]); assert.equal(p.link, "/kiorex");
     assert.equal(st(facts({ consentGiven: false }), "consent"), "action_needed");
   });
-  it("request is blocked until every prerequisite is done, waits on Kiorex once sent and is done when approved and a listing is LIVE", () => {
+  it("request is blocked until every prerequisite is done, waits on Kiorly once sent and is done when approved and a listing is LIVE", () => {
     assert.equal(st(facts({ consentGiven: false }), "request"), "blocked");
     assert.equal(canRequestGoLive(computeConnectSteps(facts({ consentGiven: false }))), false);
     assert.equal(st(facts({ connectStatus: "REQUESTED" }), "request"), "waiting_kiorex");
@@ -57,7 +57,7 @@ describe("listing eligibility with the connection gate", () => {
     const e = evaluateMarketplaceListingEligibility({ ...green, hasAvailability: false, connection: { required: true, requested: true, paused: false } });
     assert.equal(e.status, ListingStatus.DRAFT); assert.equal(e.pausedReason, MARKETPLACE_BLOCKER.AVAILABILITY);
   });
-  it("requested and everything else green: PENDING_VERIFICATION; approved: LIVE; paused by Kiorex: PAUSED", () => {
+  it("requested and everything else green: PENDING_VERIFICATION; approved: LIVE; paused by Kiorly: PAUSED", () => {
     assert.equal(evaluateMarketplaceListingEligibility({ ...green, connection: { required: true, requested: true, paused: false } }).status, ListingStatus.PENDING_VERIFICATION);
     assert.equal(evaluateMarketplaceListingEligibility({ ...green, connection: { required: false, requested: false, paused: false } }).status, ListingStatus.LIVE);
     assert.equal(evaluateMarketplaceListingEligibility({ ...green, connection: { required: true, requested: false, paused: true } }).status, ListingStatus.PAUSED);
@@ -67,7 +67,7 @@ describe("listing eligibility with the connection gate", () => {
   });
 });
 
-describe("signed request to Kiorex", () => {
+describe("signed request to Kiorly", () => {
   it("derives the API base from the outbox webhook URL and signs sha256=HMAC(ts.body) like the outbox", () => {
     assert.equal(marketplaceApiBase({ KIOREX_OUTBOX_WEBHOOK_URL: "http://localhost:4000/api/v1/webhooks/kiorly" }), "http://localhost:4000/api/v1");
     assert.equal(marketplaceApiBase({}), null);
@@ -83,7 +83,7 @@ describe("signed request to Kiorex", () => {
     assert.equal(enrolmentIdOf("kxe_short"), undefined);
     assert.match(newIntakeNonce(), /^[A-Za-z0-9_-]{16,64}$/);
   });
-  it("browser-walk regressions: a self-serve owner (PHYSICIAN + GROUP_ADMIN) can read the Passport default, and the partner contact e-mail is sent so Kiorex can notify", async () => {
+  it("browser-walk regressions: a self-serve owner (PHYSICIAN + GROUP_ADMIN) can read the Passport default, and the partner contact e-mail is sent so Kiorly can notify", async () => {
     const { readFileSync } = await import("node:fs"); const { join } = await import("node:path");
     const admin = readFileSync(join(__dirname, "..", "admin", "admin.controller.ts"), "utf8");
     assert.doesNotMatch(admin, /user\.role !== "GROUP_ADMIN"\) throw new ForbiddenException\("Only group administrators can (read|change) the sign-in default"/);

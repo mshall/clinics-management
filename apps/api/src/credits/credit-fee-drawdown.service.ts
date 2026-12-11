@@ -82,7 +82,7 @@ export class CreditFeeDrawdownService {
       const reason = REASON_OF_USE[use] ?? CreditReason.ADJUSTMENT;
       const o = {
         createdBy: actorUserId, invoiceId: invoice.id, idempotencyKey: `invoice:${invoice.id}:credit:${use}`,
-        note: `Credit applied to ${use === "KIOREX_FEES" ? "Kiorex fees" : "subscription"} on Kiorly invoice ${invoice.number}`, tx,
+        note: `Credit applied to ${use === "KIOREX_FEES" ? "Kiorly marketplace fees" : "subscription"} on Kiorly invoice ${invoice.number}`, tx,
       };
       try {
         await this.wallet.consume(tenantId, amount.toFixed(2), reason, { ...o, use });

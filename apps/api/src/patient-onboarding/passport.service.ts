@@ -28,7 +28,7 @@ const REFUSAL_TEXT: Record<PassportRefusalCode, string> = {
   PASSPORT_SUBJECT_UNAVAILABLE: "This person's passport is no longer available",
   PASSPORT_GRANT_REQUIRED: "The patient has not shared their details with this clinic yet",
   PARTNER_RATE_LIMITED: "Too many scans. Wait a moment and try again",
-  PASSPORT_UNAVAILABLE: "The Kiorex Health Passport is not available right now",
+  PASSPORT_UNAVAILABLE: "The Kiorly Health Passport is not available right now",
 };
 export const passportRefusal = (code: PassportRefusalCode, retryAfterSec?: number): HttpException =>
   new HttpException({ statusCode: REFUSAL_HTTP[code], code, message: REFUSAL_TEXT[code], ...(retryAfterSec ? { retryAfterSec } : {}) }, REFUSAL_HTTP[code]);

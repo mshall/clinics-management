@@ -331,7 +331,7 @@ describe("patient onboarding, phase 1B", () => {
       await prisma.tenant.delete({ where: { id: t.tenantId } });
     });
 
-    it("a Kiorex booking records a MARKETPLACE event with origin KIOREX and no personal data", async () => {
+    it("a Kiorly marketplace booking records a MARKETPLACE event with origin KIOREX and no personal data", async () => {
       const { MarketplacePatientIntakeService } = await import("../marketplace/marketplace-patient-intake.service");
       const intake = new MarketplacePatientIntakeService(p, audit);
       const id = await intake.resolveOrCreate(A.tenantId, A.clinicId, { firstNameEn: "Hana", lastNameEn: "Salem", phone: "+201007770001", gender: "FEMALE" } as never);

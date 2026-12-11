@@ -395,7 +395,7 @@ export function AppointmentDetailPage() {
       };
     }
     if (needsCancelReason && cancelReason.trim().length < 3) {
-      const msg = t("appointments.cancelReasonRequired", "Enter a reason — the Kiorex patient will see it.");
+      const msg = t("appointments.cancelReasonRequired", "Enter a reason — the Kiorly marketplace patient will see it.");
       setFormErr(msg);
       toast.error(msg);
       return;
@@ -873,7 +873,7 @@ export function AppointmentDetailPage() {
                     <p className="text-xs text-muted-foreground">
                       {t(
                         "appointments.cancelReasonHint",
-                        "This is a Kiorex booking: the patient is notified with this reason and any deposit is refunded.",
+                        "This is a Kiorly marketplace booking: the patient is notified with this reason and any deposit is refunded.",
                       )}
                     </p>
                   </div>

@@ -15,7 +15,7 @@ export class KiorexConnectController {
   constructor(private readonly connect: MarketplaceConnectService) {}
 
   @Get()
-  @ApiOperation({ summary: "Connect to Kiorex checklist: per-step status (done / action_needed / waiting_kiorex / blocked) with deep links, per-doctor progress" })
+  @ApiOperation({ summary: "Connect to Kiorly checklist: per-step status (done / action_needed / waiting_kiorex / blocked) with deep links, per-doctor progress" })
   get(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId: string) { return this.connect.get(user, clinicId); }
 
   @Put("consent")
@@ -24,11 +24,11 @@ export class KiorexConnectController {
 
   @Post("request")
   @HttpCode(200)
-  @ApiOperation({ summary: "Request to go live: listings DRAFT -> PENDING_VERIFICATION, then LIVE once Kiorex ops approves" })
+  @ApiOperation({ summary: "Request to go live: listings DRAFT -> PENDING_VERIFICATION, then LIVE once Kiorly ops approves" })
   request(@CurrentUser() user: JwtUser, @Body() body: MarketplaceConnectRequestBodyDto) { return this.connect.requestLive(user, body.clinicId, typeof body.enrolmentCode === "string" ? body.enrolmentCode.slice(0, 120) : undefined); }
 
   @Post("refresh")
   @HttpCode(200)
-  @ApiOperation({ summary: "Refresh the Kiorex decision now" })
+  @ApiOperation({ summary: "Refresh the Kiorly decision now" })
   refresh(@CurrentUser() user: JwtUser, @Body() body: MarketplaceConnectRefreshBodyDto) { return this.connect.get(user, body.clinicId); }
 }

@@ -82,7 +82,7 @@ export class PlatformAdminController {
   }
 
   @Get("growth")
-  @ApiOperation({ summary: "PA-05 — activation funnel, cohorts, MRR/ARR, Kiorex attach (platform super admin)" })
+  @ApiOperation({ summary: "PA-05 — activation funnel, cohorts, MRR/ARR, Kiorly attach (platform super admin)" })
   @ApiOkResponse()
   growth(@CurrentUser() user: JwtUser) {
     return this.platformGrowth.getGrowth(user);
@@ -103,7 +103,7 @@ export class PlatformAdminController {
   }
 
   @Get("feature-flags-status")
-  @ApiOperation({ summary: "Whether flags are managed by the Kiorex control plane + snapshot freshness (FF05)" })
+  @ApiOperation({ summary: "Whether flags are managed by the Kiorly control plane + snapshot freshness (FF05)" })
   @ApiOkResponse()
   featureFlagStatus(@CurrentUser() user: JwtUser) {
     return this.platform.featureFlagStatus(user);
@@ -392,7 +392,7 @@ export class PlatformAdminController {
   }
 
   @Post("sales/roi")
-  @ApiOperation({ summary: "GT-05 — sales ROI calculator (no-shows, admin time, Kiorex patients)" })
+  @ApiOperation({ summary: "GT-05 — sales ROI calculator (no-shows, admin time, Kiorly marketplace patients)" })
   @ApiOkResponse()
   salesRoi(@CurrentUser() user: JwtUser, @Body() body: SalesRoiInput) {
     return this.salesKit.roi(body);

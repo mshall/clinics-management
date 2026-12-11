@@ -71,7 +71,7 @@ export class GrowthMarketingMobileService {
 
   private async adminOnly(u: JwtUser) {
     const level = await this.base.level(u);
-    if (level !== "admin") this.deny("Only an organisation admin can see Kiorex fee statements and verification requests");
+    if (level !== "admin") this.deny("Only an organisation admin can see Kiorly marketplace fee statements and verification requests");
     requireTenantId(u);
   }
 

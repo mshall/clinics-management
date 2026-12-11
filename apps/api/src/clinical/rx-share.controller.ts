@@ -86,7 +86,7 @@ export class RxShareController {
   @RequiresFeature("clinic.eprescription_handoff")
   @Post(":id/prescription/handoff")
   @ApiOperation({
-    summary: "KCV203: hand the signed e-prescription to Kiorly Pharmacy via Kiorex (PrescriptionIssued; patient consent token required)",
+    summary: "KCV203: hand the signed e-prescription to Kiorly Pharmacy via Kiorly marketplace (PrescriptionIssued; patient consent token required)",
   })
   @ApiOkResponse()
   async handoff(@CurrentUser() user: JwtUser, @Param("id") id: string) {

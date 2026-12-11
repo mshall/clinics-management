@@ -83,7 +83,7 @@ export function PlatformMarketplaceRatesTab() {
   const createMut = useMutation({
     mutationFn: (body: Record<string, unknown>) => apiPost<MarketplaceRateRow>("/api/v1/admin/platform/kiorex-rates", body),
     onSuccess: () => {
-      toast.success(t("platform.kiorex.saved", "Kiorex rate saved"));
+      toast.success(t("platform.kiorex.saved", "Kiorly rate saved"));
       void qc.invalidateQueries({ queryKey: ["platform", "kiorex-rates"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -95,7 +95,7 @@ export function PlatformMarketplaceRatesTab() {
         benchmarkTargetRatio: payload.benchmarkTargetRatio,
         liteMonthlyCap: payload.liteMonthlyCap,
       }),
-    onSuccess: () => toast.success(t("platform.kiorex.settingsSaved", "Market Kiorex settings saved")),
+    onSuccess: () => toast.success(t("platform.kiorex.settingsSaved", "Market Kiorly settings saved")),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -129,7 +129,7 @@ export function PlatformMarketplaceRatesTab() {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("platform.kiorex.title", "Kiorex commission rates")}</CardTitle>
+          <CardTitle className="text-base">{t("platform.kiorex.title", "Kiorly marketplace commission rates")}</CardTitle>
           <CardDescription>
             {t(
               "platform.kiorex.hint",
@@ -169,7 +169,7 @@ export function PlatformMarketplaceRatesTab() {
                 {rates.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
-                      {t("platform.kiorex.empty", "No Kiorex rates configured yet.")}
+                      {t("platform.kiorex.empty", "No Kiorly rates configured yet.")}
                     </td>
                   </tr>
                 ) : (

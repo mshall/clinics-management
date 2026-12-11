@@ -72,7 +72,7 @@ describe("an organisation belongs to its country for life (decision A, Clinic)",
     assert.equal(row.city, "Elsewhere");
   });
 
-  it("a Kiorex booking may only name the provider's own market", async () => {
+  it("a Kiorly marketplace booking may only name the provider's own market", async () => {
     const { tenant } = await orgIn("WD");
     await assert.rejects(access.assertSameMarket(tenant.id, "EG"), (e) => code(e) === "CROSS_MARKET_BOOKING");
     await assert.rejects(access.assertSameMarket(tenant.id, "we"), (e) => code(e) === "CROSS_MARKET_BOOKING");

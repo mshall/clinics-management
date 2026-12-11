@@ -426,7 +426,7 @@ export class SlotService {
       }),
     ]);
     if (booked + held >= cap) {
-      throw new ConflictException({ code: MARKETPLACE_DAILY_CAP_CODE, message: "The doctor's daily Kiorex booking limit is reached" });
+      throw new ConflictException({ code: MARKETPLACE_DAILY_CAP_CODE, message: "The doctor's daily Kiorly marketplace booking limit is reached" });
     }
   }
 

@@ -581,7 +581,7 @@ describe("L-P1-1 results, status, critical acknowledgement, withdrawal (inbound 
     await assert.rejects(() => results.handleInbound({ type: "LabCriticalEscalated", data: { alertId: "calert-9", orderId: "unknown-order", level: 1 } }), NotFoundException);
   });
 
-  it("contracts 1.18.0: a status event that names the Clinic order by labOrderId (sourceRef being a Kiorex booking id) is placed on the right order; a foreign clinic or unknown id is not", async () => {
+  it("contracts 1.18.0: a status event that names the Clinic order by labOrderId (sourceRef being a Kiorly marketplace booking id) is placed on the right order; a foreign clinic or unknown id is not", async () => {
     const o2 = await orders.createDraft(A.id, A.doc, { clinicId: A.clinicId, patientId: A.patientId, tests: [{ catalogItemId: A.catCbc }] } as never);
     await orders.issue(A.id, A.doc, o2.id, { acknowledgeDuplicates: true });
     const ref = `lab_ord_ll_${stamp}`;

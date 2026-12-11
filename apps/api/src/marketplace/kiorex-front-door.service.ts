@@ -63,13 +63,13 @@ export class MarketplaceFrontDoorService {
     if (s.legacy || !s.doc) throw new ConflictException({ code: "ALREADY_CONNECTED", message: "This organisation is already connected" });
     let clean; try { clean = cleanTalkToUs(input ?? {}); } catch (e) { if (e instanceof LeadInputError) throw new BadRequestException({ code: e.code, field: e.field, message: "Check the form" }); throw e; }
     const base = marketplaceApiBase(); const secret = leadSigningSecret();
-    if (!base || !secret) throw new ConflictException({ code: "KIOREX_NOT_CONFIGURED", message: "Kiorex connection is not configured for this deployment" });
+    if (!base || !secret) throw new ConflictException({ code: "KIOREX_NOT_CONFIGURED", message: "Kiorly connection is not configured for this deployment" });
     const t = s.clinic.tenant;
     const body = JSON.stringify({ nonce: newLeadNonce(), kind: t.edition === "NURSE" ? "NURSE" : "CLINIC", orgRef: s.clinic.tenantId, orgName: t.name, ...clean, locale: "en", market: t.market?.code ?? "EG", consent: true });
     let res: Response;
     try { res = await fetch(`${base}/partners/v1/leads`, { method: "POST", headers: leadHeaders(secret, Math.floor(Date.now() / 1000), body), body, signal: AbortSignal.timeout(8000) }); }
-    catch { throw new ConflictException({ code: "KIOREX_UNREACHABLE", message: "Kiorex could not be reached; nothing was sent. Try again." }); }
-    if (!res.ok) throw new ConflictException({ code: res.status === 429 ? "KIOREX_BUSY" : "KIOREX_REJECTED_REQUEST", status: res.status, message: "Kiorex did not accept the request" });
+    catch { throw new ConflictException({ code: "KIOREX_UNREACHABLE", message: "Kiorly could not be reached; nothing was sent. Try again." }); }
+    if (!res.ok) throw new ConflictException({ code: res.status === 429 ? "KIOREX_BUSY" : "KIOREX_REJECTED_REQUEST", status: res.status, message: "Kiorly did not accept the request" });
     await this.connect.saveDoc(s.clinic.tenantId, { ...s.doc, lead: { at: new Date().toISOString() }, interestAt: s.doc.interestAt ?? new Date().toISOString() });
     await this.audit.recordEvent({ tenantId: s.clinic.tenantId, actorId: user.userId, clinicId, action: "kiorex.connect.talk_to_us", resource: "Tenant", resourceId: s.clinic.tenantId });
     return this.get(user, clinicId);

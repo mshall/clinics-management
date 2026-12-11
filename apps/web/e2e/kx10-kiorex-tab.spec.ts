@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { login } from "./helpers";
 
-test.describe("KX-10 Kiorex tab", () => {
+test.describe("KX-10 Kiorly tab", () => {
   test("owner sees performance and booking settings", async ({ page }) => {
     await login(page, "admin@kiorly.com");
     await page.goto("/kiorex");
@@ -16,7 +16,7 @@ test.describe("KX-10 Kiorex tab", () => {
 
 });
 
-test.describe("KX-10 Kiorex tab (Arabic UI)", () => {
+test.describe("KX-10 Kiorly tab (Arabic UI)", () => {
   test("Arabic tab renders RTL labels", async ({ page, baseURL }) => {
     await page.context().addCookies([{ name: "cms_locale", value: "ar", url: baseURL ?? "http://localhost:5173" }]);
     await login(page, "admin@kiorly.com");

@@ -30,7 +30,7 @@ export function escapeHtml(s: string): string {
 
 const STR = {
   en: {
-    brand: "Kiorly Clinic by Kiorex",
+    brand: "Kiorly Clinic",
     poster: "Scan to book your visit online",
     desk: "Book your next visit",
     doctor: "Book with me online",
@@ -38,7 +38,7 @@ const STR = {
     scan: "Scan with your phone camera",
   },
   ar: {
-    brand: "كيورلي كلينك من كيوريكس",
+    brand: "كيورلي كلينك",
     poster: "امسح الرمز لحجز زيارتك عبر الإنترنت",
     desk: "احجز زيارتك القادمة",
     doctor: "احجز معي عبر الإنترنت",

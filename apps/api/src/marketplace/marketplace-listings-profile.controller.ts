@@ -27,14 +27,14 @@ export class MarketplaceListingsProfileController {
   constructor(private readonly profiles: MarketplaceProviderProfileService) {}
 
   @Get(":id/profile")
-  @ApiOperation({ summary: "Kiorex provider profile editor payload" })
+  @ApiOperation({ summary: "Kiorly provider profile editor payload" })
   getProfile(@CurrentUser() user: JwtUser, @Param("id") id: string) {
     return this.profiles.getEditor(user, id);
   }
 
   @RequiresFeature("clinic.kiorex_listing")
   @Put(":id/profile")
-  @ApiOperation({ summary: "Update Kiorex provider profile" })
+  @ApiOperation({ summary: "Update Kiorly provider profile" })
   putProfile(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: PutProviderProfileDto) {
     return this.profiles.putProfile(user, id, body);
   }

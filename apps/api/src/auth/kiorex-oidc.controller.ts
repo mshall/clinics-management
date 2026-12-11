@@ -53,7 +53,7 @@ export class KiorexOidcController {
   @Post("start")
   @HttpCode(HttpStatus.OK)
   @UseGuards(PublicAuthRateLimitGuard)
-  @ApiOperation({ summary: "Start Kiorex Passport sign-in (auth code + PKCE); returns the authorization URL" })
+  @ApiOperation({ summary: "Start Kiorly Passport sign-in (auth code + PKCE); returns the authorization URL" })
   start(@Headers("x-forwarded-host") fwd?: string, @Headers("host") host?: string) {
     return this.oidc.startLogin(resolveEdition({ host: fwd ?? host }));
   }
@@ -69,7 +69,7 @@ export class KiorexOidcController {
   @Post("complete")
   @HttpCode(HttpStatus.OK)
   @UseGuards(PublicAuthRateLimitGuard)
-  @ApiOperation({ summary: "Finish a Kiorex Passport sign-in that needs the MFA step-up code" })
+  @ApiOperation({ summary: "Finish a Kiorly Passport sign-in that needs the MFA step-up code" })
   complete(@Body() body: MarketplaceCompleteDto, @Req() req: Request) {
     return this.oidc.completeWithMfa(body?.ticket ?? "", body?.mfaCode ?? "", loginMetaFromRequest(req));
   }
@@ -85,7 +85,7 @@ export class KiorexOidcController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth("bearer")
-  @ApiOperation({ summary: "Start linking this Kiorly user to a Kiorex Passport (requires password re-authentication)" })
+  @ApiOperation({ summary: "Start linking this Kiorly user to a Kiorly Passport (requires password re-authentication)" })
   linkStart(@CurrentUser() user: JwtUser, @Body() body: MarketplacePasswordDto) {
     return this.oidc.startLink(user.userId, body?.password ?? "");
   }

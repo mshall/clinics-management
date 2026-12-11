@@ -32,7 +32,7 @@ function nextMondayUtc(hour: number, plusDays = 0): Date {
   return d;
 }
 
-describe("ADR-039 Flow A: Kiorex books telehealth (hold -> confirm -> reschedule -> cancel)", () => {
+describe("ADR-039 Flow A: Kiorly books telehealth (hold -> confirm -> reschedule -> cancel)", () => {
   const suffix = `${Date.now()}`;
   const state = { flagOn: true };
   let tenantId: string;
@@ -78,7 +78,7 @@ describe("ADR-039 Flow A: Kiorex books telehealth (hold -> confirm -> reschedule
 
   const body = (start: Date, ref: string) => ({
     clinicId, clinicianId: doctorId, typeId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 30 * 60_000).toISOString(), holdExternalRef: ref,
-    patient: { firstNameEn: "Mona", lastNameEn: "Kiorex", phone: `+2012${suffix.slice(-8)}`, email: "mona@example.com" } as never,
+    patient: { firstNameEn: "Mona", lastNameEn: "Kiorly", phone: `+2012${suffix.slice(-8)}`, email: "mona@example.com" } as never,
   });
 
   it("slots/holds exist only while the doctor offers telehealth AND the flag is on", async () => {
@@ -93,7 +93,7 @@ describe("ADR-039 Flow A: Kiorex books telehealth (hold -> confirm -> reschedule
     assert.ok(slotsOn.slots.length > 0);
     assert.ok(slotsOn.slots.every((s) => (s as { serviceLocation: string }).serviceLocation === "VIDEO"));
     state.flagOn = false;
-    assert.equal((await api.listSlots(client, clinicId, doctorId, typeId, from, to)).slots.length, 0, "flag OFF hides telehealth slots from Kiorex");
+    assert.equal((await api.listSlots(client, clinicId, doctorId, typeId, from, to)).slots.length, 0, "flag OFF hides telehealth slots from Kiorly");
     await assert.rejects(holds.createHold(client, { clinicId, clinicianId: doctorId, typeId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 1800_000).toISOString(), externalRef: `h1-${suffix}` }), (e) => (e as { getStatus?: () => number }).getStatus?.() === 403);
     state.flagOn = true;
     // telehealth-only windows narrow the slots (09:00-10:00 Cairo only)

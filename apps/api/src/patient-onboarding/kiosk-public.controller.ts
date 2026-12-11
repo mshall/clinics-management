@@ -80,7 +80,7 @@ export class KioskPublicController {
 
   @Post("passport/redeem")
   @HttpCode(200)
-  @ApiOperation({ summary: "Public: scan a Kiorex Health Passport at the kiosk. The released details become a request for reception; no candidate is shown here." })
+  @ApiOperation({ summary: "Public: scan a Kiorly Health Passport at the kiosk. The released details become a request for reception; no candidate is shown here." })
   @ApiOkResponse()
   async passportRedeem(@Headers("x-kiosk-token") token: string | undefined, @Body() body: KioskPassportRedeemDto, @Req() req: Req_, @Res({ passthrough: true }) res: Res_) {
     const s = await this.session(req, res, token, "passport", 10, 20);

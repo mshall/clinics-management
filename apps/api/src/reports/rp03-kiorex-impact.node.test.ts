@@ -8,7 +8,7 @@ import {
 import { settlePeriod } from "../billing-platform/settlement-calculator";
 import { baseSettlementInput, SECTION_04_MATRIX } from "../billing-platform/settlement-test-matrix";
 
-describe("RP-03 Kiorex impact", () => {
+describe("RP-03 Kiorly impact", () => {
   it("derives net cost per new patient from commission minus offset", () => {
     const d = deriveMarketplaceImpact({
       bookings: 10,

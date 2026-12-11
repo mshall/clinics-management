@@ -289,7 +289,7 @@ describe("FS-04 deposits & payment links for high-risk bookings", () => {
     assert.equal((await prisma.patientDeposit.findUniqueOrThrow({ where: { id: link.depositId } })).status, "CANCELLED");
   });
 
-  it("Kiorex Pay links: Kiorex confirms payment once; amount must match", async () => {
+  it("Kiorly Pay links: Kiorly confirms payment once; amount must match", async () => {
     const apt = await booking(flaggedPatientId);
     await assert.rejects(
       links.createLink(tenantId, desk, apt.id, { amount: 100, provider: "KIOREX_PAY", send: false }),
@@ -310,7 +310,7 @@ describe("FS-04 deposits & payment links for high-risk bookings", () => {
     assert.equal(paid.method, PaymentMethod.KIOREX_PAY);
     assert.ok(!("linkTokenHash" in paid));
   });
-  it("AUTO routing: the clinic page when Kiorex Pay is not configured, Kiorex Pay when it is; the explanation is returned; no provider keeps the old default", async () => {
+  it("AUTO routing: the clinic page when Kiorly Pay is not configured, Kiorly Pay when it is; the explanation is returned; no provider keeps the old default", async () => {
     delete process.env.KIOREX_PAY_LINK_BASE_URL;
     const a = await booking(flaggedPatientId);
     const clinicRoute = await links.createLink(tenantId, desk, a.id, { amount: 100, provider: "AUTO", send: false });

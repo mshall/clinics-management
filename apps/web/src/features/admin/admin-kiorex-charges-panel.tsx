@@ -103,7 +103,7 @@ export function AdminMarketplaceChargesPanel() {
       <AdminMarketplaceFreeProgressCard period={period} />
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("admin.billing.kiorex.title", "Kiorex commission charges")}</CardTitle>
+        <CardTitle className="text-base">{t("admin.billing.kiorex.title", "Kiorly marketplace commission charges")}</CardTitle>
         <CardDescription>{t("admin.billing.kiorex.hint")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -154,7 +154,7 @@ export function AdminMarketplaceChargesPanel() {
               {rows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground">
-                    {t("admin.billing.kiorex.empty", "No Kiorex charges in this period.")}
+                    {t("admin.billing.kiorex.empty", "No Kiorly charges in this period.")}
                   </TableCell>
                 </TableRow>
               ) : (

@@ -20,7 +20,7 @@ export class StatementsService {
   ) {}
 
   private tenant(user: JwtUser): string {
-    if (!user.tenantId || !canGrowth(user, "revoke")) throw new ForbiddenException({ code: "GROWTH_FORBIDDEN", message: "Only an organisation admin can see Kiorex fee statements" });
+    if (!user.tenantId || !canGrowth(user, "revoke")) throw new ForbiddenException({ code: "GROWTH_FORBIDDEN", message: "Only an organisation admin can see Kiorly marketplace fee statements" });
     return user.tenantId;
   }
 
@@ -88,7 +88,7 @@ export class StatementsService {
       currency,
       lines: lines.map((l) => ({ ...l, rate: l.rateMinor == null ? null : fromMinor(l.rateMinor), amount: l.amountMinor == null ? null : fromMinor(l.amountMinor) })),
       totals: { ...totals, active: fromMinor(totals.activeMinor), reversed: fromMinor(totals.reversedMinor), waived: fromMinor(totals.waivedMinor) },
-      statement: "Charges for new patients who found you on Kiorex. Bookings through your own links never carry a Kiorex fee.",
+      statement: "Charges for new patients who found you on Kiorly. Bookings through your own links never carry a Kiorly marketplace fee.",
     };
   }
 

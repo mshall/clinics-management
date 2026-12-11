@@ -29,14 +29,14 @@ const open = async (page: Page, lang: "en" | "ar" = "en") => {
 const axe = async (page: Page) => { const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze(); expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]); };
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
-test.describe("Kiorex tab states (clinic)", () => {
+test.describe("Kiorly tab states (clinic)", () => {
   test.beforeEach(async ({ page }) => { await page.goto("/login"); await login(page, "admin@kiorly.com"); });
 
   test("1 not connected: landing with true benefits, how it works, live readiness, reassurance, fee from the schedule, Start and Talk to us", async ({ page }) => {
     await mockState(page, door("NOT_CONNECTED", "STANDALONE"), connect("STANDALONE", { feeCard: { currency: "EGP", rates: [{ specialty: null, feeType: "FLAT", amount: "50.00", percent: null }] } }));
     await open(page);
     await expect(page.getByTestId("kiorex-state")).toHaveAttribute("data-state", "NOT_CONNECTED");
-    await expect(page.getByRole("heading", { name: "Reach more patients with Kiorex" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reach more patients with Kiorly" })).toBeVisible();
     for (const k of ["search", "deposits", "reviews", "calendar", "whatsapp", "option_CLINIC"]) await expect(page.getByTestId(`benefit-${k}`)).toBeVisible();
     await expect(page.getByTestId("landing-how").locator("li")).toHaveCount(4);
     await expect(page.getByTestId("landing-readiness-count")).toHaveText("4 of 8 steps already done");
@@ -49,10 +49,10 @@ test.describe("Kiorex tab states (clinic)", () => {
     await shot(page, "1-not-connected-1440"); await axe(page);
   });
 
-  test("1b no schedule published: the page says the fees are confirmed by the Kiorex team (nothing invented)", async ({ page }) => {
+  test("1b no schedule published: the page says the fees are confirmed by the Kiorly team (nothing invented)", async ({ page }) => {
     await mockState(page, door("NOT_CONNECTED", "STANDALONE"), connect("STANDALONE", { feeCard: null }));
     await open(page);
-    await expect(page.getByTestId("landing-fee")).toContainText("confirmed by the Kiorex team");
+    await expect(page.getByTestId("landing-fee")).toContainText("confirmed by the Kiorly team");
     await expect(page.getByTestId("landing-fee")).not.toContainText(/\d/);
   });
 
@@ -85,15 +85,15 @@ test.describe("Kiorex tab states (clinic)", () => {
     await shot(page, "2-in-progress-1440"); await axe(page);
   });
 
-  test("3 waiting for Kiorex review: clear status and what happens next", async ({ page }) => {
+  test("3 waiting for Kiorly review: clear status and what happens next", async ({ page }) => {
     await mockState(page, door("WAITING", "REQUESTED"), connect("REQUESTED", { progress: 89, steps: steps(8, { request: "waiting_kiorex", live: "blocked" }) }));
     await open(page);
-    await expect(page.getByTestId("waiting-card")).toContainText("Kiorex is reviewing your request");
+    await expect(page.getByTestId("waiting-card")).toContainText("Kiorly is reviewing your request");
     await expect(page.getByTestId("waiting-card").locator("li")).toHaveCount(3);
     await shot(page, "3-waiting-1440"); await axe(page);
   });
 
-  for (const [status, decision] of [["CHANGES_REQUESTED", "Kiorex asked for changes"], ["REJECTED", "Your request was not approved"], ["PAUSED", "Your Kiorex listing is paused"]] as const) {
+  for (const [status, decision] of [["CHANGES_REQUESTED", "Kiorly asked for changes"], ["REJECTED", "Your request was not approved"], ["PAUSED", "Your Kiorly listing is paused"]] as const) {
     test(`5 attention (${status}): decision banner and what is missing`, async ({ page }) => {
       await mockState(page, door("ATTENTION", status), connect(status, { progress: 70, steps: steps(6, { availability: "action_needed" }) }));
       await page.route(/\/api\/v1\/kiorex\/settings/, (r) => r.fulfill({ status: 403, json: { message: "no" } }));
@@ -143,14 +143,14 @@ test.describe("Kiorex tab states (clinic)", () => {
       if (theme === "dark") await page.addInitScript(() => { try { localStorage.setItem("cms-theme", "dark"); } catch { /* ignore */ } });
       await open(page, "ar");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-      if (state === "NOT_CONNECTED") await expect(page.getByRole("heading", { name: "اوصل إلى مرضى أكثر مع كيوريكس" })).toBeVisible();
+      if (state === "NOT_CONNECTED") await expect(page.getByRole("heading", { name: "اوصل إلى مرضى أكثر مع كيورلي" })).toBeVisible();
       await noOverflow(page); await shot(page, `${state.toLowerCase()}-ar-${theme}`); await axe(page);
     });
   }
 });
 
-test.describe("Kiorex home card (standalone only, dismissible, per user)", () => {
-  test("shows on the home dashboard, dismiss is remembered, returns only on request from the Kiorex tab; connected organisations never see it", async ({ page }) => {
+test.describe("Kiorly home card (standalone only, dismissible, per user)", () => {
+  test("shows on the home dashboard, dismiss is remembered, returns only on request from the Kiorly tab; connected organisations never see it", async ({ page }) => {
     await page.goto("/login"); await login(page, "admin@kiorly.com");
     await mockState(page, door("NOT_CONNECTED", "STANDALONE"), connect("STANDALONE"));
     await page.goto("/");

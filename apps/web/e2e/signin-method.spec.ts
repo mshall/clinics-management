@@ -6,7 +6,7 @@ const offerPassport = (page: Page, enabled: boolean) =>
   page.route("**/api/v1/auth/kiorex/config*", (r) => r.fulfill({ json: { enabled, edition: "CLINIC", defaultSignIn: "KIOREX_PASSPORT", passportAvailable: enabled, defaultMethod: enabled ? "PASSPORT" : "PASSWORD" } }));
 
 test.describe("Login: Passport default, password toggle, last-method memory", () => {
-  test("a fresh browser lands on Kiorex Passport; Password is one click away; nothing is remembered until a sign-in succeeds", async ({ page }) => {
+  test("a fresh browser lands on Kiorly Passport; Password is one click away; nothing is remembered until a sign-in succeeds", async ({ page }) => {
     await offerPassport(page, true);
     await page.goto("/login");
     await expect(page.getByTestId("signin-method-passport")).toHaveAttribute("aria-selected", "true");

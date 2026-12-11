@@ -364,7 +364,7 @@ export class MarketplaceFlagSnapshotService implements OnModuleInit, OnModuleDes
     this.lastAlertAt = now;
     const m = this.meta(now);
     notifyOnCall("FLAG_SNAPSHOT_STALE", {
-      message: "Kiorex flag snapshot is stale",
+      message: "Kiorly flag snapshot is stale",
       ageSeconds: m.ageSeconds,
       version: m.version,
       lastError: m.lastError,

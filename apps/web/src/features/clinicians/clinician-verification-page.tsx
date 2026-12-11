@@ -111,7 +111,7 @@ export function ClinicianVerificationPage() {
       <div className="mx-auto max-w-2xl space-y-3" data-testid="verification-not-applicable">
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("verification.title", "Doctor verification")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("verification.notApplicable", "Verification applies to clinicians (doctors, nurses and therapists) who are listed on Kiorex. Your role does not need it.")}
+          {t("verification.notApplicable", "Verification applies to clinicians (doctors, nurses and therapists) who are listed on Kiorly. Your role does not need it.")}
         </p>
       </div>
     );
@@ -138,7 +138,7 @@ export function ClinicianVerificationPage() {
           {t(`verification.reverify.${v.reverifyReason}`, v.reverifyReason)}
         </p>
       ) : null}
-      <p className="text-sm text-muted-foreground">{t("verification.subtitle", "Required for Kiorex marketplace listing. Documents stay private.")}</p>
+      <p className="text-sm text-muted-foreground">{t("verification.subtitle", "Required for Kiorly marketplace listing. Documents stay private.")}</p>
       {v?.status === "REJECTED" && v.rejectReason ? (
         <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{v.rejectReason}</p>
       ) : null}
@@ -146,7 +146,7 @@ export function ClinicianVerificationPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("verification.details", "Professional details")}</CardTitle>
-          <CardDescription>{t("verification.detailsHint", "Syndicate number, specialty, and titles as shown to patients on Kiorex.")}</CardDescription>
+          <CardDescription>{t("verification.detailsHint", "Syndicate number, specialty, and titles as shown to patients on Kiorly.")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <VerificationTextField label={t("verification.syndicateNumber", "Syndicate number")} value={syndicateNumber} onChange={setSyndicateNumber} disabled={readOnly} />
@@ -225,7 +225,7 @@ export function ClinicianVerificationPage() {
           {t("verification.submit", "Submit for review")}
         </Button>
         <Button type="button" variant="ghost" asChild>
-          <Link to="/clinics">{t("verification.kiorexTab", "Kiorex appointment types")}</Link>
+          <Link to="/clinics">{t("verification.kiorexTab", "Kiorly appointment types")}</Link>
         </Button>
       </div>
     </div>

@@ -119,7 +119,7 @@ export class VerticalV1Controller {
   }
 
   @Get("patients/:patientRef/family-view")
-  @ApiOperation({ summary: "N04: the family view under a Kiorex family grant (409 GRANT_NOT_ACTIVE otherwise); every read audited" })
+  @ApiOperation({ summary: "N04: the family view under a Kiorly family grant (409 GRANT_NOT_ACTIVE otherwise); every read audited" })
   familyView(@Headers("x-kiorly-org-ref") org: string, @Param("patientRef") patientRef: string, @Query("grantRef") grantRef: string) {
     return this.v.familyView(org, patientRef, grantRef);
   }
@@ -151,7 +151,7 @@ export class VerticalV1Controller {
 
   @Post("surveys/:surveyRef/responses")
   @HttpCode(200)
-  @ApiOperation({ summary: "S08 (contracts 1.63.0): the patient's answer from the shared Kiorex survey page; idempotent on responseId, 409 ALREADY_ANSWERED; every clinic (FC-WC)" })
+  @ApiOperation({ summary: "S08 (contracts 1.63.0): the patient's answer from the shared Kiorly survey page; idempotent on responseId, 409 ALREADY_ANSWERED; every clinic (FC-WC)" })
   surveyResponse(@Headers("x-kiorly-org-ref") org: string | undefined, @Param("surveyRef") surveyRef: string, @Body() b: VerticalSurveyResponseBodyDto) {
     if (!this.shared) throw new Error("survey intake is not configured");
     return this.shared.surveyResponseForOrg(org, surveyRef, b);

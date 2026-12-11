@@ -51,7 +51,7 @@ export function AdminGovernanceOutbox() {
         <CardDescription>
           {t(
             "admin.governanceOutboxSubtitle",
-            "Kiorex and tenant webhook events written with domain changes. Retry failed or dead-letter rows.",
+            "Kiorly and tenant webhook events written with domain changes. Retry failed or dead-letter rows.",
           )}
         </CardDescription>
       </CardHeader>

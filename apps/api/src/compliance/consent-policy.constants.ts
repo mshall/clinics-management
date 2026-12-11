@@ -36,8 +36,8 @@ export const CONSENT_ERROR_MESSAGES: Record<ConsentPurpose, { en: string; ar: st
   },
   [CONSENT_PURPOSE_MARKETPLACE]: {
     code: "PATIENT_CONSENT_MARKETPLACE_REQUIRED",
-    en: "Patient has not consented to marketplace / Kiorex profile sharing.",
-    ar: "المريض لم يوافق على مشاركة ملفه عبر السوق / كيوركس.",
+    en: "Patient has not consented to marketplace / Kiorly profile sharing.",
+    ar: "المريض لم يوافق على مشاركة ملفه عبر السوق / كيورلي.",
   },
   [CONSENT_PURPOSE_MESSAGING_MARKETING]: {
     code: "PATIENT_CONSENT_MARKETING_REQUIRED",

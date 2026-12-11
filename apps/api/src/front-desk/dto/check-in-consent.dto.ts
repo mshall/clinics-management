@@ -12,7 +12,7 @@ export class CheckInConsentCaptureDto {
   @IsBoolean()
   aiProcessing?: boolean;
 
-  @ApiPropertyOptional({ description: "Consent to share profile with Kiorex / marketplace" })
+  @ApiPropertyOptional({ description: "Consent to share profile with Kiorly / marketplace" })
   @IsOptional()
   @IsBoolean()
   marketplaceSharing?: boolean;

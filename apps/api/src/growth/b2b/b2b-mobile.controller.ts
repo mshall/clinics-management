@@ -17,6 +17,6 @@ export class B2bMobileController {
   @Get() @ApiOperation({ summary: "Companies my organisation referred (tracking only)" })
   list(@CurrentUser() u: JwtUser) { return this.svc.list(u); }
   @RequiresFeature("growth.provider_marketing_v2")
-  @Post() @HttpCode(200) @ApiOperation({ summary: "Refer a company to Kiorex" })
+  @Post() @HttpCode(200) @ApiOperation({ summary: "Refer a company to Kiorly" })
   create(@CurrentUser() u: JwtUser, @Body() b: B2bReferralBodyDto) { return this.svc.create(u, b ?? {}); }
 }

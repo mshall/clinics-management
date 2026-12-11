@@ -23,7 +23,7 @@ export class CommissionChargeScheduler implements OnModuleInit, OnModuleDestroy 
     try {
       const n = await this.charges.runAutoConfirmPending();
       if (n > 0) {
-        this.log.log(`Kiorex commission auto-confirm (${label}): confirmed ${n} charge(s)`);
+        this.log.log(`Kiorly marketplace commission auto-confirm (${label}): confirmed ${n} charge(s)`);
       }
     } catch (e) {
       this.log.warn(e instanceof Error ? e.message : String(e));

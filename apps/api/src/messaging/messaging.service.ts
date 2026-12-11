@@ -59,9 +59,9 @@ const DEFAULT_TEMPLATES: { key: string; channel: MessageChannel; bodyEn: string;
     key: "owner_weekly_insights",
     channel: MessageChannel.WHATSAPP,
     bodyEn:
-      "{{name}}, this week: {{visits}} visits, {{revenue}} collected, {{noshows}} no-shows, {{kiorex}} Kiorex patients, Kiorly free {{progress}}%.",
+      "{{name}}, this week: {{visits}} visits, {{revenue}} collected, {{noshows}} no-shows, {{kiorex}} Kiorly marketplace patients, Kiorly free {{progress}}%.",
     bodyAr:
-      "{{name}}، هذا الأسبوع: {{visits}} زيارة، تحصيل {{revenue}}، {{noshows}} غياب، {{kiorex}} مريض كيوركس، كيورلي مجاني {{progress}}٪.",
+      "{{name}}، هذا الأسبوع: {{visits}} زيارة، تحصيل {{revenue}}، {{noshows}} غياب، {{kiorex}} مريض سوق كيورلي، كيورلي مجاني {{progress}}٪.",
   },
   {
     key: "owner_scheduled_report",
@@ -72,14 +72,14 @@ const DEFAULT_TEMPLATES: { key: string; channel: MessageChannel; bodyEn: string;
   {
     key: "kiorex_progress_nudge",
     channel: MessageChannel.WHATSAPP,
-    bodyEn: "{{name}}: Kiorex progress reached {{threshold}}% toward free Kiorly for {{period}}.",
-    bodyAr: "{{name}}: تقدم كيوركس وصل إلى {{threshold}}٪ نحو كيورلي مجاني لـ {{period}}.",
+    bodyEn: "{{name}}: Kiorly marketplace progress reached {{threshold}}% toward free Kiorly for {{period}}.",
+    bodyAr: "{{name}}: تقدم سوق كيورلي وصل إلى {{threshold}}٪ نحو كيورلي مجاني لـ {{period}}.",
   },
   {
     key: "kiorex_monthly_recap",
     channel: MessageChannel.WHATSAPP,
-    bodyEn: "{{name}}: last month ({{period}}) Kiorex offset {{amount}} toward your Kiorly subscription.",
-    bodyAr: "{{name}}: الشهر الماضي ({{period}}) خصم كيوركس {{amount}} من اشتراك كيورلي.",
+    bodyEn: "{{name}}: last month ({{period}}) Kiorly marketplace offset {{amount}} toward your Kiorly subscription.",
+    bodyAr: "{{name}}: الشهر الماضي ({{period}}) خصم سوق كيورلي {{amount}} من اشتراك كيورلي.",
   },
   {
     key: "results_ready",

@@ -97,8 +97,8 @@ export function statementCsv(month: string, currency: string, lines: StatementLi
 }
 
 const L = {
-  en: { title: "Kiorex commission statement", month: "Month", currency: "Currency", lines: "Lines", active: "Active charges", reversed: "Reversed", waived: "Waived", providerLed: "Bookings through your links (no fee)", disputes: "Open disputes", note: "Charges apply only to new patients who found you on Kiorex. Bookings through your own links never carry a Kiorex fee.", date: "Date", origin: "Origin", decision: "Decision", amount: "Amount", status: "Status" },
-  ar: { title: "كشف عمولة كيوريكس", month: "الشهر", currency: "العملة", lines: "البنود", active: "الرسوم السارية", reversed: "رسوم ملغاة", waived: "رسوم مُعفاة", providerLed: "حجوزات عبر روابطك (بدون رسوم)", disputes: "اعتراضات مفتوحة", note: "تُطبَّق الرسوم فقط على المرضى الجدد الذين وجدوك عبر كيوريكس. الحجوزات عبر روابطك لا تتحمل أي رسوم من كيوريكس.", date: "التاريخ", origin: "المصدر", decision: "القرار", amount: "المبلغ", status: "الحالة" },
+  en: { title: "Kiorly marketplace commission statement", month: "Month", currency: "Currency", lines: "Lines", active: "Active charges", reversed: "Reversed", waived: "Waived", providerLed: "Bookings through your links (no fee)", disputes: "Open disputes", note: "Charges apply only to new patients who found you on Kiorly. Bookings through your own links never carry a Kiorly marketplace fee.", date: "Date", origin: "Origin", decision: "Decision", amount: "Amount", status: "Status" },
+  ar: { title: "كشف عمولة كيورلي", month: "الشهر", currency: "العملة", lines: "البنود", active: "الرسوم السارية", reversed: "رسوم ملغاة", waived: "رسوم مُعفاة", providerLed: "حجوزات عبر روابطك (بدون رسوم)", disputes: "اعتراضات مفتوحة", note: "تُطبَّق الرسوم فقط على المرضى الجدد الذين وجدوك عبر كيورلي. الحجوزات عبر روابطك لا تتحمل أي رسوم من كيورلي.", date: "التاريخ", origin: "المصدر", decision: "القرار", amount: "المبلغ", status: "الحالة" },
 } as const;
 
 export function statementPdfSections(month: string, currency: string, lines: StatementLine[], totals: StatementTotals): PdfSection[] {

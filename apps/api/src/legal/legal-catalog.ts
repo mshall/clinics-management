@@ -39,8 +39,8 @@ export const LEGAL_CATALOG: Record<LegalDocumentId, LegalDocumentMeta> = {
   kiorex_marketplace_fees: {
     id: "kiorex_marketplace_fees",
     version: LEGAL_PACK_VERSION,
-    titleEn: "Kiorex marketplace fee terms",
-    titleAr: "رسوم سوق كيوركس",
+    titleEn: "Kiorly marketplace fee terms",
+    titleAr: "رسوم سوق كيورلي",
   },
   dpa: {
     id: "dpa",

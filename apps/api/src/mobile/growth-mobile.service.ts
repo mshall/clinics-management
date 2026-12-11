@@ -123,7 +123,7 @@ export class GrowthMobileService {
       recommendations,
       commission,
       webGrowthUrl: webGrowthUrl(),
-      promise: "Bookings through your links never carry a Kiorex fee.",
+      promise: "Bookings through your links never carry a Kiorly marketplace fee.",
       serverTime: new Date().toISOString(),
     };
   }
@@ -140,7 +140,7 @@ export class GrowthMobileService {
       return { url, svg: await qrSvg(url, { color: "#1e1b4b" }), linkId: link.id };
     }
     const ov = await this.overview(u, q);
-    if (!ov.profile.kiorexUrl) throw new NotFoundException({ code: "PROFILE_NOT_READY", message: "Your public Kiorex profile is not live yet" });
+    if (!ov.profile.kiorexUrl) throw new NotFoundException({ code: "PROFILE_NOT_READY", message: "Your public Kiorly profile is not live yet" });
     return { url: ov.profile.kiorexUrl, svg: await qrSvg(ov.profile.kiorexUrl, { color: "#1e1b4b" }), linkId: null };
   }
 

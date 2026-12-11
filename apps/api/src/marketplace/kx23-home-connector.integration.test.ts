@@ -125,7 +125,7 @@ describe("KX-09 v2.3 connector: HOME visits", () => {
     const hold2 = await stack.holds.createHold(client, { ...b2, externalRef: `H-${suffix}-5`, visitAddress: address });
     await prisma.clinicianHomeSettings.update({ where: { tenantId_clinicianId: { tenantId: w.tenantId, clinicianId: w.clinician.row.id } }, data: { coverageDistrictIds: ["heliopolis"] } });
     await assert.rejects(stack.bookings.createBooking(client, `kx_bk_${suffix}_2`, { ...b2, holdId: hold2.id, patient: { ...patient, phone: "+201066666666" }, marketplaceConsentGranted: true }), (e: { getStatus: () => number; getResponse: () => { code: string } }) => e.getStatus() === 422 && e.getResponse().code === "OUT_OF_COVERAGE");
-    assert.equal(await prisma.slotHold.count({ where: { id: hold2.id } }), 0, "KX-09 §08: the hold is released so Kiorex can show in-zone alternatives");
+    assert.equal(await prisma.slotHold.count({ where: { id: hold2.id } }), 0, "KX-09 §08: the hold is released so Kiorly can show in-zone alternatives");
     assert.equal(await prisma.appointment.count({ where: { externalReference: `kx_bk_${suffix}_2` } }), 0);
     await prisma.clinicianHomeSettings.update({ where: { tenantId_clinicianId: { tenantId: w.tenantId, clinicianId: w.clinician.row.id } }, data: { coverageDistrictIds: ["nasr-city", "heliopolis"] } });
   });

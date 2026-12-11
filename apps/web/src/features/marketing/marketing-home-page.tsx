@@ -94,12 +94,12 @@ export function MarketingHomePage() {
       <main className="mx-auto max-w-5xl space-y-16 px-4 pb-20 pt-8">
         <section className="space-y-4">
           <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-kx-ocean-950 sm:text-5xl">
-            {t("marketing.heroTitle", "Clinic software that pays for itself with Kiorex")}
+            {t("marketing.heroTitle", "Clinic software that pays for itself with Kiorly")}
           </h1>
           <p className="max-w-xl text-lg text-kx-neutral-700">
             {t(
               "marketing.heroBody",
-              "Run your practice in Arabic and English. Book, chart, and collect — then fill empty slots from Kiorex.",
+              "Run your practice in Arabic and English. Book, chart, and collect — then fill empty slots from Kiorly.",
             )}
           </p>
           <div className="flex flex-wrap gap-3">
@@ -160,11 +160,11 @@ export function MarketingHomePage() {
         </section>
 
         <section id="calculator" className="space-y-4">
-          <h2 className="text-2xl font-semibold">{t("marketing.calcTitle", "How many Kiorex patients make Kiorly free?")}</h2>
+          <h2 className="text-2xl font-semibold">{t("marketing.calcTitle", "How many Kiorly marketplace patients make Kiorly free?")}</h2>
           <p className="text-kx-neutral-700">
             {t(
               "marketing.calcBody",
-              "Commission from attended Kiorex patients can offset your monthly plan. Fee comes from the public Kiorex rate card.",
+              "Commission from attended Kiorly marketplace patients can offset your monthly plan. Fee comes from the public Kiorly rate card.",
             )}
           </p>
           <div className="grid gap-4 rounded-xl border border-kx-ocean-100 bg-white/90 p-4 md:grid-cols-3">
@@ -184,7 +184,7 @@ export function MarketingHomePage() {
               </select>
             </div>
             <div>
-              <label htmlFor="calc-patients" className="text-xs text-muted-foreground">{t("marketing.calcPatients", "Kiorex patients / month")}</label>
+              <label htmlFor="calc-patients" className="text-xs text-muted-foreground">{t("marketing.calcPatients", "Kiorly marketplace patients / month")}</label>
               <Input id="calc-patients" className="mt-1 bg-white text-kx-neutral-950 dark:bg-white dark:text-kx-neutral-950" value={patients} onChange={(e) => setPatients(e.target.value)} inputMode="numeric" />
             </div>
             <div className="space-y-1 text-sm">

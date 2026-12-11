@@ -95,7 +95,7 @@ export class CommissionCollectionsService {
     return canViewMarketplaceCommissions(user, { override: overrides.operations as FinancialVisibilityOverride, adminView: adminViewEnabled(tenant?.providerSettings, tenant?.market?.providerConfig) });
   }
   private async need(user: JwtUser, tenantId: string): Promise<void> {
-    if (!(await this.access(user, tenantId))) throw new ForbiddenException("Kiorex commission figures are visible to finance (and to administrators when the organization enables it)");
+    if (!(await this.access(user, tenantId))) throw new ForbiddenException("Kiorly marketplace commission figures are visible to finance (and to administrators when the organization enables it)");
   }
 
   private periodWhere(period?: string): { gte: Date; lt: Date } | undefined {
@@ -229,7 +229,7 @@ export class CommissionCollectionsService {
   async statementPdf(user: JwtUser, tenantId: string, period: string) {
     await this.need(user, tenantId);
     const [s, l, c, d] = await Promise.all([this.summary(user, tenantId, period), this.ledger(user, tenantId, { period, pageSize: 200 }), this.collections(user, tenantId), this.deductions(user, tenantId)]);
-    const L = { en: { title: "Kiorex commissions statement", period: "Period", claims: "Commission in collection runs", collected: "Charged to saved method", deducted: "Kept from payouts", invoiced: "Invoiced", paid: "Invoice paid", open: "Open", charges: "Charges", date: "Date", status: "Status", amount: "Amount", runs: "Collections", mode: "Mode", none: "Nothing in this period.", disputes: "Open disputes" }, ar: { title: "كشف عمولات كيوركس", period: "الفترة", claims: "العمولة ضمن التحصيلات", collected: "محصّل من الوسيلة المحفوظة", deducted: "مخصوم من التحويلات", invoiced: "مفوتر", paid: "فاتورة مدفوعة", open: "مفتوح", charges: "الرسوم", date: "التاريخ", status: "الحالة", amount: "المبلغ", runs: "التحصيلات", mode: "الطريقة", none: "لا شيء في هذه الفترة.", disputes: "نزاعات مفتوحة" } } as const;
+    const L = { en: { title: "Kiorly commissions statement", period: "Period", claims: "Commission in collection runs", collected: "Charged to saved method", deducted: "Kept from payouts", invoiced: "Invoiced", paid: "Invoice paid", open: "Open", charges: "Charges", date: "Date", status: "Status", amount: "Amount", runs: "Collections", mode: "Mode", none: "Nothing in this period.", disputes: "Open disputes" }, ar: { title: "كشف عمولات كيورلي", period: "الفترة", claims: "العمولة ضمن التحصيلات", collected: "محصّل من الوسيلة المحفوظة", deducted: "مخصوم من التحويلات", invoiced: "مفوتر", paid: "فاتورة مدفوعة", open: "مفتوح", charges: "الرسوم", date: "التاريخ", status: "الحالة", amount: "المبلغ", runs: "التحصيلات", mode: "الطريقة", none: "لا شيء في هذه الفترة.", disputes: "نزاعات مفتوحة" } } as const;
     const section = (lang: "en" | "ar") => {
       const T = L[lang]; const w = [3, 3, 3];
       const rows: PdfRow[] = [{ kind: "text", text: T.title, size: 16, bold: true }, { kind: "pair", label: T.period, value: period }, { kind: "rule" },
@@ -255,7 +255,7 @@ export class CommissionCollectionsService {
     const base = marketplaceApiBase(); const shared = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim();
     // per-organisation secret (KIOREX_STATEMENT_ORG_SECRET) when set, otherwise the shared secret (platform COMMISSION_STATEMENT_CLINIC_AUTH=either accepts both)
     const secret = statementSigningSecret(shared ?? "");
-    if (!base || !secret) throw new ServiceUnavailableException({ code: "STATEMENT_NOT_CONFIGURED", message: "The Kiorex statement is not connected yet" });
+    if (!base || !secret) throw new ServiceUnavailableException({ code: "STATEMENT_NOT_CONFIGURED", message: "The Kiorly statement is not connected yet" });
     const url = new URL(`${base}/partner/commissions/settlement-statement${tail}`);
     url.searchParams.set("from", range.from.toISOString()); url.searchParams.set("to", range.to.toISOString());
     // the signature covers the FULL request path (without the query), exactly as the partner endpoints of Kiorex verify it (same scheme as the rate view and the evidence call)
@@ -264,12 +264,12 @@ export class CommissionCollectionsService {
     const headers = { ...signed, [QUERY_SIGNATURE_HEADER]: signStatementQuery(secret, { timestamp: signed["x-kiorly-timestamp"], nonce: signed["x-kiorly-nonce"], method: "GET", path: url.pathname, query: url.searchParams }), accept };
     try {
       const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) throw new ServiceUnavailableException({ code: "STATEMENT_UNAVAILABLE", message: `Kiorex answered ${res.status}` });
+      if (!res.ok) throw new ServiceUnavailableException({ code: "STATEMENT_UNAVAILABLE", message: `Kiorly answered ${res.status}` });
       return res;
     } catch (e) {
       if (e instanceof ServiceUnavailableException) throw e;
       this.log.warn(`statement fetch failed: ${e instanceof Error ? e.message : String(e)}`);
-      throw new ServiceUnavailableException({ code: "STATEMENT_UNAVAILABLE", message: "The Kiorex statement could not be reached" });
+      throw new ServiceUnavailableException({ code: "STATEMENT_UNAVAILABLE", message: "The Kiorly statement could not be reached" });
     }
   }
 
@@ -285,7 +285,7 @@ export class CommissionCollectionsService {
     if (this.statementMode() === "real") {
       const body = await (await this.fetchKiorex(tenantId, "", r, "application/json")).json().catch(() => null);
       const v = normalizeStatement(body, "KIOREX", { orgRef: tenantId, from: r.from, to: r.to });
-      if (!v) throw new ServiceUnavailableException({ code: "STATEMENT_UNAVAILABLE", message: "Kiorex sent an unreadable statement" });
+      if (!v) throw new ServiceUnavailableException({ code: "STATEMENT_UNAVAILABLE", message: "Kiorly sent an unreadable statement" });
       return { ...v, orgRef: tenantId };
     }
     const [charges, runs, payouts, tenant] = await Promise.all([

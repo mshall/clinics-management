@@ -9,7 +9,7 @@ import { ar, en } from "./kiorex-connect-strings";
 const here = dirname(fileURLToPath(import.meta.url));
 const flat = (o: Record<string, unknown>, p = ""): string[] => Object.entries(o).flatMap(([k, v]) => (typeof v === "object" && v ? flat(v as Record<string, unknown>, `${p}${k}.`) : [`${p}${k}`]));
 
-describe("Connect to Kiorex wizard (web)", () => {
+describe("Connect to Kiorly wizard (web)", () => {
   it("Arabic and English bundles have identical keys and no empty strings", () => {
     assert.deepEqual(flat(en).sort(), flat(ar).sort());
     for (const v of [...flat(en), ...flat(ar)]) assert.ok(v.length > 0);
@@ -48,7 +48,7 @@ describe("Connect to Kiorex wizard (web)", () => {
     for (const k of ["NONE", "VERIFIED"]) assert.ok((en as any).doctor.verif[k] && (ar as any).doctor.verif[k]);
     for (const k of ["DRAFT", "PENDING_VERIFICATION", "LIVE", "PAUSED"]) assert.ok((en as any).doctor.listing[k] && (ar as any).doctor.listing[k]);
     assert.doesNotMatch(page, /: \{x\.verification\} ·|: \{x\.status\}/); // raw enum values are never printed
-    const router = readFileSync(join(here, "../../app/router.tsx"), "utf8"); // Lite plans have Admin but no Clinics tab: the Kiorex pages must stay reachable
+    const router = readFileSync(join(here, "../../app/router.tsx"), "utf8"); // Lite plans have Admin but no Clinics tab: the Kiorly pages must stay reachable
     for (const c of ["KiorexPage", "KiorexConnectPage", "ClinicDetailPage", "MarketplaceListingProfilePage"]) assert.match(router, new RegExp(`<NavGate tab="clinics" orTab="admin">\\{defer\\(${c}\\)`));
   });
 });

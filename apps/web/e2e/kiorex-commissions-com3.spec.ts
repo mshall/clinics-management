@@ -40,7 +40,7 @@ for (const lang of ["en", "ar"] as const) for (const [w, h] of SIZES) {
 
     await page.getByTestId("kxc-tab-rate").click();
     await expect(page.getByTestId("kxc-counsel")).toHaveAttribute("data-status", "APPROVED_WITH_CONDITIONS");
-    await expect(page.getByTestId("kxc-disclosure-rateDisclosure")).toContainText(lang === "ar" ? "نص تجريبي للإفصاح" : "TEST rate disclosure written by Kiorex");
+    await expect(page.getByTestId("kxc-disclosure-rateDisclosure")).toContainText(lang === "ar" ? "نص تجريبي للإفصاح" : "TEST rate disclosure written by Kiorly");
     // terms summary has only an English text: it still shows, in English, marked as such, in the Arabic UI
     const terms = page.getByTestId("kxc-disclosure-termsSummary").locator("p");
     await expect(terms).toHaveAttribute("lang", "en"); await expect(terms).toHaveAttribute("dir", "ltr");

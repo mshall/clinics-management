@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const flat = (o: Record<string, unknown>, p = ""): string[] => Object.entries(o).flatMap(([k, v]) => (typeof v === "object" && v ? flat(v as Record<string, unknown>, `${p}${k}.`) : [`${p}${k}`]));
 const values = (o: Record<string, unknown>): string[] => Object.values(o).flatMap((v) => (typeof v === "object" && v ? values(v as Record<string, unknown>) : [String(v)]));
 
-describe("Kiorex front door (ADR-040): wording and bundles", () => {
+describe("Kiorly front door (ADR-040): wording and bundles", () => {
   it("marketing and door bundles have identical AR/EN keys, no empty values and the same placeholders", () => {
     for (const [e, a] of [[marketingEn, marketingAr], [doorEn, doorAr]] as const) {
       assert.deepEqual(flat(e).sort(), flat(a).sort());

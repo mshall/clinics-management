@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { routeDeposit } from "./deposit-routing";
 
 describe("deposit checkout routing (Kiorly Pay contract)", () => {
-  it("Kiorex Pay first when a checkout host is configured and the circuit is closed", () => {
+  it("Kiorly Pay first when a checkout host is configured and the circuit is closed", () => {
     const r = routeDeposit({ kiorexPayConfigured: true });
     assert.equal(r.destination, "KIOREX_PAY"); assert.deepEqual(r.decision.order, ["KIOREX_PAY", "CLINIC"]);
   });

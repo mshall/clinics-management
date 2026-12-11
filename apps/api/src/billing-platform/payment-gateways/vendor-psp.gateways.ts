@@ -49,7 +49,7 @@ export class PaymobVendorGateway extends VendorBase implements PaymentGateway {
   /** Intention API: returns the unified-checkout URL (hosted card / wallet page). `providerRef` = Paymob order id, which the processed callback echoes as `order.id`. */
   async createPaymentLink(req: PaymentLinkRequest): Promise<PaymentLinkResult> {
     const body = paymobIntentionBody({ paymentId: req.idempotencyKey, amountMinor: toMinor(req.amount), currency: req.currency, integrationIds: this.c.integrationIds, notificationUrl: this.notifyUrl("paymob"), redirectionUrl: this.returnUrl(req.idempotencyKey) });
-    for (const item of body.items) item.name = "Kiorly subscription"; // what the payer sees on the hosted page (the shared body's default wording is Kiorex's)
+    for (const item of body.items) item.name = "Kiorly subscription"; // what the payer sees on the hosted page (the shared body's default wording is Kiorly's)
     const json = await this.call({ url: `${this.c.apiUrl}/v1/intention/`, headers: paymobAuth(this.c.secretKey), body, idempotencyKey: req.idempotencyKey }, [this.c.secretKey, this.c.hmacSecret]);
     let out: { pspRef: string; checkoutUrl: string };
     try { out = parsePaymobIntention(json, this.c.apiUrl, this.c.publicKey); } catch { throw new PspError("PSP /v1/intention/: unexpected response shape", "UNKNOWN", false); }

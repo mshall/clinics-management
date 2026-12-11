@@ -20,7 +20,7 @@ export class KiorexBillingChargesController {
   ) {}
 
   @Get("charges")
-  @ApiOperation({ summary: "List Kiorex commission charges for the organization" })
+  @ApiOperation({ summary: "List Kiorly marketplace commission charges for the organization" })
   list(
     @CurrentUser() user: JwtUser,
     @Query("period") period?: string,
@@ -37,7 +37,7 @@ export class KiorexBillingChargesController {
   }
 
   @Post("charges/:id/dispute")
-  @ApiOperation({ summary: "Open a dispute on a Kiorex commission charge before the deadline" })
+  @ApiOperation({ summary: "Open a dispute on a Kiorly marketplace commission charge before the deadline" })
   dispute(@CurrentUser() user: JwtUser, @Param("id") id: string, @Body() body: OpenCommissionDisputeDto) {
     return this.disputes.openDispute(user, requireTenantId(user), id, body.reason, body.note);
   }

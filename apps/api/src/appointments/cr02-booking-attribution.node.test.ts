@@ -10,7 +10,7 @@ describe("CR-02 booking attribution", () => {
     assert.equal(isCommissionChargeableBooking(BookingSource.CLINIC_LINK, null), false);
   });
 
-  it("Kiorex marketplace is chargeable only when new at booking", () => {
+  it("Kiorly marketplace is chargeable only when new at booking", () => {
     assert.equal(isCommissionChargeableBooking(BookingSource.KIOREX_MARKETPLACE, true), true);
     assert.equal(isCommissionChargeableBooking(BookingSource.KIOREX_MARKETPLACE, false), false);
   });

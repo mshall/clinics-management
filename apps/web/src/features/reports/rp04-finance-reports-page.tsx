@@ -179,7 +179,7 @@ export function Rp04FinanceReportsPage({ embedded = false }: Rp04Props) {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p>
-            Kiorex: {payouts.data?.kiorexPayouts.length ?? 0} · {t("rp04.doctor")}:{" "}
+            Kiorly: {payouts.data?.kiorexPayouts.length ?? 0} · {t("rp04.doctor")}:{" "}
             {payouts.data?.doctorPayouts.length ?? 0}
           </p>
         </CardContent>

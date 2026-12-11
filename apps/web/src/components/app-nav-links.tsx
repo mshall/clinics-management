@@ -325,7 +325,7 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
             {showTab("platform_markets") ? (
               <NavLink to="/platform/kiorex-rates" className={navClass} onClick={go}>
                 <Globe2 className="size-4 shrink-0" />
-                {t("nav.platformKiorex", "Kiorex fees")}
+                {t("nav.platformKiorex", "Kiorly marketplace fees")}
               </NavLink>
             ) : null}
             {showTab("platform_markets") ? (
@@ -461,7 +461,7 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={go}
                 >
                   <Sparkles className="size-4 shrink-0" />
-                  {t("nav.kiorex", "Kiorex")}
+                  {t("nav.kiorex", "Kiorly")}
                 </NavLink>
               ) : null}
               {showNetwork ? (
@@ -494,7 +494,7 @@ export function AppNavLinks({ onNavigate }: { onNavigate?: () => void }) {
               {showCommissions ? (
                 <NavLink to="/kiorex-commissions" className={navClass} onClick={go} data-testid="nav-kiorex-commissions">
                   <Sparkles className="size-4 shrink-0" />
-                  {t("nav.kiorexCommissions", "Kiorex commissions")}
+                  {t("nav.kiorexCommissions", "Kiorly commissions")}
                 </NavLink>
               ) : null}
             </NavGroup>

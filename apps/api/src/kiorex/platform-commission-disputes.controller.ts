@@ -15,7 +15,7 @@ export class PlatformCommissionDisputesController {
   constructor(private readonly disputes: CommissionDisputeService) {}
 
   @Get()
-  @ApiOperation({ summary: "Kiorex commission dispute ops queue (platform super admin)" })
+  @ApiOperation({ summary: "Kiorly marketplace commission dispute ops queue (platform super admin)" })
   list(
     @CurrentUser() user: JwtUser,
     @Query("status") status?: CommissionDisputeStatus,

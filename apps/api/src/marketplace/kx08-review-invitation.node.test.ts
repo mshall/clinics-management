@@ -5,7 +5,7 @@ import { isReviewInvitationEligible } from "../messaging/review-invitation";
 import { weightedMarketplaceRating } from "./kiorex-rating";
 
 describe("KX-08 verified review invitations", () => {
-  it("invites only after a completed Kiorex visit", () => {
+  it("invites only after a completed Kiorly visit", () => {
     for (const source of [BookingSource.KIOREX_MARKETPLACE, BookingSource.KIOREX_WHATSAPP, BookingSource.CLINIC_LINK]) {
       assert.equal(isReviewInvitationEligible(AppointmentStatus.COMPLETED, source), true);
     }
@@ -22,7 +22,7 @@ describe("KX-08 verified review invitations", () => {
     }
   });
 
-  it("never invites for bookings that did not come through Kiorex", () => {
+  it("never invites for bookings that did not come through Kiorly", () => {
     for (const source of [BookingSource.FRONT_DESK, BookingSource.PHONE, BookingSource.WALK_IN, BookingSource.IMPORT]) {
       assert.equal(isReviewInvitationEligible(AppointmentStatus.COMPLETED, source), false);
     }

@@ -206,7 +206,7 @@ describe("GRW-P2-C provider marketing portal (real Postgres)", () => {
       assert.equal((await verification.list(w.A.recep)).items.length >= 2, true, "reception can see the status");
     });
 
-    it("round trip with a fake Kiorex: read the value, ask for more info, add evidence, approve; decisions are idempotent and org-bound", async () => {
+    it("round trip with a fake Kiorly: read the value, ask for more info, add evidence, approve; decisions are idempotent and org-bound", async () => {
       const [first] = (await verification.list(w.A.admin, { clinicId: w.A.clinicId })).items.filter((i) => i.field === "ADDRESS");
       const read = await verification.readForKiorex(first!.id);
       assert.equal(read.newValue, "5 Nile St");

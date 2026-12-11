@@ -17,13 +17,13 @@ export class KiorexProgressController {
   ) {}
 
   @Get("lite-fees")
-  @ApiOperation({ summary: "SB-05 Lite plan: Kiorex fees this month, carry-forward and minimum invoice" })
+  @ApiOperation({ summary: "SB-05 Lite plan: Kiorly marketplace fees this month, carry-forward and minimum invoice" })
   liteKiorexFees(@CurrentUser() user: JwtUser, @Query("period") period?: string) {
     return this.liteFees.getLiteFees(user, period);
   }
 
   @Get("kiorex-progress")
-  @ApiOperation({ summary: "CR-07 Kiorex progress toward Kiorly free this month" })
+  @ApiOperation({ summary: "CR-07 Kiorly marketplace progress toward Kiorly free this month" })
   kiorexProgress(@CurrentUser() user: JwtUser, @Query("period") period?: string) {
     return this.progress.getProgress(user, period);
   }

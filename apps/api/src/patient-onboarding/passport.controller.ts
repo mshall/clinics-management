@@ -27,7 +27,7 @@ export class PassportController {
 
   @Post("redeem")
   @HttpCode(200)
-  @ApiOperation({ summary: "Scan a Kiorex Health Passport QR: redeem the token. 200 RELEASED with match candidates and a draft, or 200 PENDING_PATIENT_APPROVAL (poll). Nothing is created or linked." })
+  @ApiOperation({ summary: "Scan a Kiorly Health Passport QR: redeem the token. 200 RELEASED with match candidates and a draft, or 200 PENDING_PATIENT_APPROVAL (poll). Nothing is created or linked." })
   @ApiOkResponse()
   async redeem(@CurrentUser() user: JwtUser, @Body() body: PassportRedeemDto): Promise<unknown> {
     const tenantId = requireTenantId(user);
@@ -46,7 +46,7 @@ export class PassportController {
 
   @Post("confirm")
   @HttpCode(200)
-  @ApiOperation({ summary: "Staff decision on a released scan: create a patient (normal create path, MRN generated) or link the Kiorex reference to an existing patient. Never automatic, never a merge." })
+  @ApiOperation({ summary: "Staff decision on a released scan: create a patient (normal create path, MRN generated) or link the Kiorly reference to an existing patient. Never automatic, never a merge." })
   @ApiOkResponse()
   async confirm(@CurrentUser() user: JwtUser, @Body() body: PassportConfirmDto) {
     const tenantId = requireTenantId(user);

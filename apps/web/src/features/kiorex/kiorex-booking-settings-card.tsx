@@ -74,7 +74,7 @@ export function MarketplaceBookingSettingsCard({ clinicId, settings }: { clinicI
     onSuccess: (next) => {
       qc.setQueryData(["kiorex", "settings", clinicId], next);
       void qc.invalidateQueries({ queryKey: ["kiorex", "booking-link", clinicId] });
-      toast.success(t("kiorexTab.booking.saved", "Kiorex booking settings saved"));
+      toast.success(t("kiorexTab.booking.saved", "Kiorly marketplace booking settings saved"));
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
   });
@@ -89,7 +89,7 @@ export function MarketplaceBookingSettingsCard({ clinicId, settings }: { clinicI
   return (
     <Card data-testid="kiorex-booking-settings-card">
       <CardHeader>
-        <CardTitle className="text-base">{t("kiorexTab.booking.title", "Booking on Kiorex")}</CardTitle>
+        <CardTitle className="text-base">{t("kiorexTab.booking.title", "Booking on Kiorly")}</CardTitle>
         <CardDescription>
           {t("kiorexTab.booking.hint", "Choose which doctors and visit types patients can book, and how bookings are confirmed.")}
         </CardDescription>
@@ -103,7 +103,7 @@ export function MarketplaceBookingSettingsCard({ clinicId, settings }: { clinicI
             onChange={(e) => setDraft((d) => ({ ...d, autoConfirm: e.target.checked }))}
             data-testid="kiorex-auto-confirm"
           />
-          {t("kiorexTab.booking.autoConfirm", "Confirm Kiorex bookings automatically")}
+          {t("kiorexTab.booking.autoConfirm", "Confirm Kiorly marketplace bookings automatically")}
         </label>
         {!draft.autoConfirm ? (
           <p className="-mt-4 text-xs text-muted-foreground">
@@ -196,7 +196,7 @@ export function MarketplaceBookingSettingsCard({ clinicId, settings }: { clinicI
               <thead className="text-xs text-muted-foreground">
                 <tr>
                   <th className="py-1 text-start font-normal">{t("kiorexTab.booking.type", "Visit type")}</th>
-                  <th className="py-1 text-start font-normal">{t("kiorexTab.booking.bookable", "On Kiorex")}</th>
+                  <th className="py-1 text-start font-normal">{t("kiorexTab.booking.bookable", "On Kiorly")}</th>
                   <th className="py-1 text-start font-normal">{t("kiorexTab.booking.minNotice", "Min notice (hours)")}</th>
                   <th className="py-1 text-start font-normal">{t("kiorexTab.booking.horizon", "Book up to (days)")}</th>
                   <th className="py-1 text-start font-normal">{t("kiorexTab.booking.deposit", "Deposit")}</th>
@@ -217,7 +217,7 @@ export function MarketplaceBookingSettingsCard({ clinicId, settings }: { clinicI
                         <input
                           type="checkbox"
                           className="size-4"
-                          aria-label={t("kiorexTab.booking.bookable", "On Kiorex")}
+                          aria-label={t("kiorexTab.booking.bookable", "On Kiorly")}
                           checked={td.marketplaceBookable}
                           onChange={(e) => setType(a.id, { marketplaceBookable: e.target.checked })}
                         />

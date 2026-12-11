@@ -188,9 +188,9 @@ export class MarketplaceConnectService {
 
   private async send(clinic: Awaited<ReturnType<MarketplaceConnectService["loadClinic"]>>, state: Awaited<ReturnType<MarketplaceConnectService["get"]>>, doc: ConnectDoc, enrolmentCode?: string, contactEmail?: string): Promise<{ id: string; statusToken?: string; intakeKey?: string }> {
     const base = marketplaceApiBase(); const code = enrolmentCode?.trim() || undefined; const intakeKey = doc.intakeKeyEnc ? openField(doc.intakeKeyEnc) ?? undefined : undefined;
-    if (!base) throw new ConflictException({ code: "KIOREX_NOT_CONFIGURED", message: "Kiorex connection is not configured for this deployment" });
-    if (code && !enrolmentIdOf(code)) throw new BadRequestException({ code: "ENROLMENT_CODE_INVALID", message: "That enrolment code is not valid. Copy it exactly as Kiorex gave it to you" });
-    if (!code && !intakeKey) throw new ConflictException({ code: "ENROLMENT_CODE_REQUIRED", message: "Enter the enrolment code Kiorex gave you" });
+    if (!base) throw new ConflictException({ code: "KIOREX_NOT_CONFIGURED", message: "Kiorly connection is not configured for this deployment" });
+    if (code && !enrolmentIdOf(code)) throw new BadRequestException({ code: "ENROLMENT_CODE_INVALID", message: "That enrolment code is not valid. Copy it exactly as Kiorly gave it to you" });
+    if (!code && !intakeKey) throw new ConflictException({ code: "ENROLMENT_CODE_REQUIRED", message: "Enter the enrolment code Kiorly gave you" });
     const ready = state.doctors.filter((d) => d.ready).length;
     const body = JSON.stringify({
       nonce: newIntakeNonce(), kind: clinic.tenant.edition === "NURSE" ? "NURSE" : "CLINIC", orgRef: clinic.tenantId, name: clinic.tenant.name, nameAr: clinic.tenant.nameAr ?? undefined, market: state.market, ...(contactEmail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail) ? { contactEmail } : {}),
@@ -202,9 +202,9 @@ export class MarketplaceConnectService {
     try {
       res = await fetch(`${base}/partners/v1/connection-requests`, { method: "POST", headers: intakeHeaders(code ?? intakeKey!, ts, body, code), body, signal: AbortSignal.timeout(8000) });
     } catch {
-      throw new ConflictException({ code: "KIOREX_UNREACHABLE", message: "Kiorex could not be reached; nothing was sent. Try again." });
+      throw new ConflictException({ code: "KIOREX_UNREACHABLE", message: "Kiorly could not be reached; nothing was sent. Try again." });
     }
-    if (!res.ok) throw new ConflictException({ code: res.status === 401 ? "ENROLMENT_CODE_REJECTED" : res.status === 429 ? "KIOREX_BUSY" : "KIOREX_REJECTED_REQUEST", status: res.status, message: res.status === 401 ? "Kiorex did not accept the enrolment code. Check it, or ask Kiorex for a new one" : "Kiorex did not accept the request" });
+    if (!res.ok) throw new ConflictException({ code: res.status === 401 ? "ENROLMENT_CODE_REJECTED" : res.status === 429 ? "KIOREX_BUSY" : "KIOREX_REJECTED_REQUEST", status: res.status, message: res.status === 401 ? "Kiorly did not accept the enrolment code. Check it, or ask Kiorly for a new one" : "Kiorly did not accept the request" });
     return (await res.json()) as { id: string; statusToken?: string; intakeKey?: string };
   }
 

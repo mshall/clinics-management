@@ -229,7 +229,7 @@ describe("KX-06 reschedule & cancellation policies", () => {
     assert.equal(rejected, 1);
   });
 
-  it("patient cancel before the refund cutoff refunds the deposit and notifies Kiorex", async () => {
+  it("patient cancel before the refund cutoff refunds the deposit and notifies Kiorly", async () => {
     const ref = await booking(48);
     const res = await bookings.cancelByPatient(client, ref, { reason: "Travelling" }, now);
     assert.equal(res.status, AppointmentStatus.CANCELLED);
@@ -253,7 +253,7 @@ describe("KX-06 reschedule & cancellation policies", () => {
     assert.equal((await byRef(ref)).depositRefundable, false);
   });
 
-  it("clinic policy override (Kiorex tab) is enforced server-side", async () => {
+  it("clinic policy override (Kiorly tab) is enforced server-side", async () => {
     const ref = await booking(5);
     await settings.put(owner, { clinicId, cancellationPolicy: { patientCancelMinHours: 2 } });
     const view = await settings.get(owner, clinicId);
@@ -295,7 +295,7 @@ describe("KX-06 reschedule & cancellation policies", () => {
     );
   });
 
-  it("clinic cancel of a Kiorex booking requires a reason, refunds and tells the patient why", async () => {
+  it("clinic cancel of a Kiorly marketplace booking requires a reason, refunds and tells the patient why", async () => {
     const ref = await booking(4);
     const row = await byRef(ref);
     await assert.rejects(

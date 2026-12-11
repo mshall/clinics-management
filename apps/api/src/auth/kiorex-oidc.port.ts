@@ -124,7 +124,7 @@ export async function createOpenIdClientPort(cfg: MarketplaceOidcConfig): Promis
     allowHttp ? { execute: [oidc.allowInsecureRequests] } : undefined,
   );
   const jwksUri = config.serverMetadata().jwks_uri;
-  if (!jwksUri) throw new Error("Kiorex issuer metadata has no jwks_uri");
+  if (!jwksUri) throw new Error("Kiorly issuer metadata has no jwks_uri");
   const keys = createRemoteJWKSet(new URL(jwksUri));
   return {
     issuer: cfg.issuer,
@@ -152,7 +152,7 @@ export async function createOpenIdClientPort(cfg: MarketplaceOidcConfig): Promis
         pkceCodeVerifier: checks.codeVerifier,
       });
       const c = tokens.claims();
-      if (!c) throw new Error("Kiorex token response carried no ID token");
+      if (!c) throw new Error("Kiorly token response carried no ID token");
       return {
         sub: c.sub,
         sid: typeof c.sid === "string" ? c.sid : undefined,

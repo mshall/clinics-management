@@ -29,7 +29,7 @@ function ReviewRow({ clinicId, review }: { clinicId: string; review: Marketplace
     onSuccess: () => {
       setOpen(false);
       void qc.invalidateQueries({ queryKey: ["kiorex", "ratings", clinicId] });
-      toast.success(t("kiorexTab.ratings.replySent", "Reply sent to Kiorex"));
+      toast.success(t("kiorexTab.ratings.replySent", "Reply sent to Kiorly"));
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
   });
@@ -96,7 +96,7 @@ export function MarketplaceRatingsCard({ clinicId }: { clinicId: string }) {
         <CardDescription>
           {t(
             "kiorexTab.ratings.hint",
-            "Only patients who completed a visit can review. Kiorex sends the invitation and moderates reviews; you can reply here.",
+            "Only patients who completed a visit can review. Kiorly sends the invitation and moderates reviews; you can reply here.",
           )}
         </CardDescription>
       </CardHeader>
@@ -113,7 +113,7 @@ export function MarketplaceRatingsCard({ clinicId }: { clinicId: string }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("kiorexTab.ratings.empty", "No Kiorex reviews yet.")}</p>
+          <p className="text-sm text-muted-foreground">{t("kiorexTab.ratings.empty", "No Kiorly reviews yet.")}</p>
         )}
         {data && data.reviews.length > 0 ? (
           <ul className="space-y-2">

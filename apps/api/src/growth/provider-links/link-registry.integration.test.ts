@@ -18,7 +18,7 @@ describe("link registry: ReferralLinkCreated / ReferralLinkRevoked and the signe
 
   const events = (type: string, aggregateId: string) => prisma.outboxEvent.findMany({ where: { type, aggregateId }, orderBy: { createdAt: "asc" } });
 
-  it("creating a link queues ReferralLinkCreated for Kiorex with the organisation reference and no person", async () => {
+  it("creating a link queues ReferralLinkCreated for Kiorly with the organisation reference and no person", async () => {
     const l = await w.svc.links.create(w.A.admin, { clinicId: w.A.clinicId, ownerScope: "CLINIC", label: "Registry link", channelKind: "QR_POSTER" });
     const rows = await events("ReferralLinkCreated", l.id);
     assert.equal(rows.length, 1);

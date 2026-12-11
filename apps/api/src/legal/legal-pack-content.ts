@@ -18,9 +18,9 @@ const BODIES: Record<LegalDocumentId, LegalBody> = {
   },
   kiorex_marketplace_fees: {
     bodyEn:
-      "New patients acquired through Kiorex marketplace may incur a marketplace fee per your plan. Fees apply on first completed visit attributed to Kiorex. Disputes must be raised within 30 days with booking reference and patient MRN.",
+      "New patients acquired through Kiorly marketplace may incur a marketplace fee per your plan. Fees apply on first completed visit attributed to Kiorly. Disputes must be raised within 30 days with booking reference and patient MRN.",
     bodyAr:
-      "قد تُفرض رسوم سوق على المرضى الجدد عبر كيوركس حسب خطتك. تُطبَّق الرسوم عند أول زيارة مكتملة منسوبة لكيوركس. النزاعات خلال 30 يوماً مع مرجع الحجز وMRN.",
+      "قد تُفرض رسوم سوق على المرضى الجدد عبر كيورلي حسب خطتك. تُطبَّق الرسوم عند أول زيارة مكتملة منسوبة لكيورلي. النزاعات خلال 30 يوماً مع مرجع الحجز وMRN.",
   },
   dpa: {
     bodyEn:

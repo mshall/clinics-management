@@ -101,7 +101,7 @@ test.describe("Growth & Marketing workspace", () => {
   test("create a desk link, see it, open the QR (decodes to the short link), download SVG, print the Arabic poster, pause, resume, revoke", async ({ page, context }) => {
     await open(page);
     await expect(page.getByRole("heading", { name: "Growth & Marketing" })).toBeVisible();
-    await expect(page.getByTestId("growth-promise")).toContainText("never carry a Kiorex fee");
+    await expect(page.getByTestId("growth-promise")).toContainText("never carry a Kiorly marketplace fee");
     await expect(page.getByTestId("growth-kiorex-link")).toHaveAttribute("href", "/kiorex");
     const name = `PW desk ${uniq()}`;
     await page.getByTestId("link-label").fill(name);
@@ -247,7 +247,7 @@ test.describe("Growth & Marketing workspace", () => {
     await axe(page, "[data-testid=recommendations]");
   });
 
-  test("the Kiorex tab links here and the sidebar has the entry", async ({ page }) => {
+  test("the Kiorly tab links here and the sidebar has the entry", async ({ page }) => {
     await page.goto("/kiorex");
     await page.getByTestId("kiorex-growth-link").click();
     await expect(page).toHaveURL(/\/kiorex\/growth/);
@@ -351,7 +351,7 @@ test.describe("GRW-P2-C provider marketing portal v2", () => {
     await axe(page, "[data-testid=shareable-slots]");
   });
 
-  test("verified profile: the badge reads update under review, the request form needs evidence for a photo, a request is sent and a note from Kiorex is shown", async ({ page }) => {
+  test("verified profile: the badge reads update under review, the request form needs evidence for a photo, a request is sent and a note from Kiorly is shown", async ({ page }) => {
     let posted: Record<string, unknown> | null = null;
     await page.route(/\/api\/v1\/growth\/verification-requests$/, (r) => { if (r.request().method() === "POST") { posted = r.request().postDataJSON() as Record<string, unknown>; return r.fulfill({ status: 201, json: VERIFICATION("UPDATE_UNDER_REVIEW").items[0] }); } return r.fulfill({ json: VERIFICATION("UPDATE_UNDER_REVIEW") }); });
     await open(page, "verification");

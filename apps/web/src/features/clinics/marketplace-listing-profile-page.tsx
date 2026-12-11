@@ -86,9 +86,9 @@ export function MarketplaceListingProfilePage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold">{t("kiorex.profile.title", "Kiorex provider profile")}</h1>
+          <h1 className="text-xl font-bold">{t("kiorex.profile.title", "Kiorly provider profile")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("kiorex.profile.subtitle", "Completeness must be at least 80% to go LIVE on Kiorex.")}
+            {t("kiorex.profile.subtitle", "Completeness must be at least 80% to go LIVE on Kiorly.")}
           </p>
         </div>
         <Button variant="outline" asChild>

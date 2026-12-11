@@ -179,7 +179,7 @@ describe("GRW-P2-W credit section of the statement reconciles to the ledger", ()
 describe("GRW-P2-W W-1 / W-2 / W-3 structural guards", () => {
   const dir = __dirname;
   const files = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === "fixtures" ? [] : files(p)) : p.endsWith(".ts") && !p.endsWith(".test.ts") ? [p] : []; });
-  it("W-1: credits/* imports no marketplace, Kiorex Pay or deposit payment code", () => {
+  it("W-1: credits/* imports no marketplace, Kiorly Pay or deposit payment code", () => {
     for (const f of files(dir)) {
       const src = readFileSync(f, "utf8");
       for (const m of src.matchAll(/from\s+"([^"]+)"/g)) assert.ok(!/marketplace|deposit|kiorex-pay|payment-gateways|patients\//.test(m[1]), `${f} imports ${m[1]}`);

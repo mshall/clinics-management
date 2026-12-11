@@ -384,7 +384,7 @@ export class MarketplaceBookingService {
             endsAt: end,
             address: home.address,
             addressCiphertext: home.ciphertext,
-            addressConfirmed: true, // the patient entered it in Kiorex
+            addressConfirmed: true, // the patient entered it in Kiorly
             appointmentConfirmed: status === AppointmentStatus.CONFIRMED,
             surcharge: typeRow.homeSurchargeAmount ? Number(typeRow.homeSurchargeAmount) : null,
           });

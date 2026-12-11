@@ -40,7 +40,7 @@ p.note { font-size: 13px; color: #555; }
 <p class="cta">${escapeHtml(tl("kiorexTab.bookingLink.posterCta", "Scan to book your visit online"))}</p>
 <img src="${qr}" alt="">
 <p class="url">${escapeHtml(link.url)}</p>
-<p class="note">${escapeHtml(tl("kiorexTab.bookingLink.posterNote", "Free to book · Powered by Kiorex"))}</p>
+<p class="note">${escapeHtml(tl("kiorexTab.bookingLink.posterNote", "Free to book · Powered by Kiorly"))}</p>
 <script>window.onload = () => { window.print(); };</script>
 </body></html>`;
   const w = window.open("", "_blank", "noopener=no");
@@ -155,7 +155,7 @@ export function MarketplaceBookingLinkCard({ clinicId }: { clinicId: string }) {
                   </Button>
                 </div>
                 <p className="text-xs font-medium text-[hsl(var(--success))] " data-testid="kiorex-booking-link-free">
-                  {t("kiorexTab.bookingLink.commissionFree", "No Kiorex commission on bookings made through this link.")}
+                  {t("kiorexTab.bookingLink.commissionFree", "No Kiorly marketplace commission on bookings made through this link.")}
                 </p>
               </div>
             </div>

@@ -49,18 +49,18 @@ export class IntegrationBookAppointmentDto {
   notes?: string;
 
   @ApiPropertyOptional({
-    description: "When true (Kiorex booking flow), records MARKETPLACE_SHARING consent for the patient",
+    description: "When true (Kiorly marketplace booking flow), records MARKETPLACE_SHARING consent for the patient",
   })
   @IsOptional()
   @IsBoolean()
   marketplaceConsentGranted?: boolean;
 
-  @ApiPropertyOptional({ enum: ["marketplace", "whatsapp"], description: "Kiorex connector channel when not inferred from consent" })
+  @ApiPropertyOptional({ enum: ["marketplace", "whatsapp"], description: "Kiorly connector channel when not inferred from consent" })
   @IsOptional()
   @IsString()
   kiorexChannel?: "marketplace" | "whatsapp";
 
-  @ApiPropertyOptional({ description: "Kiorex search / campaign attribution" })
+  @ApiPropertyOptional({ description: "Kiorly search / campaign attribution" })
   @IsOptional()
   attribution?: {
     searchId?: string;

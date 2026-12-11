@@ -36,7 +36,7 @@ export class GrowthMarketingMobileController {
   @Post("slots/card") @HttpCode(200) @ApiOperation({ summary: "Render a slot card (409 SLOT_NO_LONGER_AVAILABLE when a chosen time is gone)" })
   slotCard(@CurrentUser() u: JwtUser, @Body() b: SlotCardBodyDto) { return this.svc.slotCard(u, b ?? {}); }
 
-  @Get("statements") @ApiOperation({ summary: "Months with Kiorex charges (admin only)" })
+  @Get("statements") @ApiOperation({ summary: "Months with Kiorly charges (admin only)" })
   months(@CurrentUser() u: JwtUser) { return this.svc.months(u); }
 
   @Get("statements/:month") @ApiOperation({ summary: "One month statement (admin only; never for a doctor)" })
@@ -46,6 +46,6 @@ export class GrowthMarketingMobileController {
   verification(@CurrentUser() u: JwtUser, @Query("clinicId") clinicId?: string) { return this.svc.verificationList(u, clinicId); }
 
   @RequiresFeature("growth.provider_marketing_v2")
-  @Post("verification") @HttpCode(201) @ApiOperation({ summary: "Ask Kiorex to update a verified profile field (admin)" })
+  @Post("verification") @HttpCode(201) @ApiOperation({ summary: "Ask Kiorly to update a verified profile field (admin)" })
   verificationCreate(@CurrentUser() u: JwtUser, @Body() b: VerificationCreateBodyDto) { return this.svc.verificationCreate(u, b ?? {}); }
 }

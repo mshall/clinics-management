@@ -109,7 +109,7 @@ export class ProviderLinksController {
   }
 
   @Put("widget")
-  @ApiOperation({ summary: "Save widget settings: https exact origins only, no wildcard, at most 10; audited as growth.widget.updated and projected to Kiorex as PROVIDER_PROFILE_UPDATED.widgetOrigins" })
+  @ApiOperation({ summary: "Save widget settings: https exact origins only, no wildcard, at most 10; audited as growth.widget.updated and projected to Kiorly as PROVIDER_PROFILE_UPDATED.widgetOrigins" })
   putWidget(@CurrentUser() user: JwtUser, @Body() body: PutWidgetBody) {
     return this.links.putWidget(user, body ?? {});
   }

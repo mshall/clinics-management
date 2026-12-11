@@ -147,7 +147,7 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
   private async call(tenantId: string, method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
     const base = marketplaceApiBase(this.env);
     const secret = statementSigningSecret(this.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "", this.env);
-    if (!base || !secret) throw new ServiceUnavailableException({ code: "PASSPORT_NOT_CONFIGURED", message: "The Kiorex Health Passport is not connected yet" });
+    if (!base || !secret) throw new ServiceUnavailableException({ code: "PASSPORT_NOT_CONFIGURED", message: "The Kiorly Health Passport is not connected yet" });
     const url = new URL(`${base}${path}`);
     const raw = body === undefined ? undefined : JSON.stringify(body);
     const headers = signEvidenceRequest({ secret, clientKey: this.env.KIOREX_PASSPORT_CLIENT_KEY?.trim() || this.env.KIOREX_EVIDENCE_CLIENT_KEY?.trim() || this.env.KIOREX_MARKETPLACE_CLIENT_KEY?.trim() || "kx_dev_client", method, path: url.pathname, orgRef: tenantId, body: raw });
@@ -157,7 +157,7 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
       return { status: res.status, json };
     } catch {
       // never echo the cause: it could carry the URL or body
-      throw new ServiceUnavailableException({ code: "PASSPORT_UNAVAILABLE", message: "The Kiorex Health Passport could not be reached" });
+      throw new ServiceUnavailableException({ code: "PASSPORT_UNAVAILABLE", message: "The Kiorly Health Passport could not be reached" });
     }
   }
 

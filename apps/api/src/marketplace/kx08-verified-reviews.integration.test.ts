@@ -160,7 +160,7 @@ describe("KX-08 verified reviews after completed visits", () => {
     await prisma.$disconnect();
   });
 
-  it("emits a review invitation event when a Kiorex visit is completed", async () => {
+  it("emits a review invitation event when a Kiorly visit is completed", async () => {
     assert.equal(await invitations(ids.completed!), 1);
   });
 
@@ -170,7 +170,7 @@ describe("KX-08 verified reviews after completed visits", () => {
     assert.equal(await invitations(ids.frontDesk!), 0);
   });
 
-  it("syncs the aggregate and keeps only reviews tied to a completed Kiorex visit", async () => {
+  it("syncs the aggregate and keeps only reviews tied to a completed Kiorly visit", async () => {
     const res = await reviews.syncAggregate(client, {
       clinicId,
       clinicianId: physicianId,
@@ -198,7 +198,7 @@ describe("KX-08 verified reviews after completed visits", () => {
     );
   });
 
-  it("clinic reply is stored, sent to Kiorex through the outbox and audited", async () => {
+  it("clinic reply is stored, sent to Kiorly through the outbox and audited", async () => {
     const view = await reviews.listForClinic(owner, clinicId);
     const target = view.reviews[0]!;
     const res = await reviews.reply(owner, target.id, "Thank you for visiting!");

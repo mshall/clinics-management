@@ -72,7 +72,7 @@ export class MarketplaceWaitlistService {
         where: { clinicId: body.clinicId, status: "LIVE" },
         select: { id: true },
       });
-      if (!live) throw new BadRequestException("This clinic is not accepting Kiorex bookings right now");
+      if (!live) throw new BadRequestException("This clinic is not accepting Kiorly marketplace bookings right now");
     }
     if (body.typeId) {
       const type = await this.prisma.appointmentType.findFirst({

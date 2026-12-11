@@ -58,7 +58,7 @@ export class NurseEditionService {
 
   /** KNED04 — ONLY the Kiorex super admin changes an edition. A clinic that employs nurses stays CLINIC. */
   async changeEdition(actor: JwtUser, tenantId: string, edition: string, kind?: string | null) {
-    if (!canChangeEdition({ isPlatformSuperAdmin: isPlatformSuperAdmin(actor) })) throw new ForbiddenException({ code: "EDITION_CHANGE_FORBIDDEN", message: "Only the Kiorex super admin can change an organization's edition" });
+    if (!canChangeEdition({ isPlatformSuperAdmin: isPlatformSuperAdmin(actor) })) throw new ForbiddenException({ code: "EDITION_CHANGE_FORBIDDEN", message: "Only the Kiorly super admin can change an organization's edition" });
     if (!isEdition(edition)) throw new BadRequestException("edition must be CLINIC or NURSE");
     if (edition === "NURSE" && kind !== "SOLO" && kind !== "AGENCY") throw new BadRequestException("kind must be SOLO or AGENCY for NURSE");
     const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, edition: true } });

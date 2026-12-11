@@ -113,7 +113,7 @@ describe("GRW-P1-D2 commission attribution intake, decisions, disputes, reconcil
     const viaLt = await w.book(A(), slot(), { lt, acquisition: block("MARKETPLACE") });
     const v = await prisma.appointment.findUniqueOrThrow({ where: { id: viaLt.appointmentId } });
     assert.deepEqual([v.bookingSource, v.acquisitionOrigin, (v.attributionJson as { referralLinkCode: string }).referralLinkCode], ["KIOREX_MARKETPLACE", "PROVIDER_LED", link.code]);
-    assert.equal(v.acquisitionDecisionRef, "kx_ad_MARKETPLACE", "Kiorex's own decision id is kept when it sent one");
+    assert.equal(v.acquisitionDecisionRef, "kx_ad_MARKETPLACE", "Kiorly's own decision id is kept when it sent one");
 
     const noBlock = await w.book(A(), slot(), { lt });
     const nb = await prisma.appointment.findUniqueOrThrow({ where: { id: noBlock.appointmentId } });
@@ -233,7 +233,7 @@ describe("GRW-P1-D2 commission attribution intake, decisions, disputes, reconcil
     assert.equal(open.dispute.status, CommissionDisputeStatus.OPEN);
     assert.equal((await prisma.kiorexCommissionCharge.findUniqueOrThrow({ where: { id: charge.id } })).status, CommissionChargeStatus.DISPUTED);
     await assert.rejects(w.svc.disputes.resolve(w.A.admin, open.dispute.id, { decision: "APPROVE" }), { status: 403 });
-    await w.svc.disputes.resolve(w.platform, open.dispute.id, { decision: "APPROVE", resolution: "Desk QR confirmed by Kiorex ops" });
+    await w.svc.disputes.resolve(w.platform, open.dispute.id, { decision: "APPROVE", resolution: "Desk QR confirmed by Kiorly ops" });
     assert.equal((await prisma.kiorexCommissionCharge.findUniqueOrThrow({ where: { id: charge.id } })).status, CommissionChargeStatus.REVERSED);
     assert.equal((await decisionsOf(apt.id)).at(-1)!.policyVersion, "CP1@2020-01-01+PLE");
     assert.ok(await prisma.outboxEvent.findFirst({ where: { tenantId: w.A.tenantId, type: COMMISSION_ADJUSTED, aggregateId: apt.id } }));

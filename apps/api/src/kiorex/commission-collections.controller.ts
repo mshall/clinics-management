@@ -15,13 +15,13 @@ import { BadRequestException } from "@nestjs/common";
 export class CommissionCollectionsController {
   constructor(private readonly svc: CommissionCollectionsService) {}
 
-  @Get("access") @ApiOperation({ summary: "May the signed-in user see Kiorex commission figures" })
+  @Get("access") @ApiOperation({ summary: "May the signed-in user see Kiorly marketplace commission figures" })
   async access(@CurrentUser() user: JwtUser) { return { canView: await this.svc.access(user, requireTenantId(user)) }; }
   @Get("summary") @ApiOperation({ summary: "Totals: charges by status, collected, kept from payouts, invoiced, paid, open" })
   summary(@CurrentUser() user: JwtUser, @Query("period") period?: string) { return this.svc.summary(user, requireTenantId(user), period); }
   @Get("ledger") @ApiOperation({ summary: "Commission charges with the decision, fee basis and collection status that explain each" })
   ledger(@CurrentUser() user: JwtUser, @Query("period") period?: string, @Query("status") status?: string, @Query("page") page?: string, @Query("pageSize") pageSize?: string) { return this.svc.ledger(user, requireTenantId(user), { period, status, page: page ? Number(page) : undefined, pageSize: pageSize ? Number(pageSize) : undefined }); }
-  @Get("collections") @ApiOperation({ summary: "Kiorex collection runs for the organization" })
+  @Get("collections") @ApiOperation({ summary: "Kiorly collection runs for the organization" })
   collections(@CurrentUser() user: JwtUser) { return this.svc.collections(user, requireTenantId(user)); }
   @Get("collections/:id") @ApiOperation({ summary: "One collection run: claims, attempts, status timeline, balance check" })
   collection(@CurrentUser() user: JwtUser, @Param("id") id: string) { return this.svc.collection(user, requireTenantId(user), id); }
@@ -29,7 +29,7 @@ export class CommissionCollectionsController {
   deductions(@CurrentUser() user: JwtUser) { return this.svc.deductions(user, requireTenantId(user)); }
   @Get("disputes") @ApiOperation({ summary: "Commission disputes (CR-08) with status" })
   disputes(@CurrentUser() user: JwtUser) { return this.svc.disputes(user, requireTenantId(user)); }
-  @Get("rate") @ApiOperation({ summary: "COM-2: the organization's effective commission rate, the default, any override and the history (read only; set by Kiorex)" })
+  @Get("rate") @ApiOperation({ summary: "COM-2: the organization's effective commission rate, the default, any override and the history (read only; set by Kiorly)" })
   rate(@CurrentUser() user: JwtUser) { return this.svc.rate(user, requireTenantId(user)); }
   @Get("statement") @ApiOperation({ summary: "COM-3: settlement statement of one period (online collections, cash-visit commission accrued and netted, deductions, net payable, bank reference, reconciliation); finance / owner / admin" })
   statement(@CurrentUser() user: JwtUser, @Query("period") period?: string) { return this.svc.statement(user, requireTenantId(user), period); }

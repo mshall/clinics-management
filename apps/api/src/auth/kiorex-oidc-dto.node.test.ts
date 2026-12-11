@@ -8,7 +8,7 @@ import { MarketplaceBackchannelDto, MarketplaceCallbackDto, MarketplaceCompleteD
 /** The Passport bodies are decorated classes (validated by the global whitelist pipe, unknown fields refused). */
 const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
 
-describe("Kiorex Passport body DTOs survive the global ValidationPipe", () => {
+describe("Kiorly Passport body DTOs survive the global ValidationPipe", () => {
   it("the controller source types every body with a DTO class (tsx does not emit decorator metadata, so check the source)", () => {
     const src = readFileSync(join(__dirname, "kiorex-oidc.controller.ts"), "utf8");
     assert.equal(/@Body\(\)\s+body:\s*\{/.test(src), false, "inline body type");

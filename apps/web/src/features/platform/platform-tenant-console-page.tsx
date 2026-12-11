@@ -181,7 +181,7 @@ export function PlatformTenantConsolePage() {
           <TabsTrigger value="wallet">{t("platform.tenantTab.wallet", "Wallet")}</TabsTrigger>
           <TabsTrigger value="invoices">{t("platform.tenantTab.invoices", "Invoices")}</TabsTrigger>
           <TabsTrigger value="entitlements">{t("platform.tenantTab.entitlements", "Entitlements")}</TabsTrigger>
-          <TabsTrigger value="kiorex">{t("platform.tenantTab.kiorex", "Kiorex")}</TabsTrigger>
+          <TabsTrigger value="kiorex">{t("platform.tenantTab.kiorex", "Kiorly")}</TabsTrigger>
           <TabsTrigger value="verification">{t("platform.tenantTab.verification", "Verification")}</TabsTrigger>
           <TabsTrigger value="events">{t("platform.tenantTab.events", "Events")}</TabsTrigger>
           <TabsTrigger value="supportAccess">{t("platform.tenantTab.supportAccess", "Support access")}</TabsTrigger>

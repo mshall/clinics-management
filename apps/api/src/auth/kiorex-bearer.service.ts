@@ -102,6 +102,6 @@ export class MarketplaceBearerService {
         return userId!;
       }
     }
-    throw new UnauthorizedException({ message: "This Kiorex Passport is not linked to a Kiorly staff account", errorCode: "PASSPORT_NOT_LINKED" });
+    throw new UnauthorizedException({ message: "This Kiorly Passport is not linked to a Kiorly staff account", errorCode: "PASSPORT_NOT_LINKED" });
   }
 }

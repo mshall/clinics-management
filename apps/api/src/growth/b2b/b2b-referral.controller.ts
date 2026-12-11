@@ -14,11 +14,11 @@ import { B2bReferralBodyDto } from "./b2b-referral.dto";
 @Controller("growth/b2b-referrals")
 export class B2bReferralController {
   constructor(private readonly svc: B2bReferralService) {}
-  @Get() @ApiOperation({ summary: "Companies my organisation referred to Kiorex (tracking only, no reward)" })
+  @Get() @ApiOperation({ summary: "Companies my organisation referred to Kiorly (tracking only, no reward)" })
   list(@CurrentUser() u: JwtUser) { return this.svc.list(u); }
   @Get(":id") @ApiOperation({ summary: "One company referral" })
   get(@CurrentUser() u: JwtUser, @Param("id") id: string) { return this.svc.get(u, id); }
   @RequiresFeature("growth.provider_marketing_v2")
-  @Post() @ApiOperation({ summary: "Refer a company to Kiorex (company name, size bucket, your own opaque contact reference; never a person's details)" })
+  @Post() @ApiOperation({ summary: "Refer a company to Kiorly (company name, size bucket, your own opaque contact reference; never a person's details)" })
   create(@CurrentUser() u: JwtUser, @Body() b: B2bReferralBodyDto) { return this.svc.create(u, b ?? {}); }
 }

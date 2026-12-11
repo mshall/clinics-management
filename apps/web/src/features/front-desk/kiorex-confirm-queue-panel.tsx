@@ -37,7 +37,7 @@ export function MarketplaceConfirmQueuePanel({ clinicId }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("kiorex.confirmQueue.title", "Kiorex — confirm bookings")}</CardTitle>
+        <CardTitle className="text-base">{t("kiorex.confirmQueue.title", "Kiorly — confirm bookings")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
@@ -46,7 +46,7 @@ export function MarketplaceConfirmQueuePanel({ clinicId }: Props) {
         {isLoading ? (
           <p className="text-sm text-muted-foreground">{t("common.loading", "Loading…")}</p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("kiorex.confirmQueue.empty", "No pending Kiorex bookings")}</p>
+          <p className="text-sm text-muted-foreground">{t("kiorex.confirmQueue.empty", "No pending Kiorly marketplace bookings")}</p>
         ) : (
           <ul className="space-y-2">
             {items.map((a) => {

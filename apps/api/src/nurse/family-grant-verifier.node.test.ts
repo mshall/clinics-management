@@ -15,7 +15,7 @@ const fake = (status: number, body: unknown, seen?: { url?: string; headers?: Re
     return { status, json: async () => body } as unknown as Response;
   }) as unknown as typeof fetch;
 
-describe("N04 Kiorex family-grant verifier (fail closed)", () => {
+describe("N04 Kiorly family-grant verifier (fail closed)", () => {
   it("ACTIVE with VIEW is the only yes; the request is signed for the organisation and carries the three references only", async () => {
     const seen: { url?: string; headers?: Record<string, string>; body?: string } = {};
     const r = await new MarketplaceFamilyGrantVerifier(env, fake(200, { status: "ACTIVE", scopes: ["VIEW"], expiresAt: new Date(Date.now() + 86_400_000).toISOString() }, seen)).verify(g);
@@ -44,7 +44,7 @@ describe("N04 Kiorex family-grant verifier (fail closed)", () => {
     assert.equal((await new MarketplaceFamilyGrantVerifier({ NODE_ENV: "test" }, fake(200, { status: "ACTIVE", scopes: ["VIEW"] })).verify(g)).active, false, "not configured");
   });
 
-  it("production always uses Kiorex (never the mock); the mock is opt-out in dev and tests", async () => {
+  it("production always uses Kiorly (never the mock); the mock is opt-out in dev and tests", async () => {
     assert.ok(familyGrantVerifier({ ...env, NODE_ENV: "production", KIOREX_FAMILY_GRANTS: "mock" }) instanceof MarketplaceFamilyGrantVerifier);
     assert.ok(familyGrantVerifier({ ...env, KIOREX_FAMILY_GRANTS: "real" }) instanceof MarketplaceFamilyGrantVerifier);
     const mock = familyGrantVerifier({ NODE_ENV: "test" });

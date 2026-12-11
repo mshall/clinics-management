@@ -95,7 +95,7 @@ describe("provider application adapter: contract test against the OpenAPI", () =
       });
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`; // the Kiorex API base; the adapter adds /partners/v1/provider-applications
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`; // the Kiorly API base; the adapter adds /partners/v1/provider-applications
   });
   after(() => new Promise<void>((r) => server.close(() => r())));
 

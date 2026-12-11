@@ -43,7 +43,7 @@ export class PublicLinkController {
 
   @Get("go/:slug")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: "Book from a public page: 302 to the Kiorex canonical provider URL with the signed touch parameters" })
+  @ApiOperation({ summary: "Book from a public page: 302 to the Kiorly canonical provider URL with the signed touch parameters" })
   async go(@Param("slug") slug: string, @Query("s") s: string | undefined, @Req() req: Request, @Res() res: Response) {
     const norm = (slug ?? "").trim().toLowerCase();
     if (!isValidBookingSlug(norm)) throw new NotFoundException("Booking page not found");

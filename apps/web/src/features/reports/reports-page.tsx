@@ -494,7 +494,7 @@ export function ReportsPage() {
         <TabsContent value="tables" className="space-y-4 sm:space-y-6 focus-visible:outline-hidden">
 <Card data-testid="reports-kiorex-impact">
         <CardHeader>
-          <CardTitle className="text-base">{t("reports.kiorexImpactTitle", "Kiorex impact")}</CardTitle>
+          <CardTitle className="text-base">{t("reports.kiorexImpactTitle", "Kiorly impact")}</CardTitle>
           <CardDescription>
             {t(
               "reports.kiorexImpactHint",
@@ -517,7 +517,7 @@ export function ReportsPage() {
                   label={t("reports.kiorexBookings", "Bookings")}
                   tip={t(
                     "reports.kiorexBookingsHelp",
-                    "Marketplace bookings attributed to Kiorex in the selected month.",
+                    "Marketplace bookings attributed to Kiorly in the selected month.",
                   )}
                   labelClassName="text-violet-700 dark:text-violet-400"
                   valueClassName="text-violet-700 dark:text-violet-400"
@@ -528,7 +528,7 @@ export function ReportsPage() {
                   label={t("reports.kiorexNewPatients", "New patients")}
                   tip={t(
                     "reports.kiorexNewPatientsHelp",
-                    "New patients acquired through Kiorex in the selected month.",
+                    "New patients acquired through Kiorly in the selected month.",
                   )}
                   labelClassName="text-emerald-700 dark:text-emerald-400"
                   valueClassName="text-emerald-700 dark:text-emerald-400"
@@ -539,7 +539,7 @@ export function ReportsPage() {
                   label={t("reports.kiorexCommission", "Commission")}
                   tip={t(
                     "reports.kiorexCommissionHelp",
-                    "Commission owed for Kiorex bookings in the selected month.",
+                    "Commission owed for Kiorly marketplace bookings in the selected month.",
                   )}
                   labelClassName="text-amber-800 dark:text-amber-400"
                   valueClassName="text-amber-800 dark:text-amber-400"
@@ -550,7 +550,7 @@ export function ReportsPage() {
                   label={t("reports.kiorexOffset", "Offset")}
                   tip={t(
                     "reports.kiorexOffsetHelp",
-                    "Credits or offsets applied against Kiorex commission.",
+                    "Credits or offsets applied against Kiorly marketplace commission.",
                   )}
                   labelClassName="text-sky-700 dark:text-sky-400"
                   valueClassName="text-sky-700 dark:text-sky-400"
@@ -561,7 +561,7 @@ export function ReportsPage() {
                   label={t("reports.kiorexNetCostPerPatient", "Net cost / new patient")}
                   tip={t(
                     "reports.kiorexNetCostHelp",
-                    "Net Kiorex cost divided by new patients acquired in the month.",
+                    "Net Kiorly cost divided by new patients acquired in the month.",
                   )}
                   labelClassName="text-rose-700 dark:text-rose-400"
                   valueClassName="text-rose-700 dark:text-rose-400"
@@ -590,7 +590,7 @@ export function ReportsPage() {
           <CardDescription>
             {t(
               "reports.operationsHint",
-              "No-show rate, utilisation, revenue per doctor-hour, new vs returning, and booking sources (incl. Kiorex).",
+              "No-show rate, utilisation, revenue per doctor-hour, new vs returning, and booking sources (incl. Kiorly).",
             )}
           </CardDescription>
         </CardHeader>
@@ -661,7 +661,7 @@ export function ReportsPage() {
                     label={s.source}
                     tip={t(
                       "reports.bookingSourceHelp",
-                      "Share of appointments from this booking source in the selected period (front desk, clinic link, Kiorex, and others).",
+                      "Share of appointments from this booking source in the selected period (front desk, clinic link, Kiorly, and others).",
                     )}
                     labelClassName="text-violet-700 dark:text-violet-400"
                     valueClassName="text-violet-700 dark:text-violet-400"
@@ -742,10 +742,10 @@ export function ReportsPage() {
                   </OpsKpiTile>
                   {performance.data?.kiorexRating?.averageRating != null ? (
                     <OpsKpiTile
-                      label={t("reports.kiorexRating", "Kiorex rating")}
+                      label={t("reports.kiorexRating", "Kiorly rating")}
                       tip={t(
                         "reports.kiorexRatingHelp",
-                        "Average patient rating from Kiorex marketplace reviews linked to this organization.",
+                        "Average patient rating from Kiorly marketplace reviews linked to this organization.",
                       )}
                       labelClassName="text-rose-700 dark:text-rose-400"
                       valueClassName="text-rose-700 dark:text-rose-400"

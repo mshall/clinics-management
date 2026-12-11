@@ -133,7 +133,7 @@ export class VerificationRequestsService {
     const tenantId = this.admin(user);
     const row = await this.prisma.providerVerificationUpdateRequest.findFirst({ where: { id, tenantId } });
     if (!row) throw new NotFoundException("Request not found");
-    if (row.status !== VerificationUpdateStatus.NEEDS_INFO) throw new ConflictException({ code: MARKETING_ERROR.VERIFICATION_STATE, message: "Evidence can be added only when Kiorex asked for more information" });
+    if (row.status !== VerificationUpdateStatus.NEEDS_INFO) throw new ConflictException({ code: MARKETING_ERROR.VERIFICATION_STATE, message: "Evidence can be added only when Kiorly asked for more information" });
     const add = cleanEvidenceRefs(body.evidenceFileRefs);
     if (!add.length) throw bad(MARKETING_ERROR.INVALID, "Add at least one evidence file");
     const merged = [...new Set([...(row.evidenceFileRefs as string[]), ...add])];

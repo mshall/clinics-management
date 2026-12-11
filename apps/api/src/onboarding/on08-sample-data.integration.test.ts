@@ -120,7 +120,7 @@ describe("ON-08 sample data", () => {
     assert.equal(await prisma.revenueEntry.count({ where: { tenantId } }), 0);
   });
 
-  it("AC: sample data never generates Kiorex commissions", async () => {
+  it("AC: sample data never generates Kiorly commissions", async () => {
     const s = (await sampleData.get(tenantId))!;
     await prisma.appointment.update({
       where: { id: s.appointmentId! },

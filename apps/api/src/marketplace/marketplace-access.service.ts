@@ -34,7 +34,7 @@ export class MarketplaceAccessService {
     if (!row) {
       throw new ForbiddenException({
         code: "MARKETPLACE_LISTING_PAUSED",
-        message: "This clinician is not accepting Kiorex bookings right now",
+        message: "This clinician is not accepting Kiorly marketplace bookings right now",
       });
     }
   }

@@ -23,21 +23,21 @@ export class MarketplaceLabEventsController {
 
   @Post("events")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex relays a lab event about an electronic lab order (envelope: {type, eventId?, data})" })
+  @ApiOperation({ summary: "Kiorly relays a lab event about an electronic lab order (envelope: {type, eventId?, data})" })
   event(@Body() body: LabInboundEventDto) {
     return this.results.handleInbound(body);
   }
 
   @Post("external-uploads")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex relays a patient's upload of an order from an outside doctor (PDF/JPEG/PNG, 5 MB). Stored UNVERIFIED; never sent to a lab from here. Idempotent per idempotencyKey" })
+  @ApiOperation({ summary: "Kiorly relays a patient's upload of an order from an outside doctor (PDF/JPEG/PNG, 5 MB). Stored UNVERIFIED; never sent to a lab from here. Idempotent per idempotencyKey" })
   externalUpload(@Body(new BoundedObjectPipe({ maxBytes: 8 * 1024 * 1024, maxDepth: 4, maxKeys: 100 })) body: Record<string, unknown>) {
     return this.external.uploadFromPatient(typeof body?.patientId === "string" ? body.patientId : "", body);
   }
 
   @Post("directory")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex feed of laboratories a doctor may choose; `verifiedByKiorex` is set only here" })
+  @ApiOperation({ summary: "Kiorly feed of laboratories a doctor may choose; `verifiedByKiorex` is set only here" })
   directory(@Body() body: LabDirectoryDto) {
     return this.results.upsertDirectory(body);
   }

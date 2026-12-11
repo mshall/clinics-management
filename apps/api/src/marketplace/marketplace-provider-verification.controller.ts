@@ -20,14 +20,14 @@ export class MarketplaceProviderVerificationController {
   constructor(private readonly requests: VerificationRequestsService) {}
 
   @Get("requests/:requestRef")
-  @ApiOperation({ summary: "Kiorex reads one verification update request: field, requested value and evidence file references" })
+  @ApiOperation({ summary: "Kiorly reads one verification update request: field, requested value and evidence file references" })
   read(@Param("requestRef") requestRef: string) {
     return this.requests.readForKiorex(requestRef);
   }
 
   @Post("decisions")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex ops decision (APPROVED, REJECTED, NEEDS_INFO) for a verification update request; idempotent" })
+  @ApiOperation({ summary: "Kiorly ops decision (APPROVED, REJECTED, NEEDS_INFO) for a verification update request; idempotent" })
   decide(@Body() body: VerificationDecisionBodyDto) {
     return this.requests.applyDecision(body);
   }

@@ -35,7 +35,7 @@ function fake() {
 
 const T = "tenant-1", C = "clinic-1", PHONE = "01012345678";
 
-describe("Kiorex intake: a phone is not an identity (shared household phone)", () => {
+describe("Kiorly intake: a phone is not an identity (shared household phone)", () => {
   it("mother on phone X, then a child on phone X: two patients, flagged KIOREX_INTAKE_SHARED_PHONE", async () => {
     const { svc, rows, audits } = fake();
     const mother = await svc.resolveOrCreate(T, C, { phone: PHONE, firstNameEn: "Mona", lastNameEn: "Hassan", firstNameAr: "منى", lastNameAr: "حسن", gender: "FEMALE" });

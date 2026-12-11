@@ -23,7 +23,7 @@ const OLD = new Date("2001-02-03T04:05:06.000Z"); // unique createdAt so the lag
 const saved = { url: process.env.KIOREX_OUTBOX_WEBHOOK_URL, secret: process.env.KIOREX_OUTBOX_WEBHOOK_SECRET, flag: process.env.PATIENT_IDENTITY_EVENTS_OUTBOX };
 const unconfigure = () => { delete process.env.KIOREX_OUTBOX_WEBHOOK_URL; delete process.env.KIOREX_OUTBOX_WEBHOOK_SECRET; };
 
-describe("G-XP-03 identity events on by default, Kiorex target not configured", () => {
+describe("G-XP-03 identity events on by default, Kiorly target not configured", () => {
   let tenantId = "";
   const logs: Array<{ level: string; msg: string }> = [];
   before(async () => {
@@ -90,7 +90,7 @@ describe("G-XP-03 identity events on by default, Kiorex target not configured", 
     assert.ok(!logs.some((l) => l.msg.includes("lag") && l.msg.includes(OLD.toISOString())), "no lag alert for held rows");
     // backstop: even called directly, the unconfigured delivery refuses a Patient* event instead of claiming success
     const r = await realDelivery().deliver({ id: "x", tenantId, type: "PatientConsentRevoked", aggregateType: "PatientConsent", aggregateId: "a", target: "KIOREX", createdAt: new Date(), payload: {} });
-    assert.deepEqual(r, { ok: false, message: "Kiorex outbox target not configured", retryable: true });
+    assert.deepEqual(r, { ok: false, message: "Kiorly outbox target not configured", retryable: true });
   });
 
   it("the backlog alert ignores INTERNAL rows (never dispatched) and still fires for a dispatchable row", async () => {

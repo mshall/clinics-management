@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { login } from "./helpers";
 
-test.describe("KX-08 Kiorex ratings card", () => {
-  test("owner sees the ratings card in the Kiorex tab", async ({ page }) => {
+test.describe("KX-08 Kiorly ratings card", () => {
+  test("owner sees the ratings card in the Kiorly tab", async ({ page }) => {
     await login(page, "admin@kiorly.com");
     await page.goto("/kiorex");
     const card = page.getByTestId("kiorex-ratings-card");

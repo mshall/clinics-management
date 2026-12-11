@@ -72,7 +72,7 @@ export class MarketplaceController {
   /** KNLAB01 (contracts 1.6.0): Kiorex relays the lab's status + sanitized custody (+ secure link on release) for a Nurse-edition hand-off. Idempotent, monotonic. */
   @Post("lab-orders/:orderId/status")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex relays the lab status/custody of a nurse-collected hand-off (no results, no PHI)" })
+  @ApiOperation({ summary: "Kiorly relays the lab status/custody of a nurse-collected hand-off (no results, no PHI)" })
   async labOrderStatus(@Param("orderId") orderId: string, @Body() body: LabStatusPush) {
     return this.labSamples.applyLabStatus(orderId, body);
   }
@@ -90,7 +90,7 @@ export class MarketplaceController {
   }
 
   @Get("providers")
-  @ApiOperation({ summary: "Paged provider profiles for Kiorex resync (KX-02)" })
+  @ApiOperation({ summary: "Paged provider profiles for Kiorly resync (KX-02)" })
   listProviders(
     @Query("updatedSince") updatedSince?: string,
     @Query("page") page?: string,
@@ -153,7 +153,7 @@ export class MarketplaceController {
   }
 
   @Post("bookings")
-  @ApiOperation({ summary: "Confirm Kiorex booking with idempotency (KX-04)" })
+  @ApiOperation({ summary: "Confirm Kiorly marketplace booking with idempotency (KX-04)" })
   @ApiHeader({ name: "Idempotency-Key", required: true })
   createBooking(
     @MarketplaceClient() client: PlatformIntegrationPrincipal,
@@ -164,14 +164,14 @@ export class MarketplaceController {
   }
 
   @Get("bookings/:externalRef")
-  @ApiOperation({ summary: "Get booking by Kiorex idempotency / external reference" })
+  @ApiOperation({ summary: "Get booking by Kiorly idempotency / external reference" })
   getBooking(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Param("externalRef") externalRef: string) {
     return this.bookings.getByExternalRef(client, externalRef);
   }
 
   @Post("bookings/:externalRef/cancel")
   @HttpCode(200)
-  @ApiOperation({ summary: "Patient cancels a Kiorex booking, enforced against the clinic policy (KX-06)" })
+  @ApiOperation({ summary: "Patient cancels a Kiorly marketplace booking, enforced against the clinic policy (KX-06)" })
   cancelBooking(
     @MarketplaceClient() client: PlatformIntegrationPrincipal,
     @Param("externalRef") externalRef: string,
@@ -182,7 +182,7 @@ export class MarketplaceController {
 
   @Post("bookings/:externalRef/reschedule")
   @HttpCode(200)
-  @ApiOperation({ summary: "Patient reschedules a Kiorex booking, enforced against the clinic policy (KX-06)" })
+  @ApiOperation({ summary: "Patient reschedules a Kiorly marketplace booking, enforced against the clinic policy (KX-06)" })
   rescheduleBooking(
     @MarketplaceClient() client: PlatformIntegrationPrincipal,
     @Param("externalRef") externalRef: string,
@@ -193,7 +193,7 @@ export class MarketplaceController {
 
   @Post("bookings/:externalRef/deposit-paid")
   @HttpCode(200)
-  @ApiOperation({ summary: "Patient paid a deposit on Kiorex Pay; held for the clinic until check-in (KX-07)" })
+  @ApiOperation({ summary: "Patient paid a deposit on Kiorly Pay; held for the clinic until check-in (KX-07)" })
   depositPaid(
     @MarketplaceClient() client: PlatformIntegrationPrincipal,
     @Param("externalRef") externalRef: string,
@@ -204,48 +204,48 @@ export class MarketplaceController {
 
   @Post("deposit-links/:token/paid")
   @HttpCode(200)
-  @ApiOperation({ summary: "Patient paid a clinic deposit link through Kiorex Pay (FS-04); idempotent on paymentRef" })
+  @ApiOperation({ summary: "Patient paid a clinic deposit link through Kiorly Pay (FS-04); idempotent on paymentRef" })
   depositLinkPaid(@Param("token") token: string, @Body() body: DepositPaidBody) {
     return this.kiorexDeposits.depositLinkPaid(token, body);
   }
 
   @Post("payouts")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex paid the clinic out for collected deposits (KX-07); idempotent on payoutRef" })
+  @ApiOperation({ summary: "Kiorly paid the clinic out for collected deposits (KX-07); idempotent on payoutRef" })
   recordPayout(@Body() body: PayoutBody) {
     return this.kiorexDeposits.recordPayout(body);
   }
 
   @Post("commission-collections")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex reports a commission collection run (COM-1); idempotent on runId, newest version wins, refused when it names another organization's charge" })
+  @ApiOperation({ summary: "Kiorly reports a commission collection run (COM-1); idempotent on runId, newest version wins, refused when it names another organization's charge" })
   recordCommissionCollection(@Body() body: CollectionBody) {
     return this.commissionCollections.ingest(body);
   }
 
   @Post("commission-rates")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex reports the organization's commission rate view (COM-2: default, override, history); idempotent, newest version wins" })
+  @ApiOperation({ summary: "Kiorly reports the organization's commission rate view (COM-2: default, override, history); idempotent, newest version wins" })
   recordCommissionRate(@Body() body: CommissionRateViewBody) {
     return this.commissionCollections.ingestRate(body);
   }
 
   @Post("analytics/profile-views")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex pushes daily profile views per doctor (KX-10); re-sending a day replaces it" })
+  @ApiOperation({ summary: "Kiorly pushes daily profile views per doctor (KX-10); re-sending a day replaces it" })
   syncProfileViews(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Body() body: ProfileViewsBody) {
     return this.overview.syncProfileViews(client, body);
   }
 
   @Post("reviews/aggregate")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex pushes a doctor's rating aggregate and verified reviews (KX-08)" })
+  @ApiOperation({ summary: "Kiorly pushes a doctor's rating aggregate and verified reviews (KX-08)" })
   syncReviews(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Body() body: ReviewAggregateBody) {
     return this.reviews.syncAggregate(client, body);
   }
 
   @Get("analytics/slot-capacity")
-  @ApiOperation({ summary: "Open marketplace slots per clinician per clinic-local day, for Kiorex liquidity (slots/day)" })
+  @ApiOperation({ summary: "Open marketplace slots per clinician per clinic-local day, for Kiorly liquidity (slots/day)" })
   slotCapacityCounts(
     @Query("from") from: string,
     @Query("to") to: string,
@@ -257,26 +257,26 @@ export class MarketplaceController {
 
   @Post("waitlist")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex patient joins a clinic/doctor waitlist; idempotent on externalRef" })
+  @ApiOperation({ summary: "Kiorly marketplace patient joins a clinic/doctor waitlist; idempotent on externalRef" })
   joinWaitlist(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Body() body: MarketplaceWaitlistJoinBody) {
     return this.waitlist.join(client, body);
   }
 
   @Get("waitlist/:externalRef")
-  @ApiOperation({ summary: "Get a Kiorex waitlist entry" })
+  @ApiOperation({ summary: "Get a Kiorly waitlist entry" })
   getWaitlist(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Param("externalRef") externalRef: string) {
     return this.waitlist.get(client, externalRef);
   }
 
   @Delete("waitlist/:externalRef")
-  @ApiOperation({ summary: "Kiorex patient leaves the waitlist; idempotent, withdraws any pending offer" })
+  @ApiOperation({ summary: "Kiorly marketplace patient leaves the waitlist; idempotent, withdraws any pending offer" })
   leaveWaitlist(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Param("externalRef") externalRef: string) {
     return this.waitlist.leave(client, externalRef);
   }
 
   @Post("waitlist/offers/:offerId/accept")
   @HttpCode(200)
-  @ApiOperation({ summary: "Patient accepts a WAITLIST_OFFER: books the slot as a Kiorex booking (outcome BOOKED | UNAVAILABLE)" })
+  @ApiOperation({ summary: "Patient accepts a WAITLIST_OFFER: books the slot as a Kiorly marketplace booking (outcome BOOKED | UNAVAILABLE)" })
   acceptWaitlistOffer(@MarketplaceClient() client: PlatformIntegrationPrincipal, @Param("offerId") offerId: string) {
     return this.waitlist.acceptOffer(client, offerId);
   }
@@ -289,7 +289,7 @@ export class MarketplaceController {
   }
 
   @Post("appointments")
-  @ApiOperation({ summary: "Book appointment via Kiorex marketplace" })
+  @ApiOperation({ summary: "Book appointment via Kiorly marketplace" })
   book(
     @MarketplaceClient() client: PlatformIntegrationPrincipal,
     @Query("clinicId") clinicId: string,
@@ -320,7 +320,7 @@ export class MarketplaceController {
 
   /** KX-11 — Kiorex patient-app consent scopes for record sharing. */
   @Post("patients/:id/consents")
-  @ApiOperation({ summary: "Upsert record-share consents from the Kiorex patient app" })
+  @ApiOperation({ summary: "Upsert record-share consents from the Kiorly marketplace patient app" })
   async upsertRecordShareConsents(
     @Param("id") patientId: string,
     @Body() body: MarketplaceUpsertRecordShareConsentsBodyDto,

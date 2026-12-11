@@ -16,7 +16,7 @@ const settlement = new DepositSettlementService(svc, money);
 const kiorex = new MarketplaceDepositsService(svc, money, settlement);
 const billing = new BillingService(svc);
 
-describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
+describe("KX-07 Kiorly deposits & prepayments into clinic billing", () => {
   const stamp = Date.now();
   let tenantId: string;
   let clinicId: string;
@@ -107,7 +107,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
     await prisma.$disconnect();
   });
 
-  it("a Kiorex Pay deposit is held (no revenue) and the deposit-paid call is idempotent", async () => {
+  it("a Kiorly Pay deposit is held (no revenue) and the deposit-paid call is idempotent", async () => {
     const { apt, ref } = await marketplaceBooking();
     const d1 = await kiorex.depositPaid(clientId, ref, { amount: 100, paymentRef: `kpay-${stamp}-1` });
     const d2 = await kiorex.depositPaid(clientId, ref, { amount: 100, paymentRef: `kpay-${stamp}-1` });
@@ -116,7 +116,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
     assert.equal(d1.method, PaymentMethod.KIOREX_PAY);
     assert.equal(await prisma.revenueEntry.count({ where: { tenantId, appointmentId: apt.id } }), 0);
     const channel = await prisma.tenantPaymentChannel.findFirst({ where: { tenantId, channelKey: "KIOREX_PAY" } });
-    assert.ok(channel, "Kiorex Pay channel is registered for the clinic");
+    assert.ok(channel, "Kiorly Pay channel is registered for the clinic");
     await assert.rejects(
       kiorex.depositPaid(clientId, ref, { amount: 9999, paymentRef: `kpay-${stamp}-big` }),
       (e: { response?: { code?: string } }) => e.response?.code === "DEPOSIT_EXCEEDS_FEE",
@@ -183,7 +183,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
     assert.equal(kept[0]!.category, "DEPOSIT_FORFEIT");
   });
 
-  it("payout report reconciles deposits collected by Kiorex with payouts received", async () => {
+  it("payout report reconciles deposits collected by Kiorly with payouts received", async () => {
     await kiorex.recordPayout({ payoutRef: `po-${stamp}`, clinicId, amount: 200, depositPaymentRefs: [`kpay-${stamp}-1`, `kpay-${stamp}-2`] });
     await kiorex.recordPayout({ payoutRef: `po-${stamp}`, clinicId, amount: 200 });
     const owner = { ...finance, isTenantOwner: true } as JwtUser;
@@ -194,7 +194,7 @@ describe("KX-07 Kiorex deposits & prepayments into clinic billing", () => {
     assert.equal(report.deposits.filter((d) => d.payoutRef === `po-${stamp}`).length, 2);
   });
 
-  it("cash close does not count Kiorex Pay money as drawer cash", async () => {
+  it("cash close does not count Kiorly Pay money as drawer cash", async () => {
     const close = await billing.closeCashierShift(tenantId, finance, {
       clinicId,
       shiftDate: new Date().toISOString().slice(0, 10),

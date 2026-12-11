@@ -13,7 +13,7 @@ export class MarketplaceOrgController {
   constructor(private readonly listings: MarketplaceListingService) {}
 
   @Get()
-  @ApiOperation({ summary: "Per-doctor Kiorex listing status at a clinic" })
+  @ApiOperation({ summary: "Per-doctor Kiorly listing status at a clinic" })
   list(@CurrentUser() user: JwtUser, @Query("clinicId") clinicId: string, @Query("sync") sync?: string) {
     return this.listings.listClinicListings(user, clinicId, sync !== "false");
   }

@@ -47,7 +47,7 @@ export class MarketplaceErxEventsController {
 
   @Post("events")
   @HttpCode(200)
-  @ApiOperation({ summary: "Kiorex relays PrescriptionPharmacyChosen about a prescription this Clinic issued (envelope: {type, eventId?, data}); acknowledged and ignored while ERX_DOCTOR_NOTICES is off" })
+  @ApiOperation({ summary: "Kiorly relays PrescriptionPharmacyChosen about a prescription this Clinic issued (envelope: {type, eventId?, data}); acknowledged and ignored while ERX_DOCTOR_NOTICES is off" })
   event(@Body(new BoundedObjectPipe({ maxBytes: 16 * 1024, maxDepth: 4, maxKeys: 40 })) body: Record<string, unknown>) {
     return this.notices.handleInbound(body as never);
   }

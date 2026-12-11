@@ -32,7 +32,7 @@ const code = async (x: Promise<unknown>) => {
   }
 };
 
-describe("general clinics: S08 quality from the Kiorex survey, S12 credential alerts, S19 data requests (FC-WC)", () => {
+describe("general clinics: S08 quality from the Kiorly survey, S12 credential alerts, S19 data requests (FC-WC)", () => {
   let g: World, other: World;
   let svc: WcSharedRowsService, off: WcSharedRowsService;
   const prevSecret = process.env.KIOREX_OUTBOX_WEBHOOK_SECRET;
@@ -88,7 +88,7 @@ describe("general clinics: S08 quality from the Kiorex survey, S12 credential al
     assert.doesNotMatch(decoded, /Test|Patient|MRN|\+20/);
   });
 
-  it("S08: the Kiorex answer is recorded once; the same responseId replays; another is ALREADY_ANSWERED (also in parallel); a low score opens a complaint the manager resolves", async () => {
+  it("S08: the Kiorly answer is recorded once; the same responseId replays; another is ALREADY_ANSWERED (also in parallel); a low score opens a complaint the manager resolves", async () => {
     const appt = await finished(g);
     const ref = (await svc.surveyLink(g.tenantId, appt.id)).surveyRef;
     const body = { responseId: `resp_${suffix}_a`, nps: 3, comment: "Waited an hour", answeredAt: new Date().toISOString() };
@@ -132,7 +132,7 @@ describe("general clinics: S08 quality from the Kiorex survey, S12 credential al
     assert.equal(await prisma.visitFeedback.count({ where: { appointmentId: appt.id } }), 0);
   });
 
-  it("S08 invitation: REVIEW_INVITATION through the hub with the sv1 link, once per visit; not for Kiorex marketplace bookings (Kiorex invites them); only when the hub is primary", async () => {
+  it("S08 invitation: REVIEW_INVITATION through the hub with the sv1 link, once per visit; not for Kiorly marketplace bookings (Kiorly invites them); only when the hub is primary", async () => {
     const sent: commsClient.CommsRequest[] = [];
     const keys = new Set<string>();
     const hub = { modeFor: async () => "PRIMARY", queueRequest: async (r: commsClient.CommsRequest) => { const dup = keys.has(r.idempotencyKey); keys.add(r.idempotencyKey); if (!dup) sent.push(r); return { id: r.idempotencyKey, duplicate: dup }; } } as unknown as CommsHubService;

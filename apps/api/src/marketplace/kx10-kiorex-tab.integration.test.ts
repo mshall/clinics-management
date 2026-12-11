@@ -57,7 +57,7 @@ const overview = new MarketplaceOverviewService(prismaSvc, new MarketplaceAccess
 const settings = new MarketplaceSettingsService(prismaSvc, listings, audit, slots);
 const charges = new CommissionChargeService(prismaSvc, new MarketplaceCommissionService(prismaSvc), outbox, creditWallet);
 
-describe("KX-10 Kiorex tab (settings + performance)", () => {
+describe("KX-10 Kiorly tab (settings + performance)", () => {
   const suffix = `${Date.now()}`;
   const period = "2026-07";
   let marketId: string;

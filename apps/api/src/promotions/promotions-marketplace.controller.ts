@@ -59,7 +59,7 @@ export class PromotionsMarketplaceController {
     return this.budget.reverseForAppointment(tenantId, r.appointmentId, i.reason ?? "REFUNDED");
   }
 
-  @Post(":promotionId/review-decision") @HttpCode(200) @ApiOperation({ summary: "Kiorex review decision (PromotionReviewDecided): the author cannot decide, a high-value promotion needs a second approver" })
+  @Post(":promotionId/review-decision") @HttpCode(200) @ApiOperation({ summary: "Kiorly review decision (PromotionReviewDecided): the author cannot decide, a high-value promotion needs a second approver" })
   async reviewDecision(@Param("promotionId") promotionId: string, @Body() body: unknown) {
     const d = parseReviewDecision(body); await this.tenantOf(promotionId);
     const v = await this.promos.applyReviewDecision({ promotionId, ...d }); return { id: v.id, status: v.status };

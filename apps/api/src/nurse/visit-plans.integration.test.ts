@@ -120,7 +120,7 @@ describe("Visit plans: nurse (home) and physiotherapy (clinic), from the clinici
     assert.equal((await svc.visit.view(nurse.tenantId, sub.id)).visitsTotal, 16, "no renewal after it was stopped; the booked period stays");
   });
 
-  it("from Kiorex: the request carries the plan and the times the patient picked; accepting books exactly those times", async () => {
+  it("from Kiorly: the request carries the plan and the times the patient picked; accepting books exactly those times", async () => {
     const plan = { kind: "WEEKS" as const, startDate: DateTime.fromISO(start).plus({ days: 35 }).toISODate()!, weeks: 1, visitsPerWeek: 3 };
     const a = await svc.visit.availability(nurse.tenantId, { ...nurseTarget(), plan });
     const ack = await svc.requests.receive(nurse.tenantId, { requestRef: `kx_vp_${suffix}`, clinicId: nurse.clinicId, clinicianId: nurse.clinician.row.id, typeId: nurse.homeType.id, visitAddress: address, patient: { phone: "+201000000321", firstNameEn: "Plan", lastNameEn: "Patient" }, plan, selectedStarts: a.suggestion });

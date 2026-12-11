@@ -49,7 +49,7 @@ describe("clinic.vertical_events: one launch-locked switch for the five vertical
       assert.equal((await queued(w.tenantId)).length, 0);
     }
     assert.equal(await emitVerticalEvent({ prisma: p, outbox }, { tenantId: nurse.tenantId, type: "AssessmentScored", aggregateId: "x", data: SAMPLE.AssessmentScored }), false, "no flag service: fail closed");
-    const unmanaged = (await buildKit(prisma, null)).flags; // no Kiorex snapshot: the catalogue default of a launch-locked flag
+    const unmanaged = (await buildKit(prisma, null)).flags; // no Kiorly snapshot: the catalogue default of a launch-locked flag
     assert.equal(await emitVerticalEvent({ prisma: p, flags: unmanaged, outbox }, { tenantId: nurse.tenantId, type: "AssessmentScored", aggregateId: "x", data: SAMPLE.AssessmentScored }), false, "launch-locked default is OFF");
     const gateMissing = (await buildKit(prisma, snapshotFor({ gates: { "clinic.vertical_events": false } }))).flags;
     assert.equal(await emitVerticalEvent({ prisma: p, flags: gateMissing, outbox }, { tenantId: nurse.tenantId, type: "AssessmentScored", aggregateId: "x", data: SAMPLE.AssessmentScored }), false, "VE-WC not recorded: OFF");

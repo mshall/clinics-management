@@ -3,17 +3,17 @@ import i18n from "@/lib/i18n";
 
 /** Strings for the enrolment code (kiorex-contracts 1.9.0) and its error codes; merged into the app translations like kiorex-connect-i18n. */
 i18n.addResourceBundle("en", "translation", { kiorexConnect: {
-  enrolment: { label: "Enrolment code from Kiorex", hint: "Kiorex gives you a one-time code to start the connection. Paste it here. It is used once and is not stored.", placeholder: "kxe_..." },
+  enrolment: { label: "Enrolment code from Kiorly", hint: "Kiorly gives you a one-time code to start the connection. Paste it here. It is used once and is not stored.", placeholder: "kxe_..." },
   err: {
-    ENROLMENT_CODE_REQUIRED: "Enter the enrolment code Kiorex gave you.", ENROLMENT_CODE_INVALID: "That enrolment code is not valid. Copy it exactly as Kiorex gave it to you.",
-    ENROLMENT_CODE_REJECTED: "Kiorex did not accept the enrolment code. Check it, or ask Kiorex for a new one.", KIOREX_BUSY: "Kiorex is busy right now. Try again shortly.",
+    ENROLMENT_CODE_REQUIRED: "Enter the enrolment code Kiorly gave you.", ENROLMENT_CODE_INVALID: "That enrolment code is not valid. Copy it exactly as Kiorly gave it to you.",
+    ENROLMENT_CODE_REJECTED: "Kiorly did not accept the enrolment code. Check it, or ask Kiorly for a new one.", KIOREX_BUSY: "Kiorly is busy right now. Try again shortly.",
   },
 } }, true, false);
 i18n.addResourceBundle("ar", "translation", { kiorexConnect: {
-  enrolment: { label: "رمز التسجيل من كيوريكس", hint: "يعطيك كيوريكس رمزا لمرة واحدة لبدء الربط. الصقه هنا. يُستخدم مرة واحدة ولا يُحفظ.", placeholder: "الصق الرمز هنا (kxe_...)" },
+  enrolment: { label: "رمز التسجيل من كيورلي", hint: "يعطيك كيورلي رمزا لمرة واحدة لبدء الربط. الصقه هنا. يُستخدم مرة واحدة ولا يُحفظ.", placeholder: "الصق الرمز هنا (kxe_...)" },
   err: {
-    ENROLMENT_CODE_REQUIRED: "أدخل رمز التسجيل الذي أعطاك إياه كيوريكس.", ENROLMENT_CODE_INVALID: "رمز التسجيل غير صالح. انسخه كما أعطاك إياه كيوريكس.",
-    ENROLMENT_CODE_REJECTED: "لم يقبل كيوريكس رمز التسجيل. تحقق منه أو اطلب رمزا جديدا.", KIOREX_BUSY: "كيوريكس مشغول حاليا. حاول بعد قليل.",
+    ENROLMENT_CODE_REQUIRED: "أدخل رمز التسجيل الذي أعطاك إياه كيورلي.", ENROLMENT_CODE_INVALID: "رمز التسجيل غير صالح. انسخه كما أعطاك إياه كيورلي.",
+    ENROLMENT_CODE_REJECTED: "لم يقبل كيورلي رمز التسجيل. تحقق منه أو اطلب رمزا جديدا.", KIOREX_BUSY: "كيورلي مشغول حاليا. حاول بعد قليل.",
   },
 } }, true, false);
 

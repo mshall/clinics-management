@@ -147,7 +147,7 @@ describe("KXW marketplace extras: slot-capacity, waitlist, flag-driven listing s
     assert.equal(await flags.isSpecialtyTemplateVisible(tenantId, key), false, "switched OFF => hidden");
   });
 
-  it("Kiorex record-share consent grants are blocked by clinic.record_share_patient_app OFF; revocations always pass", async () => {
+  it("Kiorly record-share consent grants are blocked by clinic.record_share_patient_app OFF; revocations always pass", async () => {
     const snaps = new MarketplaceFlagSnapshotService(prismaSvc, {} as never);
     const flags = new FeatureFlagsService(prismaSvc, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
     const svc = new RecordShareService(prismaSvc, flags);
@@ -165,7 +165,7 @@ describe("KXW marketplace extras: slot-capacity, waitlist, flag-driven listing s
     assert.equal(ok.find((r) => r.scope === "PRESCRIPTIONS")?.granted, true);
   });
 
-  it("waitlist: Kiorex join (idempotent) -> FS-03 offer emits WAITLIST_OFFER -> accept books a KIOREX_MARKETPLACE appointment; leave withdraws", async () => {
+  it("waitlist: Kiorly join (idempotent) -> FS-03 offer emits WAITLIST_OFFER -> accept books a KIOREX_MARKETPLACE appointment; leave withdraws", async () => {
     const audit = new AuditService(prismaSvc);
     const outbox = new OutboxEventService(prismaSvc);
     const consent = new ConsentPolicyService(prismaSvc, audit);

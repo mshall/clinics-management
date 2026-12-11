@@ -49,7 +49,7 @@ test.describe("QA-01 golden flow — Lite owner-physician", () => {
   });
 });
 
-test.describe("QA-01 golden flow — Kiorex booking with deposit", () => {
+test.describe("QA-01 golden flow — Kiorly marketplace booking with deposit", () => {
   test("marketplace-sourced booking with scheduled InstaPay deposit", async ({ request }) => {
     const result = await runGoldenFlowViaApi(request, {
       receptionistEmail: "receptionist.hel@drahmedshall.com",

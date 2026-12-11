@@ -83,7 +83,7 @@ test.describe("Clinic closure: lab correction and consent revocation end to end"
     expect(imps.map((i) => [i.reportVersion, i.status])).toEqual([[1, "SUPERSEDED"], [2, "SUPERSEDED"], [3, "ACTIVE"]]);
   });
 
-  test("Kiorex relay shape (labOrderId = the Clinic's order id, no earlier status event): release, correction exactly once, revocation", async ({ request }) => {
+  test("Kiorly relay shape (labOrderId = the Clinic's order id, no earlier status event): release, correction exactly once, revocation", async ({ request }) => {
     const draft = await request.post(`${API}/clinical/lab-orders`, { headers: auth(), data: { clinicId: org.clinicId, patientId, tests: [{ nameEn: "Urea relay" }] } });
     expect(draft.ok(), await draft.text()).toBeTruthy();
     const relayOrder = (await draft.json()).id as string;
