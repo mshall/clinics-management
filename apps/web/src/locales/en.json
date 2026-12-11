@@ -1,4 +1,39 @@
 {
+  "agencyRequests": {
+    "title": "Agency requests",
+    "hint": "Consultation and nursing visit requests from medical travel agencies. You see a request only after the patient agrees to it.",
+    "patient": "Patient",
+    "agency": "Agency",
+    "service": "Service",
+    "time": "Time",
+    "status": "Status",
+    "actions": "Actions",
+    "accept": "Accept",
+    "decline": "Decline",
+    "complete": "Mark done",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "when": "Time offered (optional)",
+    "acceptHint": "Accepting tells the agency you will see this patient. It does not book an appointment: book it in Appointments.",
+    "declineHint": "The agency is told you cannot take this request.",
+    "sent": "Your answer was sent",
+    "failed": "The answer could not be sent. Reload and try again.",
+    "empty": "No open requests",
+    "loadFailed": "Agency requests cannot be loaded right now.",
+    "off": "Agency requests are not switched on for your organisation.",
+    "services": {
+      "CONSULTATION": "Consultation",
+      "LAB_TEST": "Lab test",
+      "IMAGING": "Imaging",
+      "MEDICINE_FULFILMENT": "Medicines",
+      "NURSING_VISIT": "Nursing visit",
+      "DENTAL_VISIT": "Dental visit"
+    },
+    "statuses": {
+      "REQUESTED": "Waiting for your answer",
+      "ACCEPTED": "Accepted"
+    }
+  },
   "shell": {
     "railExpand": "Expand sidebar",
     "railCollapse": "Collapse sidebar",

@@ -125,6 +125,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "dashboard/dashboard.controller.ts": { kind: "open" },
   "encounters/encounters.controller.ts": { kind: "open" },
   "expenses/expenses.controller.ts": { kind: "gated", entitlement: "mod_expenses" },
+  "agency-requests/agency-requests.controller.ts": { kind: "gated", entitlement: "mod_front_desk" }, // also off by default (clinic.agency_requests)
   "front-desk/front-desk.controller.ts": { kind: "gated", entitlement: "mod_front_desk" },
   "health/health.controller.ts": { kind: "open" },
   /** Owner and group admin only; available on every plan (checked in the controller). */

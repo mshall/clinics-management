@@ -1,3 +1,4 @@
+import { isFlagOn, useEffectiveFlags } from "@/features/flags/use-effective-flags";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -52,6 +53,7 @@ function stageBadge(stage: string, t: (k: string, f: string) => string) {
 
 export function FrontDeskBoardPage() {
   const { t } = useTranslation();
+  const { data: flags } = useEffectiveFlags();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: clinics = [] } = useClinicsQuery();
@@ -192,6 +194,7 @@ export function FrontDeskBoardPage() {
           ["/front-desk/installments", "installments-link", t("installments.title", "Installments")],
           ["/front-desk/claims", "claims-link", t("claims.title", "Claims")],
           ["/messaging/ai-receptionist", "ai-receptionist-link", t("aiReceptionist.title", "AI receptionist")],
+          ...(isFlagOn(flags, "clinic.agency_requests") ? [["/front-desk/agency-requests", "agency-requests-link", t("agencyRequests.title")]] : []),
         ].map(([to, id, label]) => (
           <Link key={id} to={to!} data-testid={id} className="rounded-full border border-border bg-card px-3 py-1 text-sm font-medium text-muted-foreground shadow-kx-1 transition-colors hover:border-primary/30 hover:text-foreground">{label}</Link>
         ))}

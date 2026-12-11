@@ -76,6 +76,10 @@ export const Rp04FinanceReportsPage = lazyNamed(
   () => import("@/features/reports/rp04-finance-reports-page"),
   "Rp04FinanceReportsPage",
 );
+export const AgencyRequestsPage = lazyNamed(
+  () => import("@/features/agency-requests/agency-requests-page"),
+  "AgencyRequestsPage",
+);
 export const WaitingRoomPage = lazyNamed(
   () => import("@/features/front-desk/waiting-room-page"),
   "WaitingRoomPage",
