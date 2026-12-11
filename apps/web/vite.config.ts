@@ -104,7 +104,7 @@ export default defineConfig({
         short_name: "Kiorly",
         description: "Kiorly clinic management — اليوم / Today",
         lang: "en",
-        theme_color: "#3730A3",
+        theme_color: "#362FA2",
         background_color: "#F4F6FC",
         display: "standalone",
         orientation: "portrait-primary",
