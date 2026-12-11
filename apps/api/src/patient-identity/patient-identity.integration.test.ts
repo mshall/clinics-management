@@ -221,7 +221,7 @@ describe("registration links: tamper, expiry, replay, revoke", () => {
     const revoked = await links.create(A.tenantId, A.user, { clinicId: A.clinicId, kind: "BRANCH_PERMANENT" });
     await links.revoke(A.tenantId, A.user, revoked.id);
     const bodies: string[] = [];
-    for (const bad of [`${h}.${forgedBody}.${sig}`, `${h}.${body}.${sig.slice(0, -2)}AA`, "garbage", "", otherKey, orphan, revoked.token, `${h}.${body}`]) {
+    for (const bad of [`${h}.${forgedBody}.${sig}`, `${h}.${body}.${sig[0] === "A" ? "B" : "A"}${sig.slice(1)}`, "garbage", "", otherKey, orphan, revoked.token, `${h}.${body}`]) {
       try { await publicCtl.info(bad, req("10.9.0.2"), res()); assert.fail(`accepted: ${bad.slice(0, 20)}`); }
       catch (e) { assert.ok(e instanceof NotFoundException); bodies.push(JSON.stringify((e as NotFoundException).getResponse())); }
     }
