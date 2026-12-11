@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { CalendarSyncService } from "../professional-calendar/calendar-sync.service";
 import { assertVerticalFeature } from "../common/vertical-gates";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
@@ -31,6 +33,7 @@ export class SchedulingService {
     private readonly clinicianVerification: ClinicianVerificationService,
     private readonly slots: SlotService,
     @Optional() private readonly verticalFlags?: FeatureFlagsService,
+    @Optional() private readonly calendarSync?: CalendarSyncService,
   ) {}
 
   listAppointmentTypes(tenantId: string, clinicId?: string) {
@@ -346,6 +349,16 @@ export class SchedulingService {
       duration = effective.durationMinutes;
       fee = effective.feeAmount;
     }
+    const startBase = new Date(body.startsOn);
+    const sessions = Array.from({ length: total }, (_, i) => {
+      const start = new Date(startBase);
+      start.setDate(start.getDate() + i * cadence);
+      return { id: randomUUID(), start, end: addMinutes(start, duration) };
+    });
+    // Professional calendar (off unless configured): a session that falls while the clinician is busy elsewhere refuses the series.
+    if (this.calendarSync?.enabled(tenantId)) {
+      for (const s of sessions) await this.calendarSync.reserve({ tenantId, id: s.id, clinicianId: body.clinicianId, startsAt: s.start, endsAt: s.end });
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const series = await tx.appointmentSeries.create({
@@ -362,14 +375,11 @@ export class SchedulingService {
           startsOn: new Date(body.startsOn),
         },
       });
-      const startBase = new Date(body.startsOn);
-      for (let i = 0; i < total; i++) {
-        const start = new Date(startBase);
-        start.setDate(start.getDate() + i * cadence);
-        const end = addMinutes(start, duration);
+      for (const [i, { id, start, end }] of sessions.entries()) {
         await assertNoShiftOverlap(tx, tenantId, body.clinicianId, start, end);
         await tx.appointment.create({
           data: {
+            id,
             tenantId,
             clinicId: body.clinicId,
             patientId: body.patientId,
