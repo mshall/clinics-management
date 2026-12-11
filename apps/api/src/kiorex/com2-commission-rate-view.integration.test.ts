@@ -73,11 +73,11 @@ describe("COM-2 commission rate view (Clinic)", () => {
   });
 
   it("only users who may see commission figures read it, and only their own organisation's", async () => {
-    await assert.rejects(() => svc.rate(a.reception as never, a.tenantId), /Kiorex commission figures are visible/);
+    await assert.rejects(() => svc.rate(a.reception as never, a.tenantId), /Kiorly marketplace commission figures are visible/);
     await svc.ingestRate(view(b.tenantId, "10", [def(1, "2026-01-01T00:00:00Z", spec({ percentBps: 700 }))]));
     const rb = await svc.rate(b.finance as never, b.tenantId);
     assert.equal(rb.effective.spec?.percentBps, 700);
     // tenant B's finance user cannot read tenant A through a spoofed tenant id
-    await assert.rejects(() => svc.rate(b.finance as never, a.tenantId), /Kiorex commission figures are visible/);
+    await assert.rejects(() => svc.rate(b.finance as never, a.tenantId), /Kiorly marketplace commission figures are visible/);
   });
 });
