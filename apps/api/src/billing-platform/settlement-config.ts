@@ -1,5 +1,5 @@
-import { DEFAULT_KIOREX_DISPUTE_DEADLINE_DAYS } from "../kiorex/kiorex-commission-config";
-import { kiorexPackFromFeatureDefaults } from "../kiorex/kiorex-commission-config";
+import { DEFAULT_MARKETPLACE_DISPUTE_DEADLINE_DAYS } from "../kiorex/kiorex-commission-config";
+import { marketplacePackFromFeatureDefaults } from "../kiorex/kiorex-commission-config";
 import type { TrialCommissionPolicy } from "./settlement-calculator";
 
 /** Matches `commercialConfig.lite.minInvoice` default; markets override via `kiorlyBilling.liteMinInvoice`. */
@@ -72,7 +72,7 @@ export function normalizeTrialCommissionPolicy(raw?: string | null): TrialCommis
 
 export function resolveSettlementMarketPack(featureDefaults: unknown, trialOverride?: unknown): SettlementMarketPack {
   const billing = kiorlyBillingPackFromFeatureDefaults(featureDefaults);
-  const kiorex = kiorexPackFromFeatureDefaults(featureDefaults);
+  const kiorex = marketplacePackFromFeatureDefaults(featureDefaults);
   return {
     liteMinInvoice: billing.liteMinInvoice ?? DEFAULT_LITE_MIN_INVOICE,
     liteMonthlyCap: kiorex.liteMonthlyCap ?? null,
@@ -82,4 +82,4 @@ export function resolveSettlementMarketPack(featureDefaults: unknown, trialOverr
 }
 
 /** Unused import guard for eslint — dispute days live in kiorex pack for other features */
-void DEFAULT_KIOREX_DISPUTE_DEADLINE_DAYS;
+void DEFAULT_MARKETPLACE_DISPUTE_DEADLINE_DAYS;

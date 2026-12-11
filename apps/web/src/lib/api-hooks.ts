@@ -1011,15 +1011,15 @@ export type ReportsOperationsDto = {
   bookingSources: Array<{ source: string; count: number; sharePercent: number }>;
 };
 
-export function useReportsKiorexImpactQuery(period: string, enabled = true) {
+export function useReportsMarketplaceImpactQuery(period: string, enabled = true) {
   return useQuery({
     queryKey: ["reports", "kiorex", period],
-    queryFn: () => apiGet<ReportsKiorexImpactDto>(`/api/v1/reports/kiorex?period=${encodeURIComponent(period)}`),
+    queryFn: () => apiGet<ReportsMarketplaceImpactDto>(`/api/v1/reports/kiorex?period=${encodeURIComponent(period)}`),
     enabled: enabled && Boolean(period),
   });
 }
 
-export type ReportsKiorexImpactDto = {
+export type ReportsMarketplaceImpactDto = {
   periodKey: string;
   bookings: number;
   attended: number;

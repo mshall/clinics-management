@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import { AppointmentStatus, PaymentMethod, Prisma, PrismaClient, RevenueStatus, UserRole } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
 import { DepositSettlementService } from "../billing/deposit-settlement.service";
-import { KiorexDepositsService } from "../billing/kiorex-deposits.service";
+import { MarketplaceDepositsService } from "../billing/kiorex-deposits.service";
 import { PatientMoneyService } from "../billing/patient-money.service";
 import { AppointmentOutboxService } from "../messaging/appointment-outbox.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
@@ -16,7 +16,7 @@ const prisma = createPrismaClient();
 const svc = prisma as unknown as PrismaService;
 const money = new PatientMoneyService(svc);
 const settlement = new DepositSettlementService(svc, money);
-const kiorex = new KiorexDepositsService(svc, money, settlement);
+const kiorex = new MarketplaceDepositsService(svc, money, settlement);
 const sent: { templateKey?: string; variables?: Record<string, string>; toPhone: string }[] = [];
 const messaging = {
   queueMessage: async (_tenantId: string, body: { templateKey?: string; variables?: Record<string, string>; toPhone: string }) => {

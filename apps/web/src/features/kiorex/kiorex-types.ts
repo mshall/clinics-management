@@ -1,11 +1,11 @@
-export type KiorexCancellationPolicy = {
+export type MarketplaceCancellationPolicy = {
   patientCancelMinHours: number;
   patientRescheduleMinHours: number;
   depositRefundMinHours: number;
   maxPatientReschedules: number;
 };
 
-export type KiorexReviewDto = {
+export type MarketplaceReviewDto = {
   id: string;
   clinicianId: string;
   clinicianName: string | null;
@@ -16,14 +16,14 @@ export type KiorexReviewDto = {
   repliedAt: string | null;
 };
 
-export type KiorexRatingsDto = {
+export type MarketplaceRatingsDto = {
   clinicId: string;
   overall: { averageRating: number | null; reviewCount: number };
   doctors: { clinicianId: string; clinicianName: string | null; averageRating: number; reviewCount: number; syncedAt: string }[];
-  reviews: KiorexReviewDto[];
+  reviews: MarketplaceReviewDto[];
 };
 
-export type KiorexDoctorSettings = {
+export type MarketplaceDoctorSettings = {
   listingId: string;
   clinicianId: string;
   clinicianName: string;
@@ -35,7 +35,7 @@ export type KiorexDoctorSettings = {
   dailyCap: number | null;
 };
 
-export type KiorexTypeSettings = {
+export type MarketplaceTypeSettings = {
   id: string;
   nameEn: string;
   nameAr: string;
@@ -47,7 +47,7 @@ export type KiorexTypeSettings = {
   depositAmount: number | null;
 };
 
-export type KiorexOverviewDto = {
+export type MarketplaceOverviewDto = {
   /** Null when scope is the whole organization. */
   clinicId: string | null;
   scope?: "clinic" | "organization";
@@ -75,19 +75,19 @@ export type KiorexOverviewDto = {
   } | null;
 };
 
-export type KiorexSettingsDto = {
+export type MarketplaceSettingsDto = {
   clinicId: string;
   autoConfirm: boolean;
-  doctors: KiorexDoctorSettings[];
-  appointmentTypes: KiorexTypeSettings[];
+  doctors: MarketplaceDoctorSettings[];
+  appointmentTypes: MarketplaceTypeSettings[];
   cancellationPolicy: {
-    effective: KiorexCancellationPolicy;
-    marketDefault: KiorexCancellationPolicy;
-    override: Partial<KiorexCancellationPolicy> | null;
+    effective: MarketplaceCancellationPolicy;
+    marketDefault: MarketplaceCancellationPolicy;
+    override: Partial<MarketplaceCancellationPolicy> | null;
   };
 };
 
-export type KiorexBookingLinkDto = {
+export type MarketplaceBookingLinkDto = {
   clinicId: string;
   clinicNameEn: string;
   clinicNameAr: string;

@@ -6,7 +6,7 @@ import { isReviewInvitationEligible } from "../messaging/review-invitation";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { PrismaService } from "../prisma/prisma.service";
-import { weightedKiorexRating } from "./kiorex-rating";
+import { weightedMarketplaceRating } from "./kiorex-rating";
 import { MarketplaceAccessService } from "./marketplace-access.service";
 import { MarketplaceListingService } from "./marketplace-listing.service";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
@@ -34,7 +34,7 @@ export const REVIEW_REJECT = {
 const REPLY_MAX = 1000;
 
 @Injectable()
-export class KiorexReviewsService {
+export class MarketplaceReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: MarketplaceAccessService,
@@ -144,7 +144,7 @@ export class KiorexReviewsService {
     const name = new Map(users.map((u) => [u.id, u.displayName]));
     return {
       clinicId,
-      overall: weightedKiorexRating(ratings),
+      overall: weightedMarketplaceRating(ratings),
       doctors: ratings.map((r) => ({
         clinicianId: r.clinicianId,
         clinicianName: name.get(r.clinicianId) ?? null,

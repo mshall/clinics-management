@@ -11,7 +11,7 @@ import { CommissionDecisionsService } from "./commission-decisions.service";
 import { KiorexBillingChargesController } from "./kiorex-billing-charges.controller";
 import { CommissionCollectionsController } from "./commission-collections.controller";
 import { CommissionCollectionsService } from "./commission-collections.service";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 import { PlatformCommissionDisputesController } from "./platform-commission-disputes.controller";
 import { PlatformKiorexRatesController } from "./platform-kiorex-rates.controller";
 import { PublicKiorexFeesController } from "./public-kiorex-fees.controller";
@@ -26,7 +26,7 @@ import { PublicKiorexFeesController } from "./public-kiorex-fees.controller";
     CommissionCollectionsController,
     CommissionDecisionsController,
   ],
-  providers: [CommissionCollectionsService, KiorexCommissionService, CommissionChargeService, CommissionDisputeService, CommissionChargeScheduler, AttributionEvidenceService, CommissionDecisionsService],
-  exports: [CommissionCollectionsService, KiorexCommissionService, CommissionChargeService, CommissionDisputeService, AttributionEvidenceService, CommissionDecisionsService],
+  providers: [CommissionCollectionsService, MarketplaceCommissionService, CommissionChargeService, CommissionDisputeService, CommissionChargeScheduler, AttributionEvidenceService, CommissionDecisionsService],
+  exports: [CommissionCollectionsService, MarketplaceCommissionService, CommissionChargeService, CommissionDisputeService, AttributionEvidenceService, CommissionDecisionsService],
 })
 export class KiorexModule {}

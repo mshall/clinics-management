@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { apiGet, apiPatch, apiPost } from "@/lib/http";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
 
-type KiorexRateRow = {
+type MarketplaceRateRow = {
   id: string;
   marketId: string;
   marketCode: string;
@@ -40,7 +40,7 @@ const SPECIALTIES = [
   "POLYCLINIC",
 ] as const;
 
-export function PlatformKiorexRatesTab() {
+export function PlatformMarketplaceRatesTab() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [marketFilter, setMarketFilter] = useState("");
@@ -62,7 +62,7 @@ export function PlatformKiorexRatesTab() {
   const ratesQuery = useQuery({
     queryKey: ["platform", "kiorex-rates", marketFilter],
     queryFn: () =>
-      apiGet<KiorexRateRow[]>(
+      apiGet<MarketplaceRateRow[]>(
         `/api/v1/admin/platform/kiorex-rates${marketFilter ? `?marketId=${encodeURIComponent(marketFilter)}` : ""}`,
       ),
   });
@@ -81,7 +81,7 @@ export function PlatformKiorexRatesTab() {
   );
 
   const createMut = useMutation({
-    mutationFn: (body: Record<string, unknown>) => apiPost<KiorexRateRow>("/api/v1/admin/platform/kiorex-rates", body),
+    mutationFn: (body: Record<string, unknown>) => apiPost<MarketplaceRateRow>("/api/v1/admin/platform/kiorex-rates", body),
     onSuccess: () => {
       toast.success(t("platform.kiorex.saved", "Kiorex rate saved"));
       void qc.invalidateQueries({ queryKey: ["platform", "kiorex-rates"] });

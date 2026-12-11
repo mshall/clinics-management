@@ -1,5 +1,5 @@
 import { Prisma, RecordShareScope } from "@prisma/client";
-import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_KIOREX } from "../messaging/outbox-event.types";
+import { OUTBOX_EVENT, OUTBOX_STATUS, OUTBOX_TARGET_MARKETPLACE } from "../messaging/outbox-event.types";
 import { isActiveShareGrant } from "../marketplace/record-share.types";
 import { CONSENT_SCOPE_ALL, messagingPurposeCode, publishConsentChange, recordSharePurposeCode } from "./consent-events.service";
 
@@ -49,7 +49,7 @@ export async function cancelQueuedSharesOnRevoke(tx: Tx, tenantId: string, patie
   const res = await tx.outboxEvent.updateMany({
     where: {
       tenantId,
-      target: OUTBOX_TARGET_KIOREX,
+      target: OUTBOX_TARGET_MARKETPLACE,
       status: { in: [OUTBOX_STATUS.PENDING, OUTBOX_STATUS.FAILED] },
       type: { in: [...types] },
       OR: [{ payload: { path: ["patientId"], equals: patientId } }, { payload: { path: ["patientRef"], equals: patientId } }],
@@ -63,7 +63,7 @@ type ShareReader = { patientRecordShareConsent: Pick<Prisma.TransactionClient["p
 
 /** Guard 2: true when the event may be sent (not governed, or the patient still has an active, same-tenant grant for its scope). */
 export async function shareStillConsented(db: ShareReader, row: { tenantId: string; type: string; target: string; payload: unknown }): Promise<boolean> {
-  if (row.target !== OUTBOX_TARGET_KIOREX) return true;
+  if (row.target !== OUTBOX_TARGET_MARKETPLACE) return true;
   const scope = governingScopeOf(row.type);
   if (!scope) return true;
   const patientId = sharedPatientIdOf(row.payload);
@@ -87,7 +87,7 @@ export async function withdrawConsentsOnPatientRemoval(tx: RemovalTx, tenantId: 
   for (const g of await tx.patientRecordShareConsent.findMany({ where: { tenantId, patientId } })) {
     if (!isActiveShareGrant(g)) continue;
     await tx.patientRecordShareConsent.update({ where: { id: g.id }, data: { granted: false, revokedAt: now, source } });
-    await tx.outboxEvent.create({ data: { tenantId, type: OUTBOX_EVENT.RECORD_SHARE_REVOKED, aggregateType: "Patient", aggregateId: patientId, payload: { patientId, scope: g.scope, action: "DELETE_REQUESTED", aggregateType: "Patient", aggregateId: patientId }, target: OUTBOX_TARGET_KIOREX, status: OUTBOX_STATUS.PENDING, attempts: 0, nextAttemptAt: now } });
+    await tx.outboxEvent.create({ data: { tenantId, type: OUTBOX_EVENT.RECORD_SHARE_REVOKED, aggregateType: "Patient", aggregateId: patientId, payload: { patientId, scope: g.scope, action: "DELETE_REQUESTED", aggregateType: "Patient", aggregateId: patientId }, target: OUTBOX_TARGET_MARKETPLACE, status: OUTBOX_STATUS.PENDING, attempts: 0, nextAttemptAt: now } });
     await cancelQueuedSharesOnRevoke(tx, tenantId, patientId, g.scope);
     await publishConsentChange(tx, { tenantId, patientId, consentId: g.id, purposeCode: recordSharePurposeCode(g.scope), scopeCode: g.scope, wasGranted: true, granted: false });
     n++;

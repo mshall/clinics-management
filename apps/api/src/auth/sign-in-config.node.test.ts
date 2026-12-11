@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PrismaService } from "../prisma/prisma.service";
-import { clinicDeploymentDefault, orgSignInFacts, resolvePublicSignInConfig, tenantLinkedToKiorex } from "./sign-in-config";
+import { clinicDeploymentDefault, orgSignInFacts, resolvePublicSignInConfig, tenantLinkedToMarketplace } from "./sign-in-config";
 
 /** A tiny in-memory stand-in for the four Prisma calls the config uses. */
 function fake(o: { tenants: Array<{ id: string; defaultSignInMethod: "PASSWORD" | "PASSPORT" | null }>; links?: string[]; listings?: string[] }) {
@@ -18,7 +18,7 @@ describe("clinic sign-in default config", () => {
     resolvePublicSignInConfig({ passportAvailable: true, org: org ? await orgSignInFacts(db, org) : null, deployment: clinicDeploymentDefault(edition, env) });
 
   it("linked org is PASSPORT, standalone org is PASSWORD, an explicit choice wins", async () => {
-    assert.equal(await tenantLinkedToKiorex(db, "tenantLinked12345"), true);
+    assert.equal(await tenantLinkedToMarketplace(db, "tenantLinked12345"), true);
     assert.equal((await answer("tenantStandalone1")).defaultMethod, "PASSWORD");
     assert.equal((await answer("tenantLinked12345")).defaultMethod, "PASSPORT");
     assert.equal((await answer("tenantPinned12345")).defaultMethod, "PASSWORD");

@@ -25,7 +25,7 @@ import {
   sumExpensesByCurrency,
   sumRevenueByCurrency,
 } from "./reports-aggregation";
-import { weightedKiorexRating } from "../marketplace/kiorex-rating";
+import { weightedMarketplaceRating } from "../marketplace/kiorex-rating";
 import {
   bookedMinutes,
   bookingSourceMix,
@@ -189,7 +189,7 @@ export class ReportsService {
     });
 
     return {
-      kiorexRating: weightedKiorexRating(ratings),
+      kiorexRating: weightedMarketplaceRating(ratings),
       period: {
         from: periodFrom,
         to: periodTo,
@@ -1160,9 +1160,9 @@ export class ReportsService {
       const t = totalsJson as { doctorShare?: number; netPayable?: number } | null;
       return Number(t?.netPayable ?? t?.doctorShare ?? 0);
     };
-    const kiorexRows = kiorex.map((p) => ({ currency: p.currency, amount: Number(p.amount) }));
+    const marketplaceRows = kiorex.map((p) => ({ currency: p.currency, amount: Number(p.amount) }));
     const doctorRows = statements.map((st) => ({ currency: st.currency, amount: doctorShareOf(st.totalsJson) }));
-    const allRows = [...kiorexRows, ...doctorRows];
+    const allRows = [...marketplaceRows, ...doctorRows];
     const totalsByCurrency = [...new Set(allRows.map((r) => r.currency))].sort().map((currency) => ({ currency, combined: allRows.filter((r) => r.currency === currency).reduce((s, r) => s + r.amount, 0) }));
     return {
       period: { from: periodFrom, to: periodTo },
@@ -1184,7 +1184,7 @@ export class ReportsService {
         payoutsJson: st.payoutsJson,
       })),
       totals: {
-        kiorex: singleCurrencyTotal(kiorexRows, (r) => r.amount),
+        kiorex: singleCurrencyTotal(marketplaceRows, (r) => r.amount),
         doctor: singleCurrencyTotal(doctorRows, (r) => r.amount),
         combined: singleCurrencyTotal(allRows, (r) => r.amount),
       },

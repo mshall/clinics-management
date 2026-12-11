@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { apiGet, apiPost } from "@/lib/http";
-import type { KiorexRatingsDto, KiorexReviewDto } from "./kiorex-types";
+import type { MarketplaceRatingsDto, MarketplaceReviewDto } from "./kiorex-types";
 
 function Stars({ value }: { value: number }) {
   return (
@@ -19,7 +19,7 @@ function Stars({ value }: { value: number }) {
   );
 }
 
-function ReviewRow({ clinicId, review }: { clinicId: string; review: KiorexReviewDto }) {
+function ReviewRow({ clinicId, review }: { clinicId: string; review: MarketplaceReviewDto }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -72,11 +72,11 @@ function ReviewRow({ clinicId, review }: { clinicId: string; review: KiorexRevie
   );
 }
 
-export function KiorexRatingsCard({ clinicId }: { clinicId: string }) {
+export function MarketplaceRatingsCard({ clinicId }: { clinicId: string }) {
   const { t } = useTranslation();
   const q = useQuery({
     queryKey: ["kiorex", "ratings", clinicId],
-    queryFn: () => apiGet<KiorexRatingsDto>(`/api/v1/kiorex/ratings?clinicId=${encodeURIComponent(clinicId)}`),
+    queryFn: () => apiGet<MarketplaceRatingsDto>(`/api/v1/kiorex/ratings?clinicId=${encodeURIComponent(clinicId)}`),
   });
   const data = q.data;
   return (

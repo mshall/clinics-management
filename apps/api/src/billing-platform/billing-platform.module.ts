@@ -14,7 +14,7 @@ import { KiorlyPaymentService } from "./kiorly-payment.service";
 import { KiorlyPaymentsWebhookController } from "./kiorly-payments-webhook.controller";
 import { PaymentGatewayRegistry } from "./payment-gateways/payment-gateway.registry";
 import { KiorexProgressController } from "./kiorex-progress.controller";
-import { KiorexProgressService } from "./kiorex-progress.service";
+import { MarketplaceProgressService } from "./kiorex-progress.service";
 import { LiteFeesService } from "./lite-fees.service";
 import { MonthlyStatementController } from "./monthly-statement.controller";
 import { MonthlyStatementService } from "./monthly-statement.service";
@@ -43,10 +43,10 @@ import { SettlementService } from "./settlement.service";
     KiorlyInvoicesService,
     SettlementService,
     SettlementScheduler,
-    KiorexProgressService,
+    MarketplaceProgressService,
     LiteFeesService,
     MonthlyStatementService,
   ],
-  exports: [KiorlyInvoicesService, KiorlyPaymentService, PaymentGatewayRegistry, SettlementService, KiorexProgressService],
+  exports: [KiorlyInvoicesService, KiorlyPaymentService, PaymentGatewayRegistry, SettlementService, MarketplaceProgressService],
 })
 export class BillingPlatformModule {}

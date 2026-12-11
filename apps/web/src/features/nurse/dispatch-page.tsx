@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KiorexHomeCard } from "@/features/kiorex/kiorex-home-card";
+import { MarketplaceHomeCard } from "@/features/kiorex/kiorex-home-card";
 import { NurseSetupCard } from "./nurse-setup-card";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ export function DispatchPage() {
   return (
     <PageShell title={t("nurse.dispatch.title")} subtitle={t("nurse.dispatch.subtitle")} testId="nurse-dispatch">
       <NurseSetupCard />
-      <KiorexHomeCard />
+      <MarketplaceHomeCard />
       <Tabs defaultValue="visits">
         <TabsList className="h-auto w-full flex-wrap">
           <TabsTrigger value="visits" className="min-h-11">{t("nurse.dispatch.visits")}</TabsTrigger>

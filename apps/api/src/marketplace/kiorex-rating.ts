@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 /** KX-08: review-count-weighted average of synced Kiorex doctor ratings (null when there are no reviews). */
-export function weightedKiorexRating(rows: { averageRating: Prisma.Decimal | number; reviewCount: number }[]): {
+export function weightedMarketplaceRating(rows: { averageRating: Prisma.Decimal | number; reviewCount: number }[]): {
   averageRating: number | null;
   reviewCount: number;
 } {

@@ -7,15 +7,15 @@ import { SlotService } from "../scheduling/slot.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { AuditService } from "../audit/audit.service";
 import {
-  KIOREX_CANCELLATION_POLICY_DEFAULTS,
-  kiorexCancellationPolicySchema,
+  MARKETPLACE_CANCELLATION_POLICY_DEFAULTS,
+  marketplaceCancellationPolicySchema,
   safeParseCommercialConfig,
 } from "../markets/commercial-config.schema";
 import { PrismaService } from "../prisma/prisma.service";
-import { resolveKiorexCancellationPolicy } from "./kiorex-booking-policy";
+import { resolveMarketplaceCancellationPolicy } from "./kiorex-booking-policy";
 import { MarketplaceListingService } from "./marketplace-listing.service";
 
-export type PutKiorexSettingsBody = {
+export type PutMarketplaceSettingsBody = {
   clinicId: string;
   /** Partial override; `null` resets to the market default. */
   cancellationPolicy?: Record<string, unknown> | null;
@@ -33,7 +33,7 @@ export type PutKiorexSettingsBody = {
   }[];
 };
 
-export const KIOREX_SETTINGS_LIMITS = {
+export const MARKETPLACE_SETTINGS_LIMITS = {
   dailyCapMax: 200,
   minNoticeMinutesMax: 14 * 24 * 60,
   maxDaysAheadMin: 1,
@@ -49,7 +49,7 @@ function intInRange(v: unknown, min: number, max: number, field: string): number
 }
 
 @Injectable()
-export class KiorexSettingsService {
+export class MarketplaceSettingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly listings: MarketplaceListingService,
@@ -150,19 +150,19 @@ export class KiorexSettingsService {
         depositAmount: t.depositAmount != null ? Number(t.depositAmount) : null,
       })),
       cancellationPolicy: {
-        effective: resolveKiorexCancellationPolicy(clinic.tenant.market?.commercialConfig, clinic.kiorexCancellationPolicy),
-        marketDefault: (marketCfg.success && marketCfg.data.kiorex.cancellationPolicy) || KIOREX_CANCELLATION_POLICY_DEFAULTS,
+        effective: resolveMarketplaceCancellationPolicy(clinic.tenant.market?.commercialConfig, clinic.kiorexCancellationPolicy),
+        marketDefault: (marketCfg.success && marketCfg.data.kiorex.cancellationPolicy) || MARKETPLACE_CANCELLATION_POLICY_DEFAULTS,
         override: clinic.kiorexCancellationPolicy ?? null,
       },
     };
   }
 
-  async put(user: JwtUser, body: PutKiorexSettingsBody) {
+  async put(user: JwtUser, body: PutMarketplaceSettingsBody) {
     const clinic = await this.loadClinic(user, body.clinicId);
     if (body.cancellationPolicy !== undefined) {
       let next: Prisma.InputJsonValue | typeof Prisma.DbNull = Prisma.DbNull;
       if (body.cancellationPolicy !== null) {
-        const parsed = kiorexCancellationPolicySchema.partial().strict().safeParse(body.cancellationPolicy);
+        const parsed = marketplaceCancellationPolicySchema.partial().strict().safeParse(body.cancellationPolicy);
         if (!parsed.success) {
           throw new BadRequestException({ code: "INVALID_CANCELLATION_POLICY", issues: parsed.error.issues });
         }
@@ -216,7 +216,7 @@ export class KiorexSettingsService {
   private async applyDoctorSettings(
     user: JwtUser,
     clinic: { id: string; tenantId: string },
-    doctors: NonNullable<PutKiorexSettingsBody["doctors"]>,
+    doctors: NonNullable<PutMarketplaceSettingsBody["doctors"]>,
   ) {
     for (const d of doctors) {
       const listing = await this.prisma.marketplaceListing.findFirst({
@@ -236,7 +236,7 @@ export class KiorexSettingsService {
         }
       }
       if (d.dailyCap !== undefined) {
-        const cap = intInRange(d.dailyCap, 0, KIOREX_SETTINGS_LIMITS.dailyCapMax, "dailyCap");
+        const cap = intInRange(d.dailyCap, 0, MARKETPLACE_SETTINGS_LIMITS.dailyCapMax, "dailyCap");
         const template = await this.prisma.clinicianAvailabilityTemplate.findUnique({
           where: {
             tenantId_clinicId_clinicianId: { tenantId: clinic.tenantId, clinicId: clinic.id, clinicianId: listing.clinicianId },
@@ -264,7 +264,7 @@ export class KiorexSettingsService {
   private async applyTypeSettings(
     user: JwtUser,
     clinic: { id: string; tenantId: string },
-    types: NonNullable<PutKiorexSettingsBody["appointmentTypes"]>,
+    types: NonNullable<PutMarketplaceSettingsBody["appointmentTypes"]>,
   ) {
     let changed = false;
     for (const t of types) {
@@ -283,13 +283,13 @@ export class KiorexSettingsService {
       const data: Prisma.AppointmentTypeUpdateInput = {};
       if (t.marketplaceBookable !== undefined) data.marketplaceBookable = Boolean(t.marketplaceBookable);
       if (t.minNoticeMinutes !== undefined) {
-        data.minNoticeMinutes = intInRange(t.minNoticeMinutes, 0, KIOREX_SETTINGS_LIMITS.minNoticeMinutesMax, "minNoticeMinutes");
+        data.minNoticeMinutes = intInRange(t.minNoticeMinutes, 0, MARKETPLACE_SETTINGS_LIMITS.minNoticeMinutesMax, "minNoticeMinutes");
       }
       if (t.maxDaysAhead !== undefined) {
         data.maxDaysAhead = intInRange(
           t.maxDaysAhead,
-          KIOREX_SETTINGS_LIMITS.maxDaysAheadMin,
-          KIOREX_SETTINGS_LIMITS.maxDaysAheadMax,
+          MARKETPLACE_SETTINGS_LIMITS.maxDaysAheadMin,
+          MARKETPLACE_SETTINGS_LIMITS.maxDaysAheadMax,
           "maxDaysAhead",
         );
       }

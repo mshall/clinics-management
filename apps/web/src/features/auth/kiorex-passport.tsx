@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { apiGet, apiPost } from "@/lib/http";
 import { resolvePostLoginPath } from "@/lib/nav-policy";
 import { useAuthStore } from "@/stores/auth-store";
-import { useKiorexConfig } from "@/features/auth/use-kiorex-config";
+import { useMarketplaceConfig } from "@/features/auth/use-kiorex-config";
 import { rememberSignInMethod } from "@/lib/sign-in-method";
 
 type Session = { accessToken: string; refreshToken?: string; user: Parameters<ReturnType<typeof useAuthStore.getState>["setSession"]>[1] };
@@ -28,15 +28,15 @@ function rememberPassportLogout(url: string | undefined) {
 }
 
 /** Starts "Sign in with Kiorex Passport": the API builds the authorization URL (PKCE + state live server-side), the browser follows it. */
-export async function startKiorexPassportSignIn(): Promise<void> {
+export async function startMarketplacePassportSignIn(): Promise<void> {
   const r = await apiPost<{ authorizationUrl: string }>("/api/v1/auth/kiorex/start", {});
   window.location.assign(r.authorizationUrl);
 }
 
 /** KCV-201 — hidden unless the API has KIOREX_OIDC_ISSUER configured (and account.provider_sso is not OFF). */
-export function KiorexPassportButton() {
+export function MarketplacePassportButton() {
   const { t } = useTranslation();
-  const { data } = useKiorexConfig();
+  const { data } = useMarketplaceConfig();
   const [busy, setBusy] = useState(false);
   if (!data?.enabled) return null;
   return (
@@ -51,7 +51,7 @@ export function KiorexPassportButton() {
       onClick={async () => {
         setBusy(true);
         try {
-          await startKiorexPassportSignIn();
+          await startMarketplacePassportSignIn();
         } catch (e) {
           setBusy(false);
           toast.error(e instanceof Error ? e.message : t("kiorex.passport.failed"));
@@ -159,7 +159,7 @@ export function KiorexCallbackPage() {
 }
 
 /** Profile → explicit link / unlink with password re-authentication (never auto-merge). */
-export function KiorexLinkPanel() {
+export function MarketplaceLinkPanel() {
   const { t } = useTranslation();
   const { data, refetch } = useQuery({
     queryKey: ["auth", "kiorex", "link"],

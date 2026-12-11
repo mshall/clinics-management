@@ -14,7 +14,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 import { CommissionChargeService } from "./commission-charge.service";
 import { CommissionDisputeService } from "./commission-dispute.service";
 import { NewPatientService } from "../patients/new-patient.service";
@@ -57,7 +57,7 @@ describe("CR-08 Commission disputes", () => {
     await prisma.$connect();
     charges = new CommissionChargeService(
       prismaSvc,
-      new KiorexCommissionService(prismaSvc),
+      new MarketplaceCommissionService(prismaSvc),
       new OutboxEventService(prismaSvc),
       new CreditWalletService(prismaSvc),
     );

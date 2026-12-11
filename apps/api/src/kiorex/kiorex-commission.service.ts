@@ -5,19 +5,19 @@ import { isPlatformSuperAdmin } from "../common/platform-super-admin";
 import { PrismaService } from "../prisma/prisma.service";
 import { firstTenantIdInMarket } from "../audit/market-audit-anchor";
 import {
-  kiorexPackFromFeatureDefaults,
+  marketplacePackFromFeatureDefaults,
   resolveBenchmarkTargetRatio,
 } from "./kiorex-commission-config";
 import {
   applyPercentCommission,
   effectiveFlatFee,
   isAboveBenchmarkTarget,
-  resolveKiorexCommissionRate,
+  resolveMarketplaceCommissionRate,
   type RateContext,
   type RateRow,
 } from "./kiorex-commission-resolver";
 
-export type KiorexRateView = {
+export type MarketplaceRateView = {
   id: string;
   marketId: string;
   marketCode: string;
@@ -40,7 +40,7 @@ export type KiorexRateView = {
 };
 
 @Injectable()
-export class KiorexCommissionService {
+export class MarketplaceCommissionService {
   constructor(private readonly prisma: PrismaService) {}
 
   private assertPlatform(user: JwtUser): void {
@@ -51,7 +51,7 @@ export class KiorexCommissionService {
 
   private mapRow(
     row: RateRow & { market: { code: string; defaultCurrency: string; featureDefaults: Prisma.JsonValue } },
-  ): KiorexRateView {
+  ): MarketplaceRateView {
     const targetRatio = resolveBenchmarkTargetRatio(row.market.featureDefaults);
     return {
       id: row.id,
@@ -76,7 +76,7 @@ export class KiorexCommissionService {
     };
   }
 
-  async listForPlatform(user: JwtUser, marketId?: string): Promise<KiorexRateView[]> {
+  async listForPlatform(user: JwtUser, marketId?: string): Promise<MarketplaceRateView[]> {
     this.assertPlatform(user);
     const rows = await this.prisma.kiorexCommissionRate.findMany({
       where: marketId?.trim() ? { marketId: marketId.trim() } : undefined,
@@ -106,7 +106,7 @@ export class KiorexCommissionService {
       validFrom?: string;
       validTo?: string | null;
     },
-  ): Promise<KiorexRateView> {
+  ): Promise<MarketplaceRateView> {
     this.assertPlatform(user);
     const market = await this.prisma.market.findUnique({ where: { id: body.marketId.trim() } });
     if (!market) throw new NotFoundException("Market not found");
@@ -171,7 +171,7 @@ export class KiorexCommissionService {
       validFrom: string;
       validTo: string | null;
     }>,
-  ): Promise<KiorexRateView> {
+  ): Promise<MarketplaceRateView> {
     this.assertPlatform(user);
     const existing = await this.prisma.kiorexCommissionRate.findUnique({
       where: { id },
@@ -270,16 +270,16 @@ export class KiorexCommissionService {
       market.featureDefaults && typeof market.featureDefaults === "object" && !Array.isArray(market.featureDefaults)
         ? (market.featureDefaults as Record<string, unknown>)
         : {};
-    const kiorexCurrent = kiorexPackFromFeatureDefaults(market.featureDefaults);
-    const nextKiorex = {
-      ...kiorexCurrent,
+    const marketplaceCurrent = marketplacePackFromFeatureDefaults(market.featureDefaults);
+    const nextMarketplace = {
+      ...marketplaceCurrent,
       ...(body.benchmarkTargetRatio !== undefined ? { benchmarkTargetRatio: body.benchmarkTargetRatio } : {}),
       ...(body.liteMonthlyCap !== undefined ? { liteMonthlyCap: body.liteMonthlyCap } : {}),
     };
     await this.prisma.market.update({
       where: { id: market.id },
       data: {
-        featureDefaults: { ...current, kiorex: nextKiorex } as Prisma.InputJsonValue,
+        featureDefaults: { ...current, kiorex: nextMarketplace } as Prisma.InputJsonValue,
       },
     });
     const auditTenantId = await firstTenantIdInMarket(this.prisma, market.id);
@@ -292,13 +292,13 @@ export class KiorexCommissionService {
           resource: "Market",
           resourceId: market.id,
           metadata: {
-            benchmarkTargetRatio: nextKiorex.benchmarkTargetRatio,
-            liteMonthlyCap: nextKiorex.liteMonthlyCap,
+            benchmarkTargetRatio: nextMarketplace.benchmarkTargetRatio,
+            liteMonthlyCap: nextMarketplace.liteMonthlyCap,
           } as Prisma.InputJsonValue,
         },
       });
     }
-    return nextKiorex;
+    return nextMarketplace;
   }
 
   private validateFeePayload(body: { feeType: FeeType; amount?: unknown; percent?: unknown }): void {
@@ -323,7 +323,7 @@ export class KiorexCommissionService {
     });
     const at = new Date();
     const targetRatio = resolveBenchmarkTargetRatio(market.featureDefaults);
-    const pack = kiorexPackFromFeatureDefaults(market.featureDefaults);
+    const pack = marketplacePackFromFeatureDefaults(market.featureDefaults);
 
     const specialties = [...new Set(rows.map((r) => r.specialty).filter(Boolean))] as ClinicalSpecialty[];
     const resolved: Array<{
@@ -337,7 +337,7 @@ export class KiorexCommissionService {
       aboveBenchmarkTarget: boolean;
     }> = [];
 
-    const defaultRate = resolveKiorexCommissionRate(rows, null, at);
+    const defaultRate = resolveMarketplaceCommissionRate(rows, null, at);
     if (defaultRate) {
       const full = rows.find((r) => r.id === defaultRate.id)!;
       resolved.push({
@@ -353,7 +353,7 @@ export class KiorexCommissionService {
     }
 
     for (const sp of specialties) {
-      const rate = resolveKiorexCommissionRate(rows, sp, at);
+      const rate = resolveMarketplaceCommissionRate(rows, sp, at);
       if (!rate) continue;
       const full = rows.find((r) => r.id === rate.id)!;
       resolved.push({
@@ -384,7 +384,7 @@ export class KiorexCommissionService {
     at: Date = new Date(),
     ctx: RateContext = {},
   ): { commissionAmount: number; rate: RateRow | null } {
-    const rate = resolveKiorexCommissionRate(rows, specialty, at, ctx);
+    const rate = resolveMarketplaceCommissionRate(rows, specialty, at, ctx);
     if (!rate) return { commissionAmount: 0, rate: null };
     if (rate.feeType === FeeType.FLAT) {
       return { commissionAmount: rate.amount != null ? Number(rate.amount) : 0, rate };

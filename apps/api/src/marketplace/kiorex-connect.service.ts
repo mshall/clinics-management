@@ -8,11 +8,11 @@ import { FeatureFlagsService, flagOn } from "../feature-flags/feature-flags-publ
 import { effectiveVerificationStatus } from "../clinician-verification/profession-verification";
 import { resolveProfessionPack } from "../scope-of-practice/profession-pack";
 import { effectiveProfession } from "../scope-of-practice/scope-of-practice.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { normalizeWeekJson } from "../scheduling/availability-week-schema";
 import { CreditGrantsService } from "../credits/credit-grants.service";
-import { KIOREX_TERMS_VERSION, canRequestGoLive, computeConnectSteps, connectProgressPct, type ConnectDoctorFacts, type ConnectStatus } from "./kiorex-connect.logic";
+import { MARKETPLACE_TERMS_VERSION, canRequestGoLive, computeConnectSteps, connectProgressPct, type ConnectDoctorFacts, type ConnectStatus } from "./kiorex-connect.logic";
 import { MarketplaceListingService } from "./marketplace-listing.service";
 import { PROVIDER_PROFILE_COMPLETENESS_MIN, parseProviderProfileJson, providerProfileCompletenessPercent } from "./provider-profile-schema";
 
@@ -31,7 +31,7 @@ interface ConnectDoc {
 }
 
 /** Kiorex API base for the signed connection request: derived from the existing outbox webhook URL (no new secret, PHI-free body). */
-export function kiorexApiBase(env: Record<string, string | undefined> = process.env): string | null {
+export function marketplaceApiBase(env: Record<string, string | undefined> = process.env): string | null {
   const url = (env.KIOREX_API_BASE_URL ?? env.KIOREX_OUTBOX_WEBHOOK_URL ?? "").trim();
   if (!url) return null;
   return url.replace(/\/+$/, "").replace(/\/webhooks\/kiorly$/, "");
@@ -64,12 +64,12 @@ const BLANK_MISSING = (p: ReturnType<typeof parseProviderProfileJson>, hasGeo: b
 };
 
 @Injectable()
-export class KiorexConnectService {
+export class MarketplaceConnectService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly listings: MarketplaceListingService,
     private readonly audit: AuditService,
-    private readonly fees: KiorexCommissionService,
+    private readonly fees: MarketplaceCommissionService,
     @Optional() private readonly flags?: FeatureFlagsService,
     @Optional() private readonly creditGrants?: CreditGrantsService,
   ) {}
@@ -144,22 +144,22 @@ export class KiorexConnectService {
       clinicId, tenantId, legacy, enrolmentCodeRequired: !doc?.intakeKeyEnc, status: connectStatus, edition, market, progress: legacy ? 100 : connectProgressPct(steps), canRequest: !legacy && canRequestGoLive(steps) && (connectStatus === "CONSENTED" || connectStatus === "CHANGES_REQUESTED" || connectStatus === "REJECTED"),
       steps, doctors: doctors.map((d) => ({ ...d, ready: d.verification === "VERIFIED" && d.hasAvailability && d.profilePercent >= PROVIDER_PROFILE_COMPLETENESS_MIN })),
       kiorex: doc?.kiorex ?? null, requestId: doc?.request?.id ?? null, consent: doc?.consent ? { at: doc.consent.at, termsVersion: doc.consent.termsVersion, feeAcknowledged: doc.consent.feeAcknowledged } : null,
-      termsVersion: KIOREX_TERMS_VERSION, feeCard,
+      termsVersion: MARKETPLACE_TERMS_VERSION, feeCard,
     };
   }
 
   /** Terms + fee acknowledgement. The fee wording shown in the wizard is read from the market's configured Kiorex rate; this stores which version and what was displayed. */
   async acceptTerms(user: JwtUser, body: { clinicId: string; termsVersion: string; feeAcknowledged: boolean }) {
     const clinic = await this.loadClinic(user, body.clinicId);
-    if (body.termsVersion !== KIOREX_TERMS_VERSION) throw new BadRequestException({ code: "TERMS_VERSION_MISMATCH", message: "Reload the page: the terms changed" });
+    if (body.termsVersion !== MARKETPLACE_TERMS_VERSION) throw new BadRequestException({ code: "TERMS_VERSION_MISMATCH", message: "Reload the page: the terms changed" });
     if (body.feeAcknowledged !== true) throw new BadRequestException({ code: "FEE_ACK_REQUIRED", message: "The fee acknowledgement is required" });
     const doc = this.doc(clinic.tenant.providerSettings);
     if (!doc) throw new ConflictException({ code: "ALREADY_CONNECTED", message: "This organisation is already connected" });
     let feeSnapshot: unknown = null;
     try { feeSnapshot = await this.fees.listPublic(clinic.tenant.market?.code ?? "EG"); } catch { feeSnapshot = null; }
-    const next: ConnectDoc = { ...doc, status: doc.status === "STANDALONE" ? "CONSENTED" : doc.status, consent: { at: new Date().toISOString(), userId: user.userId, termsVersion: KIOREX_TERMS_VERSION, feeAcknowledged: true, feeSnapshot } };
+    const next: ConnectDoc = { ...doc, status: doc.status === "STANDALONE" ? "CONSENTED" : doc.status, consent: { at: new Date().toISOString(), userId: user.userId, termsVersion: MARKETPLACE_TERMS_VERSION, feeAcknowledged: true, feeSnapshot } };
     await this.saveDoc(clinic.tenantId, next);
-    await this.audit.recordEvent({ tenantId: clinic.tenantId, actorId: user.userId, clinicId: clinic.id, action: "kiorex.connect.terms_accepted", resource: "Tenant", resourceId: clinic.tenantId, metadata: { termsVersion: KIOREX_TERMS_VERSION } });
+    await this.audit.recordEvent({ tenantId: clinic.tenantId, actorId: user.userId, clinicId: clinic.id, action: "kiorex.connect.terms_accepted", resource: "Tenant", resourceId: clinic.tenantId, metadata: { termsVersion: MARKETPLACE_TERMS_VERSION } });
     return this.get(user, body.clinicId, { pull: false });
   }
 
@@ -178,7 +178,7 @@ export class KiorexConnectService {
     return this.get(user, clinicId, { pull: false });
   }
 
-  private async resend(user: JwtUser, clinicId: string, state: Awaited<ReturnType<KiorexConnectService["get"]>>, enrolmentCode?: string) {
+  private async resend(user: JwtUser, clinicId: string, state: Awaited<ReturnType<MarketplaceConnectService["get"]>>, enrolmentCode?: string) {
     const clinic = await this.loadClinic(user, clinicId);
     const doc = this.doc(clinic.tenant.providerSettings)!;
     const sent = await this.send(clinic, state, doc, enrolmentCode, user.email);
@@ -186,8 +186,8 @@ export class KiorexConnectService {
     return state;
   }
 
-  private async send(clinic: Awaited<ReturnType<KiorexConnectService["loadClinic"]>>, state: Awaited<ReturnType<KiorexConnectService["get"]>>, doc: ConnectDoc, enrolmentCode?: string, contactEmail?: string): Promise<{ id: string; statusToken?: string; intakeKey?: string }> {
-    const base = kiorexApiBase(); const code = enrolmentCode?.trim() || undefined; const intakeKey = doc.intakeKeyEnc ? openField(doc.intakeKeyEnc) ?? undefined : undefined;
+  private async send(clinic: Awaited<ReturnType<MarketplaceConnectService["loadClinic"]>>, state: Awaited<ReturnType<MarketplaceConnectService["get"]>>, doc: ConnectDoc, enrolmentCode?: string, contactEmail?: string): Promise<{ id: string; statusToken?: string; intakeKey?: string }> {
+    const base = marketplaceApiBase(); const code = enrolmentCode?.trim() || undefined; const intakeKey = doc.intakeKeyEnc ? openField(doc.intakeKeyEnc) ?? undefined : undefined;
     if (!base) throw new ConflictException({ code: "KIOREX_NOT_CONFIGURED", message: "Kiorex connection is not configured for this deployment" });
     if (code && !enrolmentIdOf(code)) throw new BadRequestException({ code: "ENROLMENT_CODE_INVALID", message: "That enrolment code is not valid. Copy it exactly as Kiorex gave it to you" });
     if (!code && !intakeKey) throw new ConflictException({ code: "ENROLMENT_CODE_REQUIRED", message: "Enter the enrolment code Kiorex gave you" });
@@ -210,7 +210,7 @@ export class KiorexConnectService {
 
   /** Best-effort poll of Kiorex for the decision (the push endpoint is the primary path). */
   private async pullStatus(tenantId: string, doc: ConnectDoc): Promise<ConnectDoc | null> {
-    const base = kiorexApiBase(); if (!base || !doc.request?.token) return null;
+    const base = marketplaceApiBase(); if (!base || !doc.request?.token) return null;
     try {
       const res = await fetch(`${base}/partners/v1/connection-requests/${encodeURIComponent(doc.request.id)}`, { headers: { "x-connection-token": doc.request.token }, signal: AbortSignal.timeout(4000) });
       if (!res.ok) return null;

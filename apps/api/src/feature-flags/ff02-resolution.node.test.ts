@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { resolveFlag, type FlagResolutionInput } from "./feature-flag-resolution";
 import { FeatureFlagsService } from "./feature-flags.service";
 import type { FlagSnapshot, SnapshotFlag } from "./kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
 
 // A developer .env may configure the control plane; these tests model an unmanaged deployment.
 delete process.env.KIOREX_CONTROL_PLANE_URL;
@@ -78,7 +78,7 @@ function service(withSnapshot: FlagSnapshot | null | "none") {
     featureFlag: { findMany: async () => [] },
   };
   const ents = { resolve: async () => ({ entitlements: {} }) };
-  const snaps = new KiorexFlagSnapshotService(prisma as never, {} as never);
+  const snaps = new MarketplaceFlagSnapshotService(prisma as never, {} as never);
   if (withSnapshot && withSnapshot !== "none") snaps.setSnapshotForTests(withSnapshot);
   return new FeatureFlagsService(prisma as never, ents as never, snaps);
 }

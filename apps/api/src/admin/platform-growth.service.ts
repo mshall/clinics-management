@@ -96,7 +96,7 @@ export class PlatformGrowthService {
       mrr += monthly;
     }
     const arr = mrr * 12;
-    const kiorexAttachRate = signups === 0 ? 0 : Math.round((tenantsWithListing.length / signups) * 1000) / 10;
+    const marketplaceAttachRate = signups === 0 ? 0 : Math.round((tenantsWithListing.length / signups) * 1000) / 10;
 
     const byRep = byRepRaw
       .map((r) => ({
@@ -153,7 +153,7 @@ export class PlatformGrowthService {
       kiorex: {
         liveListings: listingsLive,
         tenantsWithLiveListing: tenantsWithListing.length,
-        attachRatePct: kiorexAttachRate,
+        attachRatePct: marketplaceAttachRate,
       },
       paywallConversions: paywallHits,
       byRep,

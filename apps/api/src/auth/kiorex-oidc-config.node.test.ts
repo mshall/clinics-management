@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { kiorexOidcProblems, passportClientOverride, readKiorexOidcConfig } from "./kiorex-oidc.port";
+import { marketplaceOidcProblems, passportClientOverride, readMarketplaceOidcConfig } from "./kiorex-oidc.port";
 import { clinicDeploymentDefault, effectiveOrgDefault, resolvePublicSignInConfig } from "./sign-in-config";
 import { nurseWebHost } from "../config/host-config";
 
@@ -11,20 +11,20 @@ const prod = (o: Record<string, string> = {}) => ({ NODE_ENV: "production", KIOR
 
 describe("Passport (OIDC) configuration is environment-driven", () => {
   it("issuer unset: Passport is off (the state of an existing deployment that never configured it)", () => {
-    assert.equal(readKiorexOidcConfig({ NODE_ENV: "production", APP_WEB_URL: WEB } as never), null);
-    assert.deepEqual(kiorexOidcProblems({ NODE_ENV: "production" } as never), [], "deliberately unset is not a problem");
+    assert.equal(readMarketplaceOidcConfig({ NODE_ENV: "production", APP_WEB_URL: WEB } as never), null);
+    assert.deepEqual(marketplaceOidcProblems({ NODE_ENV: "production" } as never), [], "deliberately unset is not a problem");
   });
 
   it("production has NO localhost default: a missing web origin or secret turns Passport off and names the variable", () => {
-    assert.equal(readKiorexOidcConfig(prod()), null);
-    assert.deepEqual(kiorexOidcProblems(prod()), ["APP_WEB_URL (or WEB_PUBLIC_ORIGIN / KIOREX_OIDC_REDIRECT_URI)"]);
+    assert.equal(readMarketplaceOidcConfig(prod()), null);
+    assert.deepEqual(marketplaceOidcProblems(prod()), ["APP_WEB_URL (or WEB_PUBLIC_ORIGIN / KIOREX_OIDC_REDIRECT_URI)"]);
     const noSecret = { NODE_ENV: "production", KIOREX_OIDC_ISSUER: ISSUER, APP_WEB_URL: WEB } as never;
-    assert.equal(readKiorexOidcConfig(noSecret), null);
-    assert.deepEqual(kiorexOidcProblems(noSecret), ["KIOREX_OIDC_CLIENT_SECRET"]);
+    assert.equal(readMarketplaceOidcConfig(noSecret), null);
+    assert.deepEqual(marketplaceOidcProblems(noSecret), ["KIOREX_OIDC_CLIENT_SECRET"]);
   });
 
   it("production derives every URI from configuration, nothing local", () => {
-    const c = readKiorexOidcConfig(prod({ APP_WEB_URL: `${WEB}/`, NURSE_WEB_URL: "https://nurse.example.test" }))!;
+    const c = readMarketplaceOidcConfig(prod({ APP_WEB_URL: `${WEB}/`, NURSE_WEB_URL: "https://nurse.example.test" }))!;
     assert.equal(c.issuer, ISSUER);
     assert.equal(c.clientId, "kiorly-clinic");
     assert.equal(c.redirectUri, `${WEB}/auth/kiorex/callback`);
@@ -35,8 +35,8 @@ describe("Passport (OIDC) configuration is environment-driven", () => {
   });
 
   it("WEB_PUBLIC_ORIGIN works as the web origin; explicit variables win over derivation", () => {
-    assert.equal(readKiorexOidcConfig(prod({ WEB_PUBLIC_ORIGIN: WEB }))!.redirectUri, `${WEB}/auth/kiorex/callback`);
-    const c = readKiorexOidcConfig(prod({
+    assert.equal(readMarketplaceOidcConfig(prod({ WEB_PUBLIC_ORIGIN: WEB }))!.redirectUri, `${WEB}/auth/kiorex/callback`);
+    const c = readMarketplaceOidcConfig(prod({
       KIOREX_OIDC_REDIRECT_URI: "https://a.example.test/cb",
       KIOREX_OIDC_POST_LOGOUT_REDIRECT_URI: "https://a.example.test/bye",
       KIOREX_OIDC_BACKCHANNEL_LOGOUT_URI: "https://api.example.test/bcl",
@@ -46,7 +46,7 @@ describe("Passport (OIDC) configuration is environment-driven", () => {
   });
 
   it("local development keeps its historic localhost defaults", () => {
-    const c = readKiorexOidcConfig({ NODE_ENV: "development", KIOREX_OIDC_ISSUER: "http://localhost:4400" } as never)!;
+    const c = readMarketplaceOidcConfig({ NODE_ENV: "development", KIOREX_OIDC_ISSUER: "http://localhost:4400" } as never)!;
     assert.equal(c.redirectUri, "http://localhost:5174/auth/kiorex/callback");
     assert.equal(c.clientSecret, "dev-kiorly-clinic-secret");
     assert.equal(c.postLogoutRedirectUri, "http://localhost:5174/");

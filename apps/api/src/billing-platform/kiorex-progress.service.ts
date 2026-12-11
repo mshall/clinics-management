@@ -5,9 +5,9 @@ import { requireTenantId } from "../auth/require-tenant";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseBillingPeriod } from "./settlement-period";
 import {
-  KIOREX_PROGRESS_NUDGE_THRESHOLDS,
-  kiorexFreeProgressFromSettlement,
-  type KiorexFreeProgress,
+  MARKETPLACE_PROGRESS_NUDGE_THRESHOLDS,
+  marketplaceFreeProgressFromSettlement,
+  type MarketplaceFreeProgress,
 } from "./kiorex-progress";
 import { SettlementService } from "./settlement.service";
 
@@ -16,13 +16,13 @@ function currentPeriodKey(d = new Date()): string {
 }
 
 @Injectable()
-export class KiorexProgressService {
+export class MarketplaceProgressService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settlement: SettlementService,
   ) {}
 
-  async getProgress(user: JwtUser, periodKey?: string): Promise<KiorexFreeProgress & { nudgesRecorded: number[] }> {
+  async getProgress(user: JwtUser, periodKey?: string): Promise<MarketplaceFreeProgress & { nudgesRecorded: number[] }> {
     const tenantId = requireTenantId(user);
     const key = (periodKey?.trim() || currentPeriodKey()).trim();
     parseBillingPeriod(key);
@@ -34,7 +34,7 @@ export class KiorexProgressService {
     const currency = tenant?.subscription?.planPrice?.currency ?? tenant?.baseCurrency ?? "EGP";
 
     const preview = await this.settlement.previewForTenant(user, tenantId, key);
-    const fixed = kiorexFreeProgressFromSettlement(key, currency, preview.calculation);
+    const fixed = marketplaceFreeProgressFromSettlement(key, currency, preview.calculation);
     const nudgesRecorded = await this.recordThresholdNudges(tenantId, key, fixed.progressPercent);
 
     return { ...fixed, nudgesRecorded };
@@ -43,7 +43,7 @@ export class KiorexProgressService {
   /** Idempotent: one audit row per tenant/period/threshold. */
   async recordThresholdNudges(tenantId: string, periodKey: string, progressPercent: number): Promise<number[]> {
     const recorded: number[] = [];
-    for (const threshold of KIOREX_PROGRESS_NUDGE_THRESHOLDS) {
+    for (const threshold of MARKETPLACE_PROGRESS_NUDGE_THRESHOLDS) {
       if (progressPercent < threshold) continue;
       try {
         await this.prisma.kiorexProgressNudge.create({

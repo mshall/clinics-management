@@ -2,7 +2,7 @@ import { AppointmentStatus, BookingSource, CommissionChargeStatus } from "@prism
 import { ACTIVE_COMMISSION_CHARGE_STATUSES } from "../kiorex/commission-charge-status";
 
 /** Bookings that came through Kiorex (marketplace, WhatsApp bot) or the clinic's own Kiorex-powered link. */
-export const KIOREX_OVERVIEW_SOURCES: readonly BookingSource[] = [
+export const MARKETPLACE_OVERVIEW_SOURCES: readonly BookingSource[] = [
   BookingSource.KIOREX_MARKETPLACE,
   BookingSource.KIOREX_WHATSAPP,
   BookingSource.CLINIC_LINK,
@@ -25,9 +25,9 @@ export type OverviewChargeRow = {
 
 export type OverviewViewRow = { day: Date; views: number };
 
-export type KiorexOverviewDay = { date: string; views: number; bookings: number; attended: number };
+export type MarketplaceOverviewDay = { date: string; views: number; bookings: number; attended: number };
 
-export type KiorexOverviewFigures = {
+export type MarketplaceOverviewFigures = {
   profileViews: number;
   bookings: number;
   bookingsByChannel: { marketplace: number; whatsapp: number; clinicLink: number };
@@ -37,7 +37,7 @@ export type KiorexOverviewFigures = {
   newPatients: number;
   /** Active charges; `confirmed` (CONFIRMED/BILLED) is what monthly settlement and CR-07 progress use. */
   commission: { amount: number; chargedVisits: number; confirmed: number; pending: number };
-  daily: KiorexOverviewDay[];
+  daily: MarketplaceOverviewDay[];
 };
 
 function dayKey(d: Date): string {
@@ -52,20 +52,20 @@ function round2(n: number): number {
  * Period figures for the Kiorex tab. Appointments are bucketed by visit start, charges by attendance,
  * views by Kiorex day — all UTC calendar days inside [periodStart, periodEnd).
  */
-export function summarizeKiorexOverview(
+export function summarizeMarketplaceOverview(
   periodStart: Date,
   periodEnd: Date,
   appointments: OverviewAppointmentRow[],
   charges: OverviewChargeRow[],
   views: OverviewViewRow[],
-): KiorexOverviewFigures {
-  const daily = new Map<string, KiorexOverviewDay>();
+): MarketplaceOverviewFigures {
+  const daily = new Map<string, MarketplaceOverviewDay>();
   for (let d = new Date(periodStart); d < periodEnd; d = new Date(d.getTime() + 86_400_000)) {
     daily.set(dayKey(d), { date: dayKey(d), views: 0, bookings: 0, attended: 0 });
   }
   const inPeriod = (d: Date) => d >= periodStart && d < periodEnd;
 
-  const figures: KiorexOverviewFigures = {
+  const figures: MarketplaceOverviewFigures = {
     profileViews: 0,
     bookings: 0,
     bookingsByChannel: { marketplace: 0, whatsapp: 0, clinicLink: 0 },
@@ -78,7 +78,7 @@ export function summarizeKiorexOverview(
   };
 
   for (const a of appointments) {
-    if (!inPeriod(a.startsAt) || !KIOREX_OVERVIEW_SOURCES.includes(a.bookingSource)) continue;
+    if (!inPeriod(a.startsAt) || !MARKETPLACE_OVERVIEW_SOURCES.includes(a.bookingSource)) continue;
     const bucket = daily.get(dayKey(a.startsAt));
     figures.bookings += 1;
     if (bucket) bucket.bookings += 1;

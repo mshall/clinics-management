@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ClinicalOrderKind } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
-import { KiorexFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { LabSnapshotContent } from "./lab-order-snapshot";
 
@@ -25,9 +25,9 @@ export function telemedicineOrderBody(orderId: string, c: Pick<LabSnapshotConten
  * Clinic's own order id and the prescriber the Clinic verified. Best effort and never blocking: the LabOrderIssued event through the outbox remains the fallback path, and a failure is audited.
  */
 @Injectable()
-export class KiorexLabOrderSync {
-  private readonly log = new Logger(KiorexLabOrderSync.name);
-  constructor(private readonly prisma: PrismaService, private readonly flags: KiorexFlagSnapshotService, private readonly audit: AuditService) {}
+export class MarketplaceLabOrderSync {
+  private readonly log = new Logger(MarketplaceLabOrderSync.name);
+  constructor(private readonly prisma: PrismaService, private readonly flags: MarketplaceFlagSnapshotService, private readonly audit: AuditService) {}
 
   async pushTelemedicine(tenantId: string, orderId: string): Promise<TelemedicineSyncResult> {
     const order = await this.prisma.clinicalOrder.findFirst({ where: { id: orderId, tenantId, kind: ClinicalOrderKind.LAB }, select: { id: true, clinicId: true, patientId: true, encounter: { select: { appointment: { select: { id: true, externalReference: true, bookingSource: true, clinicianId: true, telehealthSession: { select: { id: true } } } } } } } });

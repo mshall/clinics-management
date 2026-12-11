@@ -19,9 +19,9 @@ import { OutboxEventService } from "../messaging/outbox-event.service";
 import { AuditService } from "../audit/audit.service";
 import { SlotService } from "../scheduling/slot.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
-import { KiorexProgressService } from "../billing-platform/kiorex-progress.service";
+import { MarketplaceProgressService } from "../billing-platform/kiorex-progress.service";
 import { SettlementService } from "../billing-platform/settlement.service";
 import { KiorlyInvoicesService } from "../billing-platform/kiorly-invoices.service";
 import { PaymentGatewayRegistry } from "../billing-platform/payment-gateways/payment-gateway.registry";
@@ -31,8 +31,8 @@ import { emptyAvailabilityWeek } from "../scheduling/availability-week-schema";
 import type { JwtUser } from "../auth/jwt-user";
 import { MarketplaceAccessService } from "./marketplace-access.service";
 import { MarketplaceListingService } from "./marketplace-listing.service";
-import { KiorexOverviewService } from "./kiorex-overview.service";
-import { KiorexSettingsService } from "./kiorex-settings.service";
+import { MarketplaceOverviewService } from "./kiorex-overview.service";
+import { MarketplaceSettingsService } from "./kiorex-settings.service";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 
@@ -52,10 +52,10 @@ const kiorlyPayments = new KiorlyPaymentService(
   { tryOnInvoiceFullyPaid: async () => {} } as unknown as import("../growth/referral-reward.service").ReferralRewardService,
 );
 const settlement = new SettlementService(prismaSvc, new KiorlyInvoicesService(prismaSvc, creditWallet, kiorlyPayments));
-const progress = new KiorexProgressService(prismaSvc, settlement);
-const overview = new KiorexOverviewService(prismaSvc, new MarketplaceAccessService(prismaSvc), listings, progress);
-const settings = new KiorexSettingsService(prismaSvc, listings, audit, slots);
-const charges = new CommissionChargeService(prismaSvc, new KiorexCommissionService(prismaSvc), outbox, creditWallet);
+const progress = new MarketplaceProgressService(prismaSvc, settlement);
+const overview = new MarketplaceOverviewService(prismaSvc, new MarketplaceAccessService(prismaSvc), listings, progress);
+const settings = new MarketplaceSettingsService(prismaSvc, listings, audit, slots);
+const charges = new CommissionChargeService(prismaSvc, new MarketplaceCommissionService(prismaSvc), outbox, creditWallet);
 
 describe("KX-10 Kiorex tab (settings + performance)", () => {
   const suffix = `${Date.now()}`;
@@ -287,9 +287,9 @@ describe("KX-10 Kiorex tab (settings + performance)", () => {
     const o = await overview.overview(admin, clinicId, period);
 
     const range = { gte: new Date("2026-07-01T00:00:00.000Z"), lt: new Date("2026-08-01T00:00:00.000Z") };
-    const kiorexSources = [BookingSource.KIOREX_MARKETPLACE, BookingSource.KIOREX_WHATSAPP, BookingSource.CLINIC_LINK];
+    const marketplaceSources = [BookingSource.KIOREX_MARKETPLACE, BookingSource.KIOREX_WHATSAPP, BookingSource.CLINIC_LINK];
     const appts = await prisma.appointment.findMany({
-      where: { tenantId, clinicId, startsAt: range, bookingSource: { in: kiorexSources } },
+      where: { tenantId, clinicId, startsAt: range, bookingSource: { in: marketplaceSources } },
     });
     const attended = appts.filter((a) => a.status === AppointmentStatus.CHECKED_IN || a.status === AppointmentStatus.COMPLETED);
     assert.equal(o.bookings, appts.length);

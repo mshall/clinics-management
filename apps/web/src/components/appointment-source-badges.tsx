@@ -17,12 +17,12 @@ export function AppointmentSourceBadges({
   const { t } = useTranslation();
   if (!bookingSource && isNewPatientAtBooking == null && patientProfileComplete !== false) return null;
 
-  const isKiorex =
+  const isMarketplace =
     bookingSource === "KIOREX_MARKETPLACE" || bookingSource === "KIOREX_WHATSAPP";
 
   return (
     <span className={`inline-flex flex-wrap items-center gap-1 ${className ?? ""}`}>
-      {isKiorex ? (
+      {isMarketplace ? (
         <Badge variant="secondary" className="gap-1 font-normal">
           <img src="/logo.svg" alt="" className="size-3.5 object-contain" width={14} height={14} />
           {t(`appointments.bookingSource.${bookingSource}`, bookingSource ?? "")}

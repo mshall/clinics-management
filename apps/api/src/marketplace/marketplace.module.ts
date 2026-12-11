@@ -26,10 +26,10 @@ import { MarketplaceBookingService } from "./marketplace-booking.service";
 import { MarketplacePatientIntakeService } from "./marketplace-patient-intake.service";
 import { SlotHoldExpiryScheduler } from "./slot-hold-expiry.scheduler";
 import { KiorexSettingsController } from "./kiorex-settings.controller";
-import { KiorexSettingsService } from "./kiorex-settings.service";
-import { KiorexReviewsService } from "./kiorex-reviews.service";
+import { MarketplaceSettingsService } from "./kiorex-settings.service";
+import { MarketplaceReviewsService } from "./kiorex-reviews.service";
 import { ClinicBookingPageService } from "./clinic-booking-page.service";
-import { KiorexOverviewService } from "./kiorex-overview.service";
+import { MarketplaceOverviewService } from "./kiorex-overview.service";
 import { PublicBookingPageController } from "./public-booking-page.controller";
 import { HomeVisitsModule } from "../home-visits/home-visits.module";
 import { NurseModule } from "../nurse/nurse.module";
@@ -44,7 +44,7 @@ import { MarketplaceLabEventsController } from "./marketplace-lab-events.control
 import { SlotCapacityService } from "./slot-capacity.service";
 import { MarketplaceWaitlistService } from "./marketplace-waitlist.service";
 import { KiorexImportController } from "./kiorex-import.controller";
-import { KiorexImportService } from "./kiorex-import.service";
+import { MarketplaceImportService } from "./kiorex-import.service";
 import { KiorexModule } from "../kiorex/kiorex.module";
 import { ProviderLinkCoreModule } from "../growth/provider-links/provider-link-core.module";
 import { VerificationCoreModule } from "../growth/provider-marketing/verification-core.module";
@@ -53,9 +53,9 @@ import { MarketplaceReferralLinksController } from "./marketplace-referral-links
 import { MarketplaceStaffPhoneMatchController } from "./marketplace-staff-phone-match.controller";
 import { StaffPhoneMatchService } from "../growth/staff-phone-match.service";
 import { KiorexConnectController } from "./kiorex-connect.controller";
-import { KiorexConnectService } from "./kiorex-connect.service";
+import { MarketplaceConnectService } from "./kiorex-connect.service";
 import { KiorexFrontDoorController } from "./kiorex-front-door.controller";
-import { KiorexFrontDoorService } from "./kiorex-front-door.service";
+import { MarketplaceFrontDoorService } from "./kiorex-front-door.service";
 import { KiorexConnectionController } from "./kiorex-connection.controller";
 import { KiorlyAdminMarketsController } from "./kiorly-admin-markets.controller";
 import { KiorlyAdminPlansController } from "./kiorly-admin-plans.controller";
@@ -115,10 +115,10 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     VerticalV1Service,
     WcSharedRowsService,
     StaffPhoneMatchService,
-    KiorexSettingsService,
-    KiorexReviewsService,
+    MarketplaceSettingsService,
+    MarketplaceReviewsService,
     ClinicBookingPageService,
-    KiorexOverviewService,
+    MarketplaceOverviewService,
     PlatformIntegrationClientService,
     MarketplaceClientBootstrapService,
     MarketplaceAuthGuard,
@@ -132,9 +132,9 @@ import { PromotionsMarketplaceController } from "../promotions/promotions-market
     SlotHoldExpiryScheduler,
     SlotCapacityService,
     MarketplaceWaitlistService,
-    KiorexImportService,
-    KiorexConnectService,
-    KiorexFrontDoorService,
+    MarketplaceImportService,
+    MarketplaceConnectService,
+    MarketplaceFrontDoorService,
   ],
   exports: [MarketplaceListingService, PlatformIntegrationClientService, MarketplaceProviderProfileService, ClinicBookingPageService],
 })

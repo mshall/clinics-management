@@ -18,7 +18,7 @@ import { canViewDashboardFinancialKpis, canViewDashboardHrKpis } from "@/lib/das
 import { formatMultiCurrencyAmounts } from "@/lib/money-display";
 import { localeForLanguage } from "@/lib/locale-display";
 import { OnboardingChecklistCard } from "@/features/dashboard/onboarding-checklist-card";
-import { KiorexHomeCard } from "@/features/kiorex/kiorex-home-card";
+import { MarketplaceHomeCard } from "@/features/kiorex/kiorex-home-card";
 import { CommandCenterCard } from "@/features/command-center/command-center-card";
 
 type Tone = "good" | "warn" | "bad";
@@ -143,7 +143,7 @@ export function DashboardPage() {
         }
       />
       <OnboardingChecklistCard />
-      <KiorexHomeCard />
+      <MarketplaceHomeCard />
 
       {isError ? (
         <EmptyState tone="error" compact title={t("dashboard.loadError")} description={error instanceof Error ? error.message : undefined} />

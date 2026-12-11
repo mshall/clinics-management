@@ -11,8 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiGet, apiPost } from "@/lib/http";
-import { AdminKiorexFreeProgressCard } from "./admin-kiorex-free-progress-card";
-import { AdminLiteKiorexFeesCard } from "./admin-lite-kiorex-fees-card";
+import { AdminMarketplaceFreeProgressCard } from "./admin-kiorex-free-progress-card";
+import { AdminLiteMarketplaceFeesCard } from "./admin-lite-kiorex-fees-card";
 import { AdminNoShowGuaranteeCard } from "./admin-no-show-guarantee-card";
 import { AdminReferralInviteCard } from "./admin-referral-invite-card";
 import { AdminSpecialtyPacksCard } from "./admin-specialty-packs-card";
@@ -180,7 +180,7 @@ export function AdminOrgBillingPanel({ canManage }: { canManage: boolean }) {
 
   return (
   <div className="space-y-4">
-    {isLite ? <AdminLiteKiorexFeesCard /> : <AdminKiorexFreeProgressCard />}
+    {isLite ? <AdminLiteMarketplaceFeesCard /> : <AdminMarketplaceFreeProgressCard />}
     <AdminReferralInviteCard />
     <AdminNoShowGuaranteeCard />
     <AdminSpecialtyPacksCard />

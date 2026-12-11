@@ -31,9 +31,9 @@ export type SalesRoiResult = {
 export function computeSalesRoi(input: SalesRoiInput): SalesRoiResult {
   const noShowSavings = Math.max(0, input.noShowsPreventedPerMonth) * Math.max(0, input.feePerVisit);
   const adminSavings = Math.max(0, input.adminHoursSavedPerWeek) * 4.333 * Math.max(0, input.adminHourlyCost);
-  const kiorexContribution =
+  const marketplaceContribution =
     Math.max(0, input.kiorexPatientsPerMonth) * Math.max(0, input.contributionPerKiorexPatient);
-  const grossMonthlyBenefit = round2(noShowSavings + adminSavings + kiorexContribution);
+  const grossMonthlyBenefit = round2(noShowSavings + adminSavings + marketplaceContribution);
   const plan = Math.max(0, input.planMonthlyAmount);
   const netMonthlyBenefit = round2(grossMonthlyBenefit - plan);
   const paybackMonths =
@@ -43,7 +43,7 @@ export function computeSalesRoi(input: SalesRoiInput): SalesRoiResult {
   return {
     noShowSavings: round2(noShowSavings),
     adminSavings: round2(adminSavings),
-    kiorexContribution: round2(kiorexContribution),
+    kiorexContribution: round2(marketplaceContribution),
     grossMonthlyBenefit,
     planMonthlyAmount: round2(plan),
     netMonthlyBenefit,

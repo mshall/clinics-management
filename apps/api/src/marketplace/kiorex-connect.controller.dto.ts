@@ -4,7 +4,7 @@ import { Lenient } from "../common/lenient-dto";
 
 /** Body of `consent` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class KiorexConnectConsentBodyDto {
+export class MarketplaceConnectConsentBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   clinicId!: string;
@@ -20,7 +20,7 @@ export class KiorexConnectConsentBodyDto {
 
 /** Body of `request` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class KiorexConnectRequestBodyDto {
+export class MarketplaceConnectRequestBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   clinicId!: string;
@@ -33,7 +33,7 @@ export class KiorexConnectRequestBodyDto {
 
 /** Body of `refresh` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class KiorexConnectRefreshBodyDto {
+export class MarketplaceConnectRefreshBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   clinicId!: string;

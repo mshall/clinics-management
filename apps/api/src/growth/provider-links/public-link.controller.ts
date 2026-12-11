@@ -6,7 +6,7 @@ import { PublicAuthRateLimitGuard } from "../../common/rate-limit.guard";
 import { PrismaService } from "../../prisma/prisma.service";
 import { isLikelyBot } from "./link-counters";
 import { normalizeLinkCode } from "./link-code";
-import { assertAllowedRedirect, kiorexCanonicalUrl, pageUrl, trackedPageUrl } from "./link-urls";
+import { assertAllowedRedirect, marketplaceCanonicalUrl, pageUrl, trackedPageUrl } from "./link-urls";
 import { ProviderLinkCoreService } from "./provider-link-core.service";
 import { isValidBookingSlug } from "../../marketplace/booking-slug";
 
@@ -52,7 +52,7 @@ export class PublicLinkController {
     const tenantId = clinic?.tenantId ?? listing?.tenantId;
     if (!tenantId) throw new NotFoundException("Booking page not found");
     const touch = s ? await this.core.touch(s, tenantId, { bot: isLikelyBot(req.headers) }) : null;
-    const url = kiorexCanonicalUrl({
+    const url = marketplaceCanonicalUrl({
       kind: clinic ? "clinic" : "doctor",
       slug: norm,
       country: clinic?.country ?? listing?.clinic.country,

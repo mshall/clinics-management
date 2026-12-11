@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ListingStatus, SubscriptionStatus, VerificationStatus } from "@prisma/client";
 import { MARKETPLACE_BLOCKER, evaluateMarketplaceListingEligibility } from "./marketplace-listing-eligibility";
 import { canRequestGoLive, computeConnectSteps, connectProgressPct, connectionGateFromSettings, type ConnectFacts } from "./kiorex-connect.logic";
-import { deriveIntakeSigningKey, enrolmentIdOf, intakeHeaders, kiorexApiBase, newIntakeNonce, signConnectBody } from "./kiorex-connect.service";
+import { deriveIntakeSigningKey, enrolmentIdOf, intakeHeaders, marketplaceApiBase, newIntakeNonce, signConnectBody } from "./kiorex-connect.service";
 
 const doctor = (o: Partial<ConnectFacts["doctors"][number]> = {}): ConnectFacts["doctors"][number] => ({ listingId: "l1", clinicianId: "u1", name: "Dr A", verification: "VERIFIED", hasAvailability: true, profilePercent: 90, profileMissing: [], status: "DRAFT", pausedReason: null, ...o });
 const facts = (o: Partial<ConnectFacts> = {}): ConnectFacts => ({ connectStatus: "CONSENTED", subscription: "ACTIVE", entitlementOn: true, bookableTypes: 1, bookableTypesWithFee: 1, doctors: [doctor()], profileMin: 80, consentGiven: true, edition: "CLINIC", optionConfigured: false, ...o });
@@ -69,8 +69,8 @@ describe("listing eligibility with the connection gate", () => {
 
 describe("signed request to Kiorex", () => {
   it("derives the API base from the outbox webhook URL and signs sha256=HMAC(ts.body) like the outbox", () => {
-    assert.equal(kiorexApiBase({ KIOREX_OUTBOX_WEBHOOK_URL: "http://localhost:4000/api/v1/webhooks/kiorly" }), "http://localhost:4000/api/v1");
-    assert.equal(kiorexApiBase({}), null);
+    assert.equal(marketplaceApiBase({ KIOREX_OUTBOX_WEBHOOK_URL: "http://localhost:4000/api/v1/webhooks/kiorly" }), "http://localhost:4000/api/v1");
+    assert.equal(marketplaceApiBase({}), null);
     assert.match(signConnectBody("s", 1, "{}"), /^sha256=[0-9a-f]{64}$/);
   });
   it("intake auth (contracts 1.9.0): enrolment code signs the first request, the issued key later ones; same vectors as kiorex-contracts", () => {

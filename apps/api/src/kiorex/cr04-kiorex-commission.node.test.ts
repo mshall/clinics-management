@@ -4,7 +4,7 @@ import { ClinicalSpecialty, FeeType, Prisma } from "@prisma/client";
 import {
   applyPercentCommission,
   isRateActive,
-  resolveKiorexCommissionRate,
+  resolveMarketplaceCommissionRate,
   type RateRow,
 } from "./kiorex-commission-resolver";
 
@@ -55,10 +55,10 @@ describe("CR-04 Kiorex commission resolver", () => {
       validTo: new Date("2025-01-01"),
     });
 
-    const resolved = resolveKiorexCommissionRate([marketDefault, dental, expired], ClinicalSpecialty.DENTISTRY, at);
+    const resolved = resolveMarketplaceCommissionRate([marketDefault, dental, expired], ClinicalSpecialty.DENTISTRY, at);
     assert.equal(resolved?.id, "d");
 
-    const fallback = resolveKiorexCommissionRate([marketDefault, expired], ClinicalSpecialty.DENTISTRY, at);
+    const fallback = resolveMarketplaceCommissionRate([marketDefault, expired], ClinicalSpecialty.DENTISTRY, at);
     assert.equal(fallback?.id, "m");
 
     assert.equal(isRateActive(expired, at), false);

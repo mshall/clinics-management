@@ -12,7 +12,7 @@ import { PASSPORT_REF_SYSTEM } from "../patient-onboarding/onboarding-config.con
 import { PrismaService } from "../prisma/prisma.service";
 import { signEvidenceRequest } from "../kiorex/attribution-evidence.service";
 import { statementSigningSecret } from "../kiorex/commission-statement-signing.contract";
-import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
+import { marketplaceApiBase } from "../marketplace/kiorex-connect.service";
 import { SLOT_CHANNEL } from "../scheduling/slot-channel.contract";
 import { SlotService } from "../scheduling/slot.service";
 import { MarketplaceBookingService } from "../marketplace/marketplace-booking.service";
@@ -48,10 +48,10 @@ export interface FamilyGrantVerifier {
   verify(g: { grantRef: string; orgRef: string; patientRef: string }): Promise<{ active: boolean; reason?: string }>;
 }
 
-export class KiorexFamilyGrantVerifier implements FamilyGrantVerifier {
+export class MarketplaceFamilyGrantVerifier implements FamilyGrantVerifier {
   constructor(private readonly env: Record<string, string | undefined> = process.env, private readonly fetchImpl: typeof fetch = fetch) {}
   async verify(g: { grantRef: string; orgRef: string; patientRef: string }) {
-    const base = kiorexApiBase(this.env);
+    const base = marketplaceApiBase(this.env);
     const secret = statementSigningSecret(this.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "", this.env);
     if (!base || !secret) return { active: false, reason: "KIOREX_NOT_CONFIGURED" };
     const url = new URL(`${base}/vertical/grants/verify`);
@@ -74,7 +74,7 @@ export class KiorexFamilyGrantVerifier implements FamilyGrantVerifier {
 export const familyGrantVerifier = (env: Record<string, string | undefined> = process.env): FamilyGrantVerifier =>
   env.NODE_ENV !== "production" && (env.KIOREX_FAMILY_GRANTS ?? "mock").trim().toLowerCase() === "mock"
     ? { verify: async (g) => ({ active: g.grantRef === `kx_cf_mock_${g.patientRef}` }) }
-    : new KiorexFamilyGrantVerifier(env);
+    : new MarketplaceFamilyGrantVerifier(env);
 
 /**
  * contracts 1.57.0 patient-side reads Kiorex calls on Kiorly Clinic for NURSE-edition and pack_physio organisations (`/vertical/v1`, HMAC-signed by the

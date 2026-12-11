@@ -11,7 +11,7 @@ import { maskedIdentifiers, toIdentityRecord } from "../patient-identity/identit
 import { PatientsService } from "../patients/patients.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { PassportConfirmDto, PassportRedeemDto } from "./passport.dto";
-import { KIOREX_PASSPORT_CLIENT, type KiorexPassportClient, type PassportField, type PassportGranted, type PassportRefusalCode, type PassportReleasedFields } from "./kiorex-passport.client";
+import { MARKETPLACE_PASSPORT_CLIENT, type MarketplacePassportClient, type PassportField, type PassportGranted, type PassportRefusalCode, type PassportReleasedFields } from "./kiorex-passport.client";
 import { PASSPORT_REF_SYSTEM, PASSPORT_REQUESTED_FIELDS, PASSPORT_SCAN_TTL_MS } from "./onboarding-config";
 
 const REFUSAL_HTTP: Record<PassportRefusalCode, number> = {
@@ -64,7 +64,7 @@ export class PassportService {
     private readonly patients: PatientsService,
     private readonly limiter: IdentityRateLimiter,
     private readonly audit: AuditService,
-    @Inject(KIOREX_PASSPORT_CLIENT) private readonly client: KiorexPassportClient,
+    @Inject(MARKETPLACE_PASSPORT_CLIENT) private readonly client: MarketplacePassportClient,
   ) {}
 
   /** Released fields older than the scan window are scrubbed (data minimisation); done lazily on every call, per tenant. */

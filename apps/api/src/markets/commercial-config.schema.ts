@@ -28,28 +28,28 @@ const trialSchema = z.object({
 });
 
 /** KX-06 — patient-initiated change windows on Kiorex bookings (hours before start). */
-export const kiorexCancellationPolicySchema = z.object({
+export const marketplaceCancellationPolicySchema = z.object({
   patientCancelMinHours: z.number().int().min(0).max(168),
   patientRescheduleMinHours: z.number().int().min(0).max(168),
   depositRefundMinHours: z.number().int().min(0).max(336),
   maxPatientReschedules: z.number().int().min(0).max(10),
 });
 
-export type KiorexCancellationPolicy = z.infer<typeof kiorexCancellationPolicySchema>;
+export type MarketplaceCancellationPolicy = z.infer<typeof marketplaceCancellationPolicySchema>;
 
-export const KIOREX_CANCELLATION_POLICY_DEFAULTS: KiorexCancellationPolicy = {
+export const MARKETPLACE_CANCELLATION_POLICY_DEFAULTS: MarketplaceCancellationPolicy = {
   patientCancelMinHours: 12,
   patientRescheduleMinHours: 12,
   depositRefundMinHours: 24,
   maxPatientReschedules: 2,
 };
 
-const kiorexSchema = z.object({
+const marketplaceSchema = z.object({
   newPatientLookbackMonths: z.number().int().min(1).max(120),
   disputeWindowDays: z.number().int().min(1).max(90),
   benchmarkTargetRatio: z.number().min(0.05).max(1.5),
   autoConfirmHours: z.number().int().min(1).max(168),
-  cancellationPolicy: kiorexCancellationPolicySchema.optional(),
+  cancellationPolicy: marketplaceCancellationPolicySchema.optional(),
 });
 
 const liteSchema = z.object({
@@ -170,7 +170,7 @@ export const SALES_REP_COMMISSION_DEFAULTS = { commissionPercent: 10, retentionD
 export const commercialConfigSchema = z
   .object({
     trial: trialSchema,
-    kiorex: kiorexSchema,
+    kiorex: marketplaceSchema,
     lite: liteSchema,
     dunning: dunningSchema,
     referral: referralSchema,

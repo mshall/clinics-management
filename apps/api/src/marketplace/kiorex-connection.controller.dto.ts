@@ -4,7 +4,7 @@ import { Lenient } from "../common/lenient-dto";
 
 /** Body of `decide` (was an inline type, which class-validator cannot check). Unknown fields are ignored, as before. */
 @Lenient()
-export class KiorexConnectionDecideBodyDto {
+export class MarketplaceConnectionDecideBodyDto {
   @ApiProperty({ type: String })
   @IsString()
   decision!: string;

@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/skeleton";
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { apiGet, apiPost } from "@/lib/http";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
-import { KiorexConfirmQueuePanel } from "@/features/front-desk/kiorex-confirm-queue-panel";
+import { MarketplaceConfirmQueuePanel } from "@/features/front-desk/kiorex-confirm-queue-panel";
 import { PrearrivalDeskPanel } from "@/features/front-desk/prearrival-desk-panel";
 import { WaitlistPanel } from "@/features/front-desk/waitlist-panel";
 import { useKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
@@ -261,7 +261,7 @@ export function FrontDeskBoardPage() {
         </Card>
       </div>
       <PrearrivalDeskPanel clinicId={activeClinic} />
-      <KiorexConfirmQueuePanel clinicId={activeClinic || undefined} />
+      <MarketplaceConfirmQueuePanel clinicId={activeClinic || undefined} />
       <WaitlistPanel clinicId={activeClinic || undefined} />
     </div>
   );

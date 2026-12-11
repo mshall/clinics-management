@@ -277,8 +277,8 @@ describe("KN* Kiorly Nurse edition (integration)", () => {
     const market = await prisma.market.findFirstOrThrow({ where: { code: "EG" } });
     const rate = await prisma.kiorexCommissionRate.create({ data: { marketId: market.id, feeType: "FLAT", amount: 40, serviceLocation: "HOME", validFrom: new Date("2020-01-01") } });
     try {
-      const { KiorexCommissionService } = await import("../kiorex/kiorex-commission.service");
-      const svc = new CommissionChargeService(p, new KiorexCommissionService(p), { enqueue: async () => undefined } as never, {} as never);
+      const { MarketplaceCommissionService: MarketplaceCommissionService } = await import("../kiorex/kiorex-commission.service");
+      const svc = new CommissionChargeService(p, new MarketplaceCommissionService(p), { enqueue: async () => undefined } as never, {} as never);
       await prisma.$transaction(async (tx) => {
         await svc.onCheckIn(tx, w.tenantId, a1.id, new Date());
         await svc.onCheckIn(tx, w.tenantId, a2.id, new Date());

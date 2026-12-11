@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 import { KiorlyLineType, ListingStatus, PlanKey, Prisma, SubscriptionStatus, VerificationStatus } from "@prisma/client";
 import { settlePeriod, type SettlementCalculatorInput } from "./settlement-calculator";
 import { DEFAULT_LITE_MIN_INVOICE, resolveSettlementMarketPack } from "./settlement-config";
-import { liteKiorexFeesFromSettlement } from "./lite-fees";
+import { liteMarketplaceFeesFromSettlement } from "./lite-fees";
 import { resolveCarryForwardIn } from "./settlement.service";
 import { DEFAULT_DUNNING_TIMELINE, dunningTimelineFromFeatureDefaults } from "../subscriptions/dunning-config";
-import { kiorexMarketplacePaused } from "../subscriptions/subscription-access-policy";
+import { marketplaceMarketplacePaused } from "../subscriptions/subscription-access-policy";
 import {
   MARKETPLACE_BLOCKER,
   evaluateMarketplaceListingEligibility,
@@ -88,7 +88,7 @@ describe("SB-05 Lite commission invoicing & minimum invoice", () => {
     assert.equal(september.total, 110);
     assert.equal(september.summary.carryForwardOut, "0.00");
 
-    const card = liteKiorexFeesFromSettlement({
+    const card = liteMarketplaceFeesFromSettlement({
       periodKey: "2027-09",
       currency: "EGP",
       isLite: true,
@@ -109,7 +109,7 @@ describe("SB-05 Lite commission invoicing & minimum invoice", () => {
         carryForwardIn: 40,
       }),
     );
-    const card = liteKiorexFeesFromSettlement({
+    const card = liteMarketplaceFeesFromSettlement({
       periodKey: "2027-08",
       currency: "EGP",
       isLite: true,
@@ -173,9 +173,9 @@ describe("SB-05 Lite commission invoicing & minimum invoice", () => {
     assert.equal("liteCommissionMarketplacePauseDays" in DEFAULT_DUNNING_TIMELINE, false);
     const fromPack = dunningTimelineFromFeatureDefaults({ kiorlyBilling: { dunning: { liteCommissionMarketplacePauseDays: 30 } } });
     assert.equal("liteCommissionMarketplacePauseDays" in fromPack, false, "a stale pack value is ignored");
-    assert.equal(kiorexMarketplacePaused(SubscriptionStatus.ACTIVE), false);
-    assert.equal(kiorexMarketplacePaused(SubscriptionStatus.GRACE), false);
-    assert.equal(kiorexMarketplacePaused(SubscriptionStatus.READ_ONLY), true);
-    assert.equal(kiorexMarketplacePaused(SubscriptionStatus.SUSPENDED), true);
+    assert.equal(marketplaceMarketplacePaused(SubscriptionStatus.ACTIVE), false);
+    assert.equal(marketplaceMarketplacePaused(SubscriptionStatus.GRACE), false);
+    assert.equal(marketplaceMarketplacePaused(SubscriptionStatus.READ_ONLY), true);
+    assert.equal(marketplaceMarketplacePaused(SubscriptionStatus.SUSPENDED), true);
   });
 });

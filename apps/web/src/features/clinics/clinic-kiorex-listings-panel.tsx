@@ -24,7 +24,7 @@ const tone: Record<string, string> = {
   DRAFT: "bg-muted text-muted-foreground",
 };
 
-export function ClinicKiorexListingsPanel({ clinicId }: Props) {
+export function ClinicMarketplaceListingsPanel({ clinicId }: Props) {
   const { t } = useTranslation();
   const q = useQuery({
     queryKey: ["marketplace", "listings", clinicId],

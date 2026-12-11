@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { deriveKiorexImpact, matchesStatement } from "./kiorex-impact";
+import { deriveMarketplaceImpact, matchesStatement } from "./kiorex-impact";
 import {
   buildMonthlyStatement,
   statementSourceFromSettlement,
@@ -10,7 +10,7 @@ import { baseSettlementInput, SECTION_04_MATRIX } from "../billing-platform/sett
 
 describe("RP-03 Kiorex impact", () => {
   it("derives net cost per new patient from commission minus offset", () => {
-    const d = deriveKiorexImpact({
+    const d = deriveMarketplaceImpact({
       bookings: 10,
       attended: 8,
       newPatients: 4,

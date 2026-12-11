@@ -14,7 +14,7 @@ const TONE = { done: "text-emerald-700 dark:text-emerald-400", action_needed: "t
 export function nextStep(steps: ConnectStepDto[]): ConnectStepDto | undefined { return steps.find((s) => !s.optional && s.status !== "done" && s.status !== "waiting_kiorex" && s.key !== "live") ?? steps.find((s) => !s.optional && s.status === "waiting_kiorex"); }
 
 /** States 2, 3 and 5: checklist with progress, the next step highlighted, and what happens next / what is missing. */
-export function KiorexProgressPanel({ state, connect, clinicId }: { state: Exclude<FrontDoorState, "NOT_CONNECTED" | "LIVE">; connect: ConnectDto; clinicId: string }) {
+export function MarketplaceProgressPanel({ state, connect, clinicId }: { state: Exclude<FrontDoorState, "NOT_CONNECTED" | "LIVE">; connect: ConnectDto; clinicId: string }) {
   const { t } = useTranslation();
   const next = state === "IN_PROGRESS" || state === "ATTENTION" ? nextStep(connect.steps) : undefined;
   const required = connect.steps.filter((s) => !s.optional);

@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useClinicsQuery } from "@/lib/api-hooks";
 import { ApiError, apiPost, apiPut } from "@/lib/http";
-import { KiorexConnectPassportCard } from "./kiorex-connect-passport-card";
+import { MarketplaceConnectPassportCard } from "./kiorex-connect-passport-card";
 import { EnrolmentCodeField } from "./kx-enrolment-code";
 import "./kiorex-connect-i18n";
 import type { ConnectDto, ConnectStepDto, ConnectStepStatus } from "./kiorex-connect-types";
-import { connectKey, useKiorexConnect } from "./kiorex-connect-hooks";
+import { connectKey, useMarketplaceConnect } from "./kiorex-connect-hooks";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
 const ICON: Record<ConnectStepStatus, typeof CheckCircle2> = { done: CheckCircle2, action_needed: AlertCircle, waiting_kiorex: Clock, blocked: Lock };
@@ -70,11 +70,11 @@ function TermsCard({ data, clinicId }: { data: ConnectDto; clinicId: string }) {
 }
 
 /** Connect to Kiorex wizard (ADR-040, Clinic + Nurse edition): a checklist computed by the API from real state, one deep link per fix. */
-export function KiorexConnectPage() {
+export function MarketplaceConnectPage() {
   const { t, i18n } = useTranslation(); const qc = useQueryClient();
   const clinics = useClinicsQuery(); const [clinicId, setClinicId] = useState("");
   useSyncOnChange([clinicId, clinics.data?.[0]?.id], () => { if (!clinicId && clinics.data?.length) setClinicId(clinics.data[0]!.id); });
-  const q = useKiorexConnect(clinicId); const [code, setCode] = useState("");
+  const q = useMarketplaceConnect(clinicId); const [code, setCode] = useState("");
   const request = useMutation({
     mutationFn: () => apiPost<ConnectDto>("/api/v1/kiorex/connect/request", { clinicId, ...(code.trim() ? { enrolmentCode: code.trim() } : {}) }),
     onSuccess: (d) => { setCode(""); qc.setQueryData(connectKey(clinicId), d); toast.success(t("kiorexConnect.requested")); },
@@ -146,7 +146,7 @@ export function KiorexConnectPage() {
               ))}
             </CardContent>
           </Card>
-          {d.status === "APPROVED" && d.steps.find((s) => s.key === "live")?.status === "done" ? <KiorexConnectPassportCard /> : null}
+          {d.status === "APPROVED" && d.steps.find((s) => s.key === "live")?.status === "done" ? <MarketplaceConnectPassportCard /> : null}
           {["REQUESTED", "CHANGES_REQUESTED", "REJECTED", "PAUSED"].includes(d.status) ? <Button variant="ghost" size="sm" onClick={() => refresh.mutate()} disabled={refresh.isPending}><RefreshCw aria-hidden="true" />{t("kiorexConnect.refresh")}</Button> : null}
         </>
       ) : null}

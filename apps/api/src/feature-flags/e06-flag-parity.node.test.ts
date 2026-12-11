@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { flagGate } from "@kiorex/engines";
 import { FeatureFlagsService } from "./feature-flags.service";
 import type { FlagSnapshot, SnapshotFlag } from "./kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
 
 delete process.env.KIOREX_CONTROL_PLANE_URL;
 delete process.env.KIOREX_FLAGS_URL;
@@ -34,7 +34,7 @@ function service(market: string, snapshot: FlagSnapshot) {
     tenant: { findUnique: async () => ({ id: "t1", whatsAppRemindersEnabled: true, market: { code: market, featureFlags: [], featureDefaults: {} }, tenantFeatureFlags: [] }) },
     featureFlag: { findMany: async () => [] },
   };
-  const snaps = new KiorexFlagSnapshotService(prisma as never, {} as never);
+  const snaps = new MarketplaceFlagSnapshotService(prisma as never, {} as never);
   snaps.setSnapshotForTests(snapshot);
   return new FeatureFlagsService(prisma as never, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
 }

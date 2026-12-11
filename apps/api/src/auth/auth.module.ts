@@ -17,9 +17,9 @@ import { AuthSessionService } from "./auth-session.service";
 import { AuthPasswordResetService } from "./auth-password-reset.service";
 import { AuthOtpLoginService } from "./auth-otp-login.service";
 import { KiorexOidcController } from "./kiorex-oidc.controller";
-import { KiorexOidcService } from "./kiorex-oidc.service";
+import { MarketplaceOidcService } from "./kiorex-oidc.service";
 import { PrismaHandoffStore } from "./handoff.store";
-import { KiorexBearerService } from "./kiorex-bearer.service";
+import { MarketplaceBearerService } from "./kiorex-bearer.service";
 
 @Global()
 @Module({
@@ -48,10 +48,10 @@ import { KiorexBearerService } from "./kiorex-bearer.service";
     AuthSessionService,
     AuthPasswordResetService,
     AuthOtpLoginService,
-    KiorexOidcService,
-    KiorexBearerService,
+    MarketplaceOidcService,
+    MarketplaceBearerService,
     PrismaHandoffStore,
   ],
-  exports: [AuthService, MfaService, PrivilegedMfaGuard, AuthSessionService, KiorexBearerService],
+  exports: [AuthService, MfaService, PrivilegedMfaGuard, AuthSessionService, MarketplaceBearerService],
 })
 export class AuthModule {}

@@ -9,7 +9,7 @@ import {
   canonicalJson,
   type FlagSnapshot,
 } from "./kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "./kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "./kiorex-flag-snapshot.service";
 import { KiorexFlagWebhookController } from "./kiorex-flag-webhook.controller";
 
 const SECRET = "ff_dev_secret_change_me";
@@ -80,7 +80,7 @@ describe("FF03 snapshot client (ETag, fail-static)", () => {
   it("fetches signed snapshot with HMAC headers, persists, then sends If-None-Match and handles 304", async () => {
     const { prisma, db } = fakePrisma();
     const audits: unknown[] = [];
-    const svc = new KiorexFlagSnapshotService(prisma as never, { recordEvent: async (e: unknown) => void audits.push(e) } as never);
+    const svc = new MarketplaceFlagSnapshotService(prisma as never, { recordEvent: async (e: unknown) => void audits.push(e) } as never);
     const snap = makeSnap(2);
     let mode: "200" | "304" = "200";
     globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
@@ -108,7 +108,7 @@ describe("FF03 snapshot client (ETag, fail-static)", () => {
 
   it("control plane down → last-known snapshot kept; bad signature rejected", async () => {
     const { prisma } = fakePrisma();
-    const svc = new KiorexFlagSnapshotService(prisma as never, { recordEvent: async () => {} } as never);
+    const svc = new MarketplaceFlagSnapshotService(prisma as never, { recordEvent: async () => {} } as never);
     svc.setSnapshotForTests(makeSnap(1));
     globalThis.fetch = (async () => {
       throw new Error("ECONNREFUSED");
@@ -126,7 +126,7 @@ describe("FF03 snapshot client (ETag, fail-static)", () => {
   it("persisted snapshot is reloaded after restart (fail-static)", async () => {
     const { prisma, db } = fakePrisma();
     db.snap = { version: 4, etag: '"v4"', payload: makeSnap(4), fetchedAt: new Date(), lastError: null };
-    const svc = new KiorexFlagSnapshotService(prisma as never, {} as never);
+    const svc = new MarketplaceFlagSnapshotService(prisma as never, {} as never);
     await svc.loadPersisted();
     assert.equal(svc.getSnapshot()?.version, 4);
     assert.equal(svc.isManaged(), true);
@@ -145,7 +145,7 @@ describe("FF03 snapshot client (ETag, fail-static)", () => {
       return new Response("ok");
     }) as never;
     const { prisma } = fakePrisma();
-    const svc = new KiorexFlagSnapshotService(prisma as never, {} as never);
+    const svc = new MarketplaceFlagSnapshotService(prisma as never, {} as never);
     svc.setSnapshotForTests(makeSnap(1));
     const t0 = Date.now();
     assert.equal(svc.checkStale(t0 + 5 * 60_000), false);

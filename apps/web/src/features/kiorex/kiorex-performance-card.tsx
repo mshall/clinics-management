@@ -9,7 +9,7 @@ import { FilterSelect } from "@/components/filter-select";
 import { apiGet } from "@/lib/http";
 import { localeForLanguage } from "@/lib/locale-display";
 import { formatMoneyAmount } from "@/lib/money-display";
-import type { KiorexOverviewDto } from "./kiorex-types";
+import type { MarketplaceOverviewDto } from "./kiorex-types";
 
 function lastMonths(n: number, now = new Date()): string[] {
   const out: string[] = [];
@@ -30,7 +30,7 @@ function Tile({ label, value, hint, testId }: { label: string; value: string; hi
   );
 }
 
-export function KiorexPerformanceCard({ clinicId, orgScope = false }: { clinicId: string; orgScope?: boolean }) {
+export function MarketplacePerformanceCard({ clinicId, orgScope = false }: { clinicId: string; orgScope?: boolean }) {
   const { t, i18n } = useTranslation();
   const locale = localeForLanguage(i18n.language);
   const isAr = i18n.language.startsWith("ar");
@@ -55,7 +55,7 @@ export function KiorexPerformanceCard({ clinicId, orgScope = false }: { clinicId
       const params = new URLSearchParams({ period });
       if (orgScope || !clinicId) params.set("clinicId", "all");
       else params.set("clinicId", clinicId);
-      return apiGet<KiorexOverviewDto>(`/api/v1/kiorex/overview?${params}`);
+      return apiGet<MarketplaceOverviewDto>(`/api/v1/kiorex/overview?${params}`);
     },
     enabled: orgScope || Boolean(clinicId),
   });

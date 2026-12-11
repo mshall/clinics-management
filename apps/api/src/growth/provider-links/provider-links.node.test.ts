@@ -13,7 +13,7 @@ import { LINK_CODE_ALPHABET, generateLinkCode, normalizeLinkCode } from "./link-
 import { isLikelyBot } from "./link-counters";
 import { effectiveTags, sanitizeLinkTags } from "./link-tags";
 import { LINK_TOUCH_DEFAULT_TTL_MS, signLinkTouch, verifyLinkTouch } from "./link-touch";
-import { allowedRedirectHosts, assertAllowedRedirect, kiorexCanonicalUrl, pageUrl, shortUrl, trackedPageUrl, widgetEmbedUrl } from "./link-urls";
+import { allowedRedirectHosts, assertAllowedRedirect, marketplaceCanonicalUrl, pageUrl, shortUrl, trackedPageUrl, widgetEmbedUrl } from "./link-urls";
 import { renderPosterHtml } from "./poster-html";
 import { qrPng, qrSvg } from "./qr-svg";
 import { DEFAULT_WIDGET_SETTINGS, validateWidgetOrigins, validateWidgetSettings, widgetSnippets } from "./widget-settings";
@@ -92,7 +92,7 @@ describe("GRW-P1-D1 URLs and open-redirect protection", () => {
     const link = { ...ENV, BOOKING_LINK_BASE_URL: "https://kiorly.link" };
     assert.equal(shortUrl("7K3M9QXA", link), "https://kiorly.link/q/7K3M9QXA");
     assert.equal(pageUrl("dr-ahmed", link), "https://kiorly.link/dr-ahmed");
-    const c = new URL(kiorexCanonicalUrl({ kind: "doctor", slug: "dr-ahmed", country: "EG", lt: "T.S", channelKind: "QR_DESK", tags: { utm_campaign: "x" } }, ENV));
+    const c = new URL(marketplaceCanonicalUrl({ kind: "doctor", slug: "dr-ahmed", country: "EG", lt: "T.S", channelKind: "QR_DESK", tags: { utm_campaign: "x" } }, ENV));
     assert.equal(c.origin + c.pathname, "https://kiorex.test/ar/eg/doctor/dr-ahmed");
     assert.deepEqual([c.searchParams.get("lt"), c.searchParams.get("utm_source"), c.searchParams.get("utm_medium"), c.searchParams.get("utm_campaign")], ["T.S", "kiorly", "qr", "x"]);
   });

@@ -6,7 +6,7 @@ export type ConnectStatus = "STANDALONE" | "CONSENTED" | "REQUESTED" | "CHANGES_
 export type StepStatus = "done" | "action_needed" | "waiting_kiorex" | "blocked";
 export type ConnectStepKey = "subscription" | "entitlement" | "credentials" | "appointment_types" | "availability" | "profile" | "consent" | "options" | "request" | "live";
 
-export const KIOREX_TERMS_VERSION = "2026-11";
+export const MARKETPLACE_TERMS_VERSION = "2026-11";
 
 export interface ConnectDoctorFacts {
   listingId: string;
@@ -52,7 +52,7 @@ export function computeConnectSteps(f: ConnectFacts): ConnectStep[] {
   steps.push({ key: "appointment_types", status: f.bookableTypesWithFee > 0 ? "done" : "action_needed", link: "/kiorex", detail: { bookable: f.bookableTypes, withFee: f.bookableTypesWithFee } });
   steps.push({ key: "availability", status: withAvail > 0 ? "done" : "action_needed", link: "/clinics/:clinicId", detail: { doctors: withAvail, total: docs.length } });
   steps.push({ key: "profile", status: profileOk > 0 ? "done" : "action_needed", link: "/kiorex", detail: { doctors: profileOk, total: docs.length, min: f.profileMin, missing: [...new Set(docs.flatMap((d) => d.profileMissing))] } });
-  steps.push({ key: "consent", status: f.consentGiven ? "done" : "action_needed", detail: { termsVersion: KIOREX_TERMS_VERSION } });
+  steps.push({ key: "consent", status: f.consentGiven ? "done" : "action_needed", detail: { termsVersion: MARKETPLACE_TERMS_VERSION } });
   steps.push({ key: "options", status: f.optionConfigured ? "done" : "action_needed", optional: true, link: f.edition === "NURSE" ? "/nurse/services" : "/profile", detail: { edition: f.edition } });
   const required = steps.filter((s) => !s.optional);
   const allDone = required.every((s) => s.status === "done");

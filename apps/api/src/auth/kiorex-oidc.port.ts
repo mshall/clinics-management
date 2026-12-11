@@ -5,7 +5,7 @@
 import type { JWTVerifyGetKey } from "jose";
 import { HOST_DEFAULTS } from "../config/host-config";
 
-export type KiorexOidcConfig = {
+export type MarketplaceOidcConfig = {
   issuer: string;
   clientId: string;
   clientSecret: string;
@@ -18,7 +18,7 @@ export type KiorexOidcConfig = {
   backchannelLogoutUri: string;
 };
 
-export type KiorexIdentityClaims = {
+export type MarketplaceIdentityClaims = {
   sub: string;
   sid?: string;
   phone_number?: string;
@@ -28,14 +28,14 @@ export type KiorexIdentityClaims = {
   idToken?: string;
 };
 
-export interface KiorexOidcPort {
+export interface MarketplaceOidcPort {
   authorizationUrl(p: { state: string; nonce: string; codeChallenge: string; redirectUri?: string }): string;
   /** Exchanges the code (PKCE), validating state, nonce and the ID token signature. */
   exchange(
     params: { code: string; state: string; iss?: string },
     checks: { state: string; nonce: string; codeVerifier: string },
     opts?: { redirectUri?: string },
-  ): Promise<KiorexIdentityClaims>;
+  ): Promise<MarketplaceIdentityClaims>;
   /** RP-initiated logout URL. With a verified `id_token_hint` Passport ends its session without a confirmation page. */
   endSessionUrl?(p: { idTokenHint: string; postLogoutRedirectUri?: string }): string;
   logoutKeys(): JWTVerifyGetKey;
@@ -59,7 +59,7 @@ const stripSlash = (v: string): string => v.replace(/\/+$/, "");
  * Outside production the historic localhost defaults stay (local development). In production there is NO localhost default: a missing
  * web origin or secret makes the config unusable (`null` = Passport off, never a half-configured redirect), and `kiorexOidcProblems` names why.
  */
-export function readKiorexOidcConfig(env: NodeJS.ProcessEnv = process.env): KiorexOidcConfig | null {
+export function readMarketplaceOidcConfig(env: NodeJS.ProcessEnv = process.env): MarketplaceOidcConfig | null {
   const issuer = env.KIOREX_OIDC_ISSUER?.trim().replace(/\/+$/, "");
   if (!issuer) return null;
   const prod = env.NODE_ENV === "production";
@@ -85,8 +85,8 @@ export function readKiorexOidcConfig(env: NodeJS.ProcessEnv = process.env): Kior
 }
 
 /** Why Passport is off although `KIOREX_OIDC_ISSUER` is set (variable NAMES only, never values). Empty when usable or deliberately unset. */
-export function kiorexOidcProblems(env: NodeJS.ProcessEnv = process.env): string[] {
-  if (!env.KIOREX_OIDC_ISSUER?.trim() || readKiorexOidcConfig(env)) return [];
+export function marketplaceOidcProblems(env: NodeJS.ProcessEnv = process.env): string[] {
+  if (!env.KIOREX_OIDC_ISSUER?.trim() || readMarketplaceOidcConfig(env)) return [];
   const out: string[] = [];
   if (!env.KIOREX_OIDC_CLIENT_SECRET?.trim() && env.NODE_ENV === "production") out.push("KIOREX_OIDC_CLIENT_SECRET");
   if (!env.APP_WEB_URL?.trim() && !env.WEB_PUBLIC_ORIGIN?.trim() && !env.KIOREX_OIDC_REDIRECT_URI?.trim() && env.NODE_ENV === "production") out.push("APP_WEB_URL (or WEB_PUBLIC_ORIGIN / KIOREX_OIDC_REDIRECT_URI)");
@@ -98,7 +98,7 @@ export function kiorexOidcProblems(env: NodeJS.ProcessEnv = process.env): string
  * Clinic reads, so the two cannot drift. The secret is a placeholder: the real value is generated once and injected on both sides by reference.
  */
 export function passportClientOverride(env: NodeJS.ProcessEnv = process.env): { "kiorly-clinic": { redirectUris: string[]; postLogoutRedirectUris: string[]; backchannelLogoutUri: string; clientSecret: string } } | null {
-  const c = readKiorexOidcConfig(env);
+  const c = readMarketplaceOidcConfig(env);
   if (!c) return null;
   return {
     "kiorly-clinic": {
@@ -111,7 +111,7 @@ export function passportClientOverride(env: NodeJS.ProcessEnv = process.env): { 
 }
 
 /** Real implementation (lazy discovery so a down IdP never blocks API boot). openid-client v6 (functional API). */
-export async function createOpenIdClientPort(cfg: KiorexOidcConfig): Promise<KiorexOidcPort> {
+export async function createOpenIdClientPort(cfg: MarketplaceOidcConfig): Promise<MarketplaceOidcPort> {
   const oidc = await import("openid-client");
   const { createRemoteJWKSet } = await import("jose");
   // Dev IdP (kiorex-account) is plain http on localhost; openid-client v6 refuses http unless explicitly allowed.

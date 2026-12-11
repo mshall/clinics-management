@@ -8,7 +8,7 @@ import { requireTenantId } from "../auth/require-tenant";
 import { EntitlementGuard } from "../entitlements/entitlement.guard";
 import { RequiresEntitlement } from "../entitlements/requires-entitlement.decorator";
 import { DepositSettlementService } from "./deposit-settlement.service";
-import { KiorexDepositsService } from "./kiorex-deposits.service";
+import { MarketplaceDepositsService } from "./kiorex-deposits.service";
 import { canHandlePatientMoney } from "./patient-money";
 import {
   PatientMoneyService,
@@ -27,7 +27,7 @@ import { PatientMoneyApproveRefundBodyDto, PatientMoneyRejectRefundBodyDto, Pati
 export class PatientMoneyController {
   constructor(
     private readonly money: PatientMoneyService,
-    private readonly kiorex: KiorexDepositsService,
+    private readonly kiorex: MarketplaceDepositsService,
     private readonly settlement: DepositSettlementService,
   ) {}
 

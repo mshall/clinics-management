@@ -7,7 +7,7 @@ import type { PrismaService } from "../prisma/prisma.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
 import { createHash, createHmac } from "node:crypto";
-import { KiorexCommissionService } from "./kiorex-commission.service";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
 import { CommissionChargeService } from "./commission-charge.service";
 import { CommissionCollectionsService } from "./commission-collections.service";
 import { loadRateParams } from "./commission-rate-params";
@@ -50,7 +50,7 @@ describe("COM-3 provider side: parity, disclosure, statement, tender, parameters
 
   before(async () => {
     await prisma.$connect();
-    charges = new CommissionChargeService(svcPrisma, new KiorexCommissionService(svcPrisma), new OutboxEventService(svcPrisma), new CreditWalletService(svcPrisma));
+    charges = new CommissionChargeService(svcPrisma, new MarketplaceCommissionService(svcPrisma), new OutboxEventService(svcPrisma), new CreditWalletService(svcPrisma));
     svc = new CommissionCollectionsService(svcPrisma);
     const m = await prisma.market.create({ data: { code: `C${Date.now().toString(36)}`.toUpperCase().slice(0, 8), nameEn: `COM3 ${sfx}`, hostCell: "frankfurt", defaultCurrency: "EGP", defaultLocale: "en", defaultTimezone: "Africa/Cairo", weekendDays: [5, 6], enabledLanguages: ["en", "ar"], defaultPhoneRegion: "EG" } });
     marketId = m.id;

@@ -115,7 +115,7 @@ import {
 } from "@/lib/lazy-pages";
 
 // Rarely used and public pages load on demand, so the sign-in screen and the app shell download less up front (UX pass, 3 Dec 2026).
-const KiorexCallbackPage = lazy(() => import("@/features/auth/kiorex-passport").then((m) => ({ default: m.KiorexCallbackPage })));
+const MarketplaceCallbackPage = lazy(() => import("@/features/auth/kiorex-passport").then((m) => ({ default: m.KiorexCallbackPage })));
 const SignupPage = lazy(() => import("@/features/signup/signup-page").then((m) => ({ default: m.SignupPage })));
 const MarketingHomePage = lazy(() => import("@/features/marketing/marketing-home-page").then((m) => ({ default: m.MarketingHomePage })));
 const LegalDocumentPage = lazy(() => import("@/features/legal/legal-document-page").then((m) => ({ default: m.LegalDocumentPage })));
@@ -156,7 +156,7 @@ function defer(Page: LazyExoticComponent<ComponentType>) {
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
-  { path: "/auth/kiorex/callback", element: <Suspense fallback={<RouteLoadingFallback />}><KiorexCallbackPage /></Suspense> },
+  { path: "/auth/kiorex/callback", element: <Suspense fallback={<RouteLoadingFallback />}><MarketplaceCallbackPage /></Suspense> },
   { path: "/signup", element: <Suspense fallback={<RouteLoadingFallback />}><SignupPage /></Suspense> },
   { path: "/marketing", element: <Suspense fallback={<RouteLoadingFallback />}><MarketingHomePage /></Suspense> },
   { path: "/pricing", element: <Suspense fallback={<RouteLoadingFallback />}><MarketingHomePage /></Suspense> },

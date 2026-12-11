@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLockup } from "@/components/brand-lockup";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { startKiorexPassportSignIn } from "@/features/auth/kiorex-passport";
+import { startMarketplacePassportSignIn } from "@/features/auth/kiorex-passport";
 import { rememberSignInMethod } from "@/lib/sign-in-method";
 import { UnifiedSignIn } from "@/components/unified-sign-in";
 import { useSignInMethod } from "@/components/use-sign-in-method";
@@ -13,7 +13,7 @@ import { Pulse } from "@/brand/ui-kit";
 import { useNurseEditionDom } from "@/lib/use-nurse-edition-dom";
 import { currentNavigationType, wantsPassportAutostart, readHandoff, withoutHandoff } from "@/lib/kiorly-home";
 import { toast } from "sonner";
-import { useKiorexConfig } from "@/features/auth/use-kiorex-config";
+import { useMarketplaceConfig } from "@/features/auth/use-kiorex-config";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export function LoginPage() {
   const [otp, setOtp] = useState("");
   // Two methods only: Kiorex Passport (default, on every edition) and Password; the last method that signed this browser in is preselected.
   // Passport availability comes from the API (`/auth/kiorex/config`); when it is not offered only the password form shows.
-  const kx = useKiorexConfig();
+  const kx = useMarketplaceConfig();
   const sim = useSignInMethod(kx.isPending ? undefined : kx.data?.enabled === true, kx.data?.defaultMethod);
   // Kiorly Home sends `?sso=passport[&edition=NURSE]`: start "Sign in with Kiorex Passport" by itself (once per page load; the Passport SSO session makes it silent).
   const autostarted = useRef(false);
@@ -76,7 +76,7 @@ export function LoginPage() {
     if (user && token) return;
     if (handoff.code || autostarted.current || kx.data?.enabled !== true || !wantsPassportAutostart(location.search, currentNavigationType())) return;
     autostarted.current = true;
-    startKiorexPassportSignIn().catch((e: unknown) => toast.error(e instanceof Error ? e.message : t("kiorex.passport.failed")));
+    startMarketplacePassportSignIn().catch((e: unknown) => toast.error(e instanceof Error ? e.message : t("kiorex.passport.failed")));
   }, [user, token, kx.data?.enabled, location.search, t, handoff.code]);
 
   useEffect(() => {
@@ -215,7 +215,7 @@ export function LoginPage() {
             <UnifiedSignIn
               lang={i18n.language.startsWith("ar") ? "ar" : "en"}
               loading={!sim.ready}
-              passport={{ available: sim.offered, onStart: () => { startKiorexPassportSignIn().catch((e: unknown) => toast.error(e instanceof Error ? e.message : t("kiorex.passport.failed"))); } }}
+              passport={{ available: sim.offered, onStart: () => { startMarketplacePassportSignIn().catch((e: unknown) => toast.error(e instanceof Error ? e.message : t("kiorex.passport.failed"))); } }}
               local={{ enabled: true, onSubmit: async () => undefined }}
               localSlot={
               <div>

@@ -8,7 +8,7 @@ import { AuditService } from "../audit/audit.service";
 import {
   canonicalPhone,
   isSamePersonOnSharedPhone,
-  KIOREX_INTAKE_SHARED_PHONE,
+  MARKETPLACE_INTAKE_SHARED_PHONE,
   PATIENT_IDENTITY_CONFLICT,
   toIdentityRecord,
 } from "../patient-identity/identity-core.contract";
@@ -139,7 +139,7 @@ export class MarketplacePatientIntakeService {
         action: "PATIENT_DUPLICATE_REVIEW_FLAGGED",
         resource: "Patient",
         resourceId: result.id,
-        metadata: { reasonCode: KIOREX_INTAKE_SHARED_PHONE, existingPatientIds: result.flaggedAgainst.slice(0, 10), channel: "KIOREX" },
+        metadata: { reasonCode: MARKETPLACE_INTAKE_SHARED_PHONE, existingPatientIds: result.flaggedAgainst.slice(0, 10), channel: "KIOREX" },
       });
     }
     // Onboarding analytics (no personal data): a Kiorex booking either reused a chart (a confirmed match) or created one.

@@ -17,7 +17,7 @@ import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import type { JwtUser } from "../auth/jwt-user";
 import { MarketplaceAccessService } from "./marketplace-access.service";
 import { MarketplaceListingService } from "./marketplace-listing.service";
-import { KiorexReviewsService, REVIEW_REJECT } from "./kiorex-reviews.service";
+import { MarketplaceReviewsService, REVIEW_REJECT } from "./kiorex-reviews.service";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 
@@ -26,7 +26,7 @@ const prismaSvc = prisma as unknown as PrismaService;
 const audit = new AuditService(prismaSvc);
 const outbox = new OutboxEventService(prismaSvc);
 const appointmentOutbox = new AppointmentOutboxService(outbox);
-const reviews = new KiorexReviewsService(
+const reviews = new MarketplaceReviewsService(
   prismaSvc,
   new MarketplaceAccessService(prismaSvc),
   new MarketplaceListingService(prismaSvc, outbox),

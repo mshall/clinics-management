@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { AppointmentStatus, BookingSource } from "@prisma/client";
 import { isReviewInvitationEligible } from "../messaging/review-invitation";
-import { weightedKiorexRating } from "./kiorex-rating";
+import { weightedMarketplaceRating } from "./kiorex-rating";
 
 describe("KX-08 verified review invitations", () => {
   it("invites only after a completed Kiorex visit", () => {
@@ -29,9 +29,9 @@ describe("KX-08 verified review invitations", () => {
   });
 
   it("weights the doctor score by review count", () => {
-    assert.deepEqual(weightedKiorexRating([]), { averageRating: null, reviewCount: 0 });
+    assert.deepEqual(weightedMarketplaceRating([]), { averageRating: null, reviewCount: 0 });
     assert.deepEqual(
-      weightedKiorexRating([
+      weightedMarketplaceRating([
         { averageRating: 5, reviewCount: 3 },
         { averageRating: 3, reviewCount: 1 },
       ]),

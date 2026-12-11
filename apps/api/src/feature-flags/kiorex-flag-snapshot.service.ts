@@ -39,7 +39,7 @@ const ALERT_REPEAT_MS = 30 * 60 * 1000;
  * changes and raises the stale-snapshot alert. Evaluation reads {@link getFlag} synchronously from memory.
  */
 @Injectable()
-export class KiorexFlagSnapshotService implements OnModuleInit, OnModuleDestroy {
+export class MarketplaceFlagSnapshotService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger("KiorexFlagSnapshot");
   private snapshot: FlagSnapshot | null = null;
   private byKey = new Map<string, SnapshotFlag>();

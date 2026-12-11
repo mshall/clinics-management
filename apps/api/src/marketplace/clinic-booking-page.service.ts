@@ -36,7 +36,7 @@ export function bookingPageUrl(slug: string): string {
 }
 
 /** @deprecated GRW-P1-D1: the public page now uses `widgetEmbedUrl` (never null). Kept for callers that need the raw dedicated-widget URL. */
-export function kiorexWidgetUrl(slug: string, clinicId: string, clinicianId?: string): string | null {
+export function marketplaceWidgetUrl(slug: string, clinicId: string, clinicianId?: string): string | null {
   const base = process.env.KIOREX_BOOKING_WIDGET_URL?.trim();
   if (!base) return null;
   const url = new URL(base);

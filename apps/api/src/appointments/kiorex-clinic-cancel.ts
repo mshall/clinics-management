@@ -2,7 +2,7 @@ import { BadRequestException } from "@nestjs/common";
 import { AppointmentStatus, BookingSource, Prisma } from "@prisma/client";
 
 /** Bookings the patient made through Kiorex (marketplace, WhatsApp, clinic link) — patient sees clinic cancellations. */
-const KIOREX_PATIENT_SOURCES = new Set<BookingSource>([
+const MARKETPLACE_PATIENT_SOURCES = new Set<BookingSource>([
   BookingSource.KIOREX_MARKETPLACE,
   BookingSource.KIOREX_WHATSAPP,
   BookingSource.CLINIC_LINK,
@@ -18,8 +18,8 @@ export type ClinicCancellationPatch = {
   depositRefundable?: boolean;
 };
 
-export function isKiorexPatientBooking(source: BookingSource): boolean {
-  return KIOREX_PATIENT_SOURCES.has(source);
+export function isMarketplacePatientBooking(source: BookingSource): boolean {
+  return MARKETPLACE_PATIENT_SOURCES.has(source);
 }
 
 /**
@@ -34,7 +34,7 @@ export function clinicCancellationPatch(
 ): ClinicCancellationPatch | null {
   if (nextStatus !== AppointmentStatus.CANCELLED || existing.status === AppointmentStatus.CANCELLED) return null;
   const trimmed = (reason ?? "").trim().slice(0, CANCELLATION_REASON_MAX);
-  const kiorex = isKiorexPatientBooking(existing.bookingSource);
+  const kiorex = isMarketplacePatientBooking(existing.bookingSource);
   if (kiorex && trimmed.length < 3) {
     throw new BadRequestException({
       code: CANCELLATION_REASON_REQUIRED,
@@ -87,7 +87,7 @@ export async function auditClinicCancellation(
       metadata: {
         bookingSource: params.bookingSource,
         reason: params.reason,
-        depositRefundable: isKiorexPatientBooking(params.bookingSource) ? true : null,
+        depositRefundable: isMarketplacePatientBooking(params.bookingSource) ? true : null,
       },
     },
   });

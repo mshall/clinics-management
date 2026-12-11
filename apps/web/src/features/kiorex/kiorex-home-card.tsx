@@ -12,7 +12,7 @@ import { useHomeCardDismissed } from "./dismissed-cards";
 import type { FrontDoorDto } from "./kiorex-door-types";
 
 /** One dismissible card on the home dashboard for standalone owners/admins. Quiet: no pop-up; dismissal is remembered per user and the card returns only when asked from the Kiorex tab. */
-export function KiorexHomeCard() {
+export function MarketplaceHomeCard() {
   const { t } = useTranslation(); const user = useAuthStore((s) => s.user);
   const allowed = !!user && (showNavItem(user.role, "clinics", user.navTabKeys, user.roleNavTabKeys, user.employeePrivilegeGrants, user.roles, user.entitlements, user.plan?.key ?? null) || showNavItem(user.role, "admin", user.navTabKeys, user.roleNavTabKeys, user.employeePrivilegeGrants, user.roles, user.entitlements, user.plan?.key ?? null));
   const { dismissed: hidden, setDismissed } = useHomeCardDismissed(user?.id);

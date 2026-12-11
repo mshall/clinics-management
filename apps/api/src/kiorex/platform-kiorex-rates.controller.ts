@@ -4,15 +4,15 @@ import { ClinicalSpecialty, FeeType } from "@prisma/client";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { JwtUser } from "../auth/jwt-user";
-import { KiorexCommissionService } from "./kiorex-commission.service";
-import { PlatformKiorexRatesCreateBodyDto, PlatformKiorexRatesPatchMarketSettingsBodyDto } from "./platform-kiorex-rates.controller.dto";
+import { MarketplaceCommissionService } from "./kiorex-commission.service";
+import { PlatformMarketplaceRatesCreateBodyDto, PlatformMarketplaceRatesPatchMarketSettingsBodyDto } from "./platform-kiorex-rates.controller.dto";
 
 @ApiTags("admin-platform")
 @ApiBearerAuth("bearer")
 @Controller("admin/platform/kiorex-rates")
 @UseGuards(JwtAuthGuard)
 export class PlatformKiorexRatesController {
-  constructor(private readonly kiorex: KiorexCommissionService) {}
+  constructor(private readonly kiorex: MarketplaceCommissionService) {}
 
   @Get()
   @ApiOperation({ summary: "List Kiorex commission rates (platform super admin)" })
@@ -25,7 +25,7 @@ export class PlatformKiorexRatesController {
   create(
     @CurrentUser() user: JwtUser,
     @Body()
-    body: PlatformKiorexRatesCreateBodyDto,
+    body: PlatformMarketplaceRatesCreateBodyDto,
   ) {
     return this.kiorex.create(user, body);
   }
@@ -35,7 +35,7 @@ export class PlatformKiorexRatesController {
   patchMarketSettings(
     @CurrentUser() user: JwtUser,
     @Param("marketId") marketId: string,
-    @Body() body: PlatformKiorexRatesPatchMarketSettingsBodyDto,
+    @Body() body: PlatformMarketplaceRatesPatchMarketSettingsBodyDto,
   ) {
     return this.kiorex.patchMarketSettings(user, marketId, body);
   }

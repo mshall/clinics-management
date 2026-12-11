@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { JwtUser } from "../auth/jwt-user";
-import { KiorexProgressService } from "./kiorex-progress.service";
+import { MarketplaceProgressService } from "./kiorex-progress.service";
 import { LiteFeesService } from "./lite-fees.service";
 
 @ApiTags("billing")
@@ -12,7 +12,7 @@ import { LiteFeesService } from "./lite-fees.service";
 @Controller("billing")
 export class KiorexProgressController {
   constructor(
-    private readonly progress: KiorexProgressService,
+    private readonly progress: MarketplaceProgressService,
     private readonly liteFees: LiteFeesService,
   ) {}
 

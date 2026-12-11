@@ -31,10 +31,10 @@ export function parseEligibility(raw: unknown): { ok: true; eligibility: Promoti
   if (!o) return { ok: false, error: "ELIGIBILITY_INVALID" };
   for (const k of Object.keys(o)) if (!(ELIGIBILITY_KEYS as readonly string[]).includes(k)) return { ok: false, error: `ELIGIBILITY_KEY_NOT_ALLOWED:${k}` };
   const bool = (v: unknown) => (typeof v === "boolean" ? v : v === undefined ? false : null);
-  const newPatientsOnly = bool(o.newPatientsOnly), firstBookingOnly = bool(o.firstBookingOnly), kiorexOnly = o.kiorexOnly === undefined ? true : bool(o.kiorexOnly);
+  const newPatientsOnly = bool(o.newPatientsOnly), firstBookingOnly = bool(o.firstBookingOnly), marketplaceOnly = o.kiorexOnly === undefined ? true : bool(o.kiorexOnly);
   const lead = o.minLeadHours === undefined ? 0 : o.minLeadHours;
-  if (newPatientsOnly === null || firstBookingOnly === null || kiorexOnly === null || typeof lead !== "number" || !Number.isInteger(lead) || lead < 0 || lead > 720) return { ok: false, error: "ELIGIBILITY_INVALID" };
-  return { ok: true, eligibility: { newPatientsOnly, firstBookingOnly, minLeadHours: lead, kiorexOnly } };
+  if (newPatientsOnly === null || firstBookingOnly === null || marketplaceOnly === null || typeof lead !== "number" || !Number.isInteger(lead) || lead < 0 || lead > 720) return { ok: false, error: "ELIGIBILITY_INVALID" };
+  return { ok: true, eligibility: { newPatientsOnly, firstBookingOnly, minLeadHours: lead, kiorexOnly: marketplaceOnly } };
 }
 
 /** Discount for a visit fee. FIXED: value; PERCENT_BP: floor(fee * bp / 10000); both capped by maxPerBooking and by the fee itself (a discount never exceeds the visit fee). */

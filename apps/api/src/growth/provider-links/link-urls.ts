@@ -38,7 +38,7 @@ export function shortUrl(code: string, env: Env = process.env): string {
   return `${shortLinkOrigin(env)}/q/${encodeURIComponent(code)}`;
 }
 
-export function kiorexWebBase(env: Env = process.env): string {
+export function marketplaceWebBase(env: Env = process.env): string {
   return trim(env.KIOREX_PATIENT_WEB_URL?.trim() || "http://localhost:5180");
 }
 
@@ -54,9 +54,9 @@ export interface CanonicalTarget {
 }
 
 /** Kiorex canonical URL (ARCH 4.1): `/{locale}/{cc}/{doctor|clinic}/{slug}` plus the signed touch and UTM tags (consumed by the Kiorex touch endpoint, stripped from its canonical). */
-export function kiorexCanonicalUrl(t: CanonicalTarget, env: Env = process.env): string {
+export function marketplaceCanonicalUrl(t: CanonicalTarget, env: Env = process.env): string {
   const cc = (t.country ?? "EG").toLowerCase().replace(/[^a-z]/g, "").slice(0, 2) || "eg";
-  const url = new URL(`${kiorexWebBase(env)}/${t.locale ?? "ar"}/${cc}/${t.kind}/${encodeURIComponent(t.slug)}`);
+  const url = new URL(`${marketplaceWebBase(env)}/${t.locale ?? "ar"}/${cc}/${t.kind}/${encodeURIComponent(t.slug)}`);
   if (t.lt) url.searchParams.set("lt", t.lt);
   if (t.channelKind) {
     for (const [k, v] of Object.entries(effectiveTags(t.channelKind, t.tags))) if (v) url.searchParams.set(k, v);
@@ -79,12 +79,12 @@ export function widgetEmbedUrl(
     if (t.lt) url.searchParams.set("lt", t.lt);
     return url.toString();
   }
-  return kiorexCanonicalUrl(t, env);
+  return marketplaceCanonicalUrl(t, env);
 }
 
 export function allowedRedirectHosts(env: Env = process.env): Set<string> {
   const hosts = new Set<string>();
-  for (const raw of [pageBaseUrl(env), kiorexWebBase(env), env.KIOREX_BOOKING_WIDGET_URL, env.APP_WEB_URL, env.KIOREX_ALLOWED_REDIRECT_HOSTS]) {
+  for (const raw of [pageBaseUrl(env), marketplaceWebBase(env), env.KIOREX_BOOKING_WIDGET_URL, env.APP_WEB_URL, env.KIOREX_ALLOWED_REDIRECT_HOSTS]) {
     for (const part of String(raw ?? "").split(",")) {
       const v = part.trim();
       if (!v) continue;

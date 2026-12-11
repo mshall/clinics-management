@@ -11,13 +11,13 @@ import type { JwtUser } from "../auth/jwt-user";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
-import { KiorexReviewsService } from "./kiorex-reviews.service";
+import { MarketplaceReviewsService } from "./kiorex-reviews.service";
 import { MarketplaceListingService } from "./marketplace-listing.service";
 
 const prisma = createPrismaClient();
 const p = prisma as unknown as PrismaService;
 const outbox = new OutboxEventService(p);
-const svc = new KiorexReviewsService(p, {} as never, new MarketplaceListingService(p, outbox), outbox, new AuditService(p));
+const svc = new MarketplaceReviewsService(p, {} as never, new MarketplaceListingService(p, outbox), outbox, new AuditService(p));
 const stamp = Date.now();
 const refused = (e: unknown) => [403, 404].includes((e as { status?: number }).status ?? 0);
 

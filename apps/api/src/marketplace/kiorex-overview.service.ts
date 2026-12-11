@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { JwtUser } from "../auth/jwt-user";
-import { KiorexProgressService } from "../billing-platform/kiorex-progress.service";
+import { MarketplaceProgressService } from "../billing-platform/kiorex-progress.service";
 import { parseBillingPeriod } from "../billing-platform/settlement-period";
 import { PrismaService } from "../prisma/prisma.service";
-import { currentPeriodKey, KIOREX_OVERVIEW_SOURCES, summarizeKiorexOverview } from "./kiorex-overview";
-import { weightedKiorexRating } from "./kiorex-rating";
+import { currentPeriodKey, MARKETPLACE_OVERVIEW_SOURCES, summarizeMarketplaceOverview } from "./kiorex-overview";
+import { weightedMarketplaceRating } from "./kiorex-rating";
 import { MarketplaceAccessService } from "./marketplace-access.service";
 import { MarketplaceListingService } from "./marketplace-listing.service";
 import type { PlatformIntegrationPrincipal } from "./platform-integration-client.service";
@@ -18,12 +18,12 @@ const MAX_VIEW_ITEMS = 400;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 @Injectable()
-export class KiorexOverviewService {
+export class MarketplaceOverviewService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: MarketplaceAccessService,
     private readonly listings: MarketplaceListingService,
-    private readonly progress: KiorexProgressService,
+    private readonly progress: MarketplaceProgressService,
   ) {}
 
   /** Kiorex pushes daily profile views per doctor; re-sending a day replaces its count. */
@@ -91,7 +91,7 @@ export class KiorexOverviewService {
         where: {
           tenantId,
           ...clinicScope,
-          bookingSource: { in: [...KIOREX_OVERVIEW_SOURCES] },
+          bookingSource: { in: [...MARKETPLACE_OVERVIEW_SOURCES] },
           startsAt: range,
           patient: { isSample: false },
         },
@@ -114,9 +114,9 @@ export class KiorexOverviewService {
         : Promise.resolve(null),
     ]);
 
-    const figures = summarizeKiorexOverview(period.periodStart, period.periodEnd, appointments, charges, views);
+    const figures = summarizeMarketplaceOverview(period.periodStart, period.periodEnd, appointments, charges, views);
 
-    let freeProgress: Awaited<ReturnType<KiorexProgressService["getProgress"]>> | null = null;
+    let freeProgress: Awaited<ReturnType<MarketplaceProgressService["getProgress"]>> | null = null;
     try {
       freeProgress = await this.progress.getProgress(user, period.periodKey);
     } catch {
@@ -129,7 +129,7 @@ export class KiorexOverviewService {
       periodKey: period.periodKey,
       currency: charges[0]?.currency ?? clinic?.defaultCurrency ?? tenant?.baseCurrency ?? "EGP",
       ...figures,
-      rating: weightedKiorexRating(ratings),
+      rating: weightedMarketplaceRating(ratings),
       /** Tenant-wide (all branches): Kiorex commission offset against the Kiorly subscription (CR-07). */
       creditOffset: freeProgress ? freeProgress.offsetAmount : null,
       freeProgress: freeProgress

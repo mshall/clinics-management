@@ -34,7 +34,7 @@ import {
 } from "./profession-verification";
 import { applyReverification } from "./reverify";
 import { decryptClinicianNationalId, encryptClinicianNationalId } from "./field-crypto";
-import { tenantHasVerifiedPhysician, KIOREX_VERIFICATION_REQUIRED } from "./kiorex-marketplace-gate";
+import { tenantHasVerifiedPhysician, MARKETPLACE_VERIFICATION_REQUIRED } from "./kiorex-marketplace-gate";
 import { CredentialLifecycleService } from "./credential-lifecycle.service";
 import {
   parseVerificationDocuments,
@@ -234,7 +234,7 @@ export class ClinicianVerificationService {
     });
     if (!tenantHasVerifiedPhysician(rows)) {
       throw new ForbiddenException({
-        code: KIOREX_VERIFICATION_REQUIRED,
+        code: MARKETPLACE_VERIFICATION_REQUIRED,
         message: "At least one verified physician is required before Kiorex marketplace listing",
       });
     }

@@ -12,7 +12,7 @@ import { dunningTimelineFromFeatureDefaults } from "./dunning-config";
 import { applyRateToDunning, loadRateParams } from "../kiorex/commission-rate-params";
 import { daysAfterDue, dueReminderOffsets, resolveDunningPhase, subscriptionStatusForDaysOverdue } from "./dunning-timeline";
 import {
-  kiorexMarketplacePaused,
+  marketplaceMarketplacePaused,
   subscriptionAllowsAction,
   SubscriptionAccessAction,
 } from "./subscription-access-policy";
@@ -56,7 +56,7 @@ export class DunningService {
     const phase = anchor ? resolveDunningPhase(daysOverdue, pack) : "CURRENT";
 
     const status = sub.status;
-    const marketplacePaused = kiorexMarketplacePaused(status);
+    const marketplacePaused = marketplaceMarketplacePaused(status);
     const allowedActions = (Object.values(SubscriptionAccessAction) as SubscriptionAccessAction[]).filter((a) =>
       subscriptionAllowsAction(status, a, user as never),
     );

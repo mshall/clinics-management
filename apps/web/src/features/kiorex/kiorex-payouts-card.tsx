@@ -25,7 +25,7 @@ type PayoutReport = {
 };
 
 /** KX-07 — Kiorex Pay deposits collected on the clinic's behalf vs payouts received. */
-export function KiorexPayoutsCard({ clinicId }: { clinicId: string }) {
+export function MarketplacePayoutsCard({ clinicId }: { clinicId: string }) {
   const { t, i18n } = useTranslation();
   const locale = localeForLanguage(i18n.language);
   const entitled = useEntitlement("mod_invoices");

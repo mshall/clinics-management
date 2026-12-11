@@ -8,8 +8,8 @@ import { DepositSettlementService } from "./deposit-settlement.service";
 import { DEPOSIT_STATUS, REFUND_STATUS, canApproveRefunds, roundMoney } from "./patient-money";
 import { PatientMoneyService } from "./patient-money.service";
 
-export const KIOREX_PAY_SOURCE = "KIOREX_PAY";
-export const KIOREX_PAY_CHANNEL_KEY = "KIOREX_PAY";
+export const MARKETPLACE_PAY_SOURCE = "KIOREX_PAY";
+export const MARKETPLACE_PAY_CHANNEL_KEY = "KIOREX_PAY";
 
 export type DepositTender = { cardMinor?: number; patientCreditMinor?: number; sponsoredDiscountMinor?: number };
 export type DepositPaidBody = { amount: number; currency?: string; paymentRef: string; paidAt?: string; tender?: DepositTender };
@@ -64,7 +64,7 @@ export function reconcilePayouts(input: {
 }
 
 @Injectable()
-export class KiorexDepositsService {
+export class MarketplaceDepositsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly money: PatientMoneyService,
@@ -84,7 +84,7 @@ export class KiorexDepositsService {
     if (!apt) throw new NotFoundException("Booking not found");
     const tender = parseTender(body.tender, amount);
     const existing = await this.prisma.patientDeposit.findFirst({
-      where: { tenantId: apt.tenantId, source: KIOREX_PAY_SOURCE, externalRef: paymentRef },
+      where: { tenantId: apt.tenantId, source: MARKETPLACE_PAY_SOURCE, externalRef: paymentRef },
     });
     if (existing) return this.serialize(existing);
     if (apt.feeAmount != null && amount > Number(apt.feeAmount) + 0.001) {
@@ -95,7 +95,7 @@ export class KiorexDepositsService {
       throw new BadRequestException({ message: `Deposit currency must be ${currency}`, code: "DEPOSIT_CURRENCY_MISMATCH" });
     }
     const pendingLink = await this.prisma.patientDeposit.findFirst({
-      where: { tenantId: apt.tenantId, appointmentId: apt.id, source: KIOREX_PAY_SOURCE, status: DEPOSIT_STATUS.PENDING },
+      where: { tenantId: apt.tenantId, appointmentId: apt.id, source: MARKETPLACE_PAY_SOURCE, status: DEPOSIT_STATUS.PENDING },
       orderBy: { createdAt: "desc" },
     });
     if (pendingLink && Math.abs(Number(pendingLink.amount) - amount) < 0.005) {
@@ -112,7 +112,7 @@ export class KiorexDepositsService {
           amount,
           currency,
           method: PaymentMethod.KIOREX_PAY,
-          source: KIOREX_PAY_SOURCE,
+          source: MARKETPLACE_PAY_SOURCE,
           actorId: null,
           externalRef: paymentRef,
         });
@@ -124,7 +124,7 @@ export class KiorexDepositsService {
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
         const again = await this.prisma.patientDeposit.findFirst({
-          where: { tenantId: apt.tenantId, source: KIOREX_PAY_SOURCE, externalRef: paymentRef },
+          where: { tenantId: apt.tenantId, source: MARKETPLACE_PAY_SOURCE, externalRef: paymentRef },
         });
         if (again) return this.serialize(again);
       }
@@ -139,10 +139,10 @@ export class KiorexDepositsService {
     const amount = roundMoney(Number(body.amount));
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException("amount must be positive");
     const tender = parseTender(body.tender, amount);
-    const replay = await this.prisma.patientDeposit.findFirst({ where: { source: KIOREX_PAY_SOURCE, externalRef: paymentRef } });
+    const replay = await this.prisma.patientDeposit.findFirst({ where: { source: MARKETPLACE_PAY_SOURCE, externalRef: paymentRef } });
     if (replay) return this.serialize(replay);
     const d = await this.prisma.patientDeposit.findUnique({ where: { linkTokenHash: hashDepositLinkToken(token.trim()) } });
-    if (!d || d.source !== KIOREX_PAY_SOURCE) throw new NotFoundException("Payment link not found");
+    if (!d || d.source !== MARKETPLACE_PAY_SOURCE) throw new NotFoundException("Payment link not found");
     if (Math.abs(Number(d.amount) - amount) >= 0.005) {
       throw new BadRequestException({ message: "Paid amount does not match the deposit", code: "DEPOSIT_AMOUNT_MISMATCH" });
     }
@@ -167,8 +167,8 @@ export class KiorexDepositsService {
 
   private async ensureChannel(tx: Prisma.TransactionClient, tenantId: string) {
     await tx.tenantPaymentChannel.upsert({
-      where: { tenantId_channelKey: { tenantId, channelKey: KIOREX_PAY_CHANNEL_KEY } },
-      create: { tenantId, channelKey: KIOREX_PAY_CHANNEL_KEY, name: "Kiorex Pay" },
+      where: { tenantId_channelKey: { tenantId, channelKey: MARKETPLACE_PAY_CHANNEL_KEY } },
+      create: { tenantId, channelKey: MARKETPLACE_PAY_CHANNEL_KEY, name: "Kiorex Pay" },
       update: {},
     });
   }
@@ -193,7 +193,7 @@ export class KiorexDepositsService {
       });
       if (refs.length) {
         await tx.patientDeposit.updateMany({
-          where: { tenantId: clinic.tenantId, source: KIOREX_PAY_SOURCE, externalRef: { in: refs } },
+          where: { tenantId: clinic.tenantId, source: MARKETPLACE_PAY_SOURCE, externalRef: { in: refs } },
           data: { payoutRef },
         });
       }
@@ -223,7 +223,7 @@ export class KiorexDepositsService {
       this.prisma.patientDeposit.findMany({
         where: {
           tenantId,
-          source: KIOREX_PAY_SOURCE,
+          source: MARKETPLACE_PAY_SOURCE,
           status: { notIn: [DEPOSIT_STATUS.PENDING, DEPOSIT_STATUS.EXPIRED, DEPOSIT_STATUS.CANCELLED] },
           createdAt: range,
           ...clinic,
@@ -231,7 +231,7 @@ export class KiorexDepositsService {
         orderBy: { createdAt: "desc" },
       }),
       this.prisma.patientDeposit.findMany({
-        where: { tenantId, source: KIOREX_PAY_SOURCE, status: DEPOSIT_STATUS.RELEASED, releasedAt: range, ...clinic },
+        where: { tenantId, source: MARKETPLACE_PAY_SOURCE, status: DEPOSIT_STATUS.RELEASED, releasedAt: range, ...clinic },
         select: { amount: true },
       }),
       this.prisma.billingRefund.findMany({

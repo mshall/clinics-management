@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { signEvidenceRequest } from "../kiorex/attribution-evidence.service";
 import { statementSigningSecret } from "../kiorex/commission-statement-signing.contract";
-import { kiorexApiBase } from "../marketplace/kiorex-connect.service";
+import { marketplaceApiBase } from "../marketplace/kiorex-connect.service";
 
 /**
  * Medical travel agencies ask this organisation for a consultation or a nursing visit through Kiorex; the patient agrees there before the
@@ -66,7 +66,7 @@ export class RealAgencyRequestsClient implements AgencyRequestsClient {
   constructor(private readonly env: Record<string, string | undefined> = process.env, private readonly fetchImpl: typeof fetch = fetch) {}
 
   private async call(tenantId: string, method: "GET" | "POST", path: string, body?: unknown): Promise<unknown> {
-    const base = kiorexApiBase(this.env);
+    const base = marketplaceApiBase(this.env);
     const secret = statementSigningSecret(this.env.KIOREX_OUTBOX_WEBHOOK_SECRET?.trim() ?? "", this.env);
     if (!base || !secret) throw new ServiceUnavailableException({ code: "AGENCY_REQUESTS_NOT_CONFIGURED", message: "Kiorex is not connected yet" });
     const url = new URL(`${base}${path}`);

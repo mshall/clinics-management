@@ -13,7 +13,7 @@ import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import { FeatureDisabledException } from "../feature-flags/feature-disabled.exception";
 import { FeatureFlagsService } from "../feature-flags/feature-flags.service";
 import { diffSnapshots, type FlagSnapshot } from "../feature-flags/kiorex-flag-snapshot";
-import { KiorexFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
+import { MarketplaceFlagSnapshotService } from "../feature-flags/kiorex-flag-snapshot.service";
 import { AppointmentOutboxService } from "../messaging/appointment-outbox.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { WaitlistAutofillService } from "../messaging/waitlist-autofill.service";
@@ -102,7 +102,7 @@ describe("KXW marketplace extras: slot-capacity, waitlist, flag-driven listing s
 
   it("clinic.kiorex_listing OFF in a snapshot pauses the listing immediately; ON restores it", async () => {
     const audit = { recordEvent: async () => undefined } as unknown as AuditService;
-    const snaps = new KiorexFlagSnapshotService(prismaSvc, audit);
+    const snaps = new MarketplaceFlagSnapshotService(prismaSvc, audit);
     const flags = new FeatureFlagsService(prismaSvc, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
     const listings = new MarketplaceListingService(prismaSvc, new OutboxEventService(prismaSvc), flags, snaps);
     listings.onModuleInit();
@@ -133,7 +133,7 @@ describe("KXW marketplace extras: slot-capacity, waitlist, flag-driven listing s
   });
 
   it("launch-locked specialty templates hide only when a snapshot exists AND marks them gate-unsatisfied", async () => {
-    const snaps = new KiorexFlagSnapshotService(prismaSvc, {} as never);
+    const snaps = new MarketplaceFlagSnapshotService(prismaSvc, {} as never);
     const flags = new FeatureFlagsService(prismaSvc, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
     const key = "clinic.specialty_templates.DERMATOLOGY";
     assert.equal(await flags.isSpecialtyTemplateVisible(tenantId, key), true, "no snapshot => dev defaults show them");
@@ -148,7 +148,7 @@ describe("KXW marketplace extras: slot-capacity, waitlist, flag-driven listing s
   });
 
   it("Kiorex record-share consent grants are blocked by clinic.record_share_patient_app OFF; revocations always pass", async () => {
-    const snaps = new KiorexFlagSnapshotService(prismaSvc, {} as never);
+    const snaps = new MarketplaceFlagSnapshotService(prismaSvc, {} as never);
     const flags = new FeatureFlagsService(prismaSvc, { resolve: async () => ({ entitlements: {} }) } as never, snaps);
     const svc = new RecordShareService(prismaSvc, flags);
     const patient = await prisma.patient.create({

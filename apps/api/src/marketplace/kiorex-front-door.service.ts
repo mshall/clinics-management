@@ -3,15 +3,15 @@ import { BookingSource } from "@prisma/client";
 import type { JwtUser } from "../auth/jwt-user";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { KiorexConnectService, kiorexApiBase } from "./kiorex-connect.service";
+import { MarketplaceConnectService, marketplaceApiBase } from "./kiorex-connect.service";
 import { cleanTalkToUs, frontDoorState, leadHeaders, leadSigningSecret, LeadInputError, newLeadNonce, type TalkToUsInput } from "./kiorex-front-door.logic";
-import { KIOREX_OVERVIEW_SOURCES } from "./kiorex-overview";
+import { MARKETPLACE_OVERVIEW_SOURCES } from "./kiorex-overview";
 
 /** Front door of the Kiorex tab: state, privacy-safe funnel markers and the Talk to us lead (all sent signed to Kiorex, no PHI). */
 @Injectable()
-export class KiorexFrontDoorService {
+export class MarketplaceFrontDoorService {
   private readonly log = new Logger("kiorex-front-door");
-  constructor(private readonly prisma: PrismaService, private readonly connect: KiorexConnectService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly connect: MarketplaceConnectService, private readonly audit: AuditService) {}
 
   private async state(user: JwtUser, clinicId: string) {
     const clinic = await this.connect.loadClinic(user, clinicId);
@@ -27,7 +27,7 @@ export class KiorexFrontDoorService {
     let recent: Array<{ id: string; startsAt: Date; status: string; channel: string; clinicianName: string }> = [];
     if (s.state === "LIVE" || s.state === "ATTENTION") {
       const rows = await this.prisma.appointment.findMany({
-        where: { tenantId: s.clinic.tenantId, clinicId, bookingSource: { in: [...KIOREX_OVERVIEW_SOURCES].filter((x) => x !== BookingSource.CLINIC_LINK) }, patient: { isSample: false } },
+        where: { tenantId: s.clinic.tenantId, clinicId, bookingSource: { in: [...MARKETPLACE_OVERVIEW_SOURCES].filter((x) => x !== BookingSource.CLINIC_LINK) }, patient: { isSample: false } },
         orderBy: { startsAt: "desc" }, take: 8,
         select: { id: true, startsAt: true, status: true, bookingSource: true, clinician: { select: { displayName: true } } },
       });
@@ -62,7 +62,7 @@ export class KiorexFrontDoorService {
     const s = await this.state(user, clinicId);
     if (s.legacy || !s.doc) throw new ConflictException({ code: "ALREADY_CONNECTED", message: "This organisation is already connected" });
     let clean; try { clean = cleanTalkToUs(input ?? {}); } catch (e) { if (e instanceof LeadInputError) throw new BadRequestException({ code: e.code, field: e.field, message: "Check the form" }); throw e; }
-    const base = kiorexApiBase(); const secret = leadSigningSecret();
+    const base = marketplaceApiBase(); const secret = leadSigningSecret();
     if (!base || !secret) throw new ConflictException({ code: "KIOREX_NOT_CONFIGURED", message: "Kiorex connection is not configured for this deployment" });
     const t = s.clinic.tenant;
     const body = JSON.stringify({ nonce: newLeadNonce(), kind: t.edition === "NURSE" ? "NURSE" : "CLINIC", orgRef: s.clinic.tenantId, orgName: t.name, ...clean, locale: "en", market: t.market?.code ?? "EG", consent: true });
@@ -76,7 +76,7 @@ export class KiorexFrontDoorService {
   }
 
   private async sendFunnel(clinic: { tenantId: string; tenant: { edition: string } }, stage: "INTERESTED" | "STARTED"): Promise<boolean> {
-    const base = kiorexApiBase(); const secret = leadSigningSecret(); if (!base || !secret) return false;
+    const base = marketplaceApiBase(); const secret = leadSigningSecret(); if (!base || !secret) return false;
     const body = JSON.stringify({ nonce: newLeadNonce(), kind: clinic.tenant.edition === "NURSE" ? "NURSE" : "CLINIC", orgRef: clinic.tenantId, stage });
     try { const r = await fetch(`${base}/partners/v1/funnel`, { method: "POST", headers: leadHeaders(secret, Math.floor(Date.now() / 1000), body), body, signal: AbortSignal.timeout(4000) }); return r.ok; }
     catch (e) { this.log.warn(`funnel marker not sent (${(e as Error).name})`); return false; }

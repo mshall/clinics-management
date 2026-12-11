@@ -10,7 +10,7 @@ import { formatAppointmentTimeRange } from "@/lib/appointment-scheduling";
 
 type Props = { clinicId?: string };
 
-export function KiorexConfirmQueuePanel({ clinicId }: Props) {
+export function MarketplaceConfirmQueuePanel({ clinicId }: Props) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { data, isLoading } = useAppointmentsQuery({

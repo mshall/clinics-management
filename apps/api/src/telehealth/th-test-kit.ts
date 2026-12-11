@@ -6,7 +6,7 @@ import { DepositSettlementService } from "../billing/deposit-settlement.service"
 import { PatientMoneyService } from "../billing/patient-money.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { AppointmentOutboxService } from "../messaging/appointment-outbox.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import type { PrismaService } from "../prisma/prisma.service";
@@ -30,7 +30,7 @@ export function buildThKit(prisma: PrismaClient) {
   const entitlements = { isEntitled: async () => state.entitled, requireEntitlement: async () => { if (!state.entitled) throw new Error("PLAN_UPGRADE_REQUIRED"); } } as never;
   const outbox = new OutboxEventService(p);
   const slots = { invalidateAndNotify: async () => undefined } as unknown as SlotService;
-  const charges = new CommissionChargeService(p, new KiorexCommissionService(p), outbox, new CreditWalletService(p));
+  const charges = new CommissionChargeService(p, new MarketplaceCommissionService(p), outbox, new CreditWalletService(p));
   const settlement = new DepositSettlementService(p, new PatientMoneyService(p));
   const scheduling = new SchedulingService(p, {} as never, slots);
   (scheduling as unknown as { recordFreedSlot: () => Promise<null> }).recordFreedSlot = async () => null;

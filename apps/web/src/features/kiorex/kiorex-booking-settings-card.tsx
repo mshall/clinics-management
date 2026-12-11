@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiPut } from "@/lib/http";
-import type { KiorexSettingsDto } from "./kiorex-types";
+import type { MarketplaceSettingsDto } from "./kiorex-types";
 import { useSyncOnChange } from "@/lib/use-sync-on-change";
 
 type DoctorDraft = { listed: boolean; dailyCap: string };
 type TypeDraft = { marketplaceBookable: boolean; minNoticeHours: string; maxDaysAhead: string; deposit: string };
 
-function draftsFrom(settings: KiorexSettingsDto) {
+function draftsFrom(settings: MarketplaceSettingsDto) {
   return {
     autoConfirm: settings.autoConfirm,
     doctors: Object.fromEntries(
@@ -37,7 +37,7 @@ function draftsFrom(settings: KiorexSettingsDto) {
   };
 }
 
-export function KiorexBookingSettingsCard({ clinicId, settings }: { clinicId: string; settings: KiorexSettingsDto }) {
+export function MarketplaceBookingSettingsCard({ clinicId, settings }: { clinicId: string; settings: MarketplaceSettingsDto }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const isAr = i18n.language.startsWith("ar");
@@ -49,7 +49,7 @@ export function KiorexBookingSettingsCard({ clinicId, settings }: { clinicId: st
 
   const save = useMutation({
     mutationFn: () =>
-      apiPut<KiorexSettingsDto>("/api/v1/kiorex/settings", {
+      apiPut<MarketplaceSettingsDto>("/api/v1/kiorex/settings", {
         clinicId,
         autoConfirm: draft.autoConfirm,
         doctors: settings.doctors.map((d) => {

@@ -8,7 +8,7 @@ import { postRevenue, SAMPLE_PATIENT_NO_REVENUE } from "../compliance/post-reven
 import type { ConsentPolicyService } from "../compliance/consent-policy.service";
 import type { CreditWalletService } from "../credits/credit-wallet.service";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
-import type { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import type { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import type { OutboxEventService } from "../messaging/outbox-event.service";
 import { MESSAGING_CONSENT_TRANSACTIONAL } from "../patients/messaging-consent.constants";
 import { MessagingConsentService } from "../patients/messaging-consent.service";
@@ -128,7 +128,7 @@ describe("ON-08 sample data", () => {
     });
     const charges = new CommissionChargeService(
       ps,
-      {} as KiorexCommissionService,
+      {} as MarketplaceCommissionService,
       {} as OutboxEventService,
       {} as CreditWalletService,
     );

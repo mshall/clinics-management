@@ -1,7 +1,7 @@
 import { roundMoney } from "./settlement-rounding";
 import type { SettlementCalculatorResult } from "./settlement-calculator";
 
-export type KiorexFreeProgress = {
+export type MarketplaceFreeProgress = {
   periodKey: string;
   currency: string;
   patientsAttended: number;
@@ -18,11 +18,11 @@ export type KiorexFreeProgress = {
   settlementSummary: SettlementCalculatorResult["summary"];
 };
 
-export function kiorexFreeProgressFromSettlement(
+export function marketplaceFreeProgressFromSettlement(
   periodKey: string,
   currency: string,
   calculation: SettlementCalculatorResult,
-): KiorexFreeProgress {
+): MarketplaceFreeProgress {
   const summary = calculation.summary;
   const subscriptionAmount = Number(summary.subscriptionForHigherOf);
   const commissionGross = Number(summary.commissionGross);
@@ -69,4 +69,4 @@ export function kiorexFreeProgressFromSettlement(
   };
 }
 
-export const KIOREX_PROGRESS_NUDGE_THRESHOLDS = [50, 80, 100] as const;
+export const MARKETPLACE_PROGRESS_NUDGE_THRESHOLDS = [50, 80, 100] as const;

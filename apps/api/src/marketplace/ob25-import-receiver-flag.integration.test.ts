@@ -13,7 +13,7 @@ import { buildKit, snapshotFor } from "../home-visits/hv-test-kit";
 import { createPrismaClient } from "../prisma/create-prisma-client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { LocalUploadBlobStorage } from "../storage/local-upload-blob.storage";
-import { KIOREX_IMPORT_SCOPE, KiorexImportService } from "./kiorex-import.service";
+import { MARKETPLACE_IMPORT_SCOPE, MarketplaceImportService } from "./kiorex-import.service";
 
 const prisma = createPrismaClient();
 const p = prisma as unknown as PrismaService;
@@ -27,8 +27,8 @@ const code = async (x: Promise<unknown>) => {
 
 describe("OB-25 org-import receiver behind clinic.org_import_receiver", () => {
   const clientId = `cli_ob25_${suffix}`; // a synthetic client id, as the receiver's own test does (the guard authenticated it already)
-  const client = () => ({ id: clientId, scopes: [KIOREX_IMPORT_SCOPE] }) as never;
-  const svc = async (on: boolean) => new KiorexImportService(p, new AuditService(p), new LocalUploadBlobStorage(mkdtempSync(join(tmpdir(), "ob25-"))), (await buildKit(prisma, on ? snapshotFor({ gates: { "clinic.org_import_receiver": true } }) : snapshotFor({ off: ["clinic.org_import_receiver"] }))).flags);
+  const client = () => ({ id: clientId, scopes: [MARKETPLACE_IMPORT_SCOPE] }) as never;
+  const svc = async (on: boolean) => new MarketplaceImportService(p, new AuditService(p), new LocalUploadBlobStorage(mkdtempSync(join(tmpdir(), "ob25-"))), (await buildKit(prisma, on ? snapshotFor({ gates: { "clinic.org_import_receiver": true } }) : snapshotFor({ off: ["clinic.org_import_receiver"] }))).flags);
   const body = { orgId: `org-${suffix}`, orgName: `OB25 ${suffix}`, entity: "patients", items: [{ idempotencyKey: `imp:b-${suffix}:patients:p1`, sourceKey: "p1", data: { fullName: "Ali Hassan", firstName: "Ali", lastName: "Hassan", phone: `+2010${suffix.slice(-8)}`, gender: "MALE" } }] };
   before(async () => {
     await prisma.$connect();

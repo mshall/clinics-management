@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { AppointmentStatus, BookingSource } from "@prisma/client";
 import { BadRequestException } from "@nestjs/common";
-import { KIOREX_CANCELLATION_POLICY_DEFAULTS, DEFAULT_COMMERCIAL_CONFIG } from "../markets/commercial-config.schema";
+import { MARKETPLACE_CANCELLATION_POLICY_DEFAULTS, DEFAULT_COMMERCIAL_CONFIG } from "../markets/commercial-config.schema";
 import { clinicCancellationPatch } from "../appointments/kiorex-clinic-cancel";
 import {
   POLICY_ERROR,
   evaluatePatientCancel,
   evaluatePatientReschedule,
-  resolveKiorexCancellationPolicy,
+  resolveMarketplaceCancellationPolicy,
 } from "./kiorex-booking-policy";
 
 const now = new Date("2027-03-01T08:00:00.000Z");
@@ -17,16 +17,16 @@ const policy = { patientCancelMinHours: 12, patientRescheduleMinHours: 6, deposi
 
 describe("KX-06 booking policy", () => {
   it("falls back to pack defaults and overlays a partial clinic override", () => {
-    assert.deepEqual(resolveKiorexCancellationPolicy(null, null), KIOREX_CANCELLATION_POLICY_DEFAULTS);
+    assert.deepEqual(resolveMarketplaceCancellationPolicy(null, null), MARKETPLACE_CANCELLATION_POLICY_DEFAULTS);
     const market = {
       ...DEFAULT_COMMERCIAL_CONFIG,
       kiorex: { ...DEFAULT_COMMERCIAL_CONFIG.kiorex, cancellationPolicy: policy },
     };
-    assert.deepEqual(resolveKiorexCancellationPolicy(market, { patientCancelMinHours: 2 }), {
+    assert.deepEqual(resolveMarketplaceCancellationPolicy(market, { patientCancelMinHours: 2 }), {
       ...policy,
       patientCancelMinHours: 2,
     });
-    assert.deepEqual(resolveKiorexCancellationPolicy(market, { patientCancelMinHours: -1 }), policy);
+    assert.deepEqual(resolveMarketplaceCancellationPolicy(market, { patientCancelMinHours: -1 }), policy);
   });
 
   it("patient cancel: closed inside the window, deposit refundable only before the refund cutoff", () => {

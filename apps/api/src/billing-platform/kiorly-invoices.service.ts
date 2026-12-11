@@ -529,7 +529,7 @@ function parseSettlementSummary(json: Prisma.JsonValue | null | undefined): Kior
   const explanationEn = typeof o.explanationEn === "string" ? o.explanationEn : null;
   const explanationAr = typeof o.explanationAr === "string" ? o.explanationAr : null;
   const higherOf = typeof o.higherOf === "string" ? o.higherOf : null;
-  const kiorexPatientCount = typeof o.kiorexPatientCount === "number" ? o.kiorexPatientCount : 0;
+  const marketplacePatientCount = typeof o.kiorexPatientCount === "number" ? o.kiorexPatientCount : 0;
   if (!explanationEn || !explanationAr || !higherOf) return null;
-  return { explanationEn, explanationAr, kiorexPatientCount, higherOf };
+  return { explanationEn, explanationAr, kiorexPatientCount: marketplacePatientCount, higherOf };
 }

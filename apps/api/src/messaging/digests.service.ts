@@ -20,7 +20,7 @@ import type { OwnerRecipient } from "./owner-notifications.service";
 
 export const DOCTOR_TOMORROW_TEMPLATE = "doctor_tomorrow_digest";
 export const OWNER_WEEKLY_TEMPLATE = "owner_weekly_insights";
-export const KIOREX_PROGRESS_TEMPLATE = "kiorex_progress_nudge";
+export const MARKETPLACE_PROGRESS_TEMPLATE = "kiorex_progress_nudge";
 export const MONTHLY_RECAP_TEMPLATE = "kiorex_monthly_recap";
 
 const SCAN_MS = 60_000;
@@ -230,7 +230,7 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
       _sum: { netAmount: true },
     });
     const rev = Number(revenue._sum.netAmount ?? 0).toFixed(2);
-    const kiorexPatients = await this.prisma.appointment.count({
+    const marketplacePatients = await this.prisma.appointment.count({
       where: {
         tenantId,
         startsAt: { gte: weekStart, lt: now },
@@ -242,18 +242,18 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
       where: { tenantId, threshold: 100 },
       orderBy: { createdAt: "desc" },
     });
-    const progressPct = freeNudge ? 100 : kiorexPatients > 0 ? 50 : 0;
+    const progressPct = freeNudge ? 100 : marketplacePatients > 0 ? 50 : 0;
     for (const r of recipients) {
       const prefs = await this.prefsFor(r.userId);
       if (!mayDeliverDigest(prefs, "owner_weekly", hour)) continue;
       if (!(await this.claimSend(tenantId, r.userId, "owner_weekly", week))) continue;
-      const body = `This week: ${visits} visits, ${rev} ${market.currency} collected, ${noShows} no-shows, ${kiorexPatients} Kiorex patients, Kiorly free ${progressPct}%.`;
+      const body = `This week: ${visits} visits, ${rev} ${market.currency} collected, ${noShows} no-shows, ${marketplacePatients} Kiorex patients, Kiorly free ${progressPct}%.`;
       await this.createNotice(tenantId, r.userId, "owner_weekly", {
         titleEn: "Weekly clinic insights",
         titleAr: "ملخص العيادة الأسبوعي",
         bodyEn: body,
         bodyAr: body,
-        metadata: { visits, noShows, revenue: rev, kiorexPatients, progressPct, week },
+        metadata: { visits, noShows, revenue: rev, kiorexPatients: marketplacePatients, progressPct, week },
       });
       await this.messaging.queueMessage(tenantId, {
         channel: MessageChannel.WHATSAPP,
@@ -265,7 +265,7 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
           visits: String(visits),
           revenue: `${rev} ${market.currency}`,
           noshows: String(noShows),
-          kiorex: String(kiorexPatients),
+          kiorex: String(marketplacePatients),
           progress: `${progressPct}`,
         },
         metadata: { kind: "owner_weekly", recipientUserId: r.userId, week },
@@ -358,7 +358,7 @@ export class DigestsService implements OnModuleInit, OnModuleDestroy {
         await this.messaging.queueMessage(tenantId, {
           channel: MessageChannel.WHATSAPP,
           toPhone: r.phone,
-          templateKey: KIOREX_PROGRESS_TEMPLATE,
+          templateKey: MARKETPLACE_PROGRESS_TEMPLATE,
           body: bodyEn,
           variables: { name: r.displayName, period: n.periodKey, threshold: String(n.threshold) },
           metadata: { kind: "kiorex_progress", recipientUserId: r.userId, periodKey: n.periodKey, threshold: n.threshold },

@@ -59,10 +59,10 @@ function toDatetimeLocalValue(iso: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-const KIOREX_PATIENT_SOURCES = new Set(["KIOREX_MARKETPLACE", "KIOREX_WHATSAPP", "CLINIC_LINK"]);
+const MARKETPLACE_PATIENT_SOURCES = new Set(["KIOREX_MARKETPLACE", "KIOREX_WHATSAPP", "CLINIC_LINK"]);
 
-function isKiorexPatientSource(source: string | null | undefined): boolean {
-  return Boolean(source && KIOREX_PATIENT_SOURCES.has(source));
+function isMarketplacePatientSource(source: string | null | undefined): boolean {
+  return Boolean(source && MARKETPLACE_PATIENT_SOURCES.has(source));
 }
 
 function isReadOnlyStatus(status: string): boolean {
@@ -127,7 +127,7 @@ export function AppointmentDetailPage() {
   const [cancelReason, setCancelReason] = useState("");
   const nowMs = useNowMs();
   const needsCancelReason =
-    Boolean(apt) && status === "CANCELLED" && apt?.status !== "CANCELLED" && isKiorexPatientSource(apt?.bookingSource);
+    Boolean(apt) && status === "CANCELLED" && apt?.status !== "CANCELLED" && isMarketplacePatientSource(apt?.bookingSource);
 
   useSyncOnChange([apt], () => {
     if (!apt) return;

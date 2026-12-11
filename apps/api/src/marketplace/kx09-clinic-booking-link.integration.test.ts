@@ -18,7 +18,7 @@ import { ConsentPolicyService } from "../compliance/consent-policy.service";
 import { SlotService } from "../scheduling/slot.service";
 import { NewPatientService } from "../patients/new-patient.service";
 import { CreditWalletService } from "../credits/credit-wallet.service";
-import { KiorexCommissionService } from "../kiorex/kiorex-commission.service";
+import { MarketplaceCommissionService } from "../kiorex/kiorex-commission.service";
 import { CommissionChargeService } from "../kiorex/commission-charge.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { MarketplaceBookingService } from "./marketplace-booking.service";
@@ -54,7 +54,7 @@ const pages = new ClinicBookingPageService(prismaSvc, {
 } as unknown as MarketplaceListingService, audit);
 const charges = new CommissionChargeService(
   prismaSvc,
-  new KiorexCommissionService(prismaSvc),
+  new MarketplaceCommissionService(prismaSvc),
   outbox,
   new CreditWalletService(prismaSvc),
 );

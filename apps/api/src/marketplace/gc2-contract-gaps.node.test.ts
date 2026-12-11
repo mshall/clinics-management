@@ -7,7 +7,7 @@ import { waitlistExpiredReason } from "../messaging/waitlist-autofill.service";
 import { OUTBOX_EVENT } from "../messaging/outbox-event-types";
 import { modalitiesOf } from "./marketplace-provider-profile.service";
 import { followUpIntervalDays, parseDurationDays, rxItems } from "./record-share.service";
-import { KIOREX_WHATSAPP_CHANNEL } from "./marketplace-booking.service";
+import { MARKETPLACE_WHATSAPP_CHANNEL } from "./marketplace-booking.service";
 
 const events = join(__dirname, "../../../../../kiorex-contracts/events");
 const hasContracts = existsSync(events);
@@ -82,5 +82,5 @@ describe("GRW-GC-2 (G-8) waitlist offer events", () => {
 });
 
 describe("GRW-GC-2 (G-9) KIOREX_WHATSAPP channel", () => {
-  it("the channel constant is the contract enum value", () => assert.equal(KIOREX_WHATSAPP_CHANNEL, "KIOREX_WHATSAPP"));
+  it("the channel constant is the contract enum value", () => assert.equal(MARKETPLACE_WHATSAPP_CHANNEL, "KIOREX_WHATSAPP"));
 });

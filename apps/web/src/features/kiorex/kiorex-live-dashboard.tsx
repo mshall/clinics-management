@@ -6,25 +6,25 @@ import { Button } from "@/components/ui/button";
 import { apiGet, apiPost } from "@/lib/http";
 import { formatMoneyAmount } from "@/lib/money-display";
 import { localeForLanguage } from "@/lib/locale-display";
-import { KiorexConnectPassportCard } from "./kiorex-connect-passport-card";
+import { MarketplaceConnectPassportCard } from "./kiorex-connect-passport-card";
 import "./kiorex-connect-i18n";
 import "./kiorex-door-i18n";
 import { fmtNumber } from "./kiorex-door-hooks";
 import type { ConnectDto } from "./kiorex-connect-types";
 import type { FrontDoorDto } from "./kiorex-door-types";
-import type { KiorexOverviewDto } from "./kiorex-types";
+import type { MarketplaceOverviewDto } from "./kiorex-types";
 
 function Tile({ label, value, hint, testId }: { label: string; value: string; hint?: string; testId: string }) {
   return <div className="rounded-2xl border bg-card p-4" data-testid={testId}><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold ltr-nums">{value}</p>{hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}</div>;
 }
 
 /** State 4: the real dashboard of a connected organisation. Numbers come from the existing overview, ratings and listing data; nothing is estimated. */
-export function KiorexLiveDashboard({ clinicId, door, connect }: { clinicId: string; door: FrontDoorDto; connect: ConnectDto | undefined }) {
+export function MarketplaceLiveDashboard({ clinicId, door, connect }: { clinicId: string; door: FrontDoorDto; connect: ConnectDto | undefined }) {
   const { t, i18n } = useTranslation(); const qc = useQueryClient(); const lang = i18n.language; const locale = localeForLanguage(lang);
-  const o = useQuery({ queryKey: ["kiorex", "overview", clinicId, "current"], queryFn: () => apiGet<KiorexOverviewDto>(`/api/v1/kiorex/overview?clinicId=${encodeURIComponent(clinicId)}`), enabled: Boolean(clinicId), retry: false }).data;
+  const o = useQuery({ queryKey: ["kiorex", "overview", clinicId, "current"], queryFn: () => apiGet<MarketplaceOverviewDto>(`/api/v1/kiorex/overview?clinicId=${encodeURIComponent(clinicId)}`), enabled: Boolean(clinicId), retry: false }).data;
   const pause = useMutation({ mutationFn: (v: { id: string; paused: boolean }) => apiPost(`/api/v1/marketplace/listings/${v.id}/pause?paused=${v.paused}`, {}), onSuccess: () => void qc.invalidateQueries({ queryKey: ["kiorex", "connect", clinicId] }) });
   const n = (v: number) => fmtNumber(v, lang);
-  const kiorexBookings = o ? o.bookingsByChannel.marketplace + o.bookingsByChannel.whatsapp : 0;
+  const marketplaceBookings = o ? o.bookingsByChannel.marketplace + o.bookingsByChannel.whatsapp : 0;
   const listings = connect?.doctors ?? [];
   return (
     <section className="space-y-5" aria-labelledby="kx-live-h" data-testid="kiorex-live-dashboard">
@@ -33,7 +33,7 @@ export function KiorexLiveDashboard({ clinicId, door, connect }: { clinicId: str
         <Button asChild variant="outline" size="sm"><Link to="/kiorex/connect" data-testid="live-settings">{t("kiorexDoor.live.settings")}</Link></Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile testId="live-bookings" label={`${t("kiorexDoor.live.bookings")} · ${t("kiorexDoor.live.month")}`} value={o ? n(kiorexBookings) : "-"} hint={o ? `${t("kiorexDoor.live.attended")}: ${n(o.attended)} · ${t("kiorexDoor.live.newPatients")}: ${n(o.newPatients)}` : undefined} />
+        <Tile testId="live-bookings" label={`${t("kiorexDoor.live.bookings")} · ${t("kiorexDoor.live.month")}`} value={o ? n(marketplaceBookings) : "-"} hint={o ? `${t("kiorexDoor.live.attended")}: ${n(o.attended)} · ${t("kiorexDoor.live.newPatients")}: ${n(o.newPatients)}` : undefined} />
         <Tile testId="live-fees" label={t("kiorexDoor.live.fees")} value={o ? formatMoneyAmount(o.commission.amount, o.currency, locale) : "-"} hint={o ? t("kiorexDoor.live.feesHint", { visits: n(o.commission.chargedVisits) }) : undefined} />
         <div className="rounded-2xl border bg-card p-4" data-testid="live-rating">
           <p className="text-xs text-muted-foreground">{t("kiorexDoor.live.rating")}</p>
@@ -65,7 +65,7 @@ export function KiorexLiveDashboard({ clinicId, door, connect }: { clinicId: str
             <tbody>{door.recent.map((r) => <tr key={r.id} className="border-t"><td className="py-1.5 ltr-nums">{new Date(r.startsAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</td><td className="py-1.5">{r.clinicianName}</td><td className="py-1.5">{t(`kiorexDoor.live.appt.${r.status}`, { defaultValue: r.status })}</td><td className="py-1.5">{t(`kiorexDoor.live.channel.${r.channel}`)}</td></tr>)}</tbody></table></div>
         )}
       </div>
-      {connect && !connect.legacy && connect.steps.find((s) => s.key === "live")?.status === "done" ? <KiorexConnectPassportCard /> : null}
+      {connect && !connect.legacy && connect.steps.find((s) => s.key === "live")?.status === "done" ? <MarketplaceConnectPassportCard /> : null}
     </section>
   );
 }

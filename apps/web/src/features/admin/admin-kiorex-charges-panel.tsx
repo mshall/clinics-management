@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiGet, apiPost } from "@/lib/http";
 import { nativeSelectClassName } from "@/lib/form-control-styles";
-import { AdminKiorexFreeProgressCard } from "./admin-kiorex-free-progress-card";
+import { AdminMarketplaceFreeProgressCard } from "./admin-kiorex-free-progress-card";
 import {
   Table,
   TableBody,
@@ -61,7 +61,7 @@ function defaultPeriod(): string {
   return `${y}-${m}`;
 }
 
-export function AdminKiorexChargesPanel() {
+export function AdminMarketplaceChargesPanel() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [period, setPeriod] = useState(defaultPeriod);
@@ -100,7 +100,7 @@ export function AdminKiorexChargesPanel() {
 
   return (
     <div className="space-y-4">
-      <AdminKiorexFreeProgressCard period={period} />
+      <AdminMarketplaceFreeProgressCard period={period} />
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{t("admin.billing.kiorex.title", "Kiorex commission charges")}</CardTitle>

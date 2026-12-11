@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestException, ConflictException, HttpException } from "@nestjs/common";
 import { dayKey, kioskSessionTtlMs, newKioskToken, sha256Hex } from "./onboarding-config";
-import { MockKiorexPassportClient, RealKiorexPassportClient, normalizeGranted, passportClientFromEnv, refusalFromResponse } from "./kiorex-passport.client";
+import { MockMarketplacePassportClient, RealMarketplacePassportClient, normalizeGranted, passportClientFromEnv, refusalFromResponse } from "./kiorex-passport.client";
 import { identityPairKind, KIOSK_IDLE_SECONDS, KIOSK_SEE_RECEPTION } from "./kiosk.service";
 import { draftFromReleased, missingForCreate, passportRefusal, splitName } from "./passport.service";
 import { reviewReasonOf } from "./offline-drafts.service";
@@ -12,7 +12,7 @@ import { assertPatientProfileComplete } from "../patients/patient-profile.guard"
 const FIELDS = ["name", "dob", "sex", "phone", "nationalIdLast4"] as const;
 
 describe("mock Kiorex passport client", () => {
-  const c = new MockKiorexPassportClient();
+  const c = new MockMarketplacePassportClient();
   it("valid token: pending approval, then approved data once, then already delivered", async () => {
     const r = await c.redeem({ tenantId: "t1", token: "kxhp1.mock.valid.a.n1", requestedFields: [...FIELDS] });
     assert.equal(r.kind, "PENDING");
@@ -59,7 +59,7 @@ describe("mock Kiorex passport client", () => {
 
 describe("real Kiorex passport client (signed partner request)", () => {
   const env = { KIOREX_API_BASE_URL: "http://kiorex.test/api/v1", KIOREX_OUTBOX_WEBHOOK_SECRET: "a-shared-secret-of-16+", KIOREX_PASSPORT_CLIENT_KEY: "kx_clinic_key" };
-  const make = (status: number, body: unknown, seen: { url?: URL; init?: RequestInit } = {}) => new RealKiorexPassportClient(env, (async (url: URL, init: RequestInit) => { seen.url = url; seen.init = init; return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }); }) as never);
+  const make = (status: number, body: unknown, seen: { url?: URL; init?: RequestInit } = {}) => new RealMarketplacePassportClient(env, (async (url: URL, init: RequestInit) => { seen.url = url; seen.init = init; return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }); }) as never);
   it("signs method, FULL path and body hash; org ref is the tenant; the token travels only in the body", async () => {
     const seen: { url?: URL; init?: RequestInit } = {};
     const r = await make(200, { status: "GRANTED", kiorexPatientRef: "kxpr_x", subjectKind: "SELF", grantedFields: ["name"], notGrantedFields: [], fields: { name: { en: "A B" } } }, seen).redeem({ tenantId: "tenant-1", token: "kxhp1.secret.token.value", requestedFields: ["name"] });
@@ -92,8 +92,8 @@ describe("real Kiorex passport client (signed partner request)", () => {
     assert.equal((await make(200, { status: "GRANTED", kiorexPatientRef: "kxpr_1", grantedFields: ["dob"], fields: { dob: "1990-01-01" } }).poll({ tenantId: "t", approvalId: "a" })).kind, "GRANTED");
   });
   it("not configured is a 503 that never mentions a token; a network failure never echoes its cause", async () => {
-    await assert.rejects(() => new RealKiorexPassportClient({}).redeem({ tenantId: "t", token: "kxhp1.secret.token", requestedFields: [] }), (e: unknown) => e instanceof HttpException && e.getStatus() === 503 && !JSON.stringify(e.getResponse()).includes("secret"));
-    const boom = new RealKiorexPassportClient(env, (async () => { throw new Error("connect ECONNREFUSED kxhp1.secret.token"); }) as never);
+    await assert.rejects(() => new RealMarketplacePassportClient({}).redeem({ tenantId: "t", token: "kxhp1.secret.token", requestedFields: [] }), (e: unknown) => e instanceof HttpException && e.getStatus() === 503 && !JSON.stringify(e.getResponse()).includes("secret"));
+    const boom = new RealMarketplacePassportClient(env, (async () => { throw new Error("connect ECONNREFUSED kxhp1.secret.token"); }) as never);
     await assert.rejects(() => boom.redeem({ tenantId: "t", token: "kxhp1.secret.token", requestedFields: [] }), (e: unknown) => e instanceof HttpException && !JSON.stringify(e.getResponse()).includes("kxhp1"));
   });
   it("normalizeGranted keeps only what was released and nothing invented", () => {

@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { BillingPlatformModule } from "../billing-platform/billing-platform.module";
 import { PayrollExpensesModule } from "../payroll/payroll-expenses.module";
 import { UserNavTabsModule } from "../user-nav-tabs/user-nav-tabs.module";
-import { KiorexImpactService } from "./kiorex-impact.service";
+import { MarketplaceImpactService } from "./kiorex-impact.service";
 import { ReportsController } from "./reports.controller";
 import { ReportsExportService } from "./reports-export.service";
 import { ReportsService } from "./reports.service";
@@ -12,7 +12,7 @@ import { AccountantExportService } from "./accountant-export.service";
 @Module({
   imports: [PayrollExpensesModule, UserNavTabsModule, BillingPlatformModule],
   controllers: [ReportsController, AccountantExportController],
-  providers: [ReportsService, ReportsExportService, KiorexImpactService, AccountantExportService],
-  exports: [ReportsService, ReportsExportService, KiorexImpactService],
+  providers: [ReportsService, ReportsExportService, MarketplaceImpactService, AccountantExportService],
+  exports: [ReportsService, ReportsExportService, MarketplaceImpactService],
 })
 export class ReportsModule {}

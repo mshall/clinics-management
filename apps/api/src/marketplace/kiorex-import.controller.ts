@@ -1,10 +1,10 @@
 import { Body, Controller, HttpCode, Param, Post, UseGuards } from "@nestjs/common";
 import { ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { KiorexImportService, type ImportRecordsBody } from "./kiorex-import.service";
+import { MarketplaceImportService, type ImportRecordsBody } from "./kiorex-import.service";
 import { MarketplaceAuthGuard } from "./marketplace-auth.guard";
 import { MarketplaceClient } from "./marketplace-client.decorator";
 import type { PlatformIntegrationClientService } from "./platform-integration-client.service";
-import { KiorexImportRollbackBodyDto } from "./kiorex-import.controller.dto";
+import { MarketplaceImportRollbackBodyDto } from "./kiorex-import.controller.dto";
 
 type Principal = Awaited<ReturnType<PlatformIntegrationClientService["authenticate"]>>;
 
@@ -18,7 +18,7 @@ type Principal = Awaited<ReturnType<PlatformIntegrationClientService["authentica
 @ApiHeader({ name: "X-Kiorly-Nonce", required: true })
 @ApiHeader({ name: "X-Kiorly-Signature", required: true })
 export class KiorexImportController {
-  constructor(private readonly imports: KiorexImportService) {}
+  constructor(private readonly imports: MarketplaceImportService) {}
 
   @Post(":batchId/records")
   @HttpCode(200)
@@ -30,7 +30,7 @@ export class KiorexImportController {
   @Post(":batchId/rollback")
   @HttpCode(200)
   @ApiOperation({ summary: "DRAFT: remove everything a batch created (rows and stored files)" })
-  rollback(@MarketplaceClient() client: Principal, @Param("batchId") batchId: string, @Body() body: KiorexImportRollbackBodyDto) {
+  rollback(@MarketplaceClient() client: Principal, @Param("batchId") batchId: string, @Body() body: MarketplaceImportRollbackBodyDto) {
     return this.imports.rollback(client, batchId, body);
   }
 }
