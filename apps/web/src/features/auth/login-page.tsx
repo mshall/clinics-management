@@ -7,7 +7,7 @@ import { rememberSignInMethod } from "@/lib/sign-in-method";
 import { UnifiedSignIn } from "@/components/unified-sign-in";
 import { useSignInMethod } from "@/components/use-sign-in-method";
 import { SwitchProductLink } from "@/components/switch-product-link";
-import { KiorexLogo } from "@/brand/components/web/KiorexLogo";
+import { KiorlyLogo } from "@/brand/kiorly-logo";
 import { KxBrandBackdrop } from "@/brand/components/web/KxBrandBackdrop";
 import { Pulse } from "@/brand/ui-kit";
 import { useNurseEditionDom } from "@/lib/use-nurse-edition-dom";
@@ -185,7 +185,7 @@ export function LoginPage() {
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]" data-testid="login-split">
       <aside className="relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-screen" data-testid="login-brand-panel">
         <KxBrandBackdrop />
-        <div className="relative w-fit"><KiorexLogo variant="lockup" product={nurse ? "nurse" : "clinic"} lang={i18n.language} tone="inverse" height={48} /><p data-kx-tagline className="mt-1 text-xs text-white/70">{t("app.tagline")}</p></div>
+        <div className="relative w-fit"><KiorlyLogo product={nurse ? "nurse" : "clinic"} variant="full" size={48} lang={i18n.language?.startsWith("ar") ? "ar" : "en"} theme="dark" /><p data-kx-tagline className="mt-1 text-xs text-white/70">{t("app.tagline")}</p></div>
         <div className="relative max-w-md space-y-6">
           <h2 className="text-balance text-3xl font-semibold leading-tight">{t(`auth.${hero}.headline`)}</h2>
           <ul className="space-y-4">
