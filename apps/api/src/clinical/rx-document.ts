@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { buildBilingualPdf } from "../billing-platform/bilingual-pdf";
+import { buildBilingualPdf } from "../billing-platform/lite-fees.service";
 import { prescriptionPdfSections, type PrintedRx } from "./rx-print";
 
 /**
