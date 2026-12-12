@@ -12,6 +12,8 @@ import { generatePrescriptionPng } from "@/lib/prescription-image";
 import { loadPrescriptionBranding } from "@/lib/prescription-branding";
 import { printedItemLabel, type PrintedRxResponse } from "@/lib/prescription-print";
 import { ErxNoticesList } from "./erx-notices-list";
+import { RxDoctorWorkspace } from "./rx-doctor-workspace";
+import { rxWorkspaceV2Enabled } from "./rx-trust-model";
 import { cancelBody, cancelFormValid, RX_CANCEL_REASON_CODES, rxCanAct, rxPanelState, type RxCancelReasonCode, type RxStateDto } from "./rx-state";
 
 function errorCode(e: unknown): string | null {
@@ -187,6 +189,7 @@ export function SignedPrescriptionActions({ encounterId, clinicId, stamp }: Prop
         </div>
       </div>
       <ErxNoticesList encounterId={encounterId} />
+      {rxWorkspaceV2Enabled(import.meta.env as Record<string, string | undefined>) ? <RxDoctorWorkspace encounterId={encounterId} /> : null}
       {stateQuery.data && stateQuery.data.versions.length > 0 ? (
         <div className="w-full">
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
