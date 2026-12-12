@@ -55,6 +55,8 @@ export const FLAG_ENFORCEMENT: Record<string, FlagEnforcement> = {
   "nurse.care_plans": { kind: "service", files: ["nurse/care-plan.service.ts", "nurse/visit-plan.service.ts"] },
   "clinic.session_plans": { kind: "service", files: ["nurse/visit-plan.service.ts"] },
   "nurse.mar": { kind: "controller", files: ["nurse/nurse-mar.controller.ts"] },
+  "nurse.replacement_suggestions": { kind: "controller", files: ["nurse/nurse-workforce.controller.ts"] },
+  "nurse.payroll_draft": { kind: "controller", files: ["nurse/nurse-workforce.controller.ts"] },
   "nurse.private_duty_shifts": { kind: "service", files: ["nurse/shift.service.ts"] },
   "nurse.family_updates": { kind: "service", files: ["nurse/family-update.service.ts"] },
   "growth.provider_links": { kind: "controller", files: ["growth/provider-links/provider-links.controller.ts", "mobile/growth-mobile.controller.ts"] },

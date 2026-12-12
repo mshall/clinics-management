@@ -205,6 +205,7 @@ export const CONTROLLER_ENTITLEMENT_POLICIES: Record<string, ControllerPolicy> =
   "nurse/nurse-mar.controller.ts": { kind: "open" },
   "nurse/nurse-lab.controller.ts": { kind: "open" },
   "nurse/nurse-agency.controller.ts": { kind: "open" },
+  "nurse/nurse-workforce.controller.ts": { kind: "open" }, // V5: nurse.replacement_suggestions and nurse.payroll_draft (launch-locked OFF) and the manager/dispatcher roles checked in the service
   "nurse/nurse-wc.controller.ts": { kind: "open" },
   "nurse/clinic-wc.controller.ts": { kind: "open" },
   "nurse/clinic-insurance-v2.controller.ts": { kind: "open" }, // CM06: clinic.insurance_v2 (launch-locked OFF) and the staff/manager roles checked in the service

@@ -60,6 +60,8 @@ dependencies live in code). Scopes: G global · M market · O organization.
 | `nurse.care_plans` | Launch-locked | G M O | gate: GKN1 | creating care plans and nurse visit plans (active plans complete) |
 | `clinic.session_plans` | Launch-locked | G M O | gate: GKN1 | clinic visit plans (physiotherapy): one visit, 1-3 weeks, monthly subscription, sessions; at the clinic or at home |
 | `nurse.mar` | Launch-locked | G M O | gate: GKN1 | structured MAR endpoints (OFF = medication as free text in the visit record); the order requirement and allergy/duplicate checks are never flags |
+| `nurse.replacement_suggestions` | Launch-locked | G M | nurse.edition; gate: V5.1 workforce safety review (NEEDS_HUMAN) | `GET /nurse/workforce/visits/:visitId/replacements` (OFF = 403; assignment unchanged); proposal only, never auto-assigns |
+| `nurse.payroll_draft` | Launch-locked | G M | nurse.edition; gate: V5.1 employer/accountant review (NEEDS_HUMAN) | `GET /nurse/workforce/payroll-draft` (OFF = 403); draft only, never pays or files payroll tax |
 | `nurse.private_duty_shifts` | Module | G M O | nurse.edition | shift booking |
 | `nurse.family_updates` | Integration | G M O | whatsapp_reminders | post-visit family WhatsApp updates |
 | `nurse.individual_kiorex_listing` | Launch-locked | G M | kiorex.home_visits · gate: GKN2 | listing of SOLO nurses on Kiorex (agencies list under `clinic.kiorex_listing`) |
