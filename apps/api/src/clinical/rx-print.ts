@@ -1,5 +1,6 @@
 import type { PdfRow, PdfSection } from "../billing-platform/bilingual-pdf";
 import { arabicInstructionLine } from "./rx-sig-ar";
+import type { RxVerdict, RxVerdicts } from "./rx-verdicts";
 
 /** One line on the printed prescription: brand + active ingredient(s) + sig (EN as written, AR rendered). */
 export type PrintedRxItem = {
@@ -53,8 +54,11 @@ export type RxVerificationView =
       digestShort: string;
       /** UNSIGNED_LEGACY records carry no integrity claim. */
       legacy: boolean;
+      /** WP4, only when ERX_VERDICT_MODEL is on: eight independent verdicts and the derived overall (never GREEN while any is UNKNOWN). */
+      verdicts?: RxVerdicts;
+      overall?: RxVerdict;
     }
-  | { status: "EXPIRED" | "REVOKED" | "SUPERSEDED" };
+  | { status: "EXPIRED" | "REVOKED" | "SUPERSEDED"; verdicts?: RxVerdicts; overall?: RxVerdict };
 
 export type RxMedicationSource = {
   drugName: string;
