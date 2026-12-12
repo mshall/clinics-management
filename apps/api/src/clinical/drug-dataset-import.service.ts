@@ -15,6 +15,14 @@ export type DrugImportProduct = {
   defaultSigAr?: string;
   /** E16: controlled schedule/class text when the source dataset states one; anything but a "not scheduled" word blocks eRx issuance. */
   controlledSchedule?: string;
+  /** WP3 provenance and status (all optional; absent means the source did not say, never "clear"). */
+  recalled?: boolean;
+  recallReason?: string;
+  withdrawn?: boolean;
+  marketAvailability?: string;
+  medicationClass?: string;
+  sourceRecordRef?: string;
+  sourceUpdatedAt?: string;
   instructionPhrases?: { en: string; ar?: string }[];
   ingredients: { nameEn: string; nameAr?: string; atcCode?: string; strength?: string }[];
 };
@@ -24,8 +32,18 @@ export type DrugDatasetImportPayload = {
   versionLabel: string;
   sourceName: string;
   sourceLicense?: string;
+  /** WP3 provenance: how reliable the source is stated to be, where it came from, and when it was last updated (ISO date). */
+  sourceReliability?: string;
+  sourceReference?: string;
+  sourceUpdatedAt?: string;
   products: DrugImportProduct[];
 };
+
+function parseDate(v?: string): Date | null {
+  if (!v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
 @Injectable()
 export class DrugDatasetImportService {
@@ -70,6 +88,9 @@ export class DrugDatasetImportService {
           sourceName: body.sourceName.trim() || "unspecified",
           sourceLicense: body.sourceLicense?.trim() ?? "",
           importedByUserId: user.userId,
+          sourceReliability: body.sourceReliability?.trim() || null,
+          sourceReference: body.sourceReference?.trim() || null,
+          sourceUpdatedAt: parseDate(body.sourceUpdatedAt),
           isActive: true,
           productCount: 0,
         },
@@ -112,6 +133,13 @@ export class DrugDatasetImportService {
             defaultSigEn: p.defaultSigEn?.trim() || null,
             defaultSigAr: p.defaultSigAr?.trim() || null,
             controlledSchedule: p.controlledSchedule?.trim() || null,
+            recalledAt: p.recalled ? new Date() : null,
+            recallReason: p.recallReason?.trim() || null,
+            withdrawnAt: p.withdrawn ? new Date() : null,
+            marketAvailability: p.marketAvailability?.trim() || null,
+            medicationClass: p.medicationClass?.trim().toUpperCase() || null,
+            sourceRecordRef: p.sourceRecordRef?.trim() || null,
+            sourceUpdatedAt: parseDate(p.sourceUpdatedAt),
             instructionPhrases: p.instructionPhrases ?? [],
             isActive: true,
           },
