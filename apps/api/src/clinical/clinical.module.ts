@@ -13,6 +13,7 @@ import { SpecialtyPacksService } from "./specialty-packs.service";
 import { RxSafetyCheckService } from "./rx-safety-check.service";
 import { DrugCatalogService } from "./drug-catalog.service";
 import { DrugDatasetImportService } from "./drug-dataset-import.service";
+import { DrugCatalogueReconciliationService } from "./drug-catalogue-reconciliation.service";
 
 @Module({
   imports: [MessagingModule, RecordShareModule],
@@ -27,6 +28,7 @@ import { DrugDatasetImportService } from "./drug-dataset-import.service";
     RxSafetyCheckService,
     DrugCatalogService,
     DrugDatasetImportService,
+    DrugCatalogueReconciliationService,
   ],
   exports: [
     ClinicalSafetyService,
