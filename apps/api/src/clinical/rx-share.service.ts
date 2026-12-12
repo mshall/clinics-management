@@ -15,7 +15,8 @@ import { toVerificationView, type PrintedRx, type RxVerificationView } from "./r
 import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
 import { jwksPublicUrl, signatureBlockFor } from "./rx-signing";
 import { writeErxNotice } from "./erx-notices.service";
-import { loadSnapshotSource, prescriptionIssuedData, printedFromSnapshot, snapshotIntegrityOk, writeSnapshot } from "./rx-snapshot";
+import { loadSnapshotSource, prescriptionIssuedData, printedFromSnapshot, snapshotIntegrityOk, snapshotValidityExpired, writeSnapshot } from "./rx-snapshot";
+import { erxLifecycleV2Enabled } from "./rx-actor";
 import { enqueueRxLifecycleEvent, isRxCancelReasonCode, prescriptionCancelledData, rxLeftTheClinic, rxPrescriptionId, type RxCancelReasonCode } from "./rx-lifecycle-events";
 
 export const RX_READY_TEMPLATE_KEY = "prescription_ready";
@@ -97,6 +98,9 @@ export class RxShareService {
     }
     if (snap.status === RxSnapshotStatus.CANCELLED) {
       throw new ConflictException({ message: "This prescription was cancelled by the doctor", errorCode: "RX_CANCELLED" });
+    }
+    if (snap.status === RxSnapshotStatus.REVOKED) {
+      throw new ConflictException({ message: "This prescription was revoked by the doctor", errorCode: "RX_REVOKED" });
     }
     if (snap.status !== RxSnapshotStatus.ISSUED) {
       throw new ConflictException({ message: "This prescription version was superseded", errorCode: "RX_SUPERSEDED" });
@@ -292,7 +296,6 @@ export class RxShareService {
     return created;
   }
 
-  /** Public pharmacy check: the snapshot that was issued, never the live visit; no more than the printed Rx (patient reduced to initials, date only). */
   /** WP4: with ERX_VERDICT_MODEL on, every answer carries the eight verdicts; off, the answer is byte-for-byte the previous one. */
   private withVerdicts(view: RxVerificationView, f: ClinicVerdictFacts): RxVerificationView {
     if (!verdictModelEnabled()) return view;
@@ -300,16 +303,18 @@ export class RxShareService {
     return { ...view, verdicts, overall: overallVerdict(verdicts) };
   }
 
-  async verify(raw: string): Promise<RxVerificationView> {
+  /** Public pharmacy check: the snapshot that was issued, never the live visit; no more than the printed Rx (patient reduced to initials, date only). */
+  async verify(raw: string, now: Date = new Date()): Promise<RxVerificationView> {
     const row = await this.resolveToken(raw);
     const gone = (status: "EXPIRED" | "REVOKED" | "SUPERSEDED"): RxVerificationView => this.withVerdicts({ status }, { lifecycle: status, integrityOk: true, legacy: false });
     if (row.revokedAt) return gone(row.revokeReason === "AMENDED" || row.revokeReason === "SUPERSEDED" ? "SUPERSEDED" : "REVOKED");
-    if (row.expiresAt < new Date()) return gone("EXPIRED");
+    if (row.expiresAt < now) return gone("EXPIRED");
     const snap = await this.snapshotForToken(row);
     if (!snap) return gone("SUPERSEDED");
-    if (snap.status === RxSnapshotStatus.CANCELLED) return gone("REVOKED");
+    if (snap.status === RxSnapshotStatus.CANCELLED || snap.status === RxSnapshotStatus.REVOKED) return gone("REVOKED");
     if (snap.status === RxSnapshotStatus.SUPERSEDED) return gone("SUPERSEDED");
     if (!snapshotIntegrityOk(snap)) return gone("REVOKED");
+    if (erxLifecycleV2Enabled() && snapshotValidityExpired(snap, now)) return gone("EXPIRED");
     await this.prisma.prescriptionVerificationToken.update({
       where: { id: row.id },
       data: { viewCount: { increment: 1 }, lastViewedAt: new Date() },
@@ -388,14 +393,14 @@ export class RxShareService {
       });
     }
     const target = latest;
-    if (target.status === RxSnapshotStatus.CANCELLED) {
+    if (target.status === RxSnapshotStatus.CANCELLED || target.status === RxSnapshotStatus.REVOKED) {
       return { cancelled: true, alreadyCancelled: true, version: target.version, revokedTokens: 0 };
     }
     const now = new Date();
     const out = await this.prisma.$transaction(async (tx) => {
       // The status guard makes two concurrent cancels a single state change: only the winner sees count 1, writes the event and revokes.
       const moved = await tx.prescriptionSnapshot.updateMany({
-        where: { id: target.id, status: { not: RxSnapshotStatus.CANCELLED } },
+        where: { id: target.id, status: { notIn: [RxSnapshotStatus.CANCELLED, RxSnapshotStatus.REVOKED] } },
         data: { status: RxSnapshotStatus.CANCELLED, cancelledAt: now, cancelledByUserId: viewer.userId, cancelReason: trimmed },
       });
       if (moved.count === 0) return { won: false as const, revoked: 0, eventId: null as string | null };
