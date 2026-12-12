@@ -125,6 +125,28 @@ enum RxSnapshotStatus {
   ISSUED
   SUPERSEDED
   CANCELLED
+  /// WP2: post-issue withdrawal by the doctor or the policy engine for a clinical or regulatory reason (distinct from CANCELLED). Never removes the signed record or dispensing history.
+  REVOKED
+}
+
+/// WP2 doctor signing (flag ERX_DOCTOR_SIGNING, OFF): enrolment state of a doctor's personal signing identity at a trust provider.
+enum DoctorSigningEnrolmentStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REVOKED
+  EXPIRED
+}
+
+/// WP2: one signing attempt. Only CONFIRMED (verified provider evidence, same document hash, unused nonce) can ever lead to SIGNED; every other status leaves the Rx unsigned.
+enum RxSigningSessionStatus {
+  OPEN
+  AWAITING_PROVIDER
+  CONFIRMED
+  FAILED
+  EXPIRED
+  UNKNOWN_OUTCOME
+  CANCELLED
 }
 
 enum VerificationStatus {
@@ -1364,6 +1386,8 @@ model Tenant {
   labResultImports                           LabResultImport[]
   labCriticalAlerts                          LabCriticalAlert[]
   prescriptionSnapshots                      PrescriptionSnapshot[]
+  doctorSigningEnrolments                    DoctorSigningEnrolment[]
+  rxSigningSessions                          RxSigningSession[]
   storageJobs                                StorageJob[]
   users                                      User[]
   clinics                                    Clinic[]
@@ -4774,6 +4798,14 @@ model PrescriptionSnapshot {
   cancelledAt            DateTime?
   cancelledByUserId      String?
   cancelReason           String?
+  /// WP2: explicit REVOKED (not CANCELLED). Free-text reason stays here; only the closed code travels.
+  revokedAt              DateTime?
+  revokedByUserId        String?
+  revokeReason           String?
+  revokeReasonCode       String?
+  /// WP2: explicit replacement link, `rxId` form (`<encounterId>` for v1, `<encounterId>:v<N>`). Not part of the signed content.
+  replacesRxId           String?
+  replacedByRxId         String?
   createdAt              DateTime                        @default(now())
   tokens                 PrescriptionVerificationToken[]
   signature              PrescriptionSignature?
@@ -8556,6 +8588,61 @@ model HealthTwinAnatomyConfirmation {
   @@index([tenantId, patientId])
 }
 
+/// WP2 (flag ERX_DOCTOR_SIGNING, OFF): a doctor's own signing identity at a provider (never a shared clinic certificate). One row per doctor, provider and certificate reference.
+/// Certificate material is never stored here, only an opaque reference and validity window.
+model DoctorSigningEnrolment {
+  id              String                       @id @default(cuid())
+  tenantId        String
+  tenant          Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId          String
+  providerId      String
+  certificateRef  String
+  status          DoctorSigningEnrolmentStatus @default(PENDING)
+  /// Free text for the audit record, for example the provider's assurance label. Never a legal claim.
+  assurance       String?
+  mfaMethod       String?
+  validFrom       DateTime?
+  validUntil      DateTime?
+  activatedAt     DateTime?
+  revokedAt       DateTime?
+  revokeReason    String?
+  evidenceRef     String?
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+  sessions        RxSigningSession[]
+
+  @@unique([tenantId, userId, providerId, certificateRef])
+  @@index([tenantId, userId, status])
+}
+
+/// WP2 (flag ERX_DOCTOR_SIGNING, OFF): binds one doctor, one exact document hash, a one-time nonce and an expiry. The unique nonce is the replay guard.
+/// A CHECK constraint keeps a CONFIRMED row from existing without provider evidence.
+model RxSigningSession {
+  id                    String                  @id @default(cuid())
+  tenantId              String
+  tenant                Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  encounterId           String
+  rxVersion             Int
+  rxId                  String
+  doctorUserId          String
+  enrolmentId           String
+  enrolment             DoctorSigningEnrolment  @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  providerId            String
+  documentSha256        String
+  contentSha256         String
+  nonce                 String                  @unique
+  status                RxSigningSessionStatus  @default(OPEN)
+  expiresAt             DateTime
+  providerTransactionId String?
+  evidence              Json?
+  failureCode           String?
+  confirmedAt           DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  @@index([tenantId, encounterId, rxVersion])
+  @@index([tenantId, doctorUserId])
+}
 
 /// WP3 (CS-02/CS-03): one row per clinical safety alert that fired for a prescription line. SYNTHETIC rule data stays UNREVIEWED; the flag that writes these is OFF.
 model ClinicalAlertEvent {
