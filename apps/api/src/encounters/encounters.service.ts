@@ -1016,6 +1016,19 @@ export class EncountersService {
     const safety = await this.rxSafety.checkRx(tenantId, enc.patientId, items);
     const blocking = safety.alerts.filter((a) => a.requiresOverride);
     const overrideReason = dto.safetyOverrideReason?.trim() || null;
+    // WP3: recall / restricted-class hard stops can never be overridden (only present when CLINICAL_SAFETY_V2_ENABLED).
+    const hardStops = safety.alerts.filter((a) => a.hardStop);
+    if (hardStops.length > 0) {
+      throw new BadRequestException({
+        message: "Blocked by a safety hard stop that cannot be overridden",
+        errorCode: "RX_SAFETY_HARD_STOP",
+        alerts: hardStops,
+      });
+    }
+    if (this.rxSafety.v2Enabled() && overrideReason && blocking.length > 0) {
+      const denial = this.rxSafety.softOverrideDenial(viewer?.role ?? "", overrideReason);
+      if (denial) throw new BadRequestException({ message: denial, errorCode: "RX_SAFETY_OVERRIDE_DENIED" });
+    }
     if (blocking.length > 0 && !overrideReason) {
       throw new BadRequestException({
         message: "Documented override required for major or contraindicated medication alerts",
@@ -1053,6 +1066,13 @@ export class EncountersService {
         refills: dto.refills ?? null,
       },
     });
+    // WP3: alert and override evidence (no-op unless CLINICAL_SAFETY_V2_ENABLED).
+    const events = await this.rxSafety.recordAlerts(tenantId, enc.patientId, { encounterId, encounterMedicationId: m.id }, items, safety.alerts);
+    if (overrideReason) {
+      for (const e of events.filter((x) => x.alert.requiresOverride)) {
+        await this.rxSafety.recordResponse(tenantId, e.id, { id: viewer?.userId ?? "", role: viewer?.role ?? "" }, "OVERRIDE", overrideReason);
+      }
+    }
     if (drugProductId && enc.clinicianId) {
       await this.drugCatalog.recordClinicianUsage(tenantId, enc.clinicianId, drugProductId);
     }
