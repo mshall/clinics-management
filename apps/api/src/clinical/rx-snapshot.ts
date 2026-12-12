@@ -90,6 +90,9 @@ export function printedFromSnapshot(
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
+/** Same id the hand-off event uses: the encounter id for version 1, `<encounterId>:v<N>` later (kept local to avoid an import cycle with rx-signing). */
+const rxIdOf = (encounterId: string, version: number): string => (version === 1 ? encounterId : `${encounterId}:v${version}`);
+
 const medicationInclude = {
   drugProduct: {
     select: {
@@ -172,6 +175,8 @@ export async function writeSnapshot(
       encounterId: args.encounterId,
       version,
       previousSnapshotId: latest?.id ?? null,
+      // WP2: explicit replacement link (not part of the signed content, so v1 and v2 digests are unchanged). A revoked or cancelled predecessor is not "replaced".
+      replacesRxId: latest && (latest.status === RxSnapshotStatus.ISSUED || latest.status === RxSnapshotStatus.SUPERSEDED) ? rxIdOf(args.encounterId, latest.version) : null,
       provenance: args.provenance,
       canonicalJson: canonical,
       digestSha256: digest,
@@ -183,8 +188,10 @@ export async function writeSnapshot(
   if (latest && latest.status === RxSnapshotStatus.ISSUED) {
     await db.prescriptionSnapshot.update({
       where: { id: latest.id },
-      data: { status: RxSnapshotStatus.SUPERSEDED, supersededAt: new Date() },
+      data: { status: RxSnapshotStatus.SUPERSEDED, supersededAt: new Date(), replacedByRxId: rxIdOf(args.encounterId, version) },
     });
+  } else if (latest && latest.status === RxSnapshotStatus.SUPERSEDED && !latest.replacedByRxId) {
+    await db.prescriptionSnapshot.update({ where: { id: latest.id }, data: { replacedByRxId: rxIdOf(args.encounterId, version) } });
   }
   return row;
 }
@@ -212,6 +219,18 @@ export async function supersedeOnAmend(
     data: { revokedAt: now, revokeReason: reason },
   });
   return { revokedTokens: res.count, superseded };
+}
+
+/** WP2: has the prescription's own validity window (not the QR token's) run out? Legacy snapshots with no validity are never "expired" here. */
+export function snapshotValidityExpired(row: { canonicalJson: string }, now: Date): boolean {
+  try {
+    const c = JSON.parse(row.canonicalJson) as RxSnapshotContent;
+    if (!c.validity?.validUntil) return false;
+    const t = new Date(c.validity.validUntil).getTime();
+    return Number.isNaN(t) || now.getTime() >= t;
+  } catch {
+    return true; // unreadable: fail closed
+  }
 }
 
 /** Pack `clinicalConfig.rxValidityDays` (1 to 3650). Null when the market states none; `resolveRxValidity` then applies the product default. */
