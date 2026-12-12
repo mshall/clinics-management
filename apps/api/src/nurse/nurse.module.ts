@@ -25,6 +25,8 @@ import { NurseLabController } from "./nurse-lab.controller";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { MedicationAdministrationService } from "./medication-administration.service";
 import { NurseAgencyController } from "./nurse-agency.controller";
+import { NurseWorkforceController } from "./nurse-workforce.controller";
+import { NurseWorkforceService } from "./nurse-workforce.service";
 import { NurseClinicalController } from "./nurse-clinical.controller";
 import { NurseEditionController, NursePublicController } from "./nurse-edition.controller";
 import { NurseEditionService } from "./nurse-edition.service";
@@ -50,8 +52,8 @@ import { NurseMetricsService } from "./nurse-metrics.service";
 
 @Module({
   imports: [AppointmentsModule, AuditModule, EncountersModule, EntitlementsModule, FeatureFlagsModule, HomeVisitsModule, MessagingModule, SchedulingModule, ScopeOfPracticeModule, SignupModule, UserNavTabsModule, SubscriptionsModule],
-  controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseLabController, VisitPlansController, NurseWcController, PublicCheckinController, ClinicWcController, PublicFormsController, ClinicInsuranceV2Controller],
-  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseOperationsService, NurseMetricsService, NurseReportsService, LabSampleService, RecordShareService, IncidentsService, VisitRecordAmendmentsService, AssessmentsService, WoundsService, NurseWcShouldService, WcSharedRowsService, WcInsuranceService, WcInsuranceV2Service, WcFormsService, WcOpsRowsService],
+  controllers: [NursePublicController, NurseEditionController, NurseClinicalController, NurseMarController, NurseAgencyController, NurseWorkforceController, NurseLabController, VisitPlansController, NurseWcController, PublicCheckinController, ClinicWcController, PublicFormsController, ClinicInsuranceV2Controller],
+  providers: [NurseEditionService, CarePlanService, VisitPlanService, VisitPlanScheduler, CarePlanRequestService, MarketplacePatientIntakeService, VisitRecordService, DoctorOrderService, MedicationAdministrationService, ShiftService, FamilyUpdateService, AgencyService, NurseWorkforceService, NurseOperationsService, NurseMetricsService, NurseReportsService, LabSampleService, RecordShareService, IncidentsService, VisitRecordAmendmentsService, AssessmentsService, WoundsService, NurseWcShouldService, WcSharedRowsService, WcInsuranceService, WcInsuranceV2Service, WcFormsService, WcOpsRowsService],
   exports: [NurseEditionService, CarePlanRequestService, VisitPlanService, DoctorOrderService, FamilyUpdateService, LabSampleService, VisitRecordService],
 })
 export class NurseModule {}
