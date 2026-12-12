@@ -19,9 +19,10 @@ with_health_twin() {
   echo "${SHA256}  ${tgz}" | { sha256sum -c - 2>/dev/null || shasum -a 256 -c -; } >/dev/null || return 1
   rm -rf "$DEST" && mkdir -p "$DEST"
   tar -xzf "$tgz" -C "$DEST" --strip-components=1 || return 1
-  # Specialty modules stay off: there is no server-side authorization for them yet.
+  # Founder decision 12 Dec 2026: the brain module is on in every environment (generic reference anatomy, no patient data, no study).
+  # To turn it off, empty the value below (VITE_HEALTH_TWIN_SPECIALTIES=). The other specialty modules stay off: there is no server-side authorization for them yet.
   (cd apps/web && npx tsc -p tsconfig.health-twin.json >/dev/null 2>&1) || return 1
-  VITE_HEALTH_TWIN=1 VITE_HEALTH_TWIN_SPECIALTIES= npm run build -w web >"$TMP/build.log" 2>&1 || return 1
+  VITE_HEALTH_TWIN=1 VITE_HEALTH_TWIN_SPECIALTIES=brain npm run build -w web >"$TMP/build.log" 2>&1 || return 1
   test -d apps/web/dist/health-twin/models
 }
 
