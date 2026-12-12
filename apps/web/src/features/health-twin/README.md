@@ -22,3 +22,7 @@ This folder is only the product adapter. Rendering, anatomy, layers and UI come 
 ## Specialties
 
 Off. `build-web.sh` builds with no specialty modules because there is no server-side authorization for them yet.
+
+## Brain module (12 Dec 2026)
+
+On in every build (`VITE_HEALTH_TWIN_SPECIALTIES=brain` in `scripts/build-web.sh`), founder decision. It shows generic reference anatomy with the BodyParts3D credit and receives no patient data or study. Turn it off by emptying that value. Other modules stay off.
