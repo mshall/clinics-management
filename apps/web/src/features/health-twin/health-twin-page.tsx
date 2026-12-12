@@ -39,6 +39,7 @@ export function HealthTwinPage() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language?.startsWith("ar") ? "ar" : "en";
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  const providerSpecialty = useAuthStore((s) => s.user?.clinicalSpecialty ?? null);
   const themeId = useThemeStore((s) => s.themeId);
 
   const patient = useQuery({ queryKey: ["health-twin", id, "patient"], queryFn: () => apiGet<ClinicPatient>(`/api/v1/patients/${id}`) });
@@ -124,6 +125,7 @@ export function HealthTwinPage() {
         ) : (
           <AnatomyExplorer
             contextKey={`${tenantId}:${id}`}
+            specialty={providerSpecialty}
             registry={registry}
             environment={environment}
             specialtyBaseUrl={`${assets}specialties/`}
