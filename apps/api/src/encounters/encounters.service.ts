@@ -85,7 +85,7 @@ import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles"
 import { AuditService } from "../audit/audit.service";
 import { assertEncounterWritable, autoLockHours, encounterLockAt, syncEncounterLock } from "../common/encounter-lock";
 import { DrugCatalogService } from "../clinical/drug-catalog.service";
-import { overrideDenial, safetyV2Enabled } from "../clinical/clinical-alert-model";
+import { overrideDenial, safetyV2Enabled } from "../clinical/clinical-alert-model.contract";
 import { RxSafetyCheckService } from "../clinical/rx-safety-check.service";
 import { AppointmentOutboxService } from "../messaging/appointment-outbox.service";
 import { RecordShareService } from "../marketplace/record-share.service";
