@@ -11,6 +11,9 @@ function currentPeriodKey(d = new Date()): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Public surface of this module for callers in other modules (architecture fitness). */
+export { buildBilingualPdf } from "./bilingual-pdf";
+
 @Injectable()
 export class LiteFeesService {
   constructor(

@@ -131,6 +131,16 @@ export class RxSafetyCheckService {
     return { alerts, hasUnverifiedItems, outcome };
   }
 
+  /** WP3: public surface for callers outside the clinical module (keeps clinical-alert-model internal). */
+  v2Enabled(): boolean {
+    return safetyV2Enabled();
+  }
+
+  /** WP3: why a prescriber-response override of an ordinary soft alert is refused, or null when allowed. */
+  softOverrideDenial(role: string, justification: string): string | null {
+    return overrideDenial({ mode: "SOFT_ALERT", origin: "CLINICAL" }, role, justification);
+  }
+
   /** WP3 (CS-01, PH-08): recalled or withdrawn catalogue products and non-ordinary classes are non-overridable hard stops; unknown class is UNKNOWN, not clear. */
   private async addProductStatusAlerts(items: RxCheckItemInput[], alerts: RxSafetyAlert[]): Promise<void> {
     for (let i = 0; i < items.length; i++) {

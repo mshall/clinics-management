@@ -3,14 +3,15 @@ import { MessageChannel, RecordShareScope, RxSnapshotProvenance, RxSnapshotStatu
 import { AuditService } from "../audit/audit.service";
 import type { JwtUser } from "../auth/jwt-user";
 import { effectiveRoles, isTenantOwnerPrincipal } from "../common/effective-roles";
-import { buildBilingualPdf } from "../billing-platform/bilingual-pdf";
+import { renderRxDocument } from "./rx-document";
+import { clinicVerdicts, overallVerdict, verdictModelEnabled, type ClinicVerdictFacts } from "./rx-verdicts";
 import { RecordShareService } from "../marketplace/record-share.service";
 import { OutboxEventService } from "../messaging/outbox-event.service";
 import { OUTBOX_EVENT, OUTBOX_STATUS } from "../messaging/outbox-event-types";
 import { MessagingService } from "../messaging/messaging.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashRxToken as hashToken, mintRxVerificationToken, rxPdfUrl, rxTokenTtlDays, rxWebBase } from "./rx-verification-token";
-import { prescriptionPdfSections, toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
+import { toVerificationView, type PrintedRx, type RxVerificationView } from "./rx-print";
 import { applyPrescriberGate, type ErxWarning } from "./erx-prescriber-gate";
 import { jwksPublicUrl, signatureBlockFor } from "./rx-signing";
 import { writeErxNotice } from "./erx-notices.service";
@@ -295,22 +296,31 @@ export class RxShareService {
     return created;
   }
 
+  /** WP4: with ERX_VERDICT_MODEL on, every answer carries the eight verdicts; off, the answer is byte-for-byte the previous one. */
+  private withVerdicts(view: RxVerificationView, f: ClinicVerdictFacts): RxVerificationView {
+    if (!verdictModelEnabled()) return view;
+    const verdicts = clinicVerdicts(f);
+    return { ...view, verdicts, overall: overallVerdict(verdicts) };
+  }
+
   /** Public pharmacy check: the snapshot that was issued, never the live visit; no more than the printed Rx (patient reduced to initials, date only). */
   async verify(raw: string, now: Date = new Date()): Promise<RxVerificationView> {
     const row = await this.resolveToken(raw);
-    if (row.revokedAt) return { status: row.revokeReason === "AMENDED" || row.revokeReason === "SUPERSEDED" ? "SUPERSEDED" : "REVOKED" };
-    if (row.expiresAt < now) return { status: "EXPIRED" };
+    const gone = (status: "EXPIRED" | "REVOKED" | "SUPERSEDED"): RxVerificationView => this.withVerdicts({ status }, { lifecycle: status, integrityOk: true, legacy: false });
+    if (row.revokedAt) return gone(row.revokeReason === "AMENDED" || row.revokeReason === "SUPERSEDED" ? "SUPERSEDED" : "REVOKED");
+    if (row.expiresAt < now) return gone("EXPIRED");
     const snap = await this.snapshotForToken(row);
-    if (!snap) return { status: "SUPERSEDED" };
-    if (snap.status === RxSnapshotStatus.CANCELLED || snap.status === RxSnapshotStatus.REVOKED) return { status: "REVOKED" };
-    if (snap.status === RxSnapshotStatus.SUPERSEDED) return { status: "SUPERSEDED" };
-    if (!snapshotIntegrityOk(snap)) return { status: "REVOKED" };
-    if (erxLifecycleV2Enabled() && snapshotValidityExpired(snap, now)) return { status: "EXPIRED" };
+    if (!snap) return gone("SUPERSEDED");
+    if (snap.status === RxSnapshotStatus.CANCELLED || snap.status === RxSnapshotStatus.REVOKED) return gone("REVOKED");
+    if (snap.status === RxSnapshotStatus.SUPERSEDED) return gone("SUPERSEDED");
+    if (!snapshotIntegrityOk(snap)) return gone("REVOKED");
+    if (erxLifecycleV2Enabled() && snapshotValidityExpired(snap, now)) return gone("EXPIRED");
     await this.prisma.prescriptionVerificationToken.update({
       where: { id: row.id },
       data: { viewCount: { increment: 1 }, lastViewedAt: new Date() },
     });
-    return toVerificationView(this.printedFrom(snap, null), row.expiresAt);
+    const view = toVerificationView(this.printedFrom(snap, null), row.expiresAt);
+    return this.withVerdicts(view, { lifecycle: "ACTIVE", integrityOk: true, legacy: view.status === "VALID" && view.legacy });
   }
 
   /** PDF behind the WhatsApp document link; the issued snapshot, same as the printed Rx. Every unusable state is the same 404. */
@@ -321,7 +331,7 @@ export class RxShareService {
     if (!snap || snap.status !== RxSnapshotStatus.ISSUED || !snapshotIntegrityOk(snap)) throw this.notFound();
     const printed = this.printedFrom(snap, this.verifyUrl(raw));
     return {
-      pdf: buildBilingualPdf(prescriptionPdfSections(printed)),
+      pdf: renderRxDocument(printed).pdf,
       filename: `prescription-${printed.signedAt.slice(0, 10)}.pdf`,
     };
   }

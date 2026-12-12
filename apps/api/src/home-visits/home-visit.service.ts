@@ -57,6 +57,9 @@ export async function dispatchGuard(db: Pick<PrismaService, "user">, tenantId: s
   return { ok: true };
 }
 
+/** Public surface of this module for callers in other modules (architecture fitness). */
+export { checkGenderRestriction } from "./home-visit-rules";
+
 @Injectable()
 export class HomeVisitService {
   constructor(

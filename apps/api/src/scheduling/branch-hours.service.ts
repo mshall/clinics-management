@@ -17,6 +17,9 @@ const label = (s: unknown) => (typeof s === "string" ? s.trim().slice(0, 120) : 
  * CM03 (founder-approved, flag clinic.branch_hours_v2, OFF): branch weekday hours and the exception calendar. Managers only. Saving hours never cancels a
  * booking: `conflicts` lists the existing appointments that now fall in closed time for staff to handle.
  */
+/** Public surface of this module for callers in other modules (architecture fitness). */
+export { normalizeWeekJson } from "./availability-week-schema";
+
 @Injectable()
 export class BranchHoursService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly slots: SlotService, @Optional() private readonly flags?: FeatureFlagsService) {}
