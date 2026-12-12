@@ -53,6 +53,11 @@ export class ClinicalSafetyService {
       .map((a) => this.mapAlert(a));
   }
 
+  /** WP3: the alert evidence writer lives on RxSafetyCheckService; exposed here for callers that only hold this service. No-op while CLINICAL_SAFETY_V2_ENABLED is off. */
+  recordAlerts(...args: Parameters<RxSafetyCheckService["recordAlerts"]>) {
+    return this.rxSafety.recordAlerts(...args);
+  }
+
   async ensureDefaultCatalog(tenantId: string): Promise<void> {
     const { ensureTenantDefaultClinicalFormTemplates } = await import("./clinical-default-form-templates");
     await ensureTenantDefaultClinicalFormTemplates(this.prisma, tenantId);
