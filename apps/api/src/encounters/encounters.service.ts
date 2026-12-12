@@ -85,7 +85,6 @@ import { hasAnyRole, hasAnyRoleInSet, hasRole } from "../common/effective-roles"
 import { AuditService } from "../audit/audit.service";
 import { assertEncounterWritable, autoLockHours, encounterLockAt, syncEncounterLock } from "../common/encounter-lock";
 import { DrugCatalogService } from "../clinical/drug-catalog.service";
-import { overrideDenial, safetyV2Enabled } from "../clinical/clinical-alert-model.contract";
 import { RxSafetyCheckService } from "../clinical/rx-safety-check.service";
 import { AppointmentOutboxService } from "../messaging/appointment-outbox.service";
 import { RecordShareService } from "../marketplace/record-share.service";
@@ -1026,8 +1025,8 @@ export class EncountersService {
         alerts: hardStops,
       });
     }
-    if (safetyV2Enabled() && overrideReason && blocking.length > 0) {
-      const denial = overrideDenial({ mode: "SOFT_ALERT", origin: "CLINICAL" }, viewer?.role ?? "", overrideReason);
+    if (this.rxSafety.v2Enabled() && overrideReason && blocking.length > 0) {
+      const denial = this.rxSafety.softOverrideDenial(viewer?.role ?? "", overrideReason);
       if (denial) throw new BadRequestException({ message: denial, errorCode: "RX_SAFETY_OVERRIDE_DENIED" });
     }
     if (blocking.length > 0 && !overrideReason) {
